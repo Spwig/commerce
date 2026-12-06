@@ -2,7 +2,7 @@
     "openapi": "3.0.3",
     "info": {
         "title": "Spwig eCommerce API Documentation",
-        "version": "1.8.3",
+        "version": "1.9.0",
         "description": "## Spwig API Documentation\n\nWelcome to the Spwig eCommerce Platform API documentation. This API enables you to build custom headless storefronts, mobile apps, and integrations.\n\n### Authentication\n\nMost endpoints require authentication using one of these methods:\n\n- **Token Authentication**: Include `Authorization: Token <your-token>` header\n- **Session Authentication**: Use Spwig session cookies (for browser-based apps)\n\nPublic endpoints (like product catalog) allow anonymous access.\n\n### API Standards\n\n- **Pagination**: List endpoints return 20 items per page by default. Use `?page=N` to navigate.\n- **Filtering**: Most list endpoints support query parameter filtering\n- **Multi-language**: Set `Accept-Language` header for localized responses\n- **Multi-currency**: Currency information included in price responses\n\n### Response Format\n\nAll endpoints return JSON with a consistent format:\n```json\n{\n  \"success\": true,\n  \"data\": { ... },\n  \"message\": \"Optional status message\"\n}\n```\n\n### Rate Limiting\n\nPublic endpoints may be rate-limited. Authenticated requests have higher limits."
     },
     "paths": {
@@ -63958,6 +63958,7 @@
                         "type": "string",
                         "format": "decimal",
                         "pattern": "^-?\\d{0,8}(?:\\.\\d{0,2})?$",
+                        "nullable": true,
                         "readOnly": true
                     },
                     "price_currency": {
@@ -63968,6 +63969,7 @@
                         "type": "string",
                         "format": "decimal",
                         "pattern": "^-?\\d{0,8}(?:\\.\\d{0,2})?$",
+                        "nullable": true,
                         "readOnly": true
                     },
                     "compare_at_price_amount": {
@@ -64501,6 +64503,7 @@
                         "type": "string",
                         "format": "decimal",
                         "pattern": "^-?\\d{0,8}(?:\\.\\d{0,2})?$",
+                        "nullable": true,
                         "readOnly": true
                     },
                     "price_currency": {
@@ -64511,6 +64514,7 @@
                         "type": "string",
                         "format": "decimal",
                         "pattern": "^-?\\d{0,8}(?:\\.\\d{0,2})?$",
+                        "nullable": true,
                         "readOnly": true
                     },
                     "compare_at_price_amount": {
@@ -64884,7 +64888,7 @@
                     "effective_price": {
                         "type": "object",
                         "additionalProperties": {},
-                        "description": "Get the effective price considering pricing strategy",
+                        "description": "Get the member-aware effective price considering pricing strategy.\n\nMembers see the variant's member price (== what the cart charges);\nnon-members see the public sale-aware effective price.",
                         "readOnly": true
                     },
                     "attributes_structured": {

@@ -1,171 +1,171 @@
 ---
-title: Program Keanggotaan
+title: Program Kepuasan
 ---
 
-Program Keanggotaan memungkinkan Anda memberikan hadiah kepada pelanggan atas pembelian dan partisipasi mereka melalui sistem berbasis poin. Pelanggan memperoleh poin, naik level, dan menukar hadiah. Navigasikan ke **Pemasaran > Program Keanggotaan** di bilah sisi admin.
+Program Kepuasan memungkinkan Anda memberi hadiah kepada pelanggan atas pembelian dan partisipasi mereka dengan sistem poin. Pelanggan memperoleh poin, naik ke tingkatan yang lebih tinggi, dan menukarkan hadiah. Navigasi ke **Pemasaran > Program Kepuasan** di sidebar admin.
 
-![Dashboard keanggotaan](/static/core/admin/img/help/loyalty-program/loyalty-dashboard.webp)
+![Laman utama kepribadian](/static/core/admin/img/help/loyalty-program/loyalty-dashboard.webp)
 
-## Dashboard Keanggotaan
+## Laman Utama Kepuasan
 
-Dashboard menyediakan gambaran menyeluruh mengenai program keanggotaan Anda:
+Laman ini memberikan gambaran menyeluruh tentang program kepribadian Anda:
 
 ### Metrik Utama
 
-- **Total Anggota** — Total pelanggan yang terdaftar
-- **Anggota Aktif (30d)** — Anggota yang memperoleh atau menukar poin dalam 30 hari terakhir
-- **Poin yang Belum Ditebus** — Total poin yang belum ditukar oleh semua anggota
-- **Rasio Penukaran** — Persentase poin yang telah ditukar dari poin yang diperoleh
-- **Poin yang Diperoleh (30d)** — Poin yang diperoleh dalam 30 hari terakhir
-- **Poin yang Ditebus (30d)** — Poin yang ditukar dalam 30 hari terakhir
-- **Rata-Rata Poin/Anggota** — Rata-rata poin per anggota
-- **Aturan Aktif** — Jumlah aturan pengumpulan poin yang sedang aktif
+- **Total Anggota** — Jumlah pelanggan yang mendaftar
+- **Anggota Aktif (30 hari terakhir)** — Anggota yang memperoleh atau menukar poin dalam 30 hari terakhir
+- **Poin yang Tertunda** — Total poin yang belum ditukarkan seluruhnya
+- ** Tingkat Penukaran** — Persentase poin yang telah ditukarkan dari total poin yang diperoleh
+- **Poin Diperoleh (30 hari terakhir)** — Jumlah poin yang diperoleh dalam 30 hari terakhir
+- **Poin Diturunkan (30 hari terakhir)** — Jumlah poin yang diturunkan dalam 30 hari terakhir
+- **Rata-rata Poin/Pengguna** — Rata-rata jumlah poin per pengguna
+- **Aturan Aktif** — Jumlah aturan pemberian poin yang sedang aktif
 
 ### Tindakan Cepat
 
-Dashboard memiliki kartu pintas untuk mengelola semua aspek program:
-- **Anggota** — Lihat dan kelola anggota keanggotaan
-- **Level** — Konfigurasikan level keanggotaan
-- **Hadiah** — Buat katalog hadiah
+Laman ini memiliki kartu pintas untuk mengelola seluruh aspek program:
+- **Anggota** — Lihat dan kelola anggota kepribadian
+- **Tingkatan** — Atur tingkatan keanggotaan
+- **Hadiah** — Atur katalog hadiah
 - **Penukaran** — Lihat riwayat penukaran
-- **Aturan** — Konfigurasikan cara poin diperoleh
+- **Aturan** — Atur bagaimana poin diperoleh
 - **Lencana** — Kelola lencana pencapaian
-- **Kampanye** — Jalankan kampanye keanggotaan khusus
+- **Kampanye** — Jalankan kampanye kepribadian khusus
 - **Segmentasi** — Buat segmentasi anggota untuk penargetan
 
 ### Grafik dan Analisis
 
-- **Tren Pendaftaran Anggota** — Pendaftaran anggota baru seiring waktu
-- **Poin yang Diperoleh vs Ditebus** — Lacak keseimbangan aliran poin
-- **Distribusi Level** — Lihat bagaimana anggota didistribusikan di berbagai level
+- **Tren Pendaftaran Anggota** — Jumlah anggota baru yang mendaftar seiring waktu
+- **Poin Diperoleh vs Diturunkan** — Lacak keseimbangan alur poin
+- **Distribusi Tingkatan** — Lihat bagaimana anggota didistribusikan ke berbagai tingkatan
 
-## Menyiapkan Program
+## Menyiapkan Programnya
 
-### Langkah 1: Membuat Level
+### Langkah 1: Buat Tingkatan
 
-Level mendefinisikan tingkat keanggotaan dengan manfaat yang meningkat:
+Tingkatan menentukan tingkat keanggotaan dengan manfaat yang meningkat:
 
-1. Navigasikan ke **Keanggotaan > Level**
-2. Buat level seperti Perunggu, Perak, Emas, Platinum
-3. Untuk setiap level, atur:
-   - **Nama** — Nama tampilan level
-   - **Peringkat** — Urutan pengurutan (peringkat yang lebih rendah = level yang lebih rendah, contoh: Perunggu = 1, Perak = 2)
+1. Navigasi ke **Kepuasan > Tingkatan**
+2. Buat tingkatan seperti Perak, Perunggu, Emas, Platina
+3. Untuk setiap tingkatan, atur:
+   - **Nama** — Nama tampilan tingkatan
+   - **Peringkat** — Urutan pengurutan (peringkat yang lebih rendah = tingkatan yang lebih rendah, misalnya, Perak = 1, Perunggu = 2)
    - **Warna** — Warna aksen visual yang ditampilkan pada lencana anggota
-   - **Poin Minimum yang Diperoleh** — Total poin yang diperoleh untuk memenuhi syarat level ini
-   - **Pengeluaran Minimum** — Jumlah total pengeluaran untuk memenuhi syarat level ini
-   - **Jumlah Pesanan Minimum** — Jumlah pesanan untuk memenuhi syarat level ini
-   - **Pengali Poin** — Tingkat bonus pengumpulan poin untuk anggota di level ini (contoh: 2.0 = 2x poin)
+   - **Poin Minimum Diperoleh** — Jumlah poin seumur hidup yang diperlukan untuk memenuhi syarat tingkatan ini
+   - **Pembelian Minimum** — Jumlah total pembelian yang diperlukan untuk memenuhi syarat tingkatan ini
+   - **Jumlah Pesanan Minimum** — Jumlah pesanan yang diperlukan untuk memenuhi syarat tingkatan ini
+   - **Pengganda Poin** — Tingkat pemberian bonus untuk anggota di tingkatan ini (misalnya, 2.0 = 2x poin)
 
-Seorang anggota memenuhi syarat untuk level jika **salah satu** dari tiga ambang batas terpenuhi. Anda dapat menggunakan hanya satu ambang batas atau menggabungkan semua tiga.
+Seorang anggota memenuhi syarat untuk tingkatan jika **salah satu** dari tiga ambang batas terpenuhi. Anda dapat menggunakan satu ambang batas atau menggabungkan ketiganya.
 
-### Langkah 2: Mengonfigurasi Aturan Pengumpulan Poin
+### Langkah 2: Atur Aturan Pemberian Poin
 
-Aturan mendefinisikan cara pelanggan memperoleh poin:
+Aturan menentukan bagaimana pelanggan memperoleh poin:
 
-1. Navigasikan ke **Keanggotaan > Aturan**
-2. Buat aturan menggunakan salah satu dari empat jenis aturan:
+1. Navigasi ke **Kepuasan > Aturan**
+2. Buat aturan menggunakan salah satu dari empat jenis aturan berikut:
 
 | Jenis Aturan | Deskripsi | Contoh |
-|--------------|-----------|--------|
-| **Pengeluaran** | Poin per jumlah yang dibelanjakan | 1 poin per $1 |
+|-----------|-------------|---------|
+| **Pengeluaran** | Poin per jumlah pengeluaran | 1 poin per $1 |
 | **Barang** | Poin per barang yang dibeli | 50 poin per produk dalam kategori tertentu |
-| **Aksi** | Poin untuk aksi tertentu | 200 poin untuk mendaftar |
-| **Peristiwa** | Poin untuk acara kalender | Bonus poin ulang tahun |
+| **Tindakan** | Poin untuk tindakan tertentu | 200 poin untuk pendaftaran |
+| **Acara** | Poin untuk acara kalender | Poin bonus ulang tahun |
 
-3. Konfigurasikan pengaturan aturan tambahan:
-   - **Cakupan / Filter Cakupan** — Batasi aturan ke produk, kategori, atau level keanggotaan tertentu
-   - **Jumlah Pesanan Minimum** — Nilai keranjang minimum untuk aturan berlaku
-   - **Level yang Diizinkan** — Batasi aturan ke level keanggotaan tertentu
-   - **Eksklusif** — Saat diaktifkan, aturan ini tidak dapat digabungkan dengan aturan lain
-   - **Hari Poin Tertunda** — Jumlah hari sebelum poin yang diperoleh menjadi tersedia (berguna untuk memperhitungkan jendela pengembalian)
-   - **Hari Poin Kadaluarsa** — Jumlah hari setelah diperoleh sebelum poin kadaluarsa (biarkan kosong untuk tidak ada kadaluarsa)
-   - **Mulai / Berakhir** — Batasi aturan ke rentang tanggal
+3. Atur pengaturan aturan tambahan:
+   - **Lingkup / Filter Lingkup** — Batasi aturan untuk produk, kategori, atau tingkatan pelanggan tertentu
+   - **Jumlah Pesanan Minimum** — Jumlah nilai keranjang minimum agar aturan berlaku
+   - **Tingkatan yang Diperbolehkan** — Batasi aturan untuk tingkatan keanggotaan tertentu
+   - **Eksklusif** — Ketika diaktifkan, aturan ini tidak dapat dijumlahkan dengan aturan lainnya
+   - **Hari Poin Tertunda** — Jumlah hari sebelum poin yang diperoleh tersedia (berguna untuk mengakui jendela pengembalian)
+   - **Hari Poin Berakhir** — Jumlah hari setelah memperoleh poin sebelum poin berakhir (kosongkan untuk tidak ada masa berlaku)
+   - **Tanggal Mulai / Akhir** — Batasi aturan untuk rentang tanggal tertentu
 
-### Langkah 3: Menyiapkan Hadiah
+### Langkah 3: Atur Hadiah
 
-Hadiah adalah apa yang dapat ditukar oleh pelanggan dengan poin mereka:
+Hadiah adalah sesuatu yang dapat ditukarkan oleh pelanggan dengan poin mereka:
 
-1. Navigasikan ke **Keanggotaan > Hadiah**
+1. Navigasi ke **Kepuasan > Hadiah**
 2. Buat hadiah seperti:
-   - **Kupon $5** — 500 poin
+   - **Kupon $5 Off** — 500 poin
    - **Pengiriman Gratis** — 300 poin
    - **Diskon 10%** — 1000 poin
 
-> **Kode diskon tidak dapat ditukarkan saat ini.** Sebuah hadiah dengan **Tipe Hadiah** yang diatur ke **Kode Diskon** — seperti contoh Kupon $5 Off atau Diskon 10% di atas — saat ini gagal untuk ditukarkan.
+> **Hadiah Kode Diskon tidak dapat ditukarkan saat ini.** Hadiah dengan **Jenis Hadiah** yang diatur menjadi **Kode Diskon** — seperti contoh Kupon $5 Off atau Diskon 10% di atas — saat ini gagal ditukarkan.
 
-Anggota akan melihat kesalahan yang jelas dan poin mereka secara otomatis dikembalikan ke saldonya, sehingga tidak ada yang terbuang, tetapi hadiah tersebut belum bisa digunakan saat ini.
+Anggota melihat pesan kesalahan yang jelas dan poin mereka dikembalikan ke saldo mereka secara otomatis, jadi tidak ada yang hilang, tetapi hadiah tersebut belum bisa digunakan.
 
-Ini adalah perbaikan yang disengaja: sebelumnya, penukaran melaporkan keberhasilan sementara mengurangi poin dan memberikan sesuatu.
+Ini adalah perbaikan yang sengaja dilakukan: dulu penyelesaian hadiah dilaporkan berhasil sambil secara diam-diam mengurangi poin dan memberi sesuatu yang tidak ada.
 
-Jika anggota menyebutkan penukaran "tidak berfungsi", itu adalah hal ini — bukan masalah baru.
+Jika anggota menyebutkan penyelesaian "tidak berfungsi," itulah masalahnya — bukan masalah baru.
 
-Hadiah berbasis poin akan mulai berfungsi lagi dalam rilis mendatang.
+Hadiah berupa diskon akan kembali berfungsi dalam rilis mendatang.
 
-Ini tidak memengaruhi hadiah Gratis Pengiriman, Gratis Produk, atau Pengalaman/Penghargaan.
+Ini tidak memengaruhi hadiah Pengiriman Gratis, Produk Gratis, atau Pengalaman/Manfaat.
 
-### Langkah 4: Membuat Badge (Opsional)
+### Langkah 4: Buat Lencana (Opsional)
 
-Badge mengakui pencapaian pelanggan:
+Lencana mengakui prestasi pelanggan:
 
-1. Navigasikan ke **Loyalty > Badges**
-2. Buat badge untuk pencapaian:
+1. Navigasi ke **Loyalitas > Lencana**
+2. Buat lencana untuk milestone:
    - **Pembelian Pertama** — Diberikan setelah pesanan pertama
-   - **Pengeluaran Besar** — Diberikan setelah pengeluaran $500+
-   - **Pelanggan Setia** — Diberikan setelah 10 pesanan
+   - **Pengeluar Besar** — Diberikan setelah menghabiskan $500+
+   - **Pelanggan Loyal** — Diberikan setelah 10 pesanan
 
-Badge dapat mencakup pemberian poin bonus saat diperoleh.
+Lencana dapat mencakup penambahan poin saat diperoleh.
 
-## Mengelola Anggota
+## Pengelolaan Anggota
 
 ### Daftar Anggota
 
-Lihat semua anggota loyalitas beserta:
-- Tier dan status saat ini
+Lihat semua anggota loyalitas dengan:
+- Tingkat dan status saat ini
 - Saldo poin
 - Tanggal pendaftaran
 - Aktivitas terbaru
 
-### Pemenang Poin Teratas
+### Pemegang Poin Teratas
 
-Dashboard menyoroti anggota paling aktif dengan leaderboard yang menampilkan peringkat, nama, tier, dan poin yang diperoleh dalam periode tertentu.
+Dashboard menyoroti anggota paling aktif Anda dengan leaderboard yang menunjukkan peringkat, nama, tingkat, dan poin yang diperoleh selama periode tersebut.
 
-### Transaksi Terbaru
+### Riwayat Transaksi Terbaru
 
-Log transaksi menampilkan semua aktivitas poin terbaru. Jenis transaksi meliputi:
+Log transaksi menunjukkan aktivitas poin terbaru. Jenis transaksi termasuk:
 
-| Jenis | Arti |
+| Jenis | Makna |
 |------|---------|
-| **Mendapatkan** | Poin dikreditkan dari pembelian yang memenuhi syarat atau aturan |
-| **Menukar** | Poin yang digunakan untuk hadiah |
-| **Bonus** | Poin tambahan dari badge, kampanye, atau pemberian manual |
-| **Penyesuaian** | Koreksi poin manual yang dibuat oleh staf |
-| **Membatalkan** | Poin yang dihapus (misalnya, setelah pembatalan pesanan) |
-| **Kadaluarsa** | Poin yang telah melebihi tanggal kedaluarsa |
+| **Diperoleh** | Poin yang ditambahkan dari pembelian atau aturan yang memenuhi syarat |
+| **Ditukarkan** | Poin yang digunakan untuk hadiah |
+| **Bonus** | Poin tambahan dari lencana, kampanye, atau penilaian manual |
+| **Penyesuaian** | Koreksi poin manual yang dilakukan oleh staf |
+| **Batalkan** | Poin yang dikurangi (misalnya, setelah pembatalan pesanan) |
+| **Kadaluarsa** | Poin yang telah melewati tanggal kedaluarsanya |
 
-### Penyesuaian Poin Manual
+## Penyesuaian Poin Manual
 
-Anda dapat menambahkan atau mengurangi poin secara manual untuk anggota mana pun:
+Anda dapat menambah atau mengurangi poin secara manual untuk setiap anggota:
 
-1. Buka halaman detail anggota
-2. Klik **Penyesuaian Poin**
+1. Buka halaman detail anggota tersebut
+2. Klik **Sesuaikan Poin**
 3. Masukkan jumlah poin (positif untuk menambah, negatif untuk mengurangi)
-4. Masukkan alasan penyesuaian
+4. Masukkan alasan penyesuaian tersebut
 5. Klik **Simpan**
 
-Penyesuaian dicatat sebagai transaksi dan terlihat dalam riwayat transaksi anggota.
+Penyesuaian tersebut dicatat sebagai transaksi dan terlihat dalam riwayat transaksi anggota tersebut.
 
 ## Kampanye
 
-Kampanye loyalitas memungkinkan Anda menjalankan promosi khusus:
-- **Minggu Poin Ganda** — Sementara meningkatkan tingkat penambahan poin
-- **Peristiwa Poin Bonus** — Memberikan poin tambahan untuk tindakan tertentu
-- **Promosi Peningkatan Tier** — Menurunkan ambang batas untuk peningkatan tier
+Program loyalitas memungkinkan Anda menjalankan promosi khusus:
+- **Akhir pekan poin ganda** — Meningkatkan tingkat penerimaan sementara
+- **Acara poin tambahan** — Memberi poin tambahan untuk tindakan tertentu
+- **Promosi peningkatan tingkat** — Menurunkan ambang batas untuk peningkatan tingkat
 
 ## Tips
 
-- Mulailah dengan aturan penambahan poin yang sederhana (1 poin per $1 yang dibelanjakan) dan perluas seiring waktu.
-- Tetapkan ambang batas hadiah yang dapat dicapai untuk menjaga keterlibatan anggota — jika hadiah terasa tidak tercapai, anggota akan kehilangan minat.
-- Gunakan badge untuk menggame-ifikasi pengalaman dan mendorong perilaku tertentu.
-- Pantau Tingkat Penukaran — program yang sehat memiliki tingkat penukaran 10-30%.
-- Jalankan kampanye selama periode sepi untuk meningkatkan keterlibatan.
-- Gunakan grafik Poin yang Diperoleh vs. Diturunkan untuk memastikan program Anda berkelanjutan.
+- Mulailah dengan aturan penerimaan yang sederhana (1 poin per $1 yang dihabiskan) dan perluas seiring waktu.
+- Tetapkan ambang batas hadiah yang dapat dicapai untuk menjaga keterlibatan anggota — jika hadiah terasa tidak tercapai, anggota kehilangan minatnya.
+- Gunakan lencana untuk mempermainkan pengalaman dan mendorong perilaku tertentu.
+- Pantau Tingkat Penyelesaian — program yang sehat memiliki tingkat penyelesaian 10-30%.
+- Jalankan kampanye selama masa sepi untuk meningkatkan keterlibatan.
+- Gunakan grafik Poin yang Diperoleh vs Ditetapkan untuk memastikan program Anda berkelanjutan.

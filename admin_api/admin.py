@@ -44,8 +44,9 @@ class CustomerMessageAdmin(admin.ModelAdmin):
             # user without view/change access can't flip status via a guessed URL.
             if not self.has_view_or_change_permission(request, message):
                 raise PermissionDenied
-            # Auto-mark as read when opened
-            if message.status == "unread":
+            # Auto-mark as read when opened, but only for users who may change
+            # the message — a view-only user must not flip status/read fields.
+            if message.status == "unread" and self.has_change_permission(request, message):
                 message.mark_as_read(request.user)
             # Record per-user read receipt
             MessageReadReceipt.objects.get_or_create(
@@ -55,7 +56,9 @@ class CustomerMessageAdmin(admin.ModelAdmin):
             )
             extra_context["can_reply"] = message.status not in ("replied", "archived")
             extra_context["is_replied"] = message.status == "replied"
-        except CustomerMessage.DoesNotExist:
+        except (CustomerMessage.DoesNotExist, ValueError):
+            # A malformed, non-numeric object_id fails the integer PK lookup with
+            # a ValueError; defer to the standard admin change view's 404 handling.
             pass
         return super().change_view(request, object_id, form_url, extra_context=extra_context)
 
@@ -90,6 +93,7 @@ class StaffInvitationAdmin(admin.ModelAdmin):
         "expires_at",
     ]
     list_filter = ["is_accepted", "created_at"]
+    list_select_related = ["invited_by"]
     search_fields = ["email", "first_name", "last_name"]
     readonly_fields = ["token", "invited_by", "is_accepted", "accepted_at", "created_at"]
     list_per_page = 25

@@ -1161,6 +1161,30 @@ class SubscriptionManager:
             subscription.save(update_fields=["status", "last_billing_status", "updated_at"])
             return billing_log
 
+        # Membership purchase gate (pre-charge). A product with an EXPLICIT
+        # members-only policy (purchase_blocked / view_blocked) sold as a
+        # subscription must stop renewing once the customer's membership lapses —
+        # checked BEFORE charging so no payment is taken for a now-blocked product.
+        # Deliberately scoped to products carrying their own policy: the store-wide
+        # default must NOT retroactively block existing subscribers (that would
+        # mass-past_due unrelated subscriptions when a merchant toggles the store
+        # members-only), and products with no policy skip this entirely.
+        _mship_policy = getattr(subscription.product, "membership_policy", None)
+        if _mship_policy is not None and _mship_policy.members_only_mode != "off":
+            from membership.pricing import is_purchasable, resolve_access_context
+
+            gate_ctx = resolve_access_context(subscription.user)
+            if not is_purchasable(subscription.product, gate_ctx):
+                logger.warning(
+                    "Subscription %s: members-only product no longer purchasable for this "
+                    "member; skipping renewal charge and marking past_due.",
+                    subscription.subscription_id,
+                )
+                subscription.status = "past_due"
+                subscription.last_billing_status = "failed"
+                subscription.save(update_fields=["status", "last_billing_status", "updated_at"])
+                return subscription.billing_logs.order_by("-cycle_number", "-billing_date").first()
+
         cycle_number = subscription.billing_cycle_count + 1
 
         # Per-unit tier price × quantity. calculate_price returns the per-unit

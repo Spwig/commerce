@@ -118,6 +118,24 @@ def _render_element_content(context, element, request, is_builder=False):
         ):
             dynamic_context = get_element_context(element.element_type, content, request)
 
+        # Members-only gating for any product-list element (product_grid and its
+        # carousel/featured layouts, sale_products, product_list): flag the
+        # products this viewer can't buy so the card swaps its add-to-cart for a
+        # members-only notice. One request-cached context + two bounded queries;
+        # fails open (empty set leaves every card live).
+        members_only = set()
+        grid_products = dynamic_context.get("products") if dynamic_context else None
+        if grid_products:
+            try:
+                from membership.pricing import (
+                    access_context_for_request,
+                    members_only_ids,
+                )
+
+                members_only = members_only_ids(grid_products, access_context_for_request(request))
+            except Exception:
+                logger.exception("members_only_ids failed for element; leaving cards open")
+
         # Create a fresh context for rendering
         element_context = context.flatten()
         element_context.update(
@@ -125,6 +143,7 @@ def _render_element_content(context, element, request, is_builder=False):
                 "element": element,
                 "element_config": element_config,
                 "element_context": dynamic_context,
+                "members_only_ids": members_only,
             }
         )
 

@@ -38,6 +38,9 @@ form lets through, the server accepts, and vice versa.
                         <span>{% mtrans 'Delivered by email once payment clears' %}</span>
                     </div>
 
+                    {% if membership_cta %}
+                    {% include "page_builder/product/_membership_cta.html" %}
+                    {% else %}
                     <form class="gift-card-form" id="gift-card-form">
                         {% comment %}
                         Amount — rendered per denomination_type; JS enforces
@@ -119,6 +122,7 @@ form lets through, the server accepts, and vice versa.
                     <p class="gift-card-form__hint gift-card-form__expiry">
                         {% mtrans 'Card is valid for' %} {{ product.gift_card_expires_days }} {% mtrans 'days after delivery.' %}
                     </p>
+                    {% endif %}
                     {% endif %}
                 </div>
             </div>

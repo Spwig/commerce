@@ -182,14 +182,15 @@ def retry_with_backoff(
                         logger.warning(f"{func.__name__} failed with non-retryable error: {e}")
                         raise
 
-                    # Check if we've exhausted retries
-                    if attempt >= config.max_retries:
-                        logger.error(f"{func.__name__} failed after {attempt + 1} attempts")
-                        raise
-
                     # Honour a caller-supplied config; otherwise pick one based
                     # on the exception type.
                     retry_config = config if custom_config else get_retry_config(e)
+
+                    # Check if we've exhausted retries (against the config whose
+                    # delays we actually use).
+                    if attempt >= retry_config.max_retries:
+                        logger.error(f"{func.__name__} failed after {attempt + 1} attempts")
+                        raise
 
                     # Calculate delay
                     delay = retry_config.get_delay(attempt)
@@ -238,9 +239,22 @@ class RetryHandler:
         Args:
             config: RetryConfig instance (defaults to DEFAULT_RETRY_CONFIG)
         """
+        self.custom_config = config is not None
         self.config = config or DEFAULT_RETRY_CONFIG
         self.attempt = 0
         self.last_exception = None
+
+    def _effective_config(self) -> RetryConfig:
+        """
+        Resolve the config that governs this attempt.
+
+        Honour a caller-supplied config; otherwise pick one based on the type
+        of the last exception seen, so iteration and delay/exhaustion checks
+        agree on the same per-exception limit.
+        """
+        if self.custom_config or self.last_exception is None:
+            return self.config
+        return get_retry_config(self.last_exception)
 
     def __iter__(self):
         """Iterate through retry attempts."""
@@ -248,7 +262,7 @@ class RetryHandler:
 
     def __next__(self):
         """Get next retry attempt."""
-        if self.attempt >= self.config.max_retries + 1:
+        if self.attempt >= self._effective_config().max_retries + 1:
             if self.last_exception:
                 raise self.last_exception
             raise StopIteration
@@ -272,15 +286,16 @@ class RetryHandler:
         # Check if we should retry
         if not should_retry(exception):
             logger.warning(f"Non-retryable error: {exception}")
-            raise
+            raise exception
 
-        # Check if we've exhausted retries
-        if self.attempt > self.config.max_retries:
+        # Resolve the per-exception config (same one __next__ caps against).
+        retry_config = self._effective_config()
+
+        # Check if we've exhausted retries (against the config whose delays we
+        # actually use).
+        if self.attempt > retry_config.max_retries:
             logger.error(f"Failed after {self.attempt} attempts")
-            raise
-
-        # Get retry configuration for this exception type
-        retry_config = get_retry_config(exception)
+            raise exception
 
         # Calculate delay
         delay = retry_config.get_delay(self.attempt - 1)

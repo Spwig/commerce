@@ -19,6 +19,17 @@ logger = logging.getLogger(__name__)
 MAX_TOKENS_PER_REQUEST = 100
 
 
+def _failed_batch(tokens: list[str], error: str) -> dict[str, Any]:
+    """Batch result for a failure that delivered nothing (every token failed)."""
+    return {
+        "sent": 0,
+        "failed": len(tokens),
+        "results": [],
+        "invalid_tokens": [],
+        "error": error,
+    }
+
+
 class PushNotificationService:
     """
     Service for sending push notifications to merchant devices.
@@ -82,19 +93,33 @@ class PushNotificationService:
         if not tokens:
             return {"sent": 0, "failed": 0, "results": [], "invalid_tokens": []}
 
+        # Build the client before any chunk is sent. Construction failing means
+        # nothing was delivered, so convert it to the documented failed-batch
+        # result (sent=0, every token failed) rather than letting it escape —
+        # the caller then raises for retry via _raise_if_undelivered, which is
+        # safe because no device was reached.
         try:
             client = cls._get_client()
+        except PushClientError as e:
+            logger.error(f"Push client construction failed: {e}")
+            return _failed_batch(tokens, str(e))
+        except Exception as e:
+            logger.exception(f"Unexpected error building push client: {e}")
+            return _failed_batch(tokens, str(e))
 
-            # The client truncates each request to MAX_TOKENS_PER_REQUEST, so
-            # send the tokens in chunks and aggregate the results; otherwise
-            # every token beyond the first chunk is silently dropped.
-            sent = 0
-            failed = 0
-            results: list[dict[str, Any]] = []
-            error: str | None = None
+        # The client truncates each request to MAX_TOKENS_PER_REQUEST, so send
+        # the tokens in chunks and aggregate the results; otherwise every token
+        # beyond the first chunk is silently dropped. Accumulate as we go so a
+        # failure in a later chunk never discards the devices an earlier chunk
+        # already reached — otherwise the caller's retry would resend to them.
+        sent = 0
+        failed = 0
+        results: list[dict[str, Any]] = []
+        error: str | None = None
 
-            for start in range(0, len(tokens), MAX_TOKENS_PER_REQUEST):
-                chunk = tokens[start : start + MAX_TOKENS_PER_REQUEST]
+        for start in range(0, len(tokens), MAX_TOKENS_PER_REQUEST):
+            chunk = tokens[start : start + MAX_TOKENS_PER_REQUEST]
+            try:
                 result = client.send_notification(
                     tokens=chunk,
                     title=title,
@@ -104,65 +129,59 @@ class PushNotificationService:
                     badge=badge,
                     sandbox=cls.USE_SANDBOX,
                 )
+            except PushAuthError as e:
+                logger.error(f"Push authentication failed: {e}")
+                error = str(e)
+            except PushRateLimitError as e:
+                logger.warning(f"Push rate limit exceeded: {e}")
+                error = str(e)
+            except PushClientError as e:
+                logger.error(f"Push client error: {e}")
+                error = str(e)
+            except Exception as e:
+                logger.exception(f"Unexpected error sending notifications: {e}")
+                error = str(e)
+            else:
                 sent += result.sent
                 failed += result.failed
                 results.extend(result.results)
-                # Surface the first transport-level failure (timeout, network
-                # error) that the client returns as a PushResult rather than
-                # raising, so send_notification can flag the batch for retry.
+                if result.error is None:
+                    # Chunk delivered cleanly; carry on to the next one.
+                    continue
+                # The client returns a transport-level failure (timeout,
+                # network error) as a PushResult with sent=0 rather than
+                # raising. Treat it exactly like a raised failure below:
+                # record the error and stop. Continuing would let a later
+                # chunk succeed, flip the aggregate sent above 0, and make
+                # _raise_if_undelivered suppress the retry — permanently
+                # dropping this chunk's recipients, which have no per-token
+                # results to fall back on. Stopping keeps sent at 0 when the
+                # failure delivered nothing, so the caller retries safely.
                 if error is None:
                     error = result.error
+                # This chunk already reported its own tokens as failed; count
+                # only the still-unsent chunks after it.
+                failed += len(tokens) - (start + len(chunk))
+                break
 
-            # Collect invalid tokens that should be removed
-            invalid_tokens = [r["token"] for r in results if r.get("should_remove_token", False)]
+            # This chunk raised before delivering. Count it and every token
+            # still unsent after it as failed, but keep the sent/failed/results
+            # that earlier chunks accumulated. Stop here; the remaining chunks
+            # would hit the same failure, and the caller decides from the
+            # preserved counts whether a retry is safe.
+            failed += len(tokens) - start
+            break
 
-            return {
-                "sent": sent,
-                "failed": failed,
-                "results": results,
-                "invalid_tokens": invalid_tokens,
-                "error": error,
-            }
+        # Collect invalid tokens that should be removed
+        invalid_tokens = [r["token"] for r in results if r.get("should_remove_token", False)]
 
-        except PushAuthError as e:
-            logger.error(f"Push authentication failed: {e}")
-            return {
-                "sent": 0,
-                "failed": len(tokens),
-                "results": [],
-                "invalid_tokens": [],
-                "error": str(e),
-            }
-
-        except PushRateLimitError as e:
-            logger.warning(f"Push rate limit exceeded: {e}")
-            return {
-                "sent": 0,
-                "failed": len(tokens),
-                "results": [],
-                "invalid_tokens": [],
-                "error": str(e),
-            }
-
-        except PushClientError as e:
-            logger.error(f"Push client error: {e}")
-            return {
-                "sent": 0,
-                "failed": len(tokens),
-                "results": [],
-                "invalid_tokens": [],
-                "error": str(e),
-            }
-
-        except Exception as e:
-            logger.exception(f"Unexpected error sending notifications: {e}")
-            return {
-                "sent": 0,
-                "failed": len(tokens),
-                "results": [],
-                "invalid_tokens": [],
-                "error": str(e),
-            }
+        return {
+            "sent": sent,
+            "failed": failed,
+            "results": results,
+            "invalid_tokens": invalid_tokens,
+            "error": error,
+        }
 
     @classmethod
     def _remove_invalid_tokens(cls, tokens: list[str]):
@@ -179,6 +198,27 @@ class PushNotificationService:
         count = DeviceRegistration.objects.filter(push_token__in=tokens).delete()[0]
         if count:
             logger.info(f"Removed {count} invalid device registration(s)")
+
+    @classmethod
+    def _raise_if_undelivered(cls, result: dict[str, Any]) -> None:
+        """
+        Re-raise a service-level delivery failure for Celery retry, but only
+        when nothing was delivered.
+
+        A batch is sent in chunks (see ``_send_notification_batch``). The Celery
+        caller retries by re-deriving the full recipient set, and there is no
+        idempotency key to suppress a duplicate, so a retry resends to every
+        token. That is safe only when no token was delivered. On a partial
+        success — an earlier chunk reached its devices before a later chunk
+        failed — raising would duplicate the earlier chunk's notifications, so
+        instead report the tokens that did go out and leave the per-device
+        failure counters to handle the rest.
+
+        Test ``error`` against None, not truthiness: an exception with an empty
+        message yields ``"error": ""`` (a real failure) that truthiness misses.
+        """
+        if result.get("error") is not None and result.get("sent", 0) == 0:
+            raise PushClientError(result["error"])
 
     @classmethod
     def send_notification(
@@ -204,8 +244,12 @@ class PushNotificationService:
 
         Raises:
             PushClientError: If delivery fails at the service level
-                (network/timeout/rate-limit/auth). Raised so the calling
-                Celery task can retry; a genuine no-recipient result returns 0.
+                (network/timeout/rate-limit/auth) and no token was delivered.
+                Raised so the calling Celery task can retry the full set
+                without duplicating. A partial success (some chunks delivered)
+                does not raise — it returns the sent count instead, because a
+                retry would resend to the already-notified devices. A genuine
+                no-recipient result returns 0.
         """
         from admin_api.models import DeviceRegistration
 
@@ -254,13 +298,11 @@ class PushNotificationService:
         # Remove invalid tokens
         cls._remove_invalid_tokens(result.get("invalid_tokens", []))
 
-        # A service-level error means the batch was not delivered (network
-        # outage, timeout, rate limit, auth). Raise so the Celery task retries
-        # instead of recording a false success and dropping the notification.
-        # Test against None, not truthiness: an exception with an empty message
-        # yields "error": "" (a real failure) that a truthiness check would miss.
-        if result.get("error") is not None:
-            raise PushClientError(result["error"])
+        # A service-level error means at least one chunk was not delivered
+        # (network outage, timeout, rate limit, auth). Retry only when nothing
+        # went out, so the Celery task does not resend to devices an earlier
+        # chunk already reached. See _raise_if_undelivered.
+        cls._raise_if_undelivered(result)
 
         sent_count = result.get("sent", 0)
         logger.info(f"Sent {sent_count}/{len(ios_tokens)} notifications for {notification_type}")
@@ -492,11 +534,10 @@ class PushNotificationService:
         # Remove invalid tokens
         cls._remove_invalid_tokens(result.get("invalid_tokens", []))
 
-        # Raise on service-level delivery failure so the Celery task retries
-        # rather than silently losing the payment alert (see send_notification).
-        # Test against None, not truthiness: an empty error message is still a
-        # real failure (sent=0) that a truthiness check would drop.
-        if result.get("error") is not None:
-            raise PushClientError(result["error"])
+        # Retry on a total delivery failure so the Celery task does not silently
+        # lose the payment alert, but never on a partial success — that would
+        # resend to devices an earlier chunk already reached. See
+        # _raise_if_undelivered.
+        cls._raise_if_undelivered(result)
 
         return result.get("sent", 0)

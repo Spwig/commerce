@@ -13,6 +13,7 @@ from django.db.models import (
     F,
     IntegerField,
     Max,
+    Prefetch,
     Q,
     Sum,
     Value,
@@ -47,23 +48,48 @@ class InventoryService:
             return None
 
     @staticmethod
+    def _image_prefetch():
+        """Prefetch each product's images (with media asset) for ``_get_image_url``.
+
+        Loads ``ProductImage`` rows and their ``media_asset`` in one query per
+        relation into ``_prefetched_images`` so per-product image lookups hit the
+        cache instead of issuing N+1 queries.
+        """
+        from catalog.models import ProductImage
+
+        return Prefetch(
+            "images",
+            queryset=ProductImage.objects.select_related("media_asset"),
+            to_attr="_prefetched_images",
+        )
+
+    @staticmethod
     def _get_image_url(product):
-        """Get primary image thumbnail URL for a product."""
-        try:
-            primary = product.images.filter(is_primary=True).first()
-            if primary and primary.media_asset:
+        """Return the primary (or first) image thumbnail URL for a product.
+
+        Reads from the prefetched ``_prefetched_images`` list so it never issues a
+        query per product. A missing image, or a storage/media error while
+        resolving the URL, yields ``None`` so one broken asset can't abort the
+        whole inventory response.
+        """
+        images = getattr(product, "_prefetched_images", None)
+        if images is None:
+            images = list(product.images.all())
+
+        chosen = next((img for img in images if img.is_primary), None)
+        if chosen is None and images:
+            chosen = images[0]
+
+        if chosen and chosen.media_asset:
+            # Resolving a thumbnail/display URL can touch the storage backend;
+            # a failure there must degrade to "no image", not break the listing.
+            try:
                 return (
-                    primary.media_asset.get_thumbnail("medium")
-                    or primary.media_asset.get_display_url()
+                    chosen.media_asset.get_thumbnail("medium")
+                    or chosen.media_asset.get_display_url()
                 )
-            first_image = product.images.first()
-            if first_image and first_image.media_asset:
-                return (
-                    first_image.media_asset.get_thumbnail("medium")
-                    or first_image.media_asset.get_display_url()
-                )
-        except Exception:
-            pass
+            except Exception:
+                return None
         return None
 
     @classmethod
@@ -281,10 +307,14 @@ class InventoryService:
         thirty_days_ago = now - timedelta(days=30)
 
         # Base queryset: published, tracking inventory
-        qs = Product.objects.filter(
-            status="published",
-            track_inventory=True,
-        ).select_related("category")
+        qs = (
+            Product.objects.filter(
+                status="published",
+                track_inventory=True,
+            )
+            .select_related("category")
+            .prefetch_related(cls._image_prefetch())
+        )
 
         # Optional warehouse filter: only include products with stock items in this warehouse
         if warehouse_id:
@@ -771,7 +801,7 @@ class InventoryService:
                 track_inventory=True,
             )
             .select_related("category")
-            .prefetch_related("images")
+            .prefetch_related(cls._image_prefetch())
             .annotate(
                 _available_stock=Coalesce(
                     Sum(F("stock_items__on_hand") - F("stock_items__allocated")),

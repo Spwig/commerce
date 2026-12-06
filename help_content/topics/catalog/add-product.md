@@ -27,6 +27,7 @@ url_patterns:
 related:
   - custom-fields
   - product-tags
+  - member-pricing
 published: true
 ---
 

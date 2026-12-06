@@ -667,7 +667,10 @@ class WizardStep4View(WizardSessionMixin, View):
                         # Get product count for preview
                         from catalog.models import Product
 
-                        product_count = Product.objects.filter(is_active=True).count()
+                        # Product.objects already excludes soft-deleted rows; there
+                        # is no is_active column (it's a @property) so filtering on
+                        # it FieldErrors.
+                        product_count = Product.objects.count()
                         from catalog.models import Category
 
                         category_count = Category.objects.filter(is_active=True).count()

@@ -331,10 +331,16 @@ def update_brand(request, brand_id):
             setattr(brand, field, data[field])
             new_values[field] = data[field]
 
-    if "slug" in data and data["slug"]:
+    if "slug" in data:
+        # Presence is handled separately from truthiness: an explicit slug is
+        # honoured, while an explicitly blank slug regenerates a unique slug from
+        # the effective (updated or existing) name rather than being ignored.
+        new_slug = data["slug"] or _generate_unique_slug(
+            data.get("name", brand.name), exclude_id=brand.id
+        )
         old_values["slug"] = brand.slug
-        brand.slug = data["slug"]
-        new_values["slug"] = data["slug"]
+        brand.slug = new_slug
+        new_values["slug"] = new_slug
     elif "name" in data:
         old_values["slug"] = brand.slug
         brand.slug = _generate_unique_slug(data["name"], exclude_id=brand.id)
@@ -342,7 +348,9 @@ def update_brand(request, brand_id):
 
     if new_values:
         try:
-            brand.save()
+            # Persist only the changed fields so a concurrent partial update of a
+            # different field is not clobbered by writing the whole stale model.
+            brand.save(update_fields=list(new_values.keys()))
         except IntegrityError:
             return Response(
                 {
@@ -395,50 +403,54 @@ def update_brand(request, brand_id):
 @throttle_classes([AdminSensitiveOperationThrottle])
 def delete_brand(request, brand_id):
     """Delete a brand."""
-    try:
-        brand = Brand.objects.get(id=brand_id)
-    except Brand.DoesNotExist:
-        return Response(
-            {
-                "success": False,
-                "error": {
-                    "code": 404,
-                    "message": _("Brand not found."),
-                    "reference": generate_error_reference(),
+    with transaction.atomic():
+        try:
+            brand = Brand.objects.select_for_update().get(id=brand_id)
+        except Brand.DoesNotExist:
+            return Response(
+                {
+                    "success": False,
+                    "error": {
+                        "code": 404,
+                        "message": _("Brand not found."),
+                        "reference": generate_error_reference(),
+                    },
                 },
-            },
-            status=status.HTTP_404_NOT_FOUND,
+                status=status.HTTP_404_NOT_FOUND,
+            )
+
+        # Check for products using this brand. The row lock taken above prevents
+        # a concurrent transaction from assigning a product to this brand between
+        # this check and the delete below, which would otherwise be silently
+        # disassociated by the Product.brand SET_NULL behaviour.
+        product_count = Product.objects.filter(brand=brand).count()
+        if product_count > 0:
+            return Response(
+                {
+                    "success": False,
+                    "error": {
+                        "code": 409,
+                        "message": _(
+                            "Cannot delete brand with %(count)d associated product(s). Reassign or delete products first."
+                        )
+                        % {"count": product_count},
+                        "reference": generate_error_reference(),
+                    },
+                },
+                status=status.HTTP_409_CONFLICT,
+            )
+
+        brand_name = brand.name
+
+        AuditService.log_brand_change(
+            user=request.user,
+            action_suffix="delete",
+            brand=brand,
+            old_value={"name": brand_name, "slug": brand.slug},
+            request=request,
         )
 
-    # Check for products using this brand
-    product_count = Product.objects.filter(brand=brand).count()
-    if product_count > 0:
-        return Response(
-            {
-                "success": False,
-                "error": {
-                    "code": 409,
-                    "message": _(
-                        "Cannot delete brand with %(count)d associated product(s). Reassign or delete products first."
-                    )
-                    % {"count": product_count},
-                    "reference": generate_error_reference(),
-                },
-            },
-            status=status.HTTP_409_CONFLICT,
-        )
-
-    brand_name = brand.name
-
-    AuditService.log_brand_change(
-        user=request.user,
-        action_suffix="delete",
-        brand=brand,
-        old_value={"name": brand_name, "slug": brand.slug},
-        request=request,
-    )
-
-    brand.delete()
+        brand.delete()
 
     return Response(
         {

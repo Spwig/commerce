@@ -343,16 +343,73 @@ def product_compare_price(product, currency_code):
         return str(product.price)
 
 
-@register.inclusion_tag("page_builder/partials/_price_display.html")
-def product_price_display(product, currency_code=None, show_badge=True):
+def _access_context_from(context):
+    """Resolve the membership AccessContext for the current request (fail-open)."""
+    from membership.pricing import access_context_for_request
+
+    request = context.get("request") if context else None
+    return access_context_for_request(request)
+
+
+def _member_price_money(product, currency_code, ctx):
+    """Member-aware effective price as Money (public effective price for non-members)."""
+    try:
+        if currency_code:
+            return product.get_member_price_in_currency(currency_code, ctx)
+        return product.get_member_price(ctx)
+    except Exception as e:
+        logger.error(f"Error resolving member price: {e}")
+        return None
+
+
+def _regular_money(product, currency_code):
+    """Regular (pre-sale, pre-member) price as Money, in the display currency."""
+    try:
+        if currency_code:
+            return product._regular_price_in_currency(currency_code)
+        return product.price
+    except Exception as e:
+        logger.error(f"Error resolving regular price: {e}")
+        return None
+
+
+def _member_product_price(product, currency_code, ctx):
+    """Formatted member-aware effective price for a single (non-range) product."""
+    money = _member_price_money(product, currency_code, ctx)
+    if money is None:
+        return product_price(product, currency_code)
+    code = currency_code or str(money.currency)
+    return _format_money_display(money.amount, code)
+
+
+def _member_product_price_range(product, currency_code, ctx):
+    """Formatted member-aware variant price range (falls back to single price)."""
+    try:
+        price_range = product.get_member_variant_price_range(currency_code, ctx)
+    except Exception as e:
+        logger.error(f"Error in member price range: {e}")
+        price_range = None
+    if not price_range:
+        return _member_product_price(product, currency_code, ctx)
+    low, high = price_range
+    code = currency_code or str(low.currency)
+    low_str = _format_money_display(low.amount, code)
+    if low.amount == high.amount:
+        return low_str
+    return f"{low_str} – {_format_money_display(high.amount, code)}"
+
+
+@register.inclusion_tag("page_builder/partials/_price_display.html", takes_context=True)
+def product_price_display(context, product, currency_code=None, show_badge=True):
     """
     Canonical storefront price block. One place for the price + sale rendering
-    logic so every surface stays consistent: effective (sale) price as the
-    current price; the regular price struck through + a Sale badge when on sale;
-    and, for variable products, the sale-aware variant price range (striking a
-    single "was" price only when the range collapses to one value). Fixes both
-    the "variable products drop the sale presentation" bug and the multi-currency
-    drift from surfaces that used the base-currency ``formatted_price`` property.
+    logic so every surface stays consistent: the member-aware effective price as
+    the current price (identical to the public effective price for non-members,
+    and to what the cart charges); the regular price struck through + a badge when
+    the current price is below regular; and, for variable products, the member-aware
+    variant price range (striking a single "was" price only when the range collapses
+    to one value). Resolving through the same ``get_member_price*`` methods the cart
+    uses is what keeps display == charge.
 
     NOTE: after ADDING this tag, a running dev server on this setup (NAS +
     CachedThemeTemplateLoader) must be fully restarted (kill + ``cache.clear()``)
@@ -362,34 +419,60 @@ def product_price_display(product, currency_code=None, show_badge=True):
         {% product_price_display product current_currency.code %}
         {% product_price_display product current_currency.code show_badge=False %}
     """
-    on_sale = bool(getattr(product, "is_on_sale", False))
+    ctx = _access_context_from(context)
+
+    # Members-only "price hidden" gate: render a self-explaining CTA instead of
+    # the number. Fails open (resolve_gates can't raise) so a public product is
+    # never hidden. The CTA target depends on whether the shopper is logged in.
+    from membership.pricing import resolve_gates
+
+    if not resolve_gates(product, ctx).price_visible:
+        request = context.get("request")
+        user = getattr(request, "user", None) if request is not None else None
+        return {
+            "price_hidden": True,
+            "is_authenticated": bool(getattr(user, "is_authenticated", False)),
+            "show_badge": False,
+        }
+
     is_variable = getattr(product, "product_type", None) == "variable"
+    on_sale = bool(getattr(product, "is_on_sale", False))
     original = None
+
     if is_variable:
-        current = product_price_range(product, currency_code)
-        # Sale presentation is valid only when the displayed variant range
-        # actually reflects the parent sale — i.e. the variants INHERIT the
-        # parent price. A variant with its own price is NOT sale-adjusted by
-        # get_effective_price(), so its range is the regular price; showing a
-        # Sale badge/strikethrough there would be misleading. (Guarded by
-        # is_on_sale so the extra query only runs for on-sale variable products.)
-        if on_sale:
+        current = _member_product_price_range(product, currency_code, ctx)
+        # Strike a single "was" price only when the member range collapses to one
+        # value AND that value is below the regular price (a public sale and/or a
+        # member discount applies), and the variants inherit the parent price (a
+        # variant with its own price is not sale/member-adjusted here).
+        try:
             active = list(product.variants.filter(is_active=True))
             inherits = bool(active) and all(v.price is None for v in active)
-            if inherits:
-                rng = None
-                try:
-                    rng = product.get_variant_price_range(currency_code)
-                except Exception:
-                    rng = None
-                if (not rng) or (rng[0].amount == rng[1].amount):
-                    original = product_compare_price(product, currency_code)
+            rng = product.get_member_variant_price_range(currency_code, ctx) if inherits else None
+        except Exception:
+            inherits, rng = False, None
+        if inherits and rng and rng[0].amount == rng[1].amount:
+            regular = _regular_money(product, currency_code)
+            if regular is not None and rng[0].amount < regular.amount:
+                original = product_compare_price(product, currency_code)
+                on_sale = True
             else:
                 on_sale = False
+        else:
+            on_sale = on_sale if inherits else False
     else:
-        current = product_price(product, currency_code)
-        if on_sale:
+        current = _member_product_price(product, currency_code, ctx)
+        regular = _regular_money(product, currency_code)
+        current_money = _member_price_money(product, currency_code, ctx)
+        if (
+            regular is not None
+            and current_money is not None
+            and current_money.amount < regular.amount
+        ):
             original = product_compare_price(product, currency_code)
+            on_sale = True
+        else:
+            on_sale = False
     return {"current": current, "original": original, "on_sale": on_sale, "show_badge": show_badge}
 
 

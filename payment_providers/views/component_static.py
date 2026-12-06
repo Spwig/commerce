@@ -68,7 +68,9 @@ class ComponentStaticFileView(View):
         point are never listed here and therefore stay private.
         """
         files = set()
-        frontend = manifest.get("frontend") or {}
+        frontend = manifest.get("frontend")
+        if not isinstance(frontend, dict):
+            frontend = {}
 
         handler = frontend.get("checkout_handler")
         if isinstance(handler, str):
@@ -142,8 +144,11 @@ class ComponentStaticFileView(View):
         Raises:
             Http404: If provider not found, file not found, or invalid path
         """
-        # Security: Prevent directory traversal
-        if ".." in filename or filename.startswith("/"):
+        # Security: Prevent directory traversal. Reject only an actual ``..``
+        # parent-directory path segment, not any filename that happens to
+        # contain two consecutive dots (e.g. ``scripts/jquery..min.js``). The
+        # resolved-path containment check below is the real escape guard.
+        if filename.startswith("/") or ".." in PurePosixPath(filename).parts:
             logger.warning(f"Directory traversal attempt blocked: {filename}")
             raise Http404("Invalid filename")
 

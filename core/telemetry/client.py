@@ -155,9 +155,9 @@ def _themes_installed() -> list:
 def _active_theme() -> str:
     """Return the slug of the currently active theme, or '' if unknown."""
     try:
-        from design.models import Theme
+        from design.theme_utils import get_active_theme
 
-        active = Theme.objects.filter(is_active=True).first()
+        active = get_active_theme()
         return active.slug if active else ""
     except Exception as e:
         logger.debug("Could not read active theme: %s", e)

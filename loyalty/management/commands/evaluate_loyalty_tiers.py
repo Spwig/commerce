@@ -87,7 +87,7 @@ class Command(BaseCommand):
 
     def _evaluate_dry_run(self, tiering_service, limit):
         """Preview tier changes without persisting updates or sending notifications."""
-        members = LoyaltyMember.objects.filter(is_active=True)
+        members = LoyaltyMember.objects.filter(is_active=True).select_related("current_tier")
 
         if limit is not None:
             members = members[:limit]

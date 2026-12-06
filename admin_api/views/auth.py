@@ -807,6 +807,45 @@ def verify_2fa(request):
             status=status.HTTP_403_FORBIDDEN,
         )
 
+    # Check device limit from SiteSettings (configurable by merchant) BEFORE
+    # verifying the 2FA code, so a user already at their device limit gets a
+    # 403 without consuming a one-time recovery code, advancing authenticator
+    # state, revoking the pending token, or creating a trusted device.
+    from core.models import SiteSettings
+
+    site_settings = SiteSettings.get_settings()
+    max_devices = site_settings.max_devices_per_user
+
+    # 0 means unlimited
+    if max_devices > 0:
+        # Get count of unique devices for this user
+        existing_devices = (
+            MobileAuthToken.objects.filter(user=user, is_revoked=False, token_type="refresh")
+            .values("device_id")
+            .distinct()
+            .count()
+        )
+
+        # Check if this is a new device
+        is_existing_device = MobileAuthToken.objects.filter(
+            user=user, device_id=device_id, token_type="refresh", is_revoked=False
+        ).exists()
+
+        if not is_existing_device and existing_devices >= max_devices:
+            return Response(
+                {
+                    "success": False,
+                    "error": {
+                        "code": 403,
+                        "message": _(
+                            "Maximum device limit reached. Please remove a device from your profile or ask an administrator to increase the limit."
+                        ),
+                        "reference": generate_error_reference(),
+                    },
+                },
+                status=status.HTTP_403_FORBIDDEN,
+            )
+
     # Verify the 2FA code
     success, method, error = _verify_totp_or_recovery(user, code)
 
@@ -848,42 +887,6 @@ def verify_2fa(request):
             request=request,
             success=True,
         )
-
-    # Check device limit from SiteSettings (configurable by merchant)
-    from core.models import SiteSettings
-
-    site_settings = SiteSettings.get_settings()
-    max_devices = site_settings.max_devices_per_user
-
-    # 0 means unlimited
-    if max_devices > 0:
-        # Get count of unique devices for this user
-        existing_devices = (
-            MobileAuthToken.objects.filter(user=user, is_revoked=False, token_type="refresh")
-            .values("device_id")
-            .distinct()
-            .count()
-        )
-
-        # Check if this is a new device
-        is_existing_device = MobileAuthToken.objects.filter(
-            user=user, device_id=device_id, token_type="refresh", is_revoked=False
-        ).exists()
-
-        if not is_existing_device and existing_devices >= max_devices:
-            return Response(
-                {
-                    "success": False,
-                    "error": {
-                        "code": 403,
-                        "message": _(
-                            "Maximum device limit reached. Please remove a device from your profile or ask an administrator to increase the limit."
-                        ),
-                        "reference": generate_error_reference(),
-                    },
-                },
-                status=status.HTTP_403_FORBIDDEN,
-            )
 
     # Revoke existing tokens for this device
     MobileAuthToken.revoke_all_for_device(user, device_id, reason="New login after 2FA")

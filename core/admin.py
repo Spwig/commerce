@@ -980,6 +980,8 @@ class SiteSettingsAdmin(TranslatableAdminMixin, admin.ModelAdmin):
             "enable_low_stock_alerts": "ecommerce",
             "low_stock_threshold": "ecommerce",
             "allow_backorders_by_default": "ecommerce",
+            "membership_default_mode": "ecommerce",
+            "membership_required_tier": "ecommerce",
             "default_reorder_lead_days": "ecommerce",
             "safety_stock_multiplier": "ecommerce",
             "velocity_calculation_window_days": "ecommerce",

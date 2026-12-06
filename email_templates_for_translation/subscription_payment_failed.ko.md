@@ -77,18 +77,18 @@ category: Subscriptions
         </mj-text>
 
         <mj-text font-size="14px" color="{{ theme.color.text|default:'#1f2937' }}" padding="8px 20px" line-height="1.6">
-          <span style="color: {{ theme.color.error|default:'#ef4444' }}; font-size="18px" margin-right: 8px;">1.</span>
-          결제 방법이 충분한 자금을 가지고 있는지 확인하십시오
+          <span style="color: {{ theme.color.error|default:'#ef4444' }}; font-size=18px; margin-right: 8px;">1.</span>
+          결제 방법이 충분한 자금을 가지고 있는지 확인하세요
         </mj-text>
 
         <mj-text font-size="14px" color="{{ theme.color.text|default:'#1f2937' }}" padding="8px 20px" line-height="1.6">
-          <span style="color: {{ theme.color.error|default:'#ef4444' }}; font-size="18px" margin-right: 8px;">2.</span>
-          카드가 만료된 경우 결제 방법을 업데이트하십시오
+          <span style="color: {{ theme.color.error|default:'#ef4444' }}; font-size=18px; margin-right: 8px;">2.</span>
+          카드가 만료되었을 경우 결제 방법을 업데이트하세요
         </mj-text>
 
         {% if retry_days %}
         <mj-text font-size="14px" color="{{ theme.color.text|default:'#1f2937' }}" padding="8px 20px" line-height="1.6">
-          <span style="color: {{ theme.color.error|default:'#ef4444' }}; font-size="18px" margin-right: 8px;">3.</span>
+          <span style="color: {{ theme.color.error|default:'#ef4444' }}; font-size=18px; margin-right: 8px;">3.</span>
           {{ retry_days }}일 후에 자동으로 결제를 재시도할 것입니다
         </mj-text>
         {% endif %}
@@ -148,8 +148,8 @@ category: Subscriptions
 {% if retry_date %}{{ retry_date|date:"F d, Y" }}까지 결제 방법을 업데이트하지 않으면 서비스가 중단될 수 있습니다.{% endif %}
 
 무엇을 해야 하나요?
-1. 결제 방법이 충분한 자금을 가지고 있는지 확인하십시오
-2. 카드가 만료된 경우 결제 방법을 업데이트하십시오
+1. 결제 방법이 충분한 자금을 가지고 있는지 확인하세요
+2. 카드가 만료되었을 경우 결제 방법을 업데이트하세요
 {% if retry_days %}3. {{ retry_days }}일 후에 자동으로 결제를 재시도할 것입니다{% endif %}
 
 결제 방법 업데이트: {{ update_payment_url }}

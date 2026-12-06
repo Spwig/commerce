@@ -3,10 +3,13 @@ Django Admin for Subscription Management
 """
 
 import json
-from decimal import Decimal
+from decimal import Decimal, InvalidOperation
 
 from django import forms
 from django.contrib import admin, messages
+from django.core.exceptions import PermissionDenied, ValidationError
+from django.db import transaction
+from django.db.models import Count, Q, Sum
 from django.shortcuts import redirect, render
 from django.urls import path
 from django.utils.html import format_html
@@ -26,6 +29,23 @@ from .models import (
     SubscriptionDiscount,
     SubscriptionPlan,
 )
+
+
+def _clean_relation_id(model, field_name, value):
+    """Validate a raw relation-filter value against the FK's target field.
+
+    Returns the value coerced to the related primary-key type, or ``None`` when
+    it is missing or malformed, so callers can skip the filter instead of
+    letting an invalid id raise on query evaluation.
+    """
+    value = (value or "").strip()
+    if not value:
+        return None
+    target_field = model._meta.get_field(field_name).target_field
+    try:
+        return target_field.to_python(value)
+    except (ValueError, TypeError, ValidationError):
+        return None
 
 
 class SubscriptionPlanForm(forms.ModelForm):
@@ -290,6 +310,11 @@ class SubscriptionPlanAdmin(TranslatableAdminMixin, admin.ModelAdmin):
 
     def wizard_view(self, request):
         """Handle the subscription plan wizard"""
+        # admin_view() only confirms general admin access; enforce the model's
+        # add permission before allowing this custom mutating endpoint.
+        if not self.has_add_permission(request):
+            raise PermissionDenied
+
         if request.method == "POST":
             try:
                 # Extract form data
@@ -340,39 +365,55 @@ class SubscriptionPlanAdmin(TranslatableAdminMixin, admin.ModelAdmin):
                     messages.error(request, _("At least one pricing tier is required"))
                     return render(request, "admin/subscriptions/subscriptionplan/wizard.html")
 
-                # Create subscription plan
-                plan = SubscriptionPlan.objects.create(
-                    name=name,
-                    slug=slug,
-                    description=description,
-                    pricing_model=pricing_model,
-                    allow_quantity=allow_quantity,
-                    minimum_quantity=minimum_quantity,
-                    maximum_quantity=maximum_quantity,
-                    trial_period_days=trial_period_days,
-                    trial_price=trial_price,
-                    setup_fee=setup_fee,
-                    max_billing_cycles=max_billing_cycles,
-                    cancellation_policy=cancellation_policy,
-                    minimum_commitment_cycles=minimum_commitment_cycles,
-                    grace_period_days=grace_period_days,
-                    reactivation_period_days=reactivation_period_days,
-                    is_active=is_active,
-                    is_public=is_public,
-                    sort_order=sort_order,
-                )
+                # Validate and normalise every tier before touching the database
+                # so we never commit a plan whose tiers later fail to create.
+                cleaned_tiers = []
+                for index, tier_data in enumerate(tiers_data, start=1):
+                    try:
+                        cleaned_tiers.append(
+                            {
+                                "tier_name": tier_data["tier_name"],
+                                "billing_cycle": tier_data["billing_cycle"],
+                                "billing_interval": int(tier_data["billing_interval"]),
+                                "discount_percentage": Decimal(
+                                    str(tier_data["discount_percentage"])
+                                ),
+                                "is_default": tier_data.get("is_default", False),
+                            }
+                        )
+                    except (KeyError, TypeError, ValueError, InvalidOperation):
+                        messages.error(
+                            request,
+                            _("Pricing tier {} is missing required information.").format(index),
+                        )
+                        return render(request, "admin/subscriptions/subscriptionplan/wizard.html")
 
-                # Create pricing tiers
-                for tier_data in tiers_data:
-                    PlanPricingTier.objects.create(
-                        plan=plan,
-                        tier_name=tier_data["tier_name"],
-                        billing_cycle=tier_data["billing_cycle"],
-                        billing_interval=int(tier_data["billing_interval"]),
-                        discount_percentage=Decimal(tier_data["discount_percentage"]),
-                        is_default=tier_data.get("is_default", False),
-                        is_active=True,
+                # Create the plan and all tiers atomically: if any tier creation
+                # fails, the whole plan rolls back instead of leaving a partial.
+                with transaction.atomic():
+                    plan = SubscriptionPlan.objects.create(
+                        name=name,
+                        slug=slug,
+                        description=description,
+                        pricing_model=pricing_model,
+                        allow_quantity=allow_quantity,
+                        minimum_quantity=minimum_quantity,
+                        maximum_quantity=maximum_quantity,
+                        trial_period_days=trial_period_days,
+                        trial_price=trial_price,
+                        setup_fee=setup_fee,
+                        max_billing_cycles=max_billing_cycles,
+                        cancellation_policy=cancellation_policy,
+                        minimum_commitment_cycles=minimum_commitment_cycles,
+                        grace_period_days=grace_period_days,
+                        reactivation_period_days=reactivation_period_days,
+                        is_active=is_active,
+                        is_public=is_public,
+                        sort_order=sort_order,
                     )
+
+                    for tier in cleaned_tiers:
+                        PlanPricingTier.objects.create(plan=plan, is_active=True, **tier)
 
                 messages.success(
                     request,
@@ -466,8 +507,6 @@ class SubscriptionPlanAdmin(TranslatableAdminMixin, admin.ModelAdmin):
         # Apply custom filters from filter panel
         search_query = custom_filters.get("filter_search", "").strip()
         if search_query:
-            from django.db.models import Q
-
             qs = qs.filter(
                 Q(name__icontains=search_query)
                 | Q(slug__icontains=search_query)
@@ -498,6 +537,19 @@ class SubscriptionPlanAdmin(TranslatableAdminMixin, admin.ModelAdmin):
         elif trial_period == "no_trial":
             qs = qs.filter(trial_period_days=0)
 
+        # Precompute the active-subscription count shown in list_display so the
+        # changelist does not fire a separate COUNT query for every plan row.
+        # total_revenue_display is not in list_display, so its (more expensive)
+        # billing-logs aggregate is left to the method's own fallback query,
+        # which only runs on the single-object change form.
+        qs = qs.annotate(
+            _active_subscriptions_count=Count(
+                "subscriptions",
+                filter=Q(subscriptions__status__in=["active", "trial"]),
+                distinct=True,
+            ),
+        )
+
         return qs
 
     def get_form(self, request, obj=None, **kwargs):
@@ -509,24 +561,34 @@ class SubscriptionPlanAdmin(TranslatableAdminMixin, admin.ModelAdmin):
         return form
 
     def active_subscriptions_count(self, obj):
-        """Count of active subscriptions using this plan"""
-        count = obj.subscriptions.filter(status__in=["active", "trial"]).count()
-        return count
+        """Count of active and trial subscriptions using this plan"""
+        # Use the changelist annotation when present (one query for the whole
+        # page); fall back to a live query on the change form, where the object
+        # is fetched without annotations.
+        if hasattr(obj, "_active_subscriptions_count"):
+            return obj._active_subscriptions_count
+        return obj.get_active_subscriptions_count()
 
     active_subscriptions_count.short_description = _("Active Subscriptions")
 
     def total_revenue_display(self, obj):
-        """Total revenue generated from this plan"""
-        from django.db.models import Sum
+        """Total successful billing revenue for this plan, in the store currency"""
+        from core.utils import get_default_currency
+        from core.utils.currency_helpers import format_money
 
-        total = obj.subscriptions.filter(billing_logs__status="successful").aggregate(
-            total=Sum("billing_logs__total_amount")
-        )["total"]
+        currency = get_default_currency()
+        if hasattr(obj, "_total_revenue"):
+            total = obj._total_revenue
+        else:
+            total = obj.subscriptions.filter(
+                billing_logs__status="successful",
+                billing_logs__total_amount_currency=currency,
+            ).aggregate(total=Sum("billing_logs__total_amount"))["total"]
 
-        if total:
-            # Assuming USD for display - would need to handle multi-currency properly
-            return f"${total:,.2f}"
-        return "$0.00"
+        # djmoney aggregates may return a Money instance; format the raw amount
+        # with the configured currency's own symbol instead of a hardcoded "$".
+        amount = getattr(total, "amount", total) or Decimal("0.00")
+        return format_money(amount, currency)
 
     total_revenue_display.short_description = _("Total Revenue")
 
@@ -642,13 +704,18 @@ class PaymentTokenAdmin(admin.ModelAdmin):
         if obj.is_expired():
             return format_html('<span class="sub-status sub-status-error">{}</span>', _("Expired"))
         elif obj.card_exp_month and obj.card_exp_year:
-            from datetime import date
+            import calendar
+            from datetime import date, timedelta
 
             today = date.today()
-            expiry_date = date(obj.card_exp_year, obj.card_exp_month, 1)
+            # The card is valid through the end of its expiry month; compare that
+            # date against today + 60 days so a card expiring early next year is
+            # still flagged across the calendar-year boundary.
+            last_day = calendar.monthrange(obj.card_exp_year, obj.card_exp_month)[1]
+            expiry_end = date(obj.card_exp_year, obj.card_exp_month, last_day)
 
             # Warning if expires within 60 days
-            if expiry_date.year == today.year and expiry_date.month - today.month <= 2:
+            if expiry_end <= today + timedelta(days=60):
                 return format_html(
                     '<span class="sub-status sub-status-warning">{} ({}/{})</span>',
                     _("Expires Soon"),
@@ -1110,11 +1177,16 @@ class CustomerSubscriptionAdmin(admin.ModelAdmin):
     days_until_next_billing_display.short_description = _("Days Until Billing")
 
     def total_amount_paid_display(self, obj):
-        """Display total amount paid"""
+        """Display total amount paid, formatted in the store currency"""
+        from core.utils import get_default_currency
+        from core.utils.currency_helpers import format_money
+
+        currency = get_default_currency()
         total = obj.total_amount_paid()
-        if total:
-            return f"${total:,.2f}"
-        return "$0.00"
+        # djmoney aggregates may return a Money instance; format the raw amount
+        # with the configured currency's own symbol instead of a hardcoded "$".
+        amount = getattr(total, "amount", total) or Decimal("0.00")
+        return format_money(amount, currency)
 
     total_amount_paid_display.short_description = _("Total Paid")
 
@@ -1276,8 +1348,6 @@ class CustomerSubscriptionAdmin(admin.ModelAdmin):
         # Apply custom filters from filter panel
         search_query = custom_filters.get("filter_search", "").strip()
         if search_query:
-            from django.db.models import Q
-
             qs = qs.filter(
                 Q(subscription_id__icontains=search_query)
                 | Q(user__username__icontains=search_query)
@@ -1291,20 +1361,25 @@ class CustomerSubscriptionAdmin(admin.ModelAdmin):
         if status:
             qs = qs.filter(status=status)
 
-        plan_id = custom_filters.get("filter_plan", "").strip()
-        if plan_id:
+        # Validate relation ids against their target field so a malformed value
+        # (e.g. ?filter_plan=not-a-valid-id) is ignored rather than raising when
+        # the queryset is evaluated.
+        plan_id = _clean_relation_id(self.model, "plan", custom_filters.get("filter_plan"))
+        if plan_id is not None:
             qs = qs.filter(plan_id=plan_id)
 
-        product_id = custom_filters.get("filter_product", "").strip()
-        if product_id:
+        product_id = _clean_relation_id(self.model, "product", custom_filters.get("filter_product"))
+        if product_id is not None:
             qs = qs.filter(product_id=product_id)
 
         provider_mode = custom_filters.get("filter_provider_mode", "").strip()
         if provider_mode:
             qs = qs.filter(provider_mode=provider_mode)
 
-        payment_provider_id = custom_filters.get("filter_payment_provider", "").strip()
-        if payment_provider_id:
+        payment_provider_id = _clean_relation_id(
+            self.model, "payment_provider_account", custom_filters.get("filter_payment_provider")
+        )
+        if payment_provider_id is not None:
             qs = qs.filter(payment_provider_account_id=payment_provider_id)
 
         return qs

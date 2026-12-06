@@ -57,7 +57,7 @@
 <!-- Hidden variant data for JavaScript -->
 <script id="variants-data" type="application/json">{{ variants_json|safe }}</script>
 
-{% if template_options.floating_add_to_cart %}
+{% if template_options.floating_add_to_cart and not membership_cta %}
 {% include "page_builder/product/_floating_add_to_cart.html" %}
 {% endif %}
 {% endblock %}
@@ -68,7 +68,7 @@
 {% if subscription_enabled %}
 <script src="{% static 'page_builder/js/product-subscription.js' %}" defer></script>
 {% endif %}
-{% if template_options.floating_add_to_cart %}
+{% if template_options.floating_add_to_cart and not membership_cta %}
 <script src="{% static 'page_builder/js/product-floating-cart.js' %}" defer></script>
 {% endif %}
 {% if has_design_editor %}

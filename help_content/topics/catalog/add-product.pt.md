@@ -2,13 +2,13 @@
 title: Adicionando um Produto
 ---
 
-Este guia o orienta na criação de um novo produto em sua loja. O formulário de produto é organizado em seções que abrangem informações básicas, mídia, preços, estoque, SEO e muito mais - para que você possa preencher tudo de uma vez ou voltar para completar as seções posteriormente.
+Este guia orienta você na criação de um novo produto na sua loja. O formulário de produto é organizado em seções que abrangem informações básicas, mídia, preços, inventário, SEO e mais — permitindo que você preencha tudo de uma vez ou volte mais tarde para completar seções.
 
 ## Começando
 
-Navegue pelo menu lateral para **Produtos > Todos os Produtos** para ver seu catálogo de produtos. Clique no botão **+ Adicionar Produto** no canto superior direito para abrir o formulário de criação de produto.
+Na barra lateral, navegue até **Produtos > Todos os Produtos** para ver seu catálogo de produtos. Clique no botão **+ Adicionar Produto** no canto superior direito para abrir o formulário de criação de produto.
 
-![Página de lista de produtos](/static/core/admin/img/help/add-product/product-list-page.webp)
+![Página da lista de produtos](/static/core/admin/img/help/add-product/product-list-page.webp)
 
 ## Informações básicas
 
@@ -19,30 +19,30 @@ A seção **Informações Básicas** é onde você define a identidade central d
 ### Campos obrigatórios
 
 - **Nome** — O nome do produto exibido aos clientes. Clique no ícone do globo para adicionar traduções para outros idiomas.
-- **Slug** — Versão amigável ao URL do nome (gerado automaticamente). Personalize-o se necessário.
-- **SKU** — Seu código interno de unidade de estoque.
-- **Tipo de Produto** — Escolha entre: Simples, Variável, Digital, Pacote, Voucher, Personalizável, Configurável ou Reserva.
+- **Slug** — Versão do nome compatível com URL (gerada automaticamente). Personalize se necessário.
+- **SKU** — Seu código interno de unidade de manutenção de estoque.
+- **Tipo de Produto** — Escolha entre: Simples, Variável, Digital, Pacote, Cartão Presente, Personalizável, Configurável ou Reserva.
 - **Categoria** — Atribua o produto a uma categoria para organização e navegação na loja.
 
 ### Status e visibilidade
 
-Encontrado na seção **Status** no final do formulário:
+Encontrado na seção **Status** na parte inferior do formulário:
 
-- **Status** — Defina como **Rascunho** enquanto estiver trabalhando, **Publicado** quando estiver pronto para venda, ou **Encerrado** para produtos que você não oferece mais.
-- **Destacado** — Marque para destacar este produto em sua loja.
-- **Produto Digital** — Marque se este produto incluir downloads digitais (arquivos, licenças). Pode ser combinado com qualquer tipo de produto.
-- **Esconder da Loja** — Esconde o produto das listagens do catálogo, mantendo-o disponível como opção de configurador ou componente de pacote.
+- **Status** — Defina como **Rascunho** enquanto trabalha, **Publicado** quando estiver pronto para venda, ou **Descontinuado** para produtos que você não oferece mais.
+- **É Destaque** — Marque para destacar este produto na sua loja.
+- **É Produto Digital** — Marque se este produto inclui downloads digitais (arquivos, licenças). Pode ser combinado com qualquer tipo de produto.
+- **Ocultar da Loja** — Oculta o produto das listagens do catálogo, mantendo-o disponível como opção de configurador ou componente de pacote.
 
 ### Campos opcionais
 
 - **Marca** — Associe a uma marca, se aplicável.
-- **Tags** — Atribua uma ou mais tags na carta **Tags** mais abaixo neste painel. As tags são diferentes de Coleções - elas são rótulos rápidos e livres para organizar e filtrar produtos, em vez de agrupamento de merchandising. Comece a digitar para procurar uma tag existente, ou digite um novo nome para criá-la na hora. Veja o tópico de ajuda **Tags de Produto** para criar, renomear e excluir em massa tags diretamente.
+- **Tags** — Atribua uma ou mais tags no cartão **Tags** mais abaixo nesta aba. As tags são separadas das Coleções — são rótulos rápidos e livres para organizar e filtrar produtos, em vez de um agrupamento de merchandising. Comece a digitar para buscar uma tag existente ou digite um novo nome para criar uma na hora. Veja o tópico de ajuda **Tags de Produto** para criar, renomear e excluir tags em massa diretamente.
 
-![A carta de tags na aba Informações Básicas, com duas tags aplicadas no seletor de tags](/static/core/admin/img/help/add-product/tags-card.webp)
+![O cartão de Tags na aba de Informações Básicas, com duas tags aplicadas no seletor de tags](/static/core/admin/img/help/add-product/tags-card.webp)
 
 ### Descrições do produto
 
-- **Descrição Curta** — Apresenta-se em listagens e cartões de produtos. Mantenha-a curta e convincente.
+- **Descrição Curta** — Aparece nas listagens e cartões de produto. Mantenha-a breve e atraente.
 - **Descrição Completa** — Descrição detalhada do produto exibida na página de detalhes do produto. Use o editor de texto rico para adicionar formatação, imagens, vídeos e tabelas.
 
 Ambos os campos de descrição suportam o recurso de tradução — clique no ícone do globo para fornecer conteúdo em outros idiomas.
@@ -51,24 +51,24 @@ Ambos os campos de descrição suportam o recurso de tradução — clique no í
 
 A seção **Detalhes do Produto** contém dois campos de dados estruturados:
 
-- **Recursos** — Pares chave-valor para destaque do produto (ex.: "Tempo de Bateria: 20 horas").
+- **Recursos** — Pares de chave-valor para destaques do produto (ex.: "Vida da Bateria: 20 horas").
 - **Especificações** — Detalhes técnicos para a aba de especificações na página do produto (ex.: "Processador: Intel i7").
 
 ## Mídia
 
-A seção **Mídia** permite que você gerencie imagens de produtos usando o Biblioteca de Mídia integrada.
+A seção **Mídia** permite gerenciar imagens de produtos usando a Biblioteca de Mídia integrada.
 
 ![Aba de Mídia](/static/core/admin/img/help/add-product/media-tab.webp)
 
 1. Clique em **+ Adicionar Imagens da Biblioteca de Mídia** para abrir o seletor de mídia.
 2. Selecione imagens existentes ou faça upload de novas diretamente.
-3. Arraste as imagens para reordená-las - a **primeira imagem** se torna a imagem principal do produto exibida nas listagens e cartões.
+3. Arraste as imagens para reordená-las — a **primeira imagem** se torna a imagem principal do produto exibida nas listagens e cartões.
 
-O campo **Tipo de Galeria**, na carta **Configurações da Galeria** abaixo da lista de imagens, controla como as imagens são exibidas na loja: Galeria Padrão, Carrossel, Layout de Grade, Galeria de Zoom ou Visualização de 360°.
+O campo **Tipo de Galeria**, no cartão **Configurações da Galeria** abaixo da lista de imagens, controla como as imagens são exibidas na loja: Galeria Padrão, Carrossel, Layout em Grade, Galeria com Zoom ou Visão 360°.
 
 ## Preços
 
-Defina o preço do seu produto e configure as vendas.
+Defina os preços do seu produto e configure as vendas.
 
 ![Aba de Preços](/static/core/admin/img/help/add-product/pricing-tab.webp)
 
@@ -76,64 +76,64 @@ Defina o preço do seu produto e configure as vendas.
 
 - **Preço Regular** — O preço de varejo padrão que os clientes verão.
 
-A moeda é definida junto com o valor da venda.
-- **Custo** — Seu custo de mercadorias, usado para cálculos de lucro.
+A moeda é definida junto com o valor do preço.
+- **Custo** — Seu custo dos produtos, usado para cálculos de lucro.
 
 Isso nunca é mostrado aos clientes.
 
-### Configurações de venda
+### Configurações de promoção
 
 Configure descontos temporários:
 
-- **Tipo de venda** — Escolha entre: Nenhuma venda, Preço Fixo de Venda, Valor Fixo, ou Percentual de Desconto.
-- **Valor da venda** — O valor do desconto ou percentual.
-- **Data de início da venda / Data de término da venda** — Agende quando a venda será ativada e expirará. Deixe em branco para iniciar imediatamente ou sem data de término.
+- **Tipo de Promoção** — Escolha entre: Sem Promoção, Preço de Promoção Fixo, Desconto em Valor ou Desconto Percentual.
+- **Valor da Promoção** — O valor ou percentual do desconto.
+- **Data de Início da Promoção / Data de Fim da Promoção** — Agende quando a promoção será ativada e expirada. Deixe em branco para início imediato ou sem data de término.
 
 ### Preços em múltiplas moedas
 
-Se a múltipla moeda estiver habilitada na sua loja, um campo **Estratégia de Preços** aparece:
+Se a multi-moeda estiver habilitada na sua loja, um campo **Estratégia de Precificação** aparecerá:
 
-- **Preço Dinâmico** — Os preços em outras moedas são calculados automaticamente usando as taxas de câmbio configuradas.
-- **Preço Fixo** — Defina um preço específico para cada moeda independentemente usando a seção **Preços em Múltiplas Moedas** que aparece abaixo.
+- **Precificação Dinâmica** — Os preços em outras moedas são calculados automaticamente usando suas taxas de câmbio configuradas.
+- **Precificação Fixa** — Defina um preço específico para cada moeda de forma independente usando a seção **Preços em Múltiplas Moedas** que aparece abaixo.
 
 ## Estoque
 
-Gerencie os níveis de estoque, comportamento de envio e atributos de produtos físicos.
+Gerencie níveis de estoque, comportamento de envio e atributos de produtos físicos.
 
-![aba de estoque](/static/core/admin/img/help/add-product/inventory-tab.webp)
+![Aba de Estoque](/static/core/admin/img/help/add-product/inventory-tab.webp)
 
 ### Gerenciamento de estoque
 
-- **Rastrear Estoque** — Ative para rastrear as quantidades de estoque (ativado por padrão).
-- **Limite de Estoque Baixo** — Receba alertas quando o estoque cair abaixo desse número (padrão: 5).
-- **Permitir Encomendas Adiantadas** — Ative para aceitar pedidos mesmo quando sem estoque. Novos produtos começam com o valor **Permitir Encomendas Adiantadas por Padrão** de **Configurações > Configurações da Loja > Comércio**, mas você pode substituí-lo por produto aqui a qualquer momento.
-- **Ação quando sem estoque** — Substitua o comportamento do site ou da categoria quando este produto se esgotar: esconda-o, mostre-o como indisponível, mostre um botão "Notifique-me", ou permita encomendas adiantadas.
+- **Rastrear Estoque** — Ative para rastrear quantidades de estoque (habilitado por padrão).
+- **Limite de Estoque Baixo** — Receba alertas quando o estoque cair abaixo deste número (padrão: 5).
+- **Permitir Pedidos de Estoque** — Ative para aceitar pedidos mesmo quando estiver sem estoque. Novos produtos começam com o valor **Permitir Pedidos de Estoque por Padrão** de **Configurações > Configurações da Loja > Comércio**, mas você pode sobrescrevê-lo por produto aqui a qualquer momento.
+- **Ação para Sem Estoque** — Sobrescreva o comportamento do site ou da categoria quando este produto ficar sem estoque: ocultá-lo, exibi-lo como indisponível, exibir um botão "Avise-me" ou permitir pedidos de estoque.
 
-As quantidades de estoque são gerenciadas por armazém. Após salvar o produto, use a seção **Itens de Estoque** no final do formulário (ou navegue até **Produtos > Itens de Estoque**) para definir as quantidades em cada localização de armazém.
+As quantidades de estoque são gerenciadas por armazém. Após salvar o produto, use a seção **Itens de Estoque** na parte inferior do formulário (ou navegue para **Produtos > Itens de Estoque**) para definir as quantidades em cada local de armazém.
 
 ### Atributos físicos
 
-Digite o peso do produto (kg) e as dimensões (comprimento, largura, altura em cm) para cálculos precisos de envio.
+Insira o peso (kg) e as dimensões (comprimento, largura, altura em cm) do produto para cálculos precisos de envio.
 
 ### Envio
 
-- **Requer Envio** — Se este produto precisa ser entregue ao cliente. Ativado por padrão para produtos físicos; seu site de venda e checkout usam para decidir se coletam o endereço de envio e orçam o frete do pedido. O Spwig desligaá-lo automaticamente para produtos Digitais, de Reserva e de Voucher de Presente, pois esses nunca são enviados — você não precisa (e não pode) reativá-lo para esses tipos de produtos. Deixe marcado para um produto físico que pareça ter aparência digital, como um voucher impresso que seja enviado em uma caixa.
-- **Pacote de Envio Preferido** — Escolha opcionalmente um dos seus pacotes de envio configurados. Quando definido, as dimensões próprias do pacote são usadas para cálculos de taxa de envio em vez do peso e das dimensões deste produto acima — útil quando um produto sempre é enviado na mesma caixa ou envelope padrão. Deixe em branco para usar as próprias características físicas do produto. Gerencie os pacotes disponíveis em **Envio > Pacotes**.
+- **Requer Envio** — Se este produto precisa ser enviado ao cliente. Habilitado por padrão para produtos físicos; sua vitrine e checkout usam isso para decidir se devem coletar um endereço de envio e cotar o frete para o pedido. O Spwig desativa automaticamente para produtos Digitais, de Reserva e Cartões Presente, pois esses nunca são enviados — você não precisa (e não pode) reativá-lo para esses tipos de produto. Deixe marcado para um produto físico que pareça próximo ao digital, como um cartão presente impresso que é enviado em uma caixa.
+- **Pacote de Envio Preferido** — Opcionalmente, escolha um dos seus pacotes de envio configurados. Quando definido, as dimensões do próprio pacote são usadas para os cálculos de taxa de envio em vez do peso e das dimensões deste produto acima — útil quando um produto é sempre enviado na mesma caixa ou envelope padrão. Deixe em branco para usar os próprios atributos físicos do produto. Gerencie os pacotes disponíveis em **Envio > Pacotes**.
 
-### Venda antecipada
+### Pré-venda
 
-Use o cartão **Venda Antecipada** para vender um produto antes de ter estoque — útil para lançamentos futuros que você deseja começar a receber pedidos antes do lançamento:
+Use o cartão **Pré-venda** para vender um produto antes que ele tenha estoque — útil para lançamentos futuros para os quais você deseja começar a aceitar pedidos antes do lançamento:
 
-- **É Venda Antecipada** — Ative para permitir que os clientes comprem este produto mesmo enquanto está sem estoque.
-- **Data de Lançamento da Venda Antecipada** — A data esperada de disponibilidade, mostrada aos clientes.
-- **Mensagem de Venda Antecipada** — Uma mensagem curta personalizada mostrada aos clientes, com até 200 caracteres (ex.: "Envio em Março de 2026").
+- **É Pré-venda** — Ative para permitir que os clientes comprem este produto mesmo quando estiver sem estoque.
+- **Data de Liberação da Pré-venda** — A data de disponibilidade esperada, mostrada aos clientes.
+- **Mensagem de Pré-venda** — Uma mensagem personalizada curta mostrada aos clientes, com até 200 caracteres (ex.: "Envio em março de 2026").
 
 ### Identificadores de produto
 
-Códigos padrão de produtos para listagens de mercado e sistemas de estoque:
+Códigos de produto padrão para listagens em marketplaces e sistemas de inventário:
 
-- **GTIN** — Número de Item de Comércio Global
-- **EAN** — Número Europeu de Artigo
+- **GTIN** — Número Global de Item Comercial
+- **EAN** — Número de Artigo Europeu
 - **UPC** — Código Universal de Produto (EUA)
 - **ISBN** — Para livros
 - **ASIN** — Identificador da Amazon
@@ -141,60 +141,60 @@ Códigos padrão de produtos para listagens de mercado e sistemas de estoque:
 
 ### Envio internacional / alfândega
 
-Necessário para envios internacionais (expanda a seção **Envio internacional / Alfândega**):
+Obrigatório para envios internacionais (expanda a seção **Envio Internacional / Alfândega**):
 
 - **Código HS** — Código de classificação do Sistema Harmonizado
-- **País de Origem** — Onde o produto é fabricado
-- **Preço Unitário do Desembaraço** — Valor declarado por unidade para desembaraço
-- **Número da Licença de Exportação** — Necessário apenas para itens controlados ou restritos
-- **Data de Validade da Licença de Exportação** — Data de expiração da licença de exportação
+- **País de Origem** — Local onde o produto é fabricado
+- **Preço Unitário Aduaneiro** — Valor declarado por unidade para fins aduaneiros
+- **Número da Licença de Exportação** — Obrigatório apenas para itens controlados ou restritos
+- **Validade da Licença de Exportação** — Data de expiração da licença de exportação
 
 ## SEO
 
 Otimize a visibilidade do seu produto nos mecanismos de busca.
 
-![aba SEO](/static/core/admin/img/help/add-product/seo-tab.webp)
+![Aba SEO](/static/core/admin/img/help/add-product/seo-tab.webp)
 
-- **Título Meta** — O título exibido nos resultados dos mecanismos de busca. Clique no ícone do globo para traduzir.
-- **Descrição Meta** — Uma breve descrição para os resultados da pesquisa (máximo de 160 caracteres). Clique no ícone do globo para traduzir.
-- **Geração automática de SEO** — Marque para gerar automaticamente o conteúdo de SEO quando o produto for salvo.
+- **Meta Title** — O título exibido nos resultados do mecanismo de busca. Clique no ícone do globo para traduzir.
+- **Meta Description** — Uma breve descrição para os resultados de busca (máx. 160 caracteres). Clique no ícone do globo para traduzir.
+- **Gerar SEO automaticamente** — Marque para gerar automaticamente o conteúdo de SEO quando o produto for salvo.
 
-Uma **Visualização do Resultado de Pesquisa** em tempo real mostra exatamente como seu produto aparecerá nos resultados de busca do Google.
+Uma **Pré-visualização do Resultado de Busca** ao vivo mostra exatamente como o seu produto aparecerá nos resultados de busca do Google.
 
 ## Configurações da página do produto
 
-Na **aba Avançado**, o cartão **Configurações da Página do Produto** permite que você controle como a página da loja deste produto parece:
+Na aba **Avançado**, o cartão **Configurações da Página do Produto** permite controlar como a página da vitrine deste produto é exibida:
 
-- **Modelo da Página** — Substitua o layout padrão do site para esta única página de produto: Clássico, Largura Total, Foco em Galeria ou Digital. Deixe definido como **Usar Padrão do Site** para herdar qualquer layout que as configurações de Design especificem — a maioria dos produtos deve permanecer no padrão para que as alterações no modelo sejam aplicadas automaticamente.
-- **Mostrar Produtos Relacionados** — Exiba produtos relacionados na parte inferior da página.
-- **Mostrar Avaliações** — Exiba avaliações dos clientes.
-- **Mostrar Especificações** — Exiba a aba de especificações.
+- **Modelo de Página** — Substitua o layout padrão da página do produto do site para este produto específico: Clássico, Largura Total, Foco na Galeria ou Digital. Deixe definido como **Usar Padrão do Site** para herdar o layout especificado nas suas configurações de Design — a maioria dos produtos deve permanecer no padrão para que as alterações de modelo lá aplicadas sejam feitas automaticamente.
+- **Mostrar Produtos Relacionados** — Exibir produtos relacionados na parte inferior da página.
+- **Mostrar Avaliações** — Exibir avaliações de clientes.
+- **Mostrar Especificações** — Exibir a aba de especificações.
 
-O campo **Tipo de Galeria** — que controla como as imagens do produto são exibidas (Galeria Padrão, Carrossel, Layout de Grade, Galeria de Zoom ou Visualização de 360°) — é definido separadamente, na **aba Mídia**.
+O campo **Tipo de Galeria** — que controla como as imagens do produto são exibidas (Galeria Padrão, Carrossel, Layout em Grade, Galeria com Zoom ou Visão 360°) — é configurado separadamente, na aba **Mídia**.
 
-![aba Avançado mostrando o cartão Configurações da Página do Produto com uma lista suspensa de Modelo da Página, e o cartão Detalhes Técnicos abaixo](/static/core/admin/img/help/add-product/advanced-tab.webp)
+![Aba Avançado mostrando o cartão Configurações da Página do Produto com um menu suspenso de Modelo de Página, e o cartão Detalhes Técnicos abaixo](/static/core/admin/img/help/add-product/advanced-tab.webp)
 
-## Canal de Venda
+## Canal de vendas
 
-O campo **Canal de Venda** (na seção Status) controla onde o produto pode ser vendido:
+O campo **Canal de Vendas** (na seção Status) controla onde o produto pode ser vendido:
 
-- **Todos os Canais** — Disponível online e na loja (Ponto de Venda).
-- **Somente Online** — Não disponível por meio de terminais de Ponto de Venda.
-- **Somente na Loja** — Não listado online; disponível apenas em sua loja física.
+- **Todos os Canais** — Disponível online e na loja física (PDV).
+- **Apenas Online** — Não disponível através de terminais PDV.
+- **Apenas na Loja Física** — Não listado online; disponível apenas na sua loja física.
 
-Um campo de **Código de Barras** também está disponível para varredura de código de barras do Ponto de Venda.
+Um campo **Código de Barras** também está disponível para leitura de código de barras no PDV.
 
 ## Salvando seu produto
 
-Quando estiver pronto, use os botões de salvar no canto superior direito. Seu produto ficará visível na loja assim que seu status for definido como **Publicado**.
+Quando estiver pronto, use os botões de salvar no canto superior direito. Seu produto ficará visível na vitrine assim que seu status for definido como **Publicado**.
 
 ## Dicas
 
 - Comece com o status **Rascunho** para que você possa aperfeiçoar o produto antes que os clientes o vejam.
-- Faça o upload de várias imagens — produtos com várias fotos têm melhor conversão.
+- Envie várias imagens — produtos com várias fotos têm melhor taxa de conversão.
 - Preencha os campos de **SEO** para melhorar a descoberta nos mecanismos de busca.
 - Use **Categorias**, **Marcas** e **Tags** para ajudar os clientes a navegar pelo seu catálogo.
 - Para produtos variáveis (por exemplo, tamanhos ou cores diferentes), escolha o tipo **Produto Variável** e adicione variantes após salvar.
-- Use **Funcionalidades** e **Especificações** para adicionar dados estruturados sobre o produto que são exibidos em guias dedicados na página do produto.
-- Se **Requer Envio** não permanecer marcado, verifique o **Tipo de Produto** — o Spwig desligaará automaticamente o envio para produtos Digitais, de Reserva e de Voucher, já que nenhum desses é fisicamente enviado.
-- Defina um **Pacote de Envio Padrão** para produtos que sempre sejam enviados na mesma caixa — isso economiza você de ter que manter o peso e as dimensões próprios do produto em sincronia com a caixa que você realmente usa.
+- Use **Recursos** e **Especificações** para adicionar dados estruturados do produto que são exibidos em abas dedicadas na página do produto.
+- Se **Requer Envio** não permanecer marcado, verifique o **Tipo de Produto** — o Spwig desativa o envio automaticamente para produtos Digitais, de Reserva e de Cartão Presente, já que nenhum desses é enviado fisicamente.
+- Defina um **Pacote de Envio Preferido** para produtos que são sempre enviados na mesma caixa — isso evita que você precise manter o peso e as dimensões do próprio produto sincronizados com a caixa que você realmente usa.

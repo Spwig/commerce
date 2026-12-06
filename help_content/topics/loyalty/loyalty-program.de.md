@@ -1,171 +1,171 @@
 ---
-title: Loyalitätsprogramm
+title: Treueprogramm
 ---
 
-Das Loyalitätsprogramm ermöglicht es Ihnen, Kunden für Einkäufe und Engagement mit einem Punktesystem zu belohnen. Kunden sammeln Punkte, steigen in Stufen auf und können Belohnungen einlösen. Navigieren Sie zu **Marketing > Loyalitätsprogramm** in der Admin-Seitenleiste.
+Mit dem Treueprogramm können Sie Kunden für Käufe und Engagement mit einem punktebasierten System belohnen. Kunden sammeln Punkte, steigen in Stufen auf und lösen Belohnungen ein. Navigieren Sie in der Admin-Leiste zu **Marketing > Treueprogramm**.
 
-![Loyalitätsdashboard](/static/core/admin/img/help/loyalty-program/loyalty-dashboard.webp)
+![Treue-Dashboard](/static/core/admin/img/help/loyalty-program/loyalty-dashboard.webp)
 
-## Loyalitätsdashboard
+## Treue-Dashboard
 
-Das Dashboard bietet einen umfassenden Überblick über Ihr Loyalitätsprogramm:
+Das Dashboard bietet einen umfassenden Überblick über Ihr Treueprogramm:
 
-### Schlüsselmetriken
+### Wichtige Kennzahlen
 
-- **Gesamtmitglieder** — Gesamtzahl der angemeldeten Kunden
-- **Aktive Mitglieder (30d)** — Mitglieder, die in den letzten 30 Tagen Punkte gesammelt oder eingelöst haben
-- **Punkte in Höhe** — Gesamtzahl der noch nicht eingelösten Punkte aller Mitglieder
-- **Einlösungsrate** — Prozentsatz der gesammelten Punkte, die eingelöst wurden
-- **Punkte gesammelt (30d)** — Punkte, die in den letzten 30 Tagen gesammelt wurden
-- **Punkte eingelöst (30d)** — Punkte, die in den letzten 30 Tagen eingelöst wurden
-- **Durchschnittliche Punkte/Member** — Durchschnittlicher Punktestand pro Mitglied
-- **Aktive Regeln** — Anzahl der aktuell aktiven Sammelregeln
+- **Gesamtmitglieder** — Gesamtzahl der registrierten Kunden
+- **Aktive Mitglieder (30 Tage)** — Mitglieder, die in den letzten 30 Tagen Punkte gesammelt oder eingelöst haben
+- **Ausstehende Punkte** — Gesamtzahl der nicht eingelösten Punkte aller Mitglieder
+- **Einlöserate** — Prozentsatz der gesammelten Punkte, die eingelöst wurden
+- **Gesammelte Punkte (30 Tage)** — In den letzten 30 Tagen gesammelte Punkte
+- **Eingelöste Punkte (30 Tage)** — In den letzten 30 Tagen eingelöste Punkte
+- **Ø Punkte/Mitglied** — Durchschnittlicher Punktestand pro Mitglied
+- **Aktive Regeln** — Anzahl der derzeit aktiven Sammelregeln
 
 ### Schnellaktionen
 
-Das Dashboard enthält Karten mit Kurzweg-Links, um alle Aspekte des Programms zu verwalten:
-- **Mitglieder** — Mitglieder des Loyalitätsprogramms ansehen und verwalten
+Das Dashboard enthält Kurzkarten zum Verwalten aller Aspekte des Programms:
+- **Mitglieder** — Treuemitglieder anzeigen und verwalten
 - **Stufen** — Mitgliedsstufen konfigurieren
-- **Belohnungen** — Katalog der Belohnungen einrichten
-- **Einlösungen** — Einlösungsverlauf ansehen
+- **Belohnungen** — Belohnungskatalog einrichten
+- **Einlösungen** — Einlöseverlauf anzeigen
 - **Regeln** — Konfigurieren, wie Punkte gesammelt werden
-- **Abzeichen** — Erfolgsabzeichen verwalten
-- **Kampagnen** — Besondere Loyalitätskampagnen durchführen
-- **Segmentierung** — Mitgliedersegmente für Zielgruppen erstellen
+- **Abzeichen** — Erfolge-Abzeichen verwalten
+- **Kampagnen** — Sonder-Treuekampagnen durchführen
+- **Segmente** — Mitgliedsegmente für die Zielgruppenansprache erstellen
 
 ### Diagramme und Analysen
 
-- **Mitgliederregistrierungstrend** — Neuanmeldungen im Laufe der Zeit
-- **Punkte gesammelt vs. eingelöst** — Verlauf des Punktestands verfolgen
-- **Stufenverteilung** — Sehen Sie, wie Mitglieder sich über die Stufen verteilen
+- **Mitgliederentwicklung** — Neue Mitgliederregistrierungen über die Zeit
+- **Gesammelte vs. eingelöste Punkte** — Verfolgung des Punktflusses
+- **Stufenverteilung** — Aufteilung der Mitglieder über die Stufen hinweg
 
-## Einrichten des Programms
+## Einrichtung des Programms
 
 ### Schritt 1: Stufen erstellen
 
-Stufen definieren Mitgliedslevels mit zunehmenden Vorteilen:
+Stufen definieren Mitgliedsniveaus mit steigenden Vorteilen:
 
-1. Navigieren Sie zu **Loyalität > Stufen**
-2. Erstellen Sie Stufen wie Bronze, Silber, Gold, Platinum
-3. Für jede Stufe legen Sie fest:
+1. Navigieren Sie zu **Treue > Stufen**
+2. Erstellen Sie Stufen wie Bronze, Silber, Gold, Platin
+3. Legen Sie für jede Stufe fest:
    - **Name** — Anzeigename der Stufe
    - **Rang** — Sortierreihenfolge (niedrigerer Rang = niedrigere Stufe, z. B. Bronze = 1, Silber = 2)
-   - **Farbe** — Visuelle Akzentfarbe, die auf den Mitgliedsabzeichen angezeigt wird
-   - **Mindestpunkte** — Gesamtpunkte, die erforderlich sind, um für diese Stufe qualifiziert zu sein
-   - **Mindestumsatz** — Gesamtbetrag, der erforderlich ist, um für diese Stufe qualifiziert zu sein
-   - **Mindestbestellungen** — Anzahl der Bestellungen, die erforderlich sind, um für diese Stufe qualifiziert zu sein
-   - **Punktevervielfachung** — Bonus-Sammelrate für Mitglieder in dieser Stufe (z. B. 2,0 = 2x Punkte)
+   - **Farbe** — Visuelle Akzentfarbe, die auf Mitgliederabzeichen angezeigt wird
+   - **Min. gesammelte Punkte** — Lebenslange gesammelte Punkte, um für diese Stufe qualifiziert zu sein
+   - **Min. Ausgaben** — Gesamtausgabenbetrag, um für diese Stufe qualifiziert zu sein
+   - **Min. Bestellungen** — Anzahl der Bestellungen, um für diese Stufe qualifiziert zu sein
+   - **Punkte-Multiplikator** — Bonus-Sammelsatz für Mitglieder in dieser Stufe (z. B. 2,0 = 2x Punkte)
 
-Ein Mitglied qualifiziert sich für eine Stufe, wenn **irgendeine** der drei Schwellenwerte erreicht wird. Sie können nur eine Schwellenwert verwenden oder alle drei kombinieren.
+Ein Mitglied qualifiziert sich für eine Stufe, wenn **mindestens einer** der drei Schwellenwerte erreicht wird. Sie können nur einen Schwellenwert verwenden oder alle drei kombinieren.
 
 ### Schritt 2: Sammelregeln konfigurieren
 
 Regeln definieren, wie Kunden Punkte sammeln:
 
-1. Navigieren Sie zu **Loyalität > Regeln**
-2. Erstellen Sie Regeln mithilfe einer der vier Regeltypen:
+1. Navigieren Sie zu **Treue > Regeln**
+2. Erstellen Sie Regeln mit einem der vier Regeltypen:
 
 | Regeltyp | Beschreibung | Beispiel |
 |-----------|-------------|---------|
-| **Kauf** | Punkte pro Ausgabenbetrag | 1 Punkt pro $1 |
+| **Ausgaben** | Punkte pro ausgegebenem Betrag | 1 Punkt pro 1 $ |
 | **Artikel** | Punkte pro gekauftem Artikel | 50 Punkte pro Produkt in einer bestimmten Kategorie |
 | **Aktion** | Punkte für eine bestimmte Aktion | 200 Punkte für die Registrierung |
-| **Ereignis** | Punkte für ein Kalenderereignis | Geburtstagsbonuspunkte |
+| **Ereignis** | Punkte für ein Kalenderereignis | Geburtstag-Bonuspunkte |
 
-3. Konfigurieren Sie zusätzliche Regeloptionen:
-   - **Bereich / Bereichsfilter** — Die Regel auf bestimmte Produkte, Kategorien oder Kundenstufen beschränken
-   - **Mindestbestellwert** — Mindestwert des Warenkorbs, um die Regel anzuwenden
-   - **Erlaubte Stufen** — Die Regel auf bestimmte Mitgliedsstufen beschränken
-   - **Exklusiv** — Wenn aktiviert, kann diese Regel nicht mit anderen Regeln叠加
-   - **Punkteverzögerung in Tagen** — Anzahl der Tage, bis gesammelte Punkte zur Verfügung stehen (hilfreich, um Rückgabetermine zu berücksichtigen)
-   - **Punkteablauf in Tagen** — Anzahl der Tage nach der Sammlung, bis die Punkte ablaufen (leer lassen, um keinen Ablauf zu ermöglichen)
-   - **Start-/Enddatum** — Die Regel auf einen Datumsbereich beschränken
+3. Konfigurieren Sie zusätzliche Regелеinstellungen:
+   - **Umfang / Umfangsfilter** — Beschränken Sie die Regel auf bestimmte Produkte, Kategorien oder Kundensegmente
+   - **Min. Bestellwert** — Mindest-Warenkorbwert, damit die Regel gilt
+   - **Erlaubte Stufen** — Beschränken Sie die Regel auf bestimmte Mitgliedsstufen
+   - **Ist exklusiv** — Wenn aktiviert, kann diese Regel nicht mit anderen Regeln kombiniert werden
+   - **Punkte ausstehend (Tage)** — Anzahl der Tage, bis gesammelte Punkte verfügbar werden (nützlich, um Rückgabefristen zu berücksichtigen)
+   - **Punkte ablaufen (Tage)** — Anzahl der Tage nach dem Sammeln, bis die Punkte ablaufen (leer lassen für keine Ablaufzeit)
+   - **Start- / Enddatum** — Beschränken Sie die Regel auf einen Datumsbereich
 
 ### Schritt 3: Belohnungen einrichten
 
-Belohnungen sind das, was Kunden mit ihren Punkten einlösen können:
+Belohnungen sind das, wofür Kunden ihre Punkte einlösen können:
 
-1. Navigieren Sie zu **Loyalität > Belohnungen**
+1. Navigieren Sie zu **Treue > Belohnungen**
 2. Erstellen Sie Belohnungen wie:
-   - **$5 Gutschein** — 500 Punkte
-   - **Kostenlose Lieferung** — 300 Punkte
+   - **5 $ Rabatt-Gutschein** — 500 Punkte
+   - **Kostenloser Versand** — 300 Punkte
    - **10 % Rabatt** — 1000 Punkte
 
-> **Gutscheincodes können derzeit nicht eingelöst werden.** Eine Belohnung mit **Belohnungstyp** auf **Gutscheincode** — wie der $5-Gutschein oder der 10%-Rabatt oben genannten Beispiele — kann derzeit nicht eingelöst werden.
+> **Rabattcodes können derzeit nicht eingelöst werden.** Ein Belohnung mit **Belohnungstyp** auf **Rabattcode** — wie das Beispiel $5 Rabattgutschein oder 10 % Rabatt oben — funktioniert derzeit nicht beim Einlösen.
 
-Der Mitglied sieht eine klare Fehlermeldung und seine Punkte werden automatisch an sein Guthaben zur\xfcckgegeben, sodass nichts verloren geht, aber die Belohnung noch nicht verwendbar ist.
+Der Nutzer sieht eine klare Fehlermeldung und seine Punkte werden automatisch auf ihr Guthaben zurückgegeben, sodass nichts verloren geht, aber die Belohnung ist derzeit noch nicht nutzbar.
 
-Dies ist eine bewusste Korrektur: Die Einlösung meldete fr\xfcher Erfolg an, w\xe4hrend sie heimlich Punkte abzog und nichts ausgab.
+Dies ist eine bewusste Korrektur: Die Einlösung hat früher Erfolg gemeldet, hat aber still die Punkte abgezogen und nichts ausgegeben.
 
-Wenn Mitglieder erw\xe4hnen, dass eine Einlösung „nicht funktioniert“, dann ist dies dies — kein neues Problem.
+Wenn Nutzer sagen, dass eine Einlösung "nicht funktioniert", dann ist das dies — nicht ein neues Problem.
 
-Gutscheine werden in einer bevorstehenden Ver\xf6ffentlichung wieder funktionieren.
+Rabatt-Belohnungen funktionieren in einer künftigen Version wieder.
 
-Dies betrifft nicht die Freiversand-, Freeprodukt- oder Erlebnis/Vorteilsbelohnungen.
+Dies betrifft keine Free Shipping-, Free Product- oder Experience/Perk-Belohnungen.
 
 ### Schritt 4: Abzeichen erstellen (optional)
 
-Abzeichen erkennen Kundenleistungen:
+Abzeichen erkennen Kundeneinsätze:
 
-1. Navigieren Sie zu **Loyalit\xe4t > Abzeichen**
-2. Erstellen Sie Abzeichen f\xfcr Meilensteine:
-   - **Erster Kauf** — Verliehen nach dem ersten Bestellung
-   - **Gro\xdfspender** — Verliehen nach Ausgaben von $500+
-   - **Treuer Kunde** — Verliehen nach 10 Bestellungen
+1. Gehen Sie zu **Loyalität > Abzeichen**
+2. Erstellen Sie Abzeichen für Meilensteine:
+   - **Erster Kauf** — Wird nach dem ersten Auftrag vergeben
+   - **Großkunde** — Wird nach einem Ausgabenbetrag von 500 $+ vergeben
+   - **Treuer Kunde** — Wird nach 10 Aufträgen vergeben
 
-Abzeichen k\xf6nnen Bonuspunkte vergeben, wenn sie erlangt werden.
+Abzeichen können Bonuspunkte beim Erreichen enthalten.
 
 ## Mitglieder verwalten
 
 ### Mitgliederliste
 
-Sehen Sie sich alle Loyalit\xe4tsmitglieder mit:
+Alle Loyalitätsmitglieder mit ihren:
 - Aktueller Stufe und Status
 - Punkteguthaben
-- Registrierungsdatum
-- K\xfcrzlich Aktivit\xe4t
+- Aufnahmedatum
+- Kürzliche Aktivitäten
 
-### Top Punkteverdiener
+### Top-Punkte-Erhalter
 
-Das Dashboard hebt Ihre aktivsten Mitglieder hervor, mit einer Rangliste, die Rang, Name, Stufe und in dem Zeitraum verdiente Punkte anzeigt.
+Das Dashboard hebt die aktivsten Mitglieder hervor und zeigt eine Rangliste mit Rang, Namen, Stufe und in der Periode erzielten Punkten.
 
-### K\xfcrzliche Transaktionen
+### Kürzliche Transaktionen
 
-Ein Transaktionsprotokoll zeigt alle k\xfcrzlichen Punkteaktivit\xe4ten an. Transaktionsarten umfassen:
+Ein Transaktionsprotokoll zeigt alle kürzlichen Punkteaktivitäten an. Transaktionstypen umfassen:
 
 | Typ | Bedeutung |
 |------|---------|
-| **Erwerben** | Punkte, die durch eine qualifizierende Kauf oder Regel gutgeschrieben werden |
-| **Einl\xf6sen** | Punkte, die f\xfcr eine Belohnung ausgegeben werden |
-| **Bonus** | Zusatzpunkte von einem Abzeichen, Kampagne oder manueller Verleihung |
-| **Anpassung** | Manuelle Punktekorrektur durch ein Mitglied des Personals |
-| **Entziehen** | Punkte, die entfernt werden (z. B. nach Bestellstornierung) |
-| **Ablauf** | Punkte, die ihren Ablaufdatum \xfcberschritten haben |
+| **Erhalten** | Punkte, die durch einen qualifizierenden Kauf oder eine Regel gutgeschrieben werden |
+| **Einlösen** | Punkte, die für eine Belohnung ausgegeben werden |
+| **Bonus** | Zusätzliche Punkte durch ein Abzeichen, eine Kampagne oder manuelle Zuweisung |
+| **Anpassung** | Manuelle Punktekorrektur, die durch einen Mitarbeiter vorgenommen wird |
+| **Widerrufen** | Punkte, die entfernt werden (z. B. nach Stornierung eines Auftrags) |
+| **Abgelaufen** | Punkte, die ihr Ablaufdatum überschritten haben |
 
-### Manuelle Punkteanpassungen
+## Manuelle Punkteanpassungen
 
-Sie k\xf6nnen Punkte f\xfcr jedes Mitglied manuell hinzuf\xfcgen oder abziehen:
+Sie können Punkte manuell für jedes Mitglied hinzufügen oder abziehen:
 
-1. \xd6ffnen Sie die Detailseite des Mitglieds
+1. Öffnen Sie die Detailseite des Mitglieds
 2. Klicken Sie auf **Punkte anpassen**
-3. Geben Sie die Punkteanzahl ein (positiv, um Punkte hinzuzuf\xfcgen, negativ, um Punkte abzuziehen)
-4. Geben Sie den Grund f\xfcr die Anpassung ein
+3. Geben Sie den Punktebetrag ein (positiv zum Hinzufügen, negativ zum Abziehen)
+4. Geben Sie einen Grund für die Anpassung ein
 5. Klicken Sie auf **Speichern**
 
-Die Anpassung wird als Transaktion aufgezeichnet und ist im Transaktionsverlauf des Mitglieds sichtbar.
+Die Anpassung wird als Transaktion protokolliert und ist in der Transaktionshistorie des Mitglieds sichtbar.
 
 ## Kampagnen
 
-Loyalit\xe4tskampagnen erm\xf6glichen Ihnen, besondere Promotionen durchzuf\xfchren:
-- **Doppelte Punkte am Wochenende** — Tempor\xe4res Erh\xf6hen der Erwerbsrate
-- **Bonuspunkteveranstaltungen** — Zusatzpunkte f\xfcr bestimmte Aktionen vergeben
-- **Stufenupgrade-Kampagnen** — Das Schwellenwert f\xfcr Stufenwechsel senken
+Loyalitätskampagnen ermöglichen es Ihnen, besondere Promotionen durchzuführen:
+- **Doppelpunkte-Weekends** — Temporär erhöhte Verdienstrate
+- **Bonuspunkte-Events** — Zusätzliche Punkte für bestimmte Aktionen zuweisen
+- **Stufenerhöhungsförderungen** — Den Schwelle für die Stufenerhöhung verringern
 
 ## Tipps
 
-- Beginnen Sie mit einfachen Erwerbsregeln (1 Punkt pro $1 ausgegeben) und erweitern Sie im Laufe der Zeit.
-- Setzen Sie erreichbare Belohnungsschwellen, um Mitglieder engagiert zu halten — wenn Belohnungen unerreichbar wirken, verlieren Mitglieder das Interesse.
-- Nutzen Sie Abzeichen, um das Erlebnis zu gamifizieren und bestimmte Verhaltensweisen zu f\xf6rdern.
-- \xdcberwachen Sie die Einl\xf6sungsrate — ein gesundes Programm hat eine Einl\xf6sungsrate von 10-30 %.
-- F\xfchren Sie Kampagnen in Zeiten geringer Aktivit\xe4t durch, um die Teilnahme zu erh\xf6hen.
-- Nutzen Sie den Diagramm „Verdiente Punkte vs. Einl\xf6ste Punkte“, um sicherzustellen, dass Ihr Programm nachhaltig ist.
+- Beginnen Sie mit einfachen Verdienstrules (1 Punkt pro 1 $ Ausgaben) und erweitern Sie diese im Laufe der Zeit.
+- Legen Sie erreichbare Belohnungsschwellen fest, um die Mitglieder zu engagieren — wenn Belohnungen unerreichbar wirken, verlieren die Mitglieder das Interesse.
+- Verwenden Sie Abzeichen, um das Erlebnis zu gamifizieren und bestimmte Verhaltensweisen zu fördern.
+- Überwachen Sie den Einlösegrad — ein gesundes Programm hat einen Einlösegrad von 10–30 %.
+- Führen Sie Kampagnen während ruhiger Zeiten durch, um die Einbindung zu steigern.
+- Nutzen Sie das Diagramm "Punkte erzielt vs. eingelöst", um sicherzustellen, dass Ihr Programm nachhaltig ist.

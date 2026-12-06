@@ -16,6 +16,8 @@ from django_ratelimit.decorators import ratelimit
 from subscriptions.manager import SubscriptionManager
 from subscriptions.models import BillingCycleLog, CustomerSubscription, PaymentToken
 
+logger = logging.getLogger(__name__)
+
 
 def _subscription_price(subscription):
     """Per-cycle billing price for a subscription as a Money, or None.
@@ -1145,6 +1147,11 @@ def communication_preferences(request):
     prefs, created = PreferenceService.get_or_create_for_user(request.user)
 
     if request.method == "POST":
+        # Capture the tracked opt-in state before mutating so the marketing
+        # change is auditable: GDPR consent proof, and so historical opt-in
+        # analytics can reconstruct state over time by replaying the log.
+        previous_email_marketing = prefs.email_marketing
+
         # Update preferences from form
         prefs.email_marketing = request.POST.get("email_marketing") == "on"
 
@@ -1219,6 +1226,24 @@ def communication_preferences(request):
 
         # Save changes
         prefs.save()
+
+        # Audit a marketing opt-in/opt-out change so consent history is
+        # complete and _opt_in_counts_as_of() can rewind it faithfully. Without
+        # this log, a flip here would be invisible to the reconstruction.
+        if prefs.email_marketing != previous_email_marketing:
+            from accounts.services.preference_audit_service import PreferenceAuditService
+
+            PreferenceAuditService.log_bulk_update(
+                preference=prefs,
+                changes={
+                    "email_marketing": {
+                        "old": previous_email_marketing,
+                        "new": prefs.email_marketing,
+                    }
+                },
+                request=request,
+                source="user",
+            )
 
         # Invalidate cache
         PreferenceService.invalidate_cache(request.user.id)
@@ -1780,3 +1805,195 @@ def booking_reschedule_action(request, booking_id):
         messages.error(request, _("Failed to reschedule booking: {}").format(str(e)))
 
     return redirect("accounts:booking_detail", booking_id=booking_id)
+
+
+# ---------------------------------------------------------------------------
+# Membership (self-serve)
+# ---------------------------------------------------------------------------
+
+
+def _membership_product_url(tier):
+    """Storefront URL of the product that sells a paid tier (via its plan), or None."""
+    plan = tier.subscription_plan
+    if plan is None:
+        return None
+    product = plan.products.filter(status="published").first()
+    return product.get_absolute_url() if product else None
+
+
+@login_required
+def membership_overview(request):
+    """The customer's membership: current standing, joinable tiers, and invites."""
+    from membership.models import Membership, MembershipRequest, MembershipTier
+    from membership.services import InviteService
+
+    membership = Membership.objects.filter(customer=request.user).select_related("tier").first()
+    is_active = bool(membership and membership.is_active_member)
+
+    pending_tier_ids = set(
+        MembershipRequest.objects.filter(
+            customer=request.user, status=MembershipRequest.STATUS_PENDING
+        ).values_list("tier_id", flat=True)
+    )
+
+    tiers = []
+    for tier in MembershipTier.objects.filter(is_enabled=True).order_by("-rank", "name"):
+        is_current = bool(is_active and membership.tier_id == tier.id)
+        # Decide the single call-to-action for this tier.
+        if tier.is_paid:
+            action = "subscribe"
+        elif tier.requires_approval:
+            action = "requested" if tier.id in pending_tier_ids else "request"
+        else:
+            action = "join"
+        tiers.append(
+            {
+                "tier": tier,
+                "is_current": is_current,
+                "action": action,
+                "product_url": _membership_product_url(tier) if tier.is_paid else None,
+            }
+        )
+
+    # Member-to-member invites: offer when the current tier grants a quota.
+    invite_quota = 0
+    if is_active and membership.tier is not None:
+        invite_quota = InviteService.member_invite_quota_remaining(request.user, membership.tier)
+
+    context = {
+        "membership": membership,
+        "is_active_member": is_active,
+        "tiers": tiers,
+        "invite_quota": invite_quota,
+    }
+    return render(request, "accounts/membership.html", context)
+
+
+@login_required
+@ratelimit(key="user", rate="10/h", method="POST", block=True)
+def membership_join(request, tier_id):
+    """Self-serve enrolment into a FREE tier. Paid tiers enrol by subscribing."""
+    from membership.models import MembershipTier
+    from membership.services import enroll_free
+
+    if request.method != "POST":
+        return redirect("accounts:membership_overview")
+
+    tier = get_object_or_404(MembershipTier, pk=tier_id, is_enabled=True)
+    if tier.is_paid:
+        messages.error(request, _("This tier is paid — please subscribe to join."))
+        return redirect("accounts:membership_overview")
+
+    try:
+        enroll_free(request.user, tier, source="self_serve", request=request)
+        messages.success(
+            request, _("Welcome! You're now a member of %(tier)s.") % {"tier": tier.name}
+        )
+    except Exception:
+        logger.exception("Free membership enrolment failed for user %s", request.user.pk)
+        messages.error(request, _("Sorry, we couldn't complete your membership. Please try again."))
+    return redirect("accounts:membership_overview")
+
+
+# ---------------------------------------------------------------------------
+# Membership invitations & requests (self-serve)
+# ---------------------------------------------------------------------------
+
+
+@login_required
+def membership_accept(request, token):
+    """Accept a membership invitation. GET confirms; POST grants (or files a request)."""
+    from membership.models import MembershipInvitation
+    from membership.services import InviteService
+
+    invitation = MembershipInvitation.objects.select_related("tier").filter(token=token).first()
+    if invitation is None or not invitation.is_valid:
+        messages.error(request, _("This invitation is no longer valid."))
+        return redirect("accounts:membership_overview")
+
+    # The invitation is bound to the address it was sent to.
+    email_matches = (request.user.email or "").strip().lower() == invitation.email.strip().lower()
+    if not email_matches:
+        if request.method == "POST":
+            messages.error(
+                request,
+                _(
+                    "This invitation was sent to %(email)s — please sign in with that address to accept."
+                )
+                % {"email": invitation.email},
+            )
+            return redirect("accounts:membership_overview")
+        # On GET, show the confirm page with the mismatch flagged.
+        return render(
+            request,
+            "accounts/membership_accept.html",
+            {"invitation": invitation, "email_mismatch": True},
+        )
+
+    if request.method == "POST":
+        try:
+            outcome, _obj = InviteService.accept_invite(token, request.user, request=request)
+        except (ValueError, PermissionError):
+            messages.error(request, _("This invitation is no longer valid."))
+            return redirect("accounts:membership_overview")
+        if outcome == "pending":
+            messages.success(request, _("Thanks! Your membership is pending approval."))
+        else:
+            messages.success(
+                request,
+                _("Welcome! You're now a member of %(tier)s.") % {"tier": invitation.tier.name},
+            )
+        return redirect("accounts:membership_overview")
+
+    return render(request, "accounts/membership_accept.html", {"invitation": invitation})
+
+
+@login_required
+@ratelimit(key="user", rate="10/h", method="POST", block=True)
+def membership_request_access(request, tier_id):
+    """File a request to join a tier (awaits admin approval)."""
+    from membership.models import MembershipTier
+    from membership.services import RequestService
+
+    if request.method != "POST":
+        return redirect("accounts:membership_overview")
+    tier = get_object_or_404(MembershipTier, pk=tier_id, is_enabled=True)
+    try:
+        RequestService.submit_request(
+            request.user, tier, note=request.POST.get("note", "")[:1000], request=request
+        )
+        messages.success(
+            request, _("Your request to join %(tier)s has been submitted.") % {"tier": tier.name}
+        )
+    except Exception:
+        logger.exception("Membership request failed for user %s", request.user.pk)
+        messages.error(request, _("Sorry, we couldn't submit your request. Please try again."))
+    return redirect("accounts:membership_overview")
+
+
+@login_required
+@ratelimit(key="user", rate="20/h", method="POST", block=True)
+def membership_invite(request):
+    """Member-to-member invitation (uses the member's tier invite quota)."""
+    from membership.services import InviteService
+
+    if request.method != "POST":
+        return redirect("accounts:membership_overview")
+    from django.core.exceptions import ValidationError
+    from django.core.validators import validate_email
+
+    email = (request.POST.get("email") or "").strip()
+    try:
+        validate_email(email)
+    except ValidationError:
+        messages.error(request, _("Please enter a valid email address."))
+        return redirect("accounts:membership_overview")
+    try:
+        InviteService.create_member_invite(request.user, email, request=request)
+        messages.success(request, _("Invitation sent to %(email)s.") % {"email": email})
+    except PermissionError as exc:
+        messages.error(request, str(exc))
+    except Exception:
+        logger.exception("Member invite failed for user %s", request.user.pk)
+        messages.error(request, _("Sorry, we couldn't send that invitation. Please try again."))
+    return redirect("accounts:membership_overview")

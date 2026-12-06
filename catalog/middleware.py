@@ -4,6 +4,7 @@ Determines visitor's sales region based on GeoIP data
 """
 
 import logging
+import secrets
 
 from django.core.cache import cache
 from django.urls import set_script_prefix
@@ -13,40 +14,52 @@ from .models import SalesRegion
 
 logger = logging.getLogger(__name__)
 
-# Shared version stamp for every SalesRegion-derived cache entry
-# (``default_sales_region`` and all ``region_by_country:*`` mappings). Bumping
-# it strands the previously cached region IDs so that a priority change,
-# deactivation, or edit to a region's country list takes effect immediately
-# instead of persisting for up to the one-hour entry timeout.
+# Shared generation token for every SalesRegion-derived cache entry
+# (``default_sales_region`` and all ``region_by_country:*`` mappings). It is
+# used as the Django cache ``version`` for those entries. Rotating it to a new
+# random token strands the previously cached region IDs so that a priority
+# change, deactivation, or edit to a region's country list takes effect
+# immediately instead of persisting for up to the one-hour entry timeout.
+#
+# A collision-resistant random token (not a reusable monotonic counter) is
+# deliberate: the token key has no expiry but cache backends may still evict it
+# independently of the one-hour region entries. A counter would reset to a value
+# that earlier entries were already written under, resurrecting obsolete region
+# mappings; a fresh random token can never collide with any surviving entry.
 _REGION_CACHE_VERSION_KEY = "sales_region_cache_version"
 
 
-def _region_cache_version() -> int:
-    """Return the current version stamp for cached SalesRegion lookups.
+def _new_region_cache_token() -> str:
+    """Return a fresh collision-resistant generation token."""
+    return secrets.token_hex(16)
 
-    Seeds the stamp on first use. It never expires so that long-lived region
-    entries can't be resurrected by the stamp resetting under them.
+
+def _region_cache_version() -> str:
+    """Return the current generation token for cached SalesRegion lookups.
+
+    Seeds a token on first use. If two workers seed concurrently, ``add``
+    reports the loser, which then re-reads the key so every caller uses the
+    token actually stored in the cache rather than its own locally chosen one.
     """
-    version = cache.get(_REGION_CACHE_VERSION_KEY)
-    if version is None:
-        version = 1
-        cache.add(_REGION_CACHE_VERSION_KEY, version, timeout=None)
-    return version
+    token = cache.get(_REGION_CACHE_VERSION_KEY)
+    if token is None:
+        token = _new_region_cache_token()
+        if not cache.add(_REGION_CACHE_VERSION_KEY, token, timeout=None):
+            # Another worker seeded it first; adopt the stored token.
+            token = cache.get(_REGION_CACHE_VERSION_KEY, token)
+    return token
 
 
 def invalidate_region_cache() -> None:
-    """Invalidate every cached SalesRegion lookup by bumping the version stamp.
+    """Invalidate every cached SalesRegion lookup by rotating the generation token.
 
     Call this whenever a SalesRegion is saved or deleted (including priority and
     active-state changes) so the cached default region and country-to-region
-    mappings can never serve an obsolete match.
+    mappings can never serve an obsolete match. Storing a brand-new random token
+    atomically supersedes every entry written under the previous token without
+    any risk of reusing a value under which stale entries still exist.
     """
-    _region_cache_version()  # ensure the stamp exists so incr can't miss
-    try:
-        cache.incr(_REGION_CACHE_VERSION_KEY)
-    except ValueError:
-        # Expired between seed and incr; reseed ahead of any stale entries.
-        cache.set(_REGION_CACHE_VERSION_KEY, 2, timeout=None)
+    cache.set(_REGION_CACHE_VERSION_KEY, _new_region_cache_token(), timeout=None)
 
 
 class RegionDetectionMiddleware:

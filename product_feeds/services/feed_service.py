@@ -151,10 +151,13 @@ class FeedService:
             Optimized QuerySet of products
         """
         from catalog.models import Product, ProductImage
+        from membership.pricing import PUBLIC_CONTEXT
 
-        # Base queryset - only active, published products
+        # Base queryset - only active, published products. Product.objects
+        # already excludes soft-deleted rows (ProductManager.active()); there is
+        # no is_active column (it's a @property), so filtering on it FieldErrors.
         queryset = (
-            Product.objects.filter(is_active=True, status="published")
+            Product.objects.filter(status="published")
             .select_related(
                 "category",
                 "brand",
@@ -180,6 +183,16 @@ class FeedService:
                 queryset = queryset.filter(stock_quantity__gt=0)
             if filters.get("min_price"):
                 queryset = queryset.filter(price__gte=filters["min_price"])
+
+        # Feeds are anonymous/public by design: price stays public, but products
+        # the merchant has fully hidden behind membership (view_blocked) must not
+        # leak out to external merchant platforms. A public context never
+        # qualifies, so .visible_to drops exactly those rows. strict=True fails
+        # the build (the sync task logs + retries) instead of failing open here:
+        # a feed is a batch job published to third parties where it persists, so
+        # omitting products on a membership error is far safer than leaking a
+        # hidden SKU to Google/Meta.
+        queryset = queryset.visible_to(PUBLIC_CONTEXT, strict=True)
 
         return queryset.order_by("id")
 

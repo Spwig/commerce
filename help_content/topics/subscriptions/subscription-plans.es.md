@@ -2,118 +2,159 @@
 title: Planes de suscripción
 ---
 
-Los planes de suscripción le permiten ofrecer facturación recurrente para sus productos: ideal para artículos de consumo, servicios, cajas curadas o cualquier producto que los clientes compren repetidamente. Esta guía explica cómo crear y configurar planes, establecer niveles de precios, agregar períodos de prueba y adjuntar complementos opcionales.
+Los planes de suscripción le permiten ofrecer facturación recurrente para sus productos, ideal para consumibles, servicios, cajas curadas o cualquier producto que los clientes compren repetidamente. Esta guía explica cómo crear y configurar planes, establecer niveles de precios, agregar períodos de prueba y adjuntar complementos opcionales.
 
-## Comenzando
+## Introducción
 
-Navegue hasta **Suscripciones > Planes de suscripción** en la barra lateral de administración. La lista de planes muestra todos sus planes con su modelo de precios, cantidad de suscriptores activos y estado de visibilidad.
+Navegue a **Suscripciones > Planes de suscripción** en la barra lateral de administración. La lista de planes muestra todos sus planes con su modelo de precios, el número de suscriptores activos y el estado de visibilidad.
 
 ![Lista de planes de suscripción](/static/core/admin/img/help/subscription-plans/plan-list.webp)
 
-Para crear un nuevo plan, haga clic en el botón **Crear con asistente** - esto abre el asistente para crear el plan, que lo guía paso a paso. El botón **+ Añadir plan** junto a él abre un formulario en blanco para los comerciantes que prefieren configurar todo manualmente en su lugar.
+Para crear un nuevo plan, haga clic en el botón **Crear con Asistente**; esto abre el asistente de creación de planes, que lo guía a través de la configuración paso a paso. El botón **+ Agregar Plan** junto a él abre un formulario en blanco para los comerciantes que prefieren configurar todo manualmente.
 
-Un plan por sí solo no es comprable: es una plantilla. Una vez que lo haya construido aquí, ájelo a uno o más productos desde la pestaña **Suscripciones** del producto (únicamente para productos simples, variables y digitales), para que los clientes puedan suscribirse realmente. Vea [Vender productos como suscripciones](/help/selling-products-as-subscriptions) para ese paso.
+Un plan por sí solo no es comprable; es una plantilla. Una vez que lo haya creado aquí, adjúntelo a uno o más productos desde la pestaña **Suscripciones** del producto (solo productos simples, variables y digitales) para que los clientes puedan suscribirse de hecho. Consulte [Venta de productos como suscripciones](/help/selling-products-as-subscriptions) para ese paso.
 
 ## El editor de planes
 
-Abrir un plan existente (haciendo clic en su nombre o en el icono del lápiz, desde la lista) lo lleva al editor de planes. El encabezado muestra el nombre del plan, su modelo de precios, las etiquetas de estado **Activo**/**Inactivo** y **Público**/**Privado**, y la fecha en que fue creado. Los dos botones en la esquina superior derecha del encabezado guardan sus cambios: el icono de círculo verde guarda y regresa a la lista, el icono de verificación guarda y le permite continuar editando.
+Abrir un plan existente (haga clic en su nombre o en el icono de lápiz desde la lista) lo lleva al editor de planes. El encabezado muestra el nombre del plan, su modelo de precios, las insignias de estado **Activo**/**Inactivo** y **Público**/**Privado**, y la fecha en que se creó. Los dos botones en la esquina superior derecha del encabezado guardan sus cambios: el icono de círculo con marca de verificación guarda y regresa a la lista, mientras que el icono de verificación simple guarda y lo mantiene en la página para que pueda continuar editando.
 
-Debajo del encabezado, una cinta de estadísticas resume el plan a simple vista: **Suscripciones activas**, **Niveles de precios**, **Complementos** y **Ingresos totales**.
+Debajo del encabezado, una franja de estadísticas resume el plan de un vistazo: **Suscripciones Activas**, **Niveles de Precios**, **Complementos** y **Ingresos Totales**.
 
 El resto del formulario está organizado en cinco pestañas:
 
-| Pestaña | Qué contiene |
+| Pestaña | Contenido |
 |-----|-------------------|
-| **General** | Información del plan (nombre, slug, descripción) y Estado (activo/público) |
-| **Precios** | Configuración de precios, período de prueba y límites y restricciones |
-| **Niveles y complementos** | Editores de niveles de precios y complementos |
-| **Ciclo de vida** | Política de cancelación y comportamiento de cambio de plan |
-| **Avanzado** | Integración del proveedor y estadísticas |
+| **General** | Información del Plan (nombre, slug, descripción) y Estado (activo/público) |
+| **Precios** | Configuración de Precios, Período de Prueba y Límites y Restricciones |
+| **Niveles y Complementos** | Los editores de Niveles de Precios y Complementos |
+| **Ciclo de vida** | Política de Cancelación y Comportamiento al Cambiar de Plan |
+| **Avanzado** | Integración con Proveedor y Estadísticas |
 
-Las secciones siguientes recorren la configuración de cada pestaña. Al crear un nuevo plan directamente desde **+ Añadir plan** (en lugar del asistente), los mismos campos aparecen en un solo formulario desplazable en lugar de pestañas: guarde el plan una vez y vuélvalo a abrir para obtener el editor con pestañas completo.
+Las secciones a continuación detallan la configuración de cada pestaña. Cuando crea un plan completamente nuevo directamente desde **+ Agregar Plan** (en lugar del asistente), los mismos campos aparecen en un formulario único desplazable en lugar de pestañas; guarde el plan una vez y vuelva a abrirlo para obtener el editor completo con pestañas.
 
 ## Información del plan (pestaña General)
 
-La tarjeta **Información del plan** captura la identidad principal de su plan.
+La tarjeta **Información del Plan** captura la identidad central de su plan.
 
-- **Nombre del plan** - El nombre que ven los clientes al suscribirse. Haga clic en el icono del globo para agregar traducciones para otros idiomas de la tienda.
-- **Slug** - Un identificador amigable para URL generado automáticamente a partir del nombre (por ejemplo, `plan-premium`). Se utiliza internamente y en integraciones.
-- **Descripción** - Texto opcional describiendo qué incluye el plan. Soporta traducciones.
+- **Nombre del Plan** — El nombre que ven los clientes al suscribirse. Haga clic en el icono del globo para agregar traducciones para otros idiomas de la tienda.
+- **Slug** — Un identificador apto para URL generado automáticamente a partir del nombre (p. ej., `premium-plan`). Se usa internamente y en integraciones.
+- **Descripción** — Texto opcional que describe lo que incluye el plan. Admite traducciones.
 
-El card **Estado** en la misma pestaña controla los interruptores **Activo** y **Público** - véase [Visibilidad y estado](#visibilidad-y-estado) a continuación.
+La tarjeta **Estado** en la misma pestaña controla los interruptores **Activo** y **Público**; consulte [Visibilidad y estado](#visibility-and-status) a continuación.
 
 ![Pestaña General del editor de planes](/static/core/admin/img/help/subscription-plans/edit-form-general-tab.webp)
 
 ## Modelo de precios (pestaña Precios)
 
-La tarjeta **Configuración de precios** controla cómo se estructura el precio para este plan:
+La tarjeta **Configuración de Precios** controla cómo se estructura la fijación de precios para este plan:
 
-| Modelo de precios | Lo mejor para |
+| Modelo de Precios | Ideal Para |
 |---------------|----------|
-| **Precios por niveles** | Ofrecer opciones de compromiso mensuales, trimestrales y anuales con descuentos para términos más largos |
-| **Basado en cantidad** | Precios por asiento o usuario donde el total varía con la cantidad (por ejemplo, licencias por equipo) |
-| **Tarifa plana** | Un precio fijo único sin variaciones |
+| **Precios por Niveles** | Ofrecer opciones de compromiso mensual, trimestral y anual con descuentos por plazos más largos |
+| **Basado en Cantidad** | Precios por asiento o por usuario donde el total escala con la cantidad (p. ej., licencias de equipo) |
+| **Tarifa Plana** | Un precio fijo único sin variaciones |
 
-Para planes **Basados en cantidad**, marque **Permitir cantidad** y establezca la **Cantidad mínima** (número mínimo de asientos requeridos) y opcionalmente una **Cantidad máxima** para limitar cuántos asientos puede comprar un suscriptor.
+Para los planes **Basados en Cantidad**, marque **Permitir Cantidad** y establezca la **Cantidad Mínima** (asientos mínimos requeridos) y, opcionalmente, una **Cantidad Máxima** para limitar cuántos asientos puede comprar un suscriptor.
 
-Preserve all markdown formatting, image paths, code blocks, and technical terms.
+![Pestaña de precios del editor de planes](/static/core/admin/img/help/subscription-plans/edit-form-pricing-tab.webp)
 
-[![](https://spwig.com/static/core/admin/img/help/subscription-plans/edit-form-pricing-tab.webp)](/static/core/admin/img/help/subscription-plans/edit-form-pricing-tab.webp)
+## Niveles de precio (Pestaña Niveles y Complementos)
 
-## Tarifas de precios (pestaña Tarifas y complementos)
+Los niveles de precio definen la frecuencia de facturación y las opciones de descuento disponibles para los clientes en este plan. Agréguelos en la tarjeta **Niveles de precio** en la pestaña **Niveles y complementos**, junto al editor de complementos.
 
-Las tarifas de precios definen la frecuencia de facturación y las opciones de descuento disponibles para los clientes en este plan. Agréguelas en la tarjeta **Tarifas de precios** de la pestaña **Tarifas y complementos**, junto con el editor de complementos.
+Cada nivel tiene estos campos:
 
-Cada tarifa tiene estos campos:
-
-- **Nombre de la tarifa** — La etiqueta que se le muestra al cliente (por ejemplo, `Mensual`, `Anual - Ahorra 20%`). Soporta traducciones.
+- **Nombre del nivel** — La etiqueta mostrada a los clientes (p. ej., `Mensual`, `Anual — Ahorre 20%`). Admite traducciones.
 - **Ciclo de facturación** — Con qué frecuencia se cobra al cliente: Diario, Semanal, Mensual, Trimestral, Semestral o Anual.
-- **Intervalo de facturación** — El multiplicador del ciclo de facturación. Establezca en `2` con Mensual para facturar cada 2 meses.
-- **Porcentaje de descuento** — El descuento aplicado al precio del producto para esta tarifa. Establezca en `0` para el precio completo, o en `20` para dar un 20% de descuento. Este descuento se aplica sobre cualquier precio de venta en el propio producto.
-- **Tarifa predeterminada** — Marque una tarifa como predeterminada para seleccionarla automáticamente para los clientes cuando vean las opciones de suscripción.
+- **Intervalo de facturación** — El multiplicador para el ciclo de facturación. Establezca `2` con Mensual para facturar cada 2 meses.
+- **Porcentaje de descuento** — El descuento aplicado al precio del producto para este nivel. Establezca `0` para el precio completo, o `20` para dar un 20% de descuento. Este descuento se acumula sobre cualquier precio de venta del propio producto.
+- **Nivel predeterminado** — Marque un nivel como predeterminado para preseleccionarlo para los clientes cuando vean las opciones de suscripción.
 
-El descuento se aplica desde el primer ciclo de facturación del cliente, no solo en renovaciones — una tarifa con un 20% de descuento cobra 20% menos desde el primer día (o desde la primera factura después de una prueba, si el plan tiene una).
+El descuento se aplica a partir del primer ciclo de facturación del cliente, no solo en las renovaciones: un nivel con un 20% de descuento cobra un 20% de descuento desde el primer día (o desde el primer cargo después de una prueba, si el plan la tiene).
 
-### Ejemplo: plan con tres opciones
+### Ejemplo: plan por niveles con tres opciones
 
-Para un plan de suscripción "Club de café":
+Para un plan de suscripción "Club de Café":
 
-| Nombre de la tarifa | Ciclo de facturación | Descuento |
+| Nombre del nivel | Ciclo de facturación | Descuento |
 |-----------|---------------|----------|
 | Mensual | Mensual | 0% |
-| Trimestral - Ahorra 10% | Trimestral | 10% |
-| Anual - Ahorra 20% | Anual | 20% |
+| Trimestral — Ahorre 10% | Trimestral | 10% |
+| Anual — Ahorre 20% | Anual | 20% |
 
-## Complementos del plan (pestaña Tarifas y complementos)
+## Complementos del plan (Pestaña Niveles y Complementos)
 
-Los complementos son extras opcionales que los suscriptores pueden adjuntar a su plan. Agréguelos en la tarjeta **Complementos**, directamente debajo de las tarifas en la misma pestaña:
+Los complementos son extras opcionales que los suscriptores pueden adjuntar a su plan. Agréguelos en la tarjeta **Complementos**, directamente debajo de Niveles de precio en la misma pestaña:
 
-- **Nombre del complemento** — El nombre que se le muestra al cliente. Soporta traducciones.
-- **Descripción** — Qué ofrece el complemento.
+- **Nombre del complemento** — El nombre mostrado a los clientes. Admite traducciones.
+- **Descripción** — Qué proporciona el complemento.
 - **Precio** — Costo del complemento.
-- **Frecuencia de facturación** — Si el complemento se cobra **Por ciclo de facturación** (recurrente) o **Una vez** al inicio de la suscripción.
-- **Permitir cantidad** — Active para permitir que los clientes compren múltiples unidades del complemento.
-- **Requerido** — Marque para incluir automáticamente el complemento en todas las nuevas suscripciones. Los complementos requeridos no se pueden eliminar por el cliente.
+- **Frecuencia de facturación** — Si el complemento se cobra **Por ciclo de facturación** (recurrente) o **Pago único** al inicio de la suscripción.
+- **Permitir cantidad** — Habilite para permitir que los clientes compren múltiples unidades del complemento.
+- **Obligatorio** — Marque esto para incluir automáticamente el complemento en todas las nuevas suscripciones. Los complementos obligatorios no pueden ser eliminados por el cliente.
 
-[![](https://spwig.com/static/core/admin/img/help/subscription-plans/edit-form-tiers-addons-tab.webp)](/static/core/admin/img/help/subscription-plans/edit-form-tiers-addons-tab.webp)
+![Pestaña Niveles y Complementos del editor de planes](/static/core/admin/img/help/subscription-plans/edit-form-tiers-addons-tab.webp)
 
-## Período de prueba (pestaña de precios)
+## Período de prueba (Pestaña de precios)
 
-Un período de prueba permite a los clientes probar su suscripción antes de su primera factura completa. Configure esto en la tarjeta **Período de prueba**, debajo de **Configuración de precios**:
+Un período de prueba permite a los clientes probar su suscripción antes de su primer cargo completo. Configure esto en la tarjeta **Período de prueba**, debajo de Configuración de precios:
 
-- **Período de prueba (días)** — Número de días de prueba gratuitos. Establezca en `0` para deshabilitar las pruebas. El máximo es 365 días.
-- **Precio de prueba** — Precio reducido opcional durante la prueba (por ejemplo, $1 por el primer mes). Deje en blanco para una prueba completamente gratuita.
+- **Período de prueba (Días)** — Número de días de prueba gratuita. Establezca `0` para deshabilitar las pruebas. El máximo es de 365 días.
+- **Precio de prueba** — Precio reducido opcional durante la prueba (p. ej., $1 para el primer mes). Deje vacío para una prueba completamente gratuita.
 
-## Límites y restricciones (pestaña de precios)
+## Límites y restricciones (Pestaña de precios)
 
 La tarjeta **Límites y restricciones**, también en la pestaña de precios, contiene:
 
-- **Máximo de ciclos de facturación** — Número total de ciclos de facturación antes de que la suscripción finalice automáticamente. Deje en blanco para facturación recurrente ilimitada. Útil para planes de cuotas o suscripciones con plazo limitado.
+- **Ciclos de facturación máximos** — El número total de ciclos de facturación antes de que la suscripción termine automáticamente. Deje vacío para facturación recurrente ilimitada. Útil para planes de cuotas o suscripciones con tiempo limitado.
 
-**Tarifa de configuración** y **Orden de clasificación** no forman parte de esta tarjeta — se establecen una vez, cuando crea por primera vez el plan a través del flujo **Crear con asistente**, y no se pueden cambiar desde la pantalla de edición posteriormente. Si necesita ajustar alguno de estos valores, desactive el plan y créelo nuevamente con el asistente en lugar de editar el existente. Tenga en cuenta que las tarifas de configuración aún no se cobran automáticamente en el momento de la compra en esta versión — trátelo como un campo reservado para una actualización futura en lugar de un cargo funcional.
+**Tarifa de configuración** y **Orden de clasificación** no forman parte de esta tarjeta: se establecen una vez, cuando crea el plan por primera vez a través del flujo **Crear con asistente**, y no se pueden cambiar desde la pantalla de edición después. Si necesita ajustar cualquiera de los dos valores, desactive el plan y créelo de nuevo con el asistente en lugar de editar el existente. Tenga en cuenta que las tarifas de configuración aún no se cobran automáticamente al finalizar la compra en esta versión: trate el campo como reservado para una actualización futura en lugar de un cargo funcional.
 
-## Política de cancelación (pestaña de ciclo de vida)
+## Política de cancelación (Pestaña Ciclo de vida)
 
-Controle cómo los clientes pueden cancelar su suscripción en la tarjeta **Política de cancelación**.
+Controle cómo los clientes pueden cancelar su suscripción en la tarjeta **Política de cancelación**:
 
-{"| Policy | Description |\n|--------|-------------|\n| **Cancel Anytime** | Los clientes pueden cancelar inmediatamente en cualquier momento |\n| **Cancel at Period End** | La cancelación surtirá efecto al final del período pagado — los clientes tendrán acceso hasta la fecha de vencimiento |\n| **Minimum Commitment Required** | Los clientes deben completar un número mínimo de ciclos de facturación antes de cancelar |\n|\nAdditional settings:|\n|\n- **Minimum Commitment (Cycles)** — Al usar la política de compromiso, establezca el número requerido de ciclos de facturación (por ejemplo, `3` para un mínimo de 3 meses).|\n- **Grace Period (Days)** — Días de acceso continuo después de un fallo de pago antes de que la suscripción se suspenda. Establezca en `0` para suspensión inmediata.|\n- **Reactivation Period (Days)** — Días después de la cancelación durante los cuales un cliente puede reactivar su suscripción sin volver a suscribirse desde cero.|\n|\n## Plan change behavior (Lifecycle tab)|\n|\nLa tarjeta **Plan Change Behavior**, debajo de **Cancellation Policy**, controla qué ocurre cuando los clientes actualizan o reducen sus planes:|\n|\n- **Upgrade Behavior** — Establezca en **Immediate** (cobrar la cantidad proporcional ahora) o **At Renewal** (cambiar en la fecha de facturación siguiente).|\n- **Downgrade Behavior** — Establezca en **Immediate** (aplicar crédito a la próxima factura) o **At Renewal** (cambiar en la fecha de facturación siguiente).|\n|\n![Lifecycle tab of the plan editor](/static/core/admin/img/help/subscription-plans/edit-form-lifecycle-tab.webp)|\n|\n## Advanced tab|\n|\nLa pestaña **Advanced** contiene configuraciones que rara vez necesita día a día:|\n|\n- **Provider Integration** — Asigne este plan a identificadores de planes/precios de sus proveedores de pago (por ejemplo, `"stripe": "price_xxx", "paypal": "P-xxx"`), para tiendas que gestionen sus suscripciones directamente a través del proveedor en lugar del motor de facturación propio de Spwig.|\n- **Statistics** — Figuras de solo lectura: **Active Subscriptions**, **Total Revenue**, y las fechas de creación y actualización del plan. Estas figuras reflejan las estadísticas en la parte superior de la página.|\n|\n![Advanced tab of the plan editor](/static/core/admin/img/help/subscription-plans/edit-form-advanced-tab.webp)|\n|\n## Visibility and status (General tab)|\n|\n- **Active** — Desmarque para desactivar un plan para que no se puedan crear nuevas suscripciones. Las suscripciones existentes no se verán afectadas.|\n- **Public** — Desmarque para ocultar el plan de las páginas visibles para los clientes (útil para planes internos o legados que los suscriptores existentes mantengan).|\n|\n## Tips|\n|\n- Use un **periodo de prueba** para reducir la duda — incluso una prueba gratuita de 7 días puede mejorar significativamente las tasas de conversión en productos con suscripción.|\n- Configure **tres niveles de precios** (mensual, trimestral, anual) con descuentos crecientes para fomentar los compromisos anuales y mejorar su flujo de efectivo.|\n- Para suscripciones basadas en servicios, establezca **Cancellation Policy** en **Cancel at Period End** para que los clientes tengan acceso a través de su período pagado — esto parece justo y reduce los reembolsos.|\n- Mantenga el **Grace Period** entre 3-7 días para fallos en el pago. Esto da tiempo a los clientes para actualizar su método de pago antes de perder el acceso.|\n- Use la bandera **Required** en complementos con moderación — úselo solo para cosas que sean genuinamente obligatorias (por ejemplo, un acuerdo de servicio), no como forma de inflar los precios.|n- Desactive los planes sin suscriptores en lugar de eliminarlos — esto preserva los datos históricos para cualquier cliente que anteriormente se haya suscrito."}
+
+| Política | Descripción |
+|--------|-------------|
+| **Cancelar en cualquier momento** | Los clientes pueden cancelar de inmediato en cualquier momento |
+| **Cancelar al final del período** | La cancelación surte efecto al final del período pagado: los clientes mantienen el acceso hasta la fecha de vencimiento |
+| **Compromiso mínimo requerido** | Los clientes deben completar un número mínimo de ciclos de facturación antes de cancelar |
+
+Configuración adicional:
+
+- **Compromiso mínimo (ciclos)** — Al utilizar la política de compromiso, establezca el número de ciclos de facturación requeridos (p. ej., `3` para un mínimo de 3 meses).
+- **Período de gracia (días)** — Días de acceso continuo tras un fallo de pago antes de que la suscripción se suspenda. Establezca `0` para una suspensión inmediata.
+- **Período de reactivación (días)** — Días tras la cancelación durante los cuales un cliente puede reactivar su suscripción sin volver a suscribirse desde cero.
+
+## Comportamiento al cambiar de plan (pestaña Ciclo de vida)
+
+La tarjeta **Comportamiento al cambiar de plan**, situada debajo de Política de cancelación, controla lo que ocurre cuando los clientes actualizan o degradan entre planes:
+
+- **Comportamiento de actualización** — Establezca en **Inmediato** (cobrar la cantidad prorrateada ahora) o **Al renovar** (cambiar en la próxima fecha de facturación).
+- **Comportamiento de degradación** — Establezca en **Inmediato** (aplicar el crédito a la próxima factura) o **Al renovar** (cambiar en la próxima fecha de facturación).
+
+![Pestaña Ciclo de vida del editor de planes](/static/core/admin/img/help/subscription-plans/edit-form-lifecycle-tab.webp)
+
+## Pestaña Avanzado
+
+La pestaña **Avanzado** contiene configuraciones que rara vez necesitará en el día a día:
+
+- **Integración con proveedor** — Asocie este plan con los IDs de plan/precio de sus proveedores de pago (p. ej., `{"stripe": "price_xxx", "paypal": "P-xxx"}`), para tiendas que gestionan las suscripciones de forma nativa a través del proveedor en lugar del propio motor de facturación de Spwig.
+- **Estadísticas** — Cifras de solo lectura: **Suscripciones activas**, **Ingresos totales** y las marcas de tiempo **Creado el** / **Actualizado el** del plan. Estas reflejan la franja de estadísticas en la parte superior de la página.
+
+![Pestaña Avanzado del editor de planes](/static/core/admin/img/help/subscription-plans/edit-form-advanced-tab.webp)
+
+## Visibilidad y estado (pestaña General)
+
+- **Activo** — Desmarque para desactivar un plan, de modo que no se puedan crear nuevas suscripciones. Las suscripciones existentes no se ven afectadas.
+- **Público** — Desmarque para ocultar el plan de las páginas orientadas al cliente (útil para planes internos o heredados en los que los suscriptores existentes permanecen).
+
+## Consejos
+
+- Utilice un **período de prueba** para reducir la vacilación: incluso una prueba gratuita corta de 7 días puede mejorar significativamente las tasas de conversión en productos de suscripción.
+- Configure **tres niveles de precios** (mensual, trimestral, anual) con descuentos crecientes para fomentar los compromisos anuales y mejorar su flujo de caja.
+- Para suscripciones basadas en servicios, establezca la **Política de cancelación** en **Cancelar al final del período** para que los clientes mantengan el acceso durante su período pagado: esto se percibe como justo y reduce las disputas de cargos.
+- Mantenga el **Período de gracia** en 3–7 días para fallos de pago. Esto da a los clientes tiempo para actualizar su método de pago antes de perder el acceso.
+- Use la marca **Obligatorio** en los complementos con moderación: úsela solo para cosas que sean genuinamente obligatorias (p. ej., un acuerdo de servicio), no como una forma de inflar los precios.
+- Desactive los planes sin suscriptores en lugar de eliminarlos: esto preserva los datos históricos para cualquier cliente que se haya suscrito previamente.

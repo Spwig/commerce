@@ -32,7 +32,7 @@ Confirme seu cadastro em {{ store_name }}
         <mj-section background-color="{{ theme.color.surface|default:'#f9fafb' }}" border-radius="8px" padding="15px">
           <mj-column>
             <mj-text font-size="14px" color="{{ theme.color.text|default:'#4b5563' }}">
-              Não conseguiu clicar no botão? Cole e cole este link no seu navegador:<br/>
+              Não conseguiu clicar no botão? Copie e cole este link no seu navegador:<br/>
               <span style="color: {{ theme.color.primary|default:'#2563eb' }}; font-family: 'Courier New', monospace;">{{ confirmation_url }}</span>
             </mj-text>
           </mj-column>

@@ -37,7 +37,7 @@ category: Subscriptions
           <mj-section background-color="transparent">
             <mj-column>
               <mj-text font-size="20px" font-weight="600" color="#7f1d1d" align="center" padding-bottom="15px">
-                भुगतान की जानकारी
+                भुगतान जानकारी
               </mj-text>
 
               <mj-text font-size="14px" color="{{ theme.color.text|default:'#1f2937' }}" padding="5px 0">
@@ -49,7 +49,7 @@ category: Subscriptions
               </mj-text>
 
               <mj-text font-size="14px" color="{{ theme.color.text|default:'#1f2937' }}" padding="5px 0">
-                <strong>भुगतान के तरीके:</strong> {{ payment_method }}
+                <strong>भुगतान विधि:</strong> {{ payment_method }}
               </mj-text>
 
               <mj-text font-size="14px" color="{{ theme.color.error|default:'#ef4444' }}" padding="5px 0">
@@ -60,7 +60,7 @@ category: Subscriptions
 
               {% if retry_date %}
               <mj-text font-size="14px" color="{{ theme.color.error|default:'#ef4444' }}" padding="5px 0" font-weight="600">
-                कृपया {{ retry_date|date:"F d, Y" }} तक अपने भुगतान विधि को अपडेट करें ताकि सेवा में बाधा न पहुंचे।
+                कृपया {{ retry_date|date:"F d, Y" }} तक अपनी भुगतान विधि के बारे में अपडेट करें ताकि सेवा में बाधा न पहुंचे।
               </mj-text>
               {% endif %}
             </mj-column>
@@ -78,12 +78,12 @@ category: Subscriptions
 
         <mj-text font-size="14px" color="{{ theme.color.text|default:'#1f2937' }}" padding="8px 20px" line-height="1.6">
           <span style="color: {{ theme.color.error|default:'#ef4444' }}; font-size="18px" margin-right: 8px;">1.</span>
-          यह सुनिश्चित करें कि आपके भुगतान विधि में पर्याप्त धन है
+          जांचें कि क्या आपकी भुगतान विधि में पर्याप्त धन है
         </mj-text>
 
         <mj-text font-size="14px" color="{{ theme.color.text|default:'#1f2937' }}" padding="8px 20px" line-height="1.6">
           <span style="color: {{ theme.color.error|default:'#ef4444' }}; font-size="18px" margin-right: 8px;">2.</span>
-          यदि कार्ड अवधि से बाहर है तो अपने भुगतान विधि को अपडेट करें
+          यदि कार्ड समाप्त हो गया है तो अपनी भुगतान विधि के बारे में अपडेट करें
         </mj-text>
 
         {% if retry_days %}
@@ -103,7 +103,7 @@ category: Subscriptions
         </mj-button>
         <mj-text font-size="12px" color="{{ theme.color.text_muted|default:'#6b7280' }}" align="center" padding-top="15px">
           <a href="{{ manage_subscription_url }}" style="color: {{ theme.color.info|default:'#3b82f6' }}; text-decoration: underline;">
-            सदस्यता देखें
+            सबस्क्रिप्शन देखें
           </a>
         </mj-text>
       </mj-column>
@@ -139,23 +139,23 @@ category: Subscriptions
 
 हमने आपके भुगतान को प्रक्रिया नहीं किया
 
-भुगतान की जानकारी:
+भुगतान जानकारी:
 योजना: {{ plan_name }}
 राशि: {{ subscription_amount }}
-भुगतान के तरीके: {{ payment_method }}
+भुगतान विधि: {{ payment_method }}
 कारण: {{ failure_reason }}
 
-{% if retry_date %}कृपया {{ retry_date|date:"F d, Y" }} तक अपने भुगतान विधि को अपडेट करें ताकि सेवा में बाधा न पहुंचे।{% endif %}
+{% if retry_date %}कृपया {{ retry_date|date:"F d, Y" }} तक अपनी भुगतान विधि के बारे में अपडेट करें ताकि सेवा में बाधा न पहुंचे।{% endif %}
 
 आपके द्वारा क्या करना चाहिए?
-1. यह सुनिश्चित करें कि आपके भुगतान विधि में पर्याप्त धन है
-2. यदि कार्ड अवधि से बाहर है तो अपने भुगतान विधि को अपडेट करें
+1. जांचें कि क्या आपकी भुगतान विधि में पर्याप्त धन है
+2. यदि कार्ड समाप्त हो गया है तो अपनी भुगतान विधि के बारे में अपडेट करें
 {% if retry_days %}3. हम स्वचालित रूप से {{ retry_days }} दिनों में भुगतान की कोशिश करें
 
 भुगतान विधि अपडेट करें: {{ update_payment_url }}
-सदस्यता देखें: {{ manage_subscription_url }}
+सबस्क्रिप्शन देखें: {{ manage_subscription_url }}
 
-क्या सहायता की आवश्यकता है? कृपया हमसे संपर्क करें {{ support_email }}
+क्या सहायता की आवश्यकता है? हमसे संपर्क करें {{ support_email }}
 
 ---
 Spwig द्वारा संचालित - https://spwig.com

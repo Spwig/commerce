@@ -1,6 +1,8 @@
 from django import forms
 from django.contrib import admin
 from django.core.exceptions import PermissionDenied
+from django.shortcuts import redirect
+from django.urls import reverse
 from django.utils.translation import gettext_lazy as _
 
 from .models import SSOProviderConfig
@@ -137,18 +139,25 @@ class SSOProviderConfigAdmin(admin.ModelAdmin):
                 obj = self.get_object(request, object_id)
                 if obj:
                     extra_context["is_configured"] = obj.is_configured
-                    extra_context["callback_url"] = request.build_absolute_uri("/oidc/callback/")
-                    extra_context["discover_url"] = "/oidc/discover/"
+                    extra_context["callback_url"] = request.build_absolute_uri(
+                        reverse("oidc_authentication_callback")
+                    )
+                    extra_context["discover_url"] = reverse("oidc_discover")
             except Exception:
                 pass
         return super().change_view(request, object_id, form_url, extra_context)
 
     def changelist_view(self, request, extra_context=None):
-        """Redirect changelist to the singleton change page."""
+        """Redirect changelist to the singleton change page.
+
+        Fetch the existing singleton without creating it so a view-only GET
+        never mutates the database. When no configuration exists, hand off to
+        the add view, whose own add-permission check controls creation.
+        """
         if not self.has_view_or_change_permission(request):
             raise PermissionDenied
 
-        config = SSOProviderConfig.get_config()
-        from django.shortcuts import redirect
-
-        return redirect("admin:enterprise_sso_ssoproviderconfig_change", config.pk)
+        config = SSOProviderConfig.objects.filter(pk=1).first()
+        if config is not None:
+            return redirect("admin:enterprise_sso_ssoproviderconfig_change", config.pk)
+        return redirect("admin:enterprise_sso_ssoproviderconfig_add")

@@ -458,3 +458,56 @@ class TestCustomerMessageFactory:
         msg = CustomerMessageFactory()
         assert msg.pk is not None
         assert CustomerMessage.objects.filter(pk=msg.pk).exists()
+
+
+class TestDeviceRegistrationSerializerOmittedPrefs:
+    """Regression: omitted boolean preferences must stay out of validated_data.
+
+    A ModelSerializer marks fields with a model default as ``required=False``
+    but does NOT copy the model default into the serializer field, so an
+    omitted boolean is absent from ``validated_data`` rather than silently
+    defaulting to True. register_device relies on this to preserve existing
+    preferences across re-registration.
+    """
+
+    def test_omitted_booleans_absent_from_validated_data(self):
+        from admin_api.serializers.settings import DeviceRegistrationSerializer
+
+        serializer = DeviceRegistrationSerializer(
+            data={"device_id": "dev-abc", "push_token": "tok", "platform": "ios"}
+        )
+        assert serializer.is_valid(), serializer.errors
+        data = serializer.validated_data
+        assert "notify_new_orders" not in data
+        assert "notify_low_stock" not in data
+        assert "notify_customer_messages" not in data
+
+    def test_reregistration_preserves_opt_out(self, staff_user):
+        """Re-registering without a prefs field keeps the stored opt-out."""
+        from admin_api.serializers.settings import DeviceRegistrationSerializer
+
+        DeviceRegistration.objects.create(
+            user=staff_user,
+            device_id="dev-keep",
+            push_token="tok-1",
+            platform="ios",
+            notify_new_orders=False,
+        )
+
+        serializer = DeviceRegistrationSerializer(
+            data={"device_id": "dev-keep", "push_token": "tok-2", "platform": "ios"}
+        )
+        assert serializer.is_valid(), serializer.errors
+        data = serializer.validated_data
+
+        # Mirror register_device's defaults assembly.
+        defaults = {"push_token": data["push_token"], "platform": data["platform"]}
+        for field in ("notify_new_orders", "notify_low_stock", "notify_customer_messages"):
+            if field in data:
+                defaults[field] = data[field]
+
+        device, _ = DeviceRegistration.objects.update_or_create(
+            user=staff_user, device_id="dev-keep", defaults=defaults
+        )
+        device.refresh_from_db()
+        assert device.notify_new_orders is False

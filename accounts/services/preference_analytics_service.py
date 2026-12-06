@@ -158,16 +158,16 @@ class PreferenceAnalyticsService:
             - previous_period (if compare=True)
             - changes (if compare=True)
         """
-        from accounts.models import CommunicationPreference
-
         # Current period metrics
         total_users = User.objects.filter(date_joined__lte=end_date).count()
 
-        prefs = CommunicationPreference.objects.filter(created_at__lte=end_date)
-
-        marketing_count = prefs.filter(email_marketing=True).count()
-        verified_count = prefs.filter(email_verified=True).count()
-        sms_count = prefs.filter(sms_marketing=True).count()
+        # Reconstruct opt-in state as of end_date rather than reading each
+        # preference's current booleans, so a report for an earlier cutoff is
+        # not skewed by opt-ins/opt-outs that happened afterwards.
+        current_counts = cls._opt_in_counts_as_of(end_date)
+        marketing_count = current_counts["marketing"]
+        verified_count = current_counts["verified"]
+        sms_count = current_counts["sms"]
 
         metrics = {
             "total_users": total_users,
@@ -189,16 +189,19 @@ class PreferenceAnalyticsService:
         if compare:
             duration = end_date - start_date
             prev_end = start_date
-            prev_end - duration
+            prev_start = prev_end - duration
 
             prev_total = User.objects.filter(date_joined__lte=prev_end).count()
-            prev_prefs = CommunicationPreference.objects.filter(created_at__lte=prev_end)
 
-            prev_marketing = prev_prefs.filter(email_marketing=True).count()
-            prev_verified = prev_prefs.filter(email_verified=True).count()
-            prev_sms = prev_prefs.filter(sms_marketing=True).count()
+            # Same historical reconstruction, at the previous cutoff.
+            prev_counts = cls._opt_in_counts_as_of(prev_end)
+            prev_marketing = prev_counts["marketing"]
+            prev_verified = prev_counts["verified"]
+            prev_sms = prev_counts["sms"]
 
             metrics["previous_period"] = {
+                "start_date": prev_start.isoformat(),
+                "end_date": prev_end.isoformat(),
                 "total_users": prev_total,
                 "marketing_opted_in": prev_marketing,
                 "email_verified": prev_verified,
@@ -294,10 +297,22 @@ class PreferenceAnalyticsService:
             new_value__email_marketing=True,
         ).values("timestamp")
 
+        def normalize(dt):
+            # Snap to the start of the day / calendar week (Monday) / month so
+            # a bucket that is only partially covered at either end of the
+            # range is still generated and matched against events.
+            dt = dt.replace(hour=0, minute=0, second=0, microsecond=0)
+            if period == "weekly":
+                dt -= timedelta(days=dt.weekday())
+            elif period == "monthly":
+                dt = dt.replace(day=1)
+            return dt
+
         # Group by period
         data = {}
-        current = start_date
-        while current <= end_date:
+        current = normalize(start_date)
+        end_bucket = normalize(end_date)
+        while current <= end_bucket:
             key = current.strftime(date_format)
             data[key] = 0
             if delta is None:
@@ -361,6 +376,65 @@ class PreferenceAnalyticsService:
                 "verified_to_active": 100.0 if verified > 0 else 0,  # Same as verified
             },
         }
+
+    @classmethod
+    def _opt_in_counts_as_of(cls, cutoff: datetime) -> dict:
+        """
+        Reconstruct opt-in counts as of a point in time from the audit log.
+
+        Seeds each preference with its **current** stored boolean values and
+        then rewinds every PreferenceChangeLog event newer than ``cutoff`` by
+        restoring that event's ``old_value``, newest-first. This counts each
+        preference by the state it held at ``cutoff`` rather than its present
+        state. Seeding from stored values (instead of model defaults) is
+        essential: ``get_or_create_for_user()`` can create a record with
+        ``email_marketing=True`` from the merchant's ``default_marketing_opt_in``
+        without writing a change log, so assuming defaults would undercount
+        those opt-ins.
+
+        Accuracy depends on every boolean *mutation* being logged. All known
+        write paths now do so: the service layer, the self-service preference
+        center, and the admin bulk actions (verify / unsubscribe) all write a
+        PreferenceChangeLog. The seed-from-current record creation is logless by
+        design (it is a baseline, not a change). The reconstruction is therefore
+        exact for any change made under this audit coverage; mutations that
+        predate it (if any) cannot be rewound and are counted at their seed
+        state, which is a best-effort floor rather than a silent error.
+        """
+        from accounts.models import CommunicationPreference, PreferenceChangeLog
+
+        tracked = ("email_marketing", "email_verified", "sms_marketing")
+
+        states = {
+            row["id"]: {field: bool(row[field]) for field in tracked}
+            for row in CommunicationPreference.objects.filter(created_at__lte=cutoff).values(
+                "id", *tracked
+            )
+        }
+
+        logs = (
+            PreferenceChangeLog.objects.filter(preference_id__in=list(states), timestamp__gt=cutoff)
+            .order_by("-timestamp")
+            .values("preference_id", "old_value")
+        )
+        for log in logs:
+            state = states.get(log["preference_id"])
+            if state is None:
+                continue
+            old_value = log["old_value"] or {}
+            for field in tracked:
+                if field in old_value:
+                    state[field] = bool(old_value[field])
+
+        counts = {"marketing": 0, "verified": 0, "sms": 0}
+        for state in states.values():
+            if state["email_marketing"]:
+                counts["marketing"] += 1
+            if state["email_verified"]:
+                counts["verified"] += 1
+            if state["sms_marketing"]:
+                counts["sms"] += 1
+        return counts
 
     @classmethod
     def _calculate_change(cls, current: int, previous: int) -> float:

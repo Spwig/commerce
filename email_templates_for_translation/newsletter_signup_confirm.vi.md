@@ -6,7 +6,7 @@ category: Newsletter
 # Email Template: newsletter_signup_confirm
 
 ## Subject
-Vui lòng xác nhận đăng ký của bạn tại {{ store_name }}
+Vui lòng xác nhận đăng ký của bạn với {{ store_name }}
 
 ## HTML Content
 <mjml>
@@ -41,7 +41,7 @@ Vui lòng xác nhận đăng ký của bạn tại {{ store_name }}
         <mj-spacer height="30px" />
 
         <mj-text font-size="14px" color="{{ theme.color.text_secondary|default:'#6b7280' }}">
-          <strong>Tại sao cần xác nhận?</strong><br/>
+          <strong>Tại sao phải xác nhận?</strong><br/>
           Việc xác nhận email giúp chúng tôi đảm bảo rằng bạn thực sự muốn nhận các bản cập nhật và giữ cho hộp thư của bạn không bị thư rác.
         </mj-text>
 
@@ -56,7 +56,7 @@ Vui lòng xác nhận đăng ký của bạn tại {{ store_name }}
 </mjml>
 
 ## Text Content
-Xác nhận đăng ký của bạn tại {{ store_name }}
+Xác nhận đăng ký của bạn với {{ store_name }}
 
 Cảm ơn bạn đã đăng ký để nhận thông tin từ {{ store_name }}! Vui lòng xác nhận địa chỉ email của bạn để bắt đầu nhận các bản cập nhật và ưu đãi từ chúng tôi:
 

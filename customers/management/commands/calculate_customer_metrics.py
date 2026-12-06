@@ -31,13 +31,20 @@ class Command(BaseCommand):
             help="Display segment distribution after calculation",
         )
 
+    def _record_segment(self, user, segment_distribution):
+        """Resolve a user's segment and increment its distribution tally."""
+        segment = CustomerSegment.determine_segment_for_user(user)
+        segment_name = segment.display_name if segment else "Unassigned"
+        segment_distribution[segment_name] = segment_distribution.get(segment_name, 0) + 1
+        return segment_name
+
     def handle(self, *args, **options):
         user_id = options.get("user_id")
         force = options.get("force", False)
         show_segments = options.get("show_segments", False)
 
         # Get users to process
-        if user_id:
+        if user_id is not None:
             users = User.objects.filter(id=user_id)
             if not users.exists():
                 self.stdout.write(self.style.ERROR(f"User with ID {user_id} not found"))
@@ -63,6 +70,10 @@ class Command(BaseCommand):
                 # Skip if metrics already exist and not forcing
                 if not force and hasattr(user, "customer_metrics"):
                     skipped_count += 1
+                    # Still count the segment so skipped users are not
+                    # omitted from the requested distribution.
+                    if show_segments:
+                        self._record_segment(user, segment_distribution)
                     self.stdout.write(
                         self.style.WARNING(
                             f"[{index}/{total_users}] Skipped {user.username} (metrics exist)"
@@ -76,14 +87,8 @@ class Command(BaseCommand):
                 if metrics:
                     calculated_count += 1
 
-                    # Determine segment
-                    segment = CustomerSegment.determine_segment_for_user(user)
-                    segment_name = segment.display_name if segment else "Unassigned"
-
-                    # Track segment distribution
-                    if segment_name not in segment_distribution:
-                        segment_distribution[segment_name] = 0
-                    segment_distribution[segment_name] += 1
+                    # Determine segment and track its distribution
+                    segment_name = self._record_segment(user, segment_distribution)
 
                     self.stdout.write(
                         self.style.SUCCESS(
@@ -119,10 +124,11 @@ class Command(BaseCommand):
         # Display segment distribution if requested
         if show_segments and segment_distribution:
             self.stdout.write("\n" + self.style.SUCCESS("Segment Distribution:"))
+            distribution_total = sum(segment_distribution.values())
             for segment_name, count in sorted(
                 segment_distribution.items(), key=lambda x: x[1], reverse=True
             ):
-                percentage = (count / calculated_count * 100) if calculated_count > 0 else 0
+                percentage = (count / distribution_total * 100) if distribution_total > 0 else 0
                 self.stdout.write(f"  {segment_name}: {count} ({percentage:.1f}%)")
 
         self.stdout.write("\n" + "=" * 70 + "\n")

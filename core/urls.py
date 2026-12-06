@@ -386,6 +386,7 @@ urlpatterns += i18n_patterns(
     path("admin/sms-system/", include("sms_system.urls")),
     path("admin/subscriptions/", include("subscriptions.admin_urls")),
     path("admin/loyalty/", include("loyalty.urls")),
+    path("admin/membership/", include("membership.urls")),
     path("admin/social_sharing/", include("social_sharing.urls")),
     path("admin/referrals/", include("referrals.urls")),
     path("admin/insights/", include("attribution.admin_urls")),

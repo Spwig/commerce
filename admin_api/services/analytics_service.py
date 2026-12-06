@@ -67,6 +67,34 @@ class AnalyticsService:
         return timezone.make_aware(dt)
 
     # ------------------------------------------------------------------ #
+    #  Helper: per-row revenue expressions with base-currency fallback
+    # ------------------------------------------------------------------ #
+    #  The fallback MUST be applied per row, before summing: an order (or
+    #  item) without a stored base-currency conversion keeps its own total
+    #  rather than being dropped. Coalescing two aggregate Sums instead
+    #  silently omits every NULL-base row whenever any sibling row in the
+    #  group has a non-NULL base amount.
+    @staticmethod
+    def _order_revenue_expr():
+        """Per-order revenue, falling back to the order total when no
+        base-currency conversion was stored."""
+        return Coalesce(
+            F("total_amount_base"),
+            F("total_amount"),
+            output_field=DecimalField(),
+        )
+
+    @staticmethod
+    def _item_revenue_expr():
+        """Per-item revenue, falling back to the item total when no
+        base-currency conversion was stored."""
+        return Coalesce(
+            F("total_price_base"),
+            F("total_price"),
+            output_field=DecimalField(),
+        )
+
+    # ------------------------------------------------------------------ #
     #  Existing: get_sales_kpi  (enhanced with optional date range)
     # ------------------------------------------------------------------ #
     @classmethod
@@ -112,15 +140,15 @@ class AnalyticsService:
         # Aggregate sales data
         aggregates = orders.aggregate(
             total_sales=Coalesce(
-                Sum("total_amount_base", output_field=DecimalField()),
-                Sum("total_amount", output_field=DecimalField()),
+                Sum(cls._order_revenue_expr()),
                 Value(Decimal("0.00"), output_field=DecimalField()),
+                output_field=DecimalField(),
             ),
             order_count=Count("id"),
             avg_order=Coalesce(
-                Avg("total_amount_base", output_field=DecimalField()),
-                Avg("total_amount", output_field=DecimalField()),
+                Avg(cls._order_revenue_expr()),
                 Value(Decimal("0.00"), output_field=DecimalField()),
+                output_field=DecimalField(),
             ),
         )
 
@@ -207,9 +235,9 @@ class AnalyticsService:
             .annotate(
                 units_sold=Sum("quantity"),
                 revenue=Coalesce(
-                    Sum("total_price_base", output_field=DecimalField()),
-                    Sum("total_price", output_field=DecimalField()),
+                    Sum(cls._item_revenue_expr()),
                     Value(Decimal("0.00"), output_field=DecimalField()),
+                    output_field=DecimalField(),
                 ),
             )
             .order_by("-units_sold")[:limit]
@@ -409,15 +437,15 @@ class AnalyticsService:
             .values("order_date")
             .annotate(
                 revenue=Coalesce(
-                    Sum("total_amount_base", output_field=DecimalField()),
-                    Sum("total_amount", output_field=DecimalField()),
+                    Sum(cls._order_revenue_expr()),
                     Value(Decimal("0.00"), output_field=DecimalField()),
+                    output_field=DecimalField(),
                 ),
                 order_count=Count("id"),
                 avg_order=Coalesce(
-                    Avg("total_amount_base", output_field=DecimalField()),
-                    Avg("total_amount", output_field=DecimalField()),
+                    Avg(cls._order_revenue_expr()),
                     Value(Decimal("0.00"), output_field=DecimalField()),
+                    output_field=DecimalField(),
                 ),
             )
             .order_by("order_date")
@@ -479,6 +507,13 @@ class AnalyticsService:
         """
         now = timezone.now()
 
+        # Whether the previous period's end boundary is inclusive. Only an
+        # explicitly supplied comparison end is inclusive (it mirrors the
+        # inclusive current-period end); the auto-calculated and period-based
+        # boundaries abut the current period, so they stay half-open to avoid
+        # double-counting an order sitting exactly on the seam.
+        previous_end_inclusive = False
+
         if start_date and end_date:
             # Explicit date range mode
             if isinstance(start_date, date) and not isinstance(start_date, datetime):
@@ -491,6 +526,7 @@ class AnalyticsService:
                 current_end = end_date
 
             if compare_start_date and compare_end_date:
+                previous_end_inclusive = True
                 if isinstance(compare_start_date, date) and not isinstance(
                     compare_start_date, datetime
                 ):
@@ -530,21 +566,24 @@ class AnalyticsService:
             current_qs = current_qs.filter(created_at__lte=current_end)
         current_sales = current_qs.aggregate(
             total=Coalesce(
-                Sum("total_amount_base", output_field=DecimalField()),
-                Sum("total_amount", output_field=DecimalField()),
+                Sum(cls._order_revenue_expr()),
                 Value(Decimal("0.00"), output_field=DecimalField()),
+                output_field=DecimalField(),
             ),
             count=Count("id"),
         )
 
         # Previous period sales
-        previous_sales_agg = base_qs.filter(
-            created_at__gte=previous_start, created_at__lt=previous_end
-        ).aggregate(
+        previous_qs = base_qs.filter(created_at__gte=previous_start)
+        if previous_end_inclusive:
+            previous_qs = previous_qs.filter(created_at__lte=previous_end)
+        else:
+            previous_qs = previous_qs.filter(created_at__lt=previous_end)
+        previous_sales_agg = previous_qs.aggregate(
             total=Coalesce(
-                Sum("total_amount_base", output_field=DecimalField()),
-                Sum("total_amount", output_field=DecimalField()),
+                Sum(cls._order_revenue_expr()),
                 Value(Decimal("0.00"), output_field=DecimalField()),
+                output_field=DecimalField(),
             ),
             count=Count("id"),
         )
@@ -599,16 +638,17 @@ class AnalyticsService:
                 .values("order_date")
                 .annotate(
                     # Fall back to total_amount when total_amount_base is NULL,
-                    # matching get_sales_kpi and get_sales_comparison. Without
-                    # this the per-day chart revenue coalesces to 0 for every
-                    # order whose base amount is NULL (cross-currency orders
-                    # without a stored rate), so the "Sales" chart reads 0 while
-                    # the headline KPI — which already has the fallback — shows
-                    # the real total.
+                    # matching get_sales_kpi and get_sales_comparison. The
+                    # fallback is applied per order (inside the Sum) so a day
+                    # mixing converted and unconverted orders still counts the
+                    # unconverted ones — an aggregate-level Coalesce would omit
+                    # every NULL-base order whenever the day has any non-NULL
+                    # base amount, leaving the chart disagreeing with the
+                    # headline KPI.
                     revenue=Coalesce(
-                        Sum("total_amount_base", output_field=DecimalField()),
-                        Sum("total_amount", output_field=DecimalField()),
+                        Sum(cls._order_revenue_expr()),
                         Value(Decimal("0.00"), output_field=DecimalField()),
+                        output_field=DecimalField(),
                     ),
                     order_count=Count("id"),
                 )
@@ -689,8 +729,9 @@ class AnalyticsService:
         ).annotate(
             units_sold=Coalesce(Sum("quantity"), Value(0), output_field=IntegerField()),
             revenue=Coalesce(
-                Sum("total_price_base", output_field=DecimalField()),
+                Sum(cls._item_revenue_expr()),
                 Value(Decimal("0.00"), output_field=DecimalField()),
+                output_field=DecimalField(),
             ),
             orders_count=Count("order_id", distinct=True),
         )
@@ -704,15 +745,30 @@ class AnalyticsService:
             order__created_at__lte=end_dt,
             status__in=["approved", "processing", "completed"],
         ).select_related("order")
+
+        # Collect every referenced order_item_id, preserving the original
+        # "+1 per refund line item" counting, then resolve all order items to
+        # their product ids in a single query to avoid an N+1 lookup per line.
+        refund_line_oi_ids = []
         for refund in refunds_in_range:
             for item_data in refund.items_json or []:
                 oi_id = item_data.get("order_item_id")
                 if oi_id:
-                    try:
-                        oi = OrderItem.objects.only("product_id").get(pk=oi_id)
-                        refund_counts[oi.product_id] = refund_counts.get(oi.product_id, 0) + 1
-                    except OrderItem.DoesNotExist:
-                        pass
+                    refund_line_oi_ids.append(oi_id)
+
+        if refund_line_oi_ids:
+            oi_product_map = dict(
+                OrderItem.objects.filter(pk__in=set(refund_line_oi_ids)).values_list(
+                    "id", "product_id"
+                )
+            )
+            for oi_id in refund_line_oi_ids:
+                # Membership in the map means the OrderItem exists; a missing
+                # key is the old DoesNotExist branch. Keep the original counting
+                # even when product_id is NULL (matches refund_counts[None]).
+                if oi_id in oi_product_map:
+                    pid = oi_product_map[oi_id]
+                    refund_counts[pid] = refund_counts.get(pid, 0) + 1
 
         # Ordering
         allowed_orderings = {
@@ -733,8 +789,9 @@ class AnalyticsService:
         total_count = product_stats.count()
         summary_agg = items_qs.aggregate(
             total_revenue=Coalesce(
-                Sum("total_price_base", output_field=DecimalField()),
+                Sum(cls._item_revenue_expr()),
                 Value(Decimal("0.00"), output_field=DecimalField()),
+                output_field=DecimalField(),
             ),
             total_units=Coalesce(Sum("quantity"), Value(0), output_field=IntegerField()),
             total_products_sold=Count("product_id", distinct=True),
@@ -909,8 +966,9 @@ class AnalyticsService:
             .values("user_id")
             .annotate(
                 lifetime_spent=Coalesce(
-                    Sum("total_amount_base", output_field=DecimalField()),
+                    Sum(cls._order_revenue_expr()),
                     Value(Decimal("0.00"), output_field=DecimalField()),
+                    output_field=DecimalField(),
                 ),
                 lifetime_orders=Count("id"),
             )
@@ -929,8 +987,9 @@ class AnalyticsService:
             .annotate(
                 order_count=Count("id"),
                 revenue=Coalesce(
-                    Sum("total_amount_base", output_field=DecimalField()),
+                    Sum(cls._order_revenue_expr()),
                     Value(Decimal("0.00"), output_field=DecimalField()),
+                    output_field=DecimalField(),
                 ),
                 customer_count=Count("user_id", distinct=True),
             )
@@ -986,8 +1045,9 @@ class AnalyticsService:
             .values("user_id")
             .annotate(
                 range_spent=Coalesce(
-                    Sum("total_amount_base", output_field=DecimalField()),
+                    Sum(cls._order_revenue_expr()),
                     Value(Decimal("0.00"), output_field=DecimalField()),
+                    output_field=DecimalField(),
                 ),
                 range_orders=Count("id"),
             )
@@ -1105,8 +1165,9 @@ class AnalyticsService:
             "product__category__name",
         ).annotate(
             revenue=Coalesce(
-                Sum("total_price_base", output_field=DecimalField()),
+                Sum(cls._item_revenue_expr()),
                 Value(Decimal("0.00"), output_field=DecimalField()),
+                output_field=DecimalField(),
             ),
             units_sold=Coalesce(Sum("quantity"), Value(0), output_field=IntegerField()),
             orders_count=Count("order_id", distinct=True),
@@ -1148,8 +1209,9 @@ class AnalyticsService:
 
         summary_agg = items_qs.aggregate(
             total_revenue=Coalesce(
-                Sum("total_price_base", output_field=DecimalField()),
+                Sum(cls._item_revenue_expr()),
                 Value(Decimal("0.00"), output_field=DecimalField()),
+                output_field=DecimalField(),
             ),
             total_units=Coalesce(Sum("quantity"), Value(0), output_field=IntegerField()),
             total_categories=Count("product__category__id", distinct=True),
@@ -1197,8 +1259,9 @@ class AnalyticsService:
             "product__brand__name",
         ).annotate(
             revenue=Coalesce(
-                Sum("total_price_base", output_field=DecimalField()),
+                Sum(cls._item_revenue_expr()),
                 Value(Decimal("0.00"), output_field=DecimalField()),
+                output_field=DecimalField(),
             ),
             units_sold=Coalesce(Sum("quantity"), Value(0), output_field=IntegerField()),
             orders_count=Count("order_id", distinct=True),
@@ -1240,8 +1303,9 @@ class AnalyticsService:
 
         summary_agg = items_qs.aggregate(
             total_revenue=Coalesce(
-                Sum("total_price_base", output_field=DecimalField()),
+                Sum(cls._item_revenue_expr()),
                 Value(Decimal("0.00"), output_field=DecimalField()),
+                output_field=DecimalField(),
             ),
             total_units=Coalesce(Sum("quantity"), Value(0), output_field=IntegerField()),
             total_brands=Count("product__brand__id", distinct=True),
@@ -1290,9 +1354,9 @@ class AnalyticsService:
             .values("hour")
             .annotate(
                 revenue=Coalesce(
-                    Sum("total_amount_base", output_field=DecimalField()),
-                    Sum("total_amount", output_field=DecimalField()),
+                    Sum(cls._order_revenue_expr()),
                     Value(Decimal("0.00"), output_field=DecimalField()),
+                    output_field=DecimalField(),
                 ),
                 order_count=Count("id"),
             )

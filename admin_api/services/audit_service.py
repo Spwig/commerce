@@ -11,6 +11,16 @@ from django.http import HttpRequest
 logger = logging.getLogger(__name__)
 
 
+def _truncate(value: str | None, max_length: int) -> str:
+    """Trim a string to an audit model field's max_length before insert.
+
+    Request-controlled headers (device ID, user agent) can exceed the
+    model's varchar limits; trimming them here keeps an oversized header
+    from raising DataError and dropping the whole audit record.
+    """
+    return (value or "")[:max_length]
+
+
 def get_client_ip(request: HttpRequest | None) -> str | None:
     """Extract client IP address from request.
 
@@ -80,8 +90,8 @@ class AuditService:
                 old_value=old_value or {},
                 new_value=new_value or {},
                 ip_address=get_client_ip(request),
-                device_id=request.headers.get("X-Device-ID", "") if request else "",
-                user_agent=request.META.get("HTTP_USER_AGENT", "")[:500] if request else "",
+                device_id=_truncate(request.headers.get("X-Device-ID"), 255) if request else "",
+                user_agent=_truncate(request.META.get("HTTP_USER_AGENT"), 500) if request else "",
                 success=success,
                 error_message=error_message,
             )

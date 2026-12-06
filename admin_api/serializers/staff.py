@@ -61,16 +61,23 @@ class StaffMemberListSerializer(serializers.Serializer):
         return [{"id": role.id, "name": role.display_name} for role in roles]
 
     def get_permissions_summary(self, obj):
-        roles = self._get_roles(obj)
-        modules = set()
-        total = 0
-        for role in roles:
-            for category_key, level in role.permission_categories.items():
-                if level in ("view", "full"):
-                    modules.add(category_key)
-                    total += 1
+        if obj.is_superuser:
+            # Owners have implicit full access to every category, regardless of
+            # assigned roles.
+            from staff_roles.categories import PERMISSION_CATEGORIES
+
+            modules = set(PERMISSION_CATEGORIES)
+        else:
+            modules = {
+                category_key
+                for role in self._get_roles(obj)
+                for category_key, level in role.permission_categories.items()
+                if level in ("view", "full")
+            }
         return {
-            "total_permissions": total,
+            # Count distinct effective categories, not per-role grants, so that
+            # roles sharing a category are not double-counted.
+            "total_permissions": len(modules),
             "modules": sorted(modules),
         }
 

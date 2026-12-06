@@ -6,21 +6,21 @@ Dieser Leitfaden führt Sie durch die Erstellung eines neuen Produkts in Ihrem S
 
 ## Erste Schritte
 
-Navigieren Sie in der Seitenleiste zu **Produkte > Alle Produkte**, um Ihren Produktkatalog anzuzeigen. Klicken Sie auf die Schaltfläche **+ Produkt hinzufügen** in der oberen rechten Ecke, um das Formular zur Produkterstellung zu öffnen.
+Navigieren Sie in der Seitenleiste zu **Produkte > Alle Produkte**, um Ihren Produktkatalog anzuzeigen. Klicken Sie in der oberen rechten Ecke auf die Schaltfläche **+ Produkt hinzufügen**, um das Formular zur Produkterstellung zu öffnen.
 
 ![Produktliste](/static/core/admin/img/help/add-product/product-list-page.webp)
 
 ## Grundlegende Informationen
 
-Der Abschnitt **Grundlegende Informationen** ist der Ort, an dem Sie die Kernidentität Ihres Produkts definieren.
+Im Abschnitt **Grundlegende Informationen** definieren Sie die Kernidentität Ihres Produkts.
 
 ![Produktformular](/static/core/admin/img/help/add-product/add-product-form.webp)
 
 ### Pflichtfelder
 
-- **Name** — Der Produktname, der den Kunden angezeigt wird. Klicken Sie auf das Globus-Symbol, um Übersetzungen für andere Sprachen hinzuzufügen.
+- **Name** — Der Produktname, der Kunden angezeigt wird. Klicken Sie auf das Globus-Symbol, um Übersetzungen für andere Sprachen hinzuzufügen.
 - **Slug** — URL-freundliche Version des Namens (automatisch generiert). Passen Sie ihn bei Bedarf an.
-- **SKU** — Ihr interner Artikelcode (Stock Keeping Unit).
+- **SKU** — Ihr interner Bestandskontrollcode.
 - **Produkttyp** — Wählen Sie aus: Einfach, Variabel, Digital, Bundle, Geschenkkarte, Anpassbar, Konfigurierbar oder Buchung.
 - **Kategorie** — Weisen Sie das Produkt einer Kategorie zu, um es zu organisieren und die Navigation im Shop zu erleichtern.
 
@@ -31,14 +31,14 @@ Zu finden im Abschnitt **Status** am unteren Rand des Formulars:
 - **Status** — Auf **Entwurf** setzen, während Sie arbeiten, auf **Veröffentlicht**, wenn es zum Verkauf bereit ist, oder auf **Eingestellt** für Produkte, die Sie nicht mehr anbieten.
 - **Ist hervorgehoben** — Ankreuzen, um dieses Produkt in Ihrem Shop hervorzuheben.
 - **Ist digitales Produkt** — Ankreuzen, wenn dieses Produkt digitale Downloads (Dateien, Lizenzen) enthält. Kann mit jedem Produkttyp kombiniert werden.
-- **Im Shop ausblenden** — Blendet das Produkt aus den Kataloglisten aus, hält es aber als Konfigurator-Option oder Bundle-Komponente verfügbar.
+- **Im Shop ausblenden** — Blendet das Produkt aus den Kataloglisten aus, behält es aber als Konfigurator-Option oder Bundle-Komponente verfügbar.
 
 ### Optionale Felder
 
 - **Marke** — Mit einer Marke verknüpfen, wenn zutreffend.
-- **Tags** — Weisen Sie unten in dieser Registerkarte in der Karte **Tags** ein oder mehrere Tags zu. Tags sind von Sammlungen getrennt – sie sind schnelle, freie Beschriftungen zur Organisation und Filterung von Produkten, keine merchandising-basierte Gruppierung. Beginnen Sie mit der Eingabe, um nach einem vorhandenen Tag zu suchen, oder geben Sie einen neuen Namen ein, um einen auf der Stelle zu erstellen. Siehe das Hilfe-Thema **Produkt-Tags** zum Erstellen, Umbenennen und Massenlöschen von Tags direkt.
+- **Tags** — Weisen Sie in der **Tags**-Karte weiter unten in diesem Tab ein oder mehrere Tags zu. Tags sind von Sammlungen getrennt – sie sind schnelle, freie Beschriftungen zur Organisation und Filterung von Produkten, keine merchandising-basierte Gruppierung. Beginnen Sie mit der Eingabe, um nach einem vorhandenen Tag zu suchen, oder geben Sie einen neuen Namen ein, um einen auf der fly zu erstellen. Siehe das Hilfe-Thema **Produkt-Tags** zum Erstellen, Umbenennen und Massenlöschen von Tags direkt.
 
-![Die Tags-Karte auf der Registerkarte Grundlegende Informationen, mit zwei in der Tag-Auswahl angewendeten Tags](/static/core/admin/img/help/add-product/tags-card.webp)
+![Die Tags-Karte im Tab Grundlegende Informationen, mit zwei in der Tag-Auswahl angewendeten Tags](/static/core/admin/img/help/add-product/tags-card.webp)
 
 ### Produktbeschreibungen
 
@@ -56,13 +56,13 @@ Der Abschnitt **Produktdetails** enthält zwei strukturierte Datenfelder:
 
 ## Medien
 
-Der Abschnitt **Medien** ermöglicht es Ihnen, Produktbilder mit der integrierten Mediathek zu verwalten.
+Im Abschnitt **Medien** können Sie Produktbilder mit der integrierten Mediathek verwalten.
 
 ![Medien-Tab](/static/core/admin/img/help/add-product/media-tab.webp)
 
-1. Klicken Sie auf **+ Bilder aus der Mediathek hinzufügen**, um den Medien-Auswahl-Assistenten zu öffnen.
+1. Klicken Sie auf **+ Bilder aus Mediathek hinzufügen**, um den Medien-Auswahl-Assistenten zu öffnen.
 2. Wählen Sie vorhandene Bilder aus oder laden Sie neue direkt hoch.
-3. Ziehen Sie Bilder, um sie neu anzuordnen – das **erste Bild** wird zum primären Produktbild, das in Listen und Karten angezeigt wird.
+3. Ziehen Sie Bilder, um sie neu anzuordnen — das **erste Bild** wird zum primären Produktbild, das in Listen und Karten angezeigt wird.
 
 Das Feld **Galerie-Typ** in der Karte **Galerie-Einstellungen** unter der Bildliste steuert, wie Bilder im Shop angezeigt werden: Standard-Galerie, Karussell, Rasterlayout, Zoom-Galerie oder 360°-Ansicht.
 
@@ -70,82 +70,82 @@ Das Feld **Galerie-Typ** in der Karte **Galerie-Einstellungen** unter der Bildli
 
 Legen Sie die Preise Ihres Produkts fest und konfigurieren Sie Verkäufe.
 
-![Preis-Tab](/static/core/admin/img/help/add-product/pricing-tab.webp)
+![Preise-Tab](/static/core/admin/img/help/add-product/pricing-tab.webp)
 
-### Regelmäßiger Preis
+### Regelmäßige Preise
 
 - **Regulärer Preis** — Der reguläre Verkaufspreis, den Kunden sehen werden.
 
-Die Währung wird neben dem Preisbetrag festgelegt.
-- **Kosten** — Ihre Kosten für Waren, die für Gewinnberechnungen verwendet werden.
+Die Währung wird zusammen mit dem Preisbetrag festgelegt.
+- **Kosten** — Ihre Wareneinkaufskosten, die für die Gewinnberechnung verwendet werden.
 
-Dies wird niemals Kunden angezeigt.
+Dies wird Kunden niemals angezeigt.
 
-### Verkaufseinstellungen
+### Verkaufsaktionen
 
-Richten Sie zeitweise Rabatte ein:
+Konfigurieren Sie temporäre Rabatte:
 
-- **Verkaufstyp** — Wählen Sie aus: Kein Verkauf, Festpreis, Betrag abziehen oder Prozentsatz abziehen.
-- **Verkaufswert** — Der Rabattbetrag oder der Prozentsatz.
-- **Verkaufsbeginn / Verkaufsende** — Legen Sie fest, wann der Verkauf aktiviert und abgelaufen ist. Leer lassen, um sofort zu beginnen oder kein Enddatum vorzusehen.
+- **Verkaufsaktionstyp** — Wählen Sie aus: Keine Aktion, Fester Aktionspreis, Betrag abziehen oder Prozentsatz abziehen.
+- **Aktionswert** — Der Rabattbetrag oder der Prozentsatz.
+- **Aktionsstartdatum / Aktionsenddatum** — Planen Sie, wann die Aktion aktiviert wird und abläuft. Lassen Sie die Felder leer, um sofort zu starten oder kein Enddatum zu setzen.
 
-### Mehrfachwährungspreise
+### Mehrwährungs-Preise
 
-Wenn die Mehrfachwährung in Ihrem Geschäft aktiviert ist, erscheint ein Feld **Preisstrategie**:
+Wenn in Ihrem Shop die Mehrwährungsfunktion aktiviert ist, erscheint ein Feld **Preisstrategie**:
 
-- **Dynamische Preise** — Preise in anderen Währungen werden automatisch mit den konfigurierten Wechselkursen berechnet.
-- **Festpreis** — Legen Sie für jede Währung unabhängig einen spezifischen Preis mithilfe des **Mehrfachwährungspreises**-Abschnitts fest, der danach unten erscheint.
+- **Dynamische Preise** — Preise in anderen Währungen werden automatisch anhand Ihrer konfigurierten Wechselkurse berechnet.
+- **Feste Preise** — Legen Sie für jede Währung unabhängig einen bestimmten Preis über den Abschnitt **Mehrwährungs-Preise** fest, der unten angezeigt wird.
 
-## Lagerbestand
+## Bestand
 
-Verwalten Sie Lagerbestände, Versandverhalten und physische Produktmerkmale.
+Verwalten Sie Bestandsmengen, Versandverhalten und physische Produktattribute.
 
-![Lager-Tab](/static/core/admin/img/help/add-product/inventory-tab.webp)
+![Bestand-Tab](/static/core/admin/img/help/add-product/inventory-tab.webp)
 
-### Lagerverwaltung
+### Bestandsverwaltung
 
-- **Lagerbestand verfolgen** — Aktivieren Sie, um Lagerbestände zu verfolgen (ist standardmäßig aktiviert).
-- **Lagerbestandsschwelle** — Melden Sie Benachrichtigungen, wenn der Bestand unter diese Zahl fällt (Standard: 5).
-- **Nachbestellungen erlauben** — Aktivieren Sie, um Bestellungen zu akzeptieren, auch wenn der Artikel nicht auf Lager ist. Neue Produkte beginnen mit dem **Standardwert für Nachbestellungen**-Wert aus **Einstellungen > Geschäftseinstellungen > Handel**, Sie können ihn jedoch jederzeit pro Produkt überschreiben.
-- **Lagerbestandsaktion** — Überschreiben Sie das branchenweite oder Kategorien-Verhalten, wenn dieses Produkt ausverkauft ist: verstecken Sie es, zeigen Sie es als nicht verfügbar an, zeigen Sie eine Schaltfläche "Benachrichtigen Sie mich", oder erlauben Sie Nachbestellungen.
+- **Bestand verfolgen** — Aktivieren Sie dies, um Bestandsmengen zu verfolgen (standardmäßig aktiviert).
+- **Niedriger Bestandspegel** — Erhalten Sie Benachrichtigungen, wenn der Bestand unter diese Zahl fällt (Standard: 5).
+- **Nachbestellungen erlauben** — Aktivieren Sie dies, um Bestellungen anzunehmen, auch wenn der Artikel nicht vorrätig ist. Neue Produkte starten mit dem Wert **Nachbestellungen standardmäßig erlauben** aus **Einstellungen > Shop-Einstellungen > Handel**, aber Sie können dies hier jederzeit pro Produkt überschreiben.
+- **Aktion bei Nichtverfügbarkeit** — Überschreiben Sie das site-weite oder kategoriebezogene Verhalten, wenn dieser Artikel ausverkauft ist: ausblenden, als nicht verfügbar anzeigen, einen "Benachrichtigen"-Button anzeigen oder Nachbestellungen erlauben.
 
-Lagerbestände werden pro Lager verwalten. Nachdem Sie das Produkt gespeichert haben, verwenden Sie den **Lagerbestand**-Abschnitt am Ende des Formulars (oder navigieren Sie zu **Produkte > Lagerbestand**), um Mengen an jedem Lagerort festzulegen.
+Bestandsmengen werden pro Lager verwaltet. Nach dem Speichern des Produkts verwenden Sie den Abschnitt **Bestandsartikel** am unteren Rand des Formulars (oder navigieren Sie zu **Produkte > Bestandsartikel**), um die Mengen an jedem Lagerort festzulegen.
 
-### Physische Merkmale
+### Physische Attribute
 
-Geben Sie das Gewicht des Produkts (kg) und die Maße (Länge, Breite, Höhe in cm) ein, um genaue Versandberechnungen durchzuführen.
+Geben Sie das Gewicht (kg) und die Abmessungen (Länge, Breite, Höhe in cm) des Produkts für genaue Versandkostenberechnungen ein.
 
 ### Versand
 
-- **Benötigt Versand** — Ob dieses Produkt an den Kunden versandt werden muss. Standardmäßig für physische Produkte aktiviert; Ihr Geschäft und Checkout verwenden es, um zu entscheiden, ob ein Versandadresse gesammelt und der Versandkostenzuschlag für die Bestellung berechnet werden soll. Spwig schaltet es automatisch für digitale, Buchungs- und Gutscheinentitäten aus, da diese niemals versendet werden - Sie müssen es für diese Produkttypen nicht (und können es nicht) erneut aktivieren. Lassen Sie es aktiviert, für ein physisches Produkt, das beispielsweise wie ein digitales Produkt aussieht, wie z. B. ein gedrucktes Gutscheinprodukt, das in einer Box versendet wird.
-- **Vorgezogenes Versandpaket** — Wählen Sie optional eines Ihrer konfigurierten Versandpakete. Wenn festgelegt, werden die eigenen Maße des Pakets für die Versandkostenberechnung anstelle des Gewichts und der Maße des Produkts oben verwendet - nützlich, wenn ein Produkt immer in derselben Standardverpackung oder einem Umschlag versendet wird. Leer lassen, um das eigene physische Merkmal des Produkts zu verwenden. Verwalten Sie verfügbare Pakete unter **Versand > Pakete**.
+- **Versand erforderlich** — Ob dieses Produkt an den Kunden versendet werden muss. Standardmäßig aktiviert für physische Produkte; Ihr Storefront und Checkout verwenden dies, um zu entscheiden, ob eine Versandadresse abgefragt und Versandkosten für die Bestellung berechnet werden sollen. Spwig deaktiviert dies automatisch für digitale, Buchungs- und Geschenkkartenprodukte, da diese nie per Post versendet werden — Sie müssen (und können) es für diese Produkttypen nicht wieder aktivieren. Lassen Sie es für ein physisches Produkt aktiviert, das zufällig digital-ähnlich aussieht, wie eine gedruckte Geschenkkarte, die in einer Box versendet wird.
+- **Bevorzugtes Versandpaket** — Wählen Sie optional eines Ihrer konfigurierten Versandpakete. Wenn festgelegt, werden die eigenen Abmessungen des Pakets für die Versandkostenberechnung verwendet, anstatt des Gewichts und der Abmessungen dieses Produkts oben — nützlich, wenn ein Produkt immer in derselben Standardbox oder demselben Umschlag versendet wird. Lassen Sie es leer, um die eigenen physischen Attribute des Produkts zu verwenden. Verwalten Sie verfügbare Pakete unter **Versand > Pakete**.
 
-### Vorausverkauf
+### Vorbestellung
 
-Verwenden Sie das **Vorausverkaufs**-Karten, um ein Produkt vor dem Bestand zu verkaufen - nützlich für bevorstehende Releases, für die Sie vor dem Launch Bestellungen aufnehmen möchten:
+Verwenden Sie die Karte **Vorbestellung**, um ein Produkt zu verkaufen, bevor es Bestand hat — nützlich für bevorstehende Veröffentlichungen, für die Sie vor dem Launch Bestellungen annehmen möchten:
 
-- **Ist Vorausverkauf** — Aktivieren Sie, um Kunden zu ermöglichen, dieses Produkt zu kaufen, auch wenn es nicht auf Lager ist.
-- **Vorausverkaufsdatum** — Das erwartete Verkaufsdatum, das Kunden angezeigt wird.
-- **Vorausverkaufsnachricht** — Eine kurze benutzerdefinierte Nachricht, die Kunden angezeigt wird, bis zu 200 Zeichen (z. B. "Versand März 2026").
+- **Ist Vorbestellung** — Aktivieren Sie dies, um Kunden den Kauf dieses Produkts zu ermöglichen, auch wenn es nicht vorrätig ist.
+- **Vorbestellungs-Verfügbarkeitsdatum** — Das erwartete Verfügbarkeitsdatum, das Kunden angezeigt wird.
+- **Vorbestellungs-Nachricht** — Eine kurze benutzerdefinierte Nachricht, die Kunden angezeigt wird, bis zu 200 Zeichen (z. B. "Versand März 2026").
 
-### Produktidentifikatoren
+### Produktkennungen
 
-Standardmäßige Produktcodes für Marktplatzlisten und Lagerverwaltungssysteme:
+Standardproduktcodes für Marktplatz-Listings und Bestandssysteme:
 
-- **GTIN** — Globaler Handelsartikel-Nummer
-- **EAN** — Europäische Artikelnummer
-- **UPC** — Universal-Produkt-Code (US)
+- **GTIN** — Global Trade Item Number
+- **EAN** — European Article Number
+- **UPC** — Universal Product Code (US)
 - **ISBN** — Für Bücher
-- **ASIN** — Amazon-Identifier
-- **MPN** — Hersteller-Teilenummer
+- **ASIN** — Amazon-Kennung
+- **MPN** — Manufacturer Part Number
 
 ### Internationaler Versand / Zoll
 
-Für internationale Sendungen erforderlich (Abschnitt **Internationaler Versand / Zoll** erweitern):
+Erforderlich für internationale Sendungen (Abschnitt **Internationaler Versand / Zoll** ausklappen):
 
-- **HS-Code** — Harmonisierte System-Klassifizierungscode
-- **Herkunftsland** — Wo das Produkt hergestellt wird
-- **Zoll-Einheitensatz** — Angegebener Wert pro Einheit für Zollzwecke
+- **HS Code** — Klassifizierungscode des Harmonisierten Systems
+- **Herkunftsland** — Ort, an dem das Produkt hergestellt wird
+- **Zoll-Einheitspreis** — Erklärter Wert pro Einheit für den Zoll
 - **Exportlizenznummer** — Nur für kontrollierte oder eingeschränkte Artikel erforderlich
 - **Ablaufdatum der Exportlizenz** — Ablaufdatum der Exportlizenz
 
@@ -153,48 +153,48 @@ Für internationale Sendungen erforderlich (Abschnitt **Internationaler Versand 
 
 Optimieren Sie die Sichtbarkeit Ihres Produkts in Suchmaschinen.
 
-![SEO-Reiter](/static/core/admin/img/help/add-product/seo-tab.webp)
+![SEO-Tab](/static/core/admin/img/help/add-product/seo-tab.webp)
 
-- **Meta-Titel** — Der Titel, der in Suchmaschinenresultaten angezeigt wird. Klicken Sie auf das Globus-Symbol, um zu übersetzen.
-- **Meta-Beschreibung** — Eine kurze Beschreibung für Suchmaschinenresultate (max. 160 Zeichen). Klicken Sie auf das Globus-Symbol, um zu übersetzen.
-- **SEO automatisch generieren** — Klicken Sie, um SEO-Inhalt automatisch zu generieren, wenn das Produkt gespeichert wird.
+- **Meta-Titel** — Der Titel, der in den Suchmaschinenergebnissen angezeigt wird. Klicken Sie auf das Globus-Symbol, um zu übersetzen.
+- **Meta-Beschreibung** — Eine kurze Beschreibung für Suchergebnisse (max. 160 Zeichen). Klicken Sie auf das Globus-Symbol, um zu übersetzen.
+- **SEO automatisch generieren** — Aktivieren Sie diese Option, um SEO-Inhalte automatisch zu generieren, wenn das Produkt gespeichert wird.
 
-Eine Live-*Suchergebnisvorschau* zeigt an, wie Ihr Produkt in Google-Suchergebnissen aussehen wird.
+Eine Live-**Vorschau der Suchergebnisse** zeigt genau, wie Ihr Produkt in den Google-Suchergebnissen erscheinen wird.
 
-## Produktseiteneinstellungen
+## Einstellungen für die Produktseite
 
-Auf dem **Erweitert**-Tab befindet sich das **Produktseiteneinstellungen**-Karten, mit der Sie steuern können, wie die Produktseitenansicht im Store aussieht:
+Im Tab **Erweitert** können Sie mit der Karte **Einstellungen für die Produktseite** steuern, wie die Shopseite dieses Produkts aussieht:
 
-- **Seitenvorlage** — Überschreiben Sie die Standardlayoutvorlage des Standorts für dieses Produkt: Klassisch, Vollbreite, Galeriefokus oder Digital. Lassen Sie es auf **Standard des Standorts verwenden**, um das Layout zu erben, das Ihre Designeinstellungen angeben. Die meisten Produkte sollten auf dem Standard bleiben, damit Vorlagenänderungen dort automatisch wirken.
-- **Verwandte Produkte anzeigen** — Verwandte Produkte am Ende der Seite anzeigenn
-- **Bewertungen anzeigen** — Kundenbewertungen anzeigenn
-- **Spezifikationen anzeigen** — Spezifikationen-Reiter anzeigenn
+- **Seitenvorlage** — Überschreiben Sie die Standard-Produktseiten-Layout des Shops für dieses einzelne Produkt: Klassisch, Volle Breite, Galerie-Fokus oder Digital. Lassen Sie die Einstellung auf **Shop-Standard verwenden**, um das Layout zu erben, das in Ihren Design-Einstellungen festgelegt ist — die meisten Produkte sollten beim Standard bleiben, damit Vorlagenänderungen dort automatisch übernommen werden.
+- **Zugehörige Produkte anzeigen** — Zeigt zugehörige Produkte am unteren Rand der Seite an.
+- **Bewertungen anzeigen** — Zeigt Kundenbewertungen an.
+- **Spezifikationen anzeigen** — Zeigt den Tab mit den Spezifikationen an.
 
-Der **Galerietyp**-Field — der steuert, wie Produktbilder angezeigt werden (Standard-Galerie, Carousel, Rasterlayout, Zoom-Galerie oder 360°-Ansicht) — wird separat auf dem **Medien**-Tab festgelegt.
+Das Feld **Galerie-Typ** — das steuert, wie Produktbilder angezeigt werden (Standard-Galerie, Karussell, Rasterlayout, Zoom-Galerie oder 360°-Ansicht) — wird separat im Tab **Medien** festgelegt.
 
-![Erweitert-Tab mit dem Produktseiteneinstellungen-Karten mit Dropdown-Menü für Seitenvorlage und der technischen Details-Karte darunter](/static/core/admin/img/help/add-product/advanced-tab.webp)
+![Erweitert-Tab mit der Karte Einstellungen für die Produktseite und einem Dropdown für Seitenvorlage sowie der Karte Technische Details darunter](/static/core/admin/img/help/add-product/advanced-tab.webp)
 
-## Verkaufskanal
+## Vertriebskanal
 
-Das **Verkaufskanal**-Feld (in der Status-Sektion) steuert, wo das Produkt verkauft werden kann:
+Das Feld **Vertriebskanal** (im Abschnitt Status) steuert, wo das Produkt verkauft werden kann:
 
-- **Alle Kanäle** — Online und im Geschäft (POS) verfügbar.
-- **Nur Online** — Nicht über POS-Terminals verfügbar.
+- **Alle Kanäle** — Verfügbar online und im Geschäft (POS).
+- **Nur online** — Nicht über POS-Terminals verfügbar.
 - **Nur im Geschäft** — Nicht online gelistet; nur in Ihrem physischen Geschäft verfügbar.
 
-Ein **Barcode**-Feld ist auch für die POS-Barcodescans verfügbar.
+Ein Feld für **Barcode** ist ebenfalls für das Barcode-Scannen am POS verfügbar.
 
-## Produkt speichern
+## Speichern Ihres Produkts
 
-Wenn Sie bereit sind, verwenden Sie die Speichern-Buttons in der oberen rechten Ecke. Ihr Produkt ist auf dem Store sichtbar, sobald der Status auf **Veröffentlicht** gesetzt wird.
+Wenn Sie bereit sind, verwenden Sie die Speichern-Buttons in der oberen rechten Ecke. Ihr Produkt wird im Shop sichtbar, sobald sein Status auf **Veröffentlicht** gesetzt ist.
 
 ## Tipps
 
-- Beginnen Sie mit dem **Entwurf**-Status, damit Sie das Produkt vor dem Erscheinen für Kunden perfektionieren können.
-- Laden Sie mehrere Bilder hoch – Produkte mit mehreren Fotos konvertieren besser.
-- Füllen Sie die **SEO**-Felder aus, um die Erkundbarkeit in Suchmaschinen zu verbessern.
-- Verwenden Sie **Kategorien**, **Marken** und **Stichwörter**, um Kunden bei der Navigation durch Ihr Katalog zu helfen.
-- Bei variablen Produkten (z. B. unterschiedliche Größen oder Farben) wählen Sie den **Variablen Produkttyp** und fügen Sie nach dem Speichern Varianten hinzu.
-- Verwenden Sie **Eigenschaften** und **Spezifikationen**, um strukturierte Produktinformationen hinzuzufügen, die in separaten Tabs auf der Produktseite angezeigt werden.
-- Falls **Braucht Versand** nicht aktiviert bleibt, prüfen Sie **Produkttyp** – Spwig schaltetet den Versand automatisch für digitale, Buchungs- und Gutscheinen-Produkte aus, da diese nicht physisch versendet werden.
-- Legen Sie ein **Vorgezogenes Versandpaket** für Produkte fest, die immer in derselben Box versendet werden – es spart Ihnen die Mühe, das Gewicht und die Maße dieses Produkts mit der Box, die Sie tatsächlich verwenden, synchron zu halten.
+- Beginnen Sie mit dem Status **Entwurf**, damit Sie das Produkt perfektionieren können, bevor Kunden es sehen.
+- Laden Sie mehrere Bilder hoch — Produkte mit mehreren Fotos haben eine höhere Conversion-Rate.
+- Füllen Sie die **SEO**-Felder aus, um die Auffindbarkeit in Suchmaschinen zu verbessern.
+- Verwenden Sie **Kategorien**, **Marken** und **Tags**, um Kunden bei der Navigation in Ihrem Katalog zu helfen.
+- Wählen Sie für variable Produkte (z. B. verschiedene Größen oder Farben) den Typ **Variable Produkt** und fügen Sie Varianten nach dem Speichern hinzu.
+- Verwenden Sie **Merkmale** und **Spezifikationen**, um strukturierte Produktdaten hinzuzufügen, die in dedizierten Tabs auf der Produktseite angezeigt werden.
+- Wenn **Versand erforderlich** nicht aktiviert bleibt, prüfen Sie den **Produkttyp** — Spwig deaktiviert den Versand automatisch für digitale, Buchungs- und Geschenkkarten-Produkte, da keines davon physisch versendet wird.
+- Legen Sie ein **Bevorzugtes Versandpaket** für Produkte fest, die immer in derselben Box versendet werden — das spart Ihnen die Arbeit, das eigene Gewicht und die Abmessungen des Produkts mit der Box synchron zu halten, die Sie tatsächlich verwenden.

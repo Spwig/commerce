@@ -4,6 +4,7 @@ Wallet API Views
 DRF ViewSets for customer-facing and admin wallet endpoints.
 """
 
+from django.db import transaction
 from django.db.models import Q
 from django.utils.translation import gettext_lazy as _
 from drf_spectacular.utils import (
@@ -12,7 +13,7 @@ from drf_spectacular.utils import (
     extend_schema,
     extend_schema_view,
 )
-from rest_framework import status, viewsets
+from rest_framework import serializers, status, viewsets
 from rest_framework.decorators import action
 from rest_framework.exceptions import ValidationError
 from rest_framework.permissions import IsAdminUser, IsAuthenticated
@@ -302,7 +303,11 @@ class AdminWalletViewSet(viewsets.ReadOnlyModelViewSet):
 
         is_active = self.request.query_params.get("is_active")
         if is_active is not None:
-            queryset = queryset.filter(is_active=is_active.lower() == "true")
+            try:
+                is_active = serializers.BooleanField().to_internal_value(is_active)
+            except ValidationError:
+                raise ValidationError({"is_active": _("Enter a valid boolean value.")})
+            queryset = queryset.filter(is_active=is_active)
 
         return queryset
 
@@ -462,9 +467,13 @@ class AdminWalletViewSet(viewsets.ReadOnlyModelViewSet):
     @action(detail=True, methods=["post"], url_path="freeze")
     def freeze(self, request, pk=None):
         """Toggle wallet frozen state."""
-        wallet = self.get_object()
-        wallet.is_active = not wallet.is_active
-        wallet.save(update_fields=["is_active", "updated_at"])
+        with transaction.atomic():
+            # Lock the row so the toggle serializes with concurrent credit/
+            # debit/adjust operations and with other freeze requests, avoiding
+            # a lost update on a read-modify-write of is_active.
+            wallet = CustomerWallet.objects.select_for_update().get(pk=self.get_object().pk)
+            wallet.is_active = not wallet.is_active
+            wallet.save(update_fields=["is_active", "updated_at"])
 
         state = _("unfrozen") if wallet.is_active else _("frozen")
         return Response(

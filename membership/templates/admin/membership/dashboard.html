@@ -1,0 +1,86 @@
+{% extends "admin/base_site.html" %}
+{% load i18n %}
+
+{% block title %}{% trans "Membership" %} | {{ site_settings.site_name }} | Spwig{% endblock %}
+
+{% block content %}
+<div id="content-main">
+    <div class="change-list-header">
+        <h1><i class="fas fa-id-card"></i> {% trans "Membership" %}</h1>
+        <div class="change-list-header-actions">
+            <a href="{% url 'admin:membership_membershiptier_add' %}" class="button">
+                <i class="fas fa-plus"></i> {% trans "New tier" %}
+            </a>
+            <a href="{% url 'admin:membership_membership_changelist' %}" class="button">
+                <i class="fas fa-users"></i> {% trans "All members" %}
+            </a>
+        </div>
+    </div>
+
+    <div class="dashboard-stats-grid">
+        <div class="dashboard-stat-card">
+            <div class="icon"><i class="fas fa-users"></i></div>
+            <div class="value">{{ total_members|default:0 }}</div>
+            <div class="label">{% trans "Total members" %}</div>
+        </div>
+        <div class="dashboard-stat-card">
+            <div class="icon"><i class="fas fa-user-check"></i></div>
+            <div class="value">{{ active_members|default:0 }}</div>
+            <div class="label">{% trans "Active" %}</div>
+        </div>
+        <div class="dashboard-stat-card">
+            <div class="icon"><i class="fas fa-user-clock"></i></div>
+            <div class="value">{{ pending_members|default:0 }}</div>
+            <div class="label">{% trans "Pending" %}</div>
+        </div>
+        <div class="dashboard-stat-card">
+            <div class="icon"><i class="fas fa-id-badge"></i></div>
+            <div class="value">{{ tier_count|default:0 }}</div>
+            <div class="label">{% trans "Tiers" %}</div>
+        </div>
+    </div>
+
+    <h2>{% trans "Tiers" %}</h2>
+    <div class="list-row-cards">
+        {% for tier in tiers %}
+        <div class="list-row-card">
+            <div class="list-row-card-content">
+                <div class="list-row-card-title">
+                    <a href="{% url 'admin:membership_membershiptier_change' tier.pk %}">{{ tier.name }}</a>
+                </div>
+                <div class="list-row-card-meta">
+                    {{ tier.get_pricing_mode_display }}
+                    {% if tier.is_paid %} · {% trans "Paid" %}{% endif %}
+                </div>
+                <div class="list-row-card-badges">
+                    <span class="list-row-card-badge primary">{{ tier.member_count }} {% trans "members" %}</span>
+                </div>
+            </div>
+        </div>
+        {% empty %}
+        <p>{% trans "No tiers yet." %} <a href="{% url 'admin:membership_membershiptier_add' %}">{% trans "Create the first one." %}</a></p>
+        {% endfor %}
+    </div>
+
+    <h2>{% trans "Recent members" %}</h2>
+    <div class="list-row-cards">
+        {% for m in recent_members %}
+        <div class="list-row-card">
+            <div class="list-row-card-content">
+                <div class="list-row-card-title">
+                    <a href="{% url 'admin:membership_membership_change' m.pk %}">{{ m.customer.get_full_name|default:m.customer.get_username }}</a>
+                </div>
+                <div class="list-row-card-meta">
+                    {{ m.tier.name|default:"—" }} · {{ m.created_at|date:"M d, Y" }}
+                </div>
+                <div class="list-row-card-badges">
+                    <span class="list-row-card-badge{% if m.is_active_member %} success{% endif %}">{{ m.get_status_display }}</span>
+                </div>
+            </div>
+        </div>
+        {% empty %}
+        <p>{% trans "No members yet." %}</p>
+        {% endfor %}
+    </div>
+</div>
+{% endblock %}

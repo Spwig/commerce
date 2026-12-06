@@ -162,17 +162,33 @@ class PaymentOrchestrationService:
             success, message, order = result.ok, result.message, result.order
 
             if not success:
+                # Undo the stale-intent cancel above too: a refused placement
+                # (e.g. a voucher usage limit) must leave the earlier attempt
+                # live, so reverting the cart edit can still reuse its order.
+                transaction.set_rollback(True)
                 return False, None, message
+
+        # Every failure return from here on rolls back this function's atomic
+        # block. place_order above has already committed-in-transaction a new
+        # unpaid order, its VoucherUsage rows, voucher current_uses and stock
+        # allocation; returning False without rolling back left that order
+        # orphaned with no PaymentIntent. The customer's retry then raised a
+        # fresh order, and the per-customer voucher re-check counted the
+        # orphan's usage and refused the code permanently. The customer never
+        # received a client secret on these paths, so nothing can pay the
+        # discarded order.
 
         # Get provider instance
         try:
             provider_class = ProviderRegistry.get_provider(provider_account.component.slug)
             if not provider_class:
+                transaction.set_rollback(True)
                 return False, None, _("Payment provider not found")
 
             provider = provider_account.get_provider_instance()
         except Exception as e:
             logger.error(f"Failed to get provider instance: {e}")
+            transaction.set_rollback(True)
             return False, None, _("Failed to initialize payment provider")
 
         # Charge the gateway what is still OWED, not the gross order total.
@@ -263,6 +279,7 @@ class PaymentOrchestrationService:
                 )
         except Exception as e:
             logger.error(f"Provider create_payment_intent failed: {e}")
+            transaction.set_rollback(True)
             return (
                 False,
                 None,
@@ -271,6 +288,7 @@ class PaymentOrchestrationService:
 
         if not provider_response.get("success"):
             error_msg = provider_response.get("message", "Payment intent creation failed")
+            transaction.set_rollback(True)
             return False, None, error_msg
 
         # Calculate expiry

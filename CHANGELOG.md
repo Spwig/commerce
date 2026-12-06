@@ -5,6 +5,86 @@ All notable changes to the Spwig eCommerce Platform will be documented in this f
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.9.0] - 2026-12-06
+
+Introduces **Members** — a built-in members club. A store can offer member-only
+pricing, keep products or prices members-only, and run the whole thing as a free
+or paid, invite-only or open-join club. Included on every edition, Community
+included.
+
+**Upgrading.** This release adds new tables, so the upgrade runs its database
+migrations automatically on first boot — no manual steps, and nothing is renamed
+or removed. The Members features stay completely dormant until you create your
+first membership tier, so existing stores see no change to pricing or the
+storefront until you choose to switch it on.
+
+### Added
+
+- **Members club.** A new Members area in the admin where you create membership
+  tiers and decide what each one unlocks. You can set a tier up fully before you
+  launch it — shoppers see nothing until a tier is live.
+- **Member-only pricing.** A tier can give members a percentage off the regular
+  price, or a per-product member price list. A member always pays the better of
+  the member price and any active sale, so a member discount never stacks on top
+  of a sale and erodes your margin. The price a member sees on the product grid,
+  the product page, in the cart and at checkout is always the price they are
+  charged — it can't drift between the page and the till.
+- **Member-only products.** Per product, or store-wide, you can keep a product
+  fully public, hide its price behind a members-only prompt, show the price but
+  block Add to Cart for non-members, or hide the product from non-members
+  altogether. The block is enforced at checkout as well as on the page, so it
+  can't be worked around by a stale link or a lapsed membership.
+- **Turn customers into members.** Convert existing customers to a tier in bulk
+  from the customer list, or let shoppers join themselves. Paid tiers are sold as
+  a recurring subscription through Spwig's existing subscription billing: the
+  membership activates on the first successful payment and lapses automatically
+  when the subscription ends.
+- **Invitations and an approval queue.** Invite people to a tier by email, or let
+  members invite others up to a per-tier quota. Requests to join a gated tier land
+  in an approval queue where staff approve or reject each one, with the full
+  history recorded. Invitation and approval emails are included and translatable.
+- **Delegatable to staff.** The Members admin slots into staff roles like every
+  other area, so you can grant a staff member view-only or full access to
+  memberships without handing over the rest of the store.
+
+### Fixed
+
+- **The mobile device limit is enforced before a session is issued.** The
+  per-user device limit for the Spwig Merchant app was only checked *after* a
+  login token had already been minted, so an over-limit device could still be
+  signed in. The limit is now checked during two-factor verification and an
+  over-limit device is refused up front.
+- **The Merchant app shows your real brand colour.** The Admin API that themes
+  the Spwig Merchant app returned an empty primary colour; it now returns the
+  store's configured brand colour (falling back to the Spwig default), so the app
+  matches your branding.
+- A batch of correctness and robustness fixes across the Spwig Merchant Admin API,
+  the POS API, shipping retries and referrals — surfaced by Spwig's continuous
+  automated code review and each reviewed before merge. No merchant-visible
+  behaviour change beyond the two items above.
+
+### Security
+
+- **Domain & SSL is owner-only.** Any staff account with admin access, whatever
+  its role, could change the store's domain and upload a replacement security
+  certificate through the Domain & SSL settings. Domain & SSL is now limited to
+  superuser (store owner) accounts, and the Setup Wizard now needs full Settings
+  access. Staff without access no longer see the Domain & SSL tab, the "SSL Not
+  Configured" banner, or the Setup Wizard banner and menu link.
+- **Per-customer voucher limits are enforced at checkout.** A customer could use
+  a "once per customer" code more than once by applying it to several carts
+  before checking out any of them. Checkout now re-checks the limit, for guest
+  checkouts too (by email address). A payment attempt that fails at the payment
+  provider no longer leaves an unpaid order behind holding the customer's code.
+- **Referral rewards are revoked when an order is fully refunded.** Refunding an
+  order in full didn't revoke the referral reward it had earned, so the reward
+  stayed spendable after the money was returned. A full refund now revokes it,
+  as cancelling the order already did. A partial refund keeps the reward,
+  matching how loyalty points and affiliate commissions are handled.
+
+Thanks to the independent security researcher who reported these issues
+responsibly.
+
 ## [1.8.3] - 2026-11-22
 
 A dependency-maintenance release: the platform's Python dependency stack is

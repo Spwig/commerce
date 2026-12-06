@@ -37,11 +37,11 @@ category: Subscriptions
           <mj-section background-color="transparent">
             <mj-column>
               <mj-text font-size="20px" font-weight="600" color="#7f1d1d" align="center" padding-bottom="15px">
-                Informations sur le paiement
+                Informations de paiement
               </mj-text>
 
               <mj-text font-size="14px" color="{{ theme.color.text|default:'#1f2937' }}" padding="5px 0">
-                <strong>Forfait :</strong> {{ plan_name }}
+                <strong>Plan :</strong> {{ plan_name }}
               </mj-text>
 
               <mj-text font-size="14px" color="{{ theme.color.text|default:'#1f2937' }}" padding="5px 0">
@@ -60,7 +60,7 @@ category: Subscriptions
 
               {% if retry_date %}
               <mj-text font-size="14px" color="{{ theme.color.error|default:'#ef4444' }}" padding="5px 0" font-weight="600">
-                Veuillez mettre à jour votre moyen de paiement avant le {{ retry_date|date:"F d, Y" }} pour éviter une interruption du service.
+                Veuillez mettre à jour votre moyen de paiement avant le {{ retry_date|date:"F d, Y" }} pour éviter une interruption de service.
               </mj-text>
               {% endif %}
             </mj-column>
@@ -83,13 +83,13 @@ category: Subscriptions
 
         <mj-text font-size="14px" color="{{ theme.color.text|default:'#1f2937' }}" padding="8px 20px" line-height="1.6">
           <span style="color: {{ theme.color.error|default:'#ef4444' }}; font-size="18px" margin-right: 8px;">2.</span>
-          Mettez à jour votre moyen de paiement si la carte est expirée
+          Mettez à jour votre moyen de paiement si la carte a expiré
         </mj-text>
 
         {% if retry_days %}
         <mj-text font-size="14px" color="{{ theme.color.text|default:'#1f2937' }}" padding="8px 20px" line-height="1.6">
           <span style="color: {{ theme.color.error|default:'#ef4444' }}; font-size="18px" margin-right: 8px;">3.</span>
-          Nous réessayerons automatiquement le paiement dans {{ retry_days }} jours
+          Nous réessaierons automatiquement le paiement dans {{ retry_days }} jours
         </mj-text>
         {% endif %}
       </mj-column>
@@ -139,18 +139,18 @@ category: Subscriptions
 
 Nous n'avons pas pu traiter votre paiement
 
-INFORMATIONS SUR LE PAIEMENT : 
-Forfait : {{ plan_name }}
+INFORMATIONS DE PAIEMENT :
+Plan : {{ plan_name }}
 Montant : {{ subscription_amount }}
 Moyen de paiement : {{ payment_method }}
 Raison : {{ failure_reason }}
 
-{% if retry_date %}Veuillez mettre à jour votre moyen de paiement avant le {{ retry_date|date:"F d, Y" }} pour éviter une interruption du service.{% endif %}
+{% if retry_date %}Veuillez mettre à jour votre moyen de paiement avant le {{ retry_date|date:"F d, Y" }} pour éviter une interruption de service.{% endif %}
 
 Que devez-vous faire ?
 1. Vérifiez que votre moyen de paiement dispose de fonds suffisants
-2. Mettez à jour votre moyen de paiement si la carte est expirée
-{% if retry_days %}3. Nous réessayerons automatiquement le paiement dans {{ retry_days }} jours{% endif %}
+2. Mettez à jour votre moyen de paiement si la carte a expiré
+{% if retry_days %}3. Nous réessaierons automatiquement le paiement dans {{ retry_days }} jours{% endif %}
 
 Mettre à jour le moyen de paiement : {{ update_payment_url }}
 Voir l'abonnement : {{ manage_subscription_url }}

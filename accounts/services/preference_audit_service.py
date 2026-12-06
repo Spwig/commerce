@@ -5,6 +5,7 @@ Handles audit logging for communication preference changes with GDPR Article 7
 compliance (proof of consent).
 """
 
+import copy
 import logging
 
 from django.contrib.auth import get_user_model
@@ -159,7 +160,7 @@ class PreferenceAuditService:
         )
 
     @classmethod
-    def log_unsubscribe_all(cls, preference, reason, request=None):
+    def log_unsubscribe_all(cls, preference, reason, request=None, previous_values=None):
         """
         Log unsubscribe all marketing communications action.
 
@@ -167,14 +168,29 @@ class PreferenceAuditService:
             preference: CommunicationPreference instance
             reason: Unsubscribe reason (optional)
             request: HttpRequest object (optional)
+            previous_values: The channel/app state captured *before* the
+                unsubscribe mutated the preference. Callers that disable the
+                preference in place must pass this, because ``preference`` no
+                longer holds the pre-change values by the time it's logged.
+                Falls back to the preference's current state for direct callers.
 
         Returns:
             PreferenceChangeLog instance or None
         """
+        # Record the true prior state rather than assuming everything was
+        # opted in: hard-coding True here lets a later audit-log rewind falsely
+        # restore marketing/SMS opt-ins the user never actually held.
+        if previous_values is None:
+            previous_values = {
+                "email_marketing": preference.email_marketing,
+                "sms_marketing": preference.sms_marketing,
+                "app_preferences": copy.deepcopy(preference.app_preferences),
+            }
+
         old_value = {
-            "email_marketing": True,
-            "sms_marketing": True,
-            "app_preferences": preference.app_preferences.copy(),
+            "email_marketing": bool(previous_values.get("email_marketing")),
+            "sms_marketing": bool(previous_values.get("sms_marketing")),
+            "app_preferences": previous_values.get("app_preferences", {}),
         }
 
         new_value = {

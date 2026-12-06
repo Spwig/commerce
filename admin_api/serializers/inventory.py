@@ -250,7 +250,7 @@ class InventorySettingsUpdateSerializer(serializers.Serializer):
     track_inventory_by_default = serializers.BooleanField(required=False)
     allow_backorders_by_default = serializers.BooleanField(required=False)
     default_reorder_lead_days = serializers.IntegerField(min_value=1, required=False)
-    safety_stock_multiplier = serializers.FloatField(min_value=0.1, required=False)
+    safety_stock_multiplier = serializers.FloatField(min_value=0.1, max_value=100.0, required=False)
     velocity_calculation_window_days = serializers.IntegerField(min_value=7, required=False)
 
     def validate_safety_stock_multiplier(self, value):

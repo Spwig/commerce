@@ -55,9 +55,9 @@ def load_allowlist() -> set[str]:
     if not ALLOWLIST_PATH.exists():
         return set()
     return {
-        line.strip()
+        stripped
         for line in ALLOWLIST_PATH.read_text(encoding="utf-8").splitlines()
-        if line.strip() and not line.startswith("#")
+        if (stripped := line.strip()) and not stripped.startswith("#")
     }
 
 

@@ -173,9 +173,12 @@ TOKEN_FORBIDDEN = {
 # = write). A few endpoints break that mapping: ``batch_documents`` is a POST
 # purely because it streams a generated ZIP body, but it only reads order data
 # (guarded by the existing ``orders`` view permission), so a read scope must
-# satisfy it. Entries here override the method-derived access.
+# satisfy it. ``message_detail`` is a GET but marks the message read globally
+# and writes a per-user read receipt, so it mutates state and must require a
+# write scope. Entries here override the method-derived access.
 ACCESS_OVERRIDES = {
     "batch_documents": "read",
+    "message_detail": "write",
 }
 
 

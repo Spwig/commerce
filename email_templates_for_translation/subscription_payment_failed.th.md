@@ -25,7 +25,7 @@ category: Subscriptions
           ⚠️ การชำระเงินล้มเหลว
         </mj-text>
         <mj-text font-size="18px" color="{{ theme.color.text_muted|default:'#6b7280' }}" align="center" padding-top="10px">
-          เราไม่สามารถประมวลผลการชำระเงินของคุณได้
+          เราไม่สามารถดำเนินการชำระเงินของคุณได้
         </mj-text>
       </mj-column>
     </mj-section>
@@ -41,7 +41,7 @@ category: Subscriptions
               </mj-text>
 
               <mj-text font-size="14px" color="{{ theme.color.text|default:'#1f2937' }}" padding="5px 0">
-                <strong>แผน:</strong> {{ plan_name }}
+                <strong>แพ็กเกจ:</strong> {{ plan_name }}
               </mj-text>
 
               <mj-text font-size="14px" color="{{ theme.color.text|default:'#1f2937' }}" padding="5px 0">
@@ -53,14 +53,14 @@ category: Subscriptions
               </mj-text>
 
               <mj-text font-size="14px" color="{{ theme.color.error|default:'#ef4444' }}" padding="5px 0">
-                <strong>เหตุผล:</strong> {{ failure_reason }}
+                <strong>สาเหตุ:</strong> {{ failure_reason }}
               </mj-text>
 
               <mj-divider border-color="#fecaca" border-width="1px" padding="15px 0" />
 
               {% if retry_date %}
               <mj-text font-size="14px" color="{{ theme.color.error|default:'#ef4444' }}" padding="5px 0" font-weight="600">
-                กรุณาอัปเดตวิธีการชำระเงินของคุณภายใน {{ retry_date|date:"F d, Y" }} เพื่อหลีกเลี่ยงการตัดการให้บริการ
+                กรุณาอัปเดตวิธีการชำระเงินของคุณภายในวันที่ {{ retry_date|date:"F d, Y" }} เพื่อหลีกเลี่ยงการหยุดชะงักของบริการ
               </mj-text>
               {% endif %}
             </mj-column>
@@ -89,7 +89,7 @@ category: Subscriptions
         {% if retry_days %}
         <mj-text font-size="14px" color="{{ theme.color.text|default:'#1f2937' }}" padding="8px 20px" line-height="1.6">
           <span style="color: {{ theme.color.error|default:'#ef4444' }}; font-size="18px" margin-right: 8px;">3.</span>
-          เราจะทำการชำระเงินซ้ำโดยอัตโนมัติใน {{ retry_days }} วัน
+          เราจะพยายามชำระเงินใหม่อัตโนมัติในอีก {{ retry_days }} วัน
         </mj-text>
         {% endif %}
       </mj-column>
@@ -103,7 +103,7 @@ category: Subscriptions
         </mj-button>
         <mj-text font-size="12px" color="{{ theme.color.text_muted|default:'#6b7280' }}" align="center" padding-top="15px">
           <a href="{{ manage_subscription_url }}" style="color: {{ theme.color.info|default:'#3b82f6' }}; text-decoration: underline;">
-            ดูแผนการสมัครสมาชิก
+            ดูการสมัครสมาชิก
           </a>
         </mj-text>
       </mj-column>
@@ -114,7 +114,7 @@ category: Subscriptions
       <mj-column>
         <mj-divider border-color="{{ theme.color.border|default:'#e5e7eb' }}" />
         <mj-text font-size="12px" color="#9ca3af" align="center">
-          ต้องการความช่วยเหลือหรือไม่? ติดต่อเราที่ {{ support_email }}
+          ต้องการความช่วยเหลือ? ติดต่อเราได้ที่ {{ support_email }}
         </mj-text>
       </mj-column>
     </mj-section>
@@ -126,7 +126,7 @@ category: Subscriptions
         <mj-text align="center" padding="0" font-size="11px" color="#9ca3af" line-height="16px">
           <a href="https://spwig.com" style="color: #9ca3af; text-decoration: none; display: inline-flex; align-items: center; gap: 4px;" target="_blank">
             <img src="{{ shop_url }}/static/email_system/img/spwig-favicon.png" alt="Spwig" width="12" height="12" style="vertical-align: middle; display: inline-block;" />
-            ได้รับการพัฒนาโดย Spwig
+            ขับเคลื่อนโดย Spwig
           </a>
         </mj-text>
       </mj-column>
@@ -137,25 +137,25 @@ category: Subscriptions
 ## Text Content
 ⚠️ การชำระเงินล้มเหลว
 
-เราไม่สามารถประมวลผลการชำระเงินของคุณได้
+เราไม่สามารถดำเนินการชำระเงินของคุณได้
 
 ข้อมูลการชำระเงิน:
-แผน: {{ plan_name }}
+แพ็กเกจ: {{ plan_name }}
 จำนวนเงิน: {{ subscription_amount }}
 วิธีการชำระเงิน: {{ payment_method }}
-เหตุผล: {{ failure_reason }}
+สาเหตุ: {{ failure_reason }}
 
-{% if retry_date %}กรุณาอัปเดตวิธีการชำระเงินของคุณภายใน {{ retry_date|date:"F d, Y" }} เพื่อหลีกเลี่ยงการตัดการให้บริการ.{% endif %}
+{% if retry_date %}กรุณาอัปเดตวิธีการชำระเงินของคุณภายในวันที่ {{ retry_date|date:"F d, Y" }} เพื่อหลีกเลี่ยงการหยุดชะงักของบริการ{% endif %}
 
 คุณควรทำอย่างไร?
 1. ตรวจสอบว่าวิธีการชำระเงินของคุณมีเงินเพียงพอ
 2. อัปเดตวิธีการชำระเงินหากบัตรหมดอายุ
-{% if retry_days %}3. เราจะทำการชำระเงินซ้ำโดยอัตโนมัติใน {{ retry_days }} วัน{% endif %}
+{% if retry_days %}3. เราจะพยายามชำระเงินใหม่อัตโนมัติในอีก {{ retry_days }} วัน{% endif %}
 
 อัปเดตวิธีการชำระเงิน: {{ update_payment_url }}
-ดูแผนการสมัครสมาชิก: {{ manage_subscription_url }}
+ดูการสมัครสมาชิก: {{ manage_subscription_url }}
 
-ต้องการความช่วยเหลือหรือไม่? ติดต่อเราที่ {{ support_email }}
+ต้องการความช่วยเหลือ? ติดต่อเราได้ที่ {{ support_email }}
 
 ---
-ได้รับการพัฒนาโดย Spwig - https://spwig.com
+ขับเคลื่อนโดย Spwig - https://spwig.com

@@ -4,6 +4,8 @@ Attribute Serializers for Admin API
 Serializers for product attribute management.
 """
 
+from collections import Counter
+
 from django.utils.translation import gettext_lazy as _
 from rest_framework import serializers
 
@@ -38,7 +40,11 @@ class AdminAttributeListSerializer(serializers.ModelSerializer):
         ]
 
     def get_value_count(self, obj):
-        return obj.values.count()
+        # Use the prefetched ``values`` cache (the attribute endpoints call
+        # ``prefetch_related("values")``) rather than ``.count()``, which would
+        # issue a separate COUNT query per object and cause an N+1 pattern when
+        # serialising a list with ``many=True``.
+        return len(obj.values.all())
 
 
 class AttributeValueInputSerializer(serializers.Serializer):
@@ -88,4 +94,15 @@ class ProductAttributeAssignSerializer(serializers.Serializer):
     def validate_assignments(self, value):
         if len(value) == 0:
             raise serializers.ValidationError(_("At least one assignment is required."))
+        # Reject duplicate ``attribute_id`` entries: each assignment maps to a
+        # single unique product/attribute record, so processing the same
+        # attribute twice would silently overwrite the first entry's values and
+        # sort order while double-counting it as both created and updated.
+        id_counts = Counter(item["attribute_id"] for item in value)
+        duplicate_ids = sorted(aid for aid, count in id_counts.items() if count > 1)
+        if duplicate_ids:
+            raise serializers.ValidationError(
+                _("Duplicate attribute IDs in assignments: %(ids)s.")
+                % {"ids": ", ".join(str(aid) for aid in duplicate_ids)}
+            )
         return value

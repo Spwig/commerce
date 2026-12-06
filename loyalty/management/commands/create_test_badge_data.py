@@ -9,6 +9,7 @@ import random
 
 from django.contrib.auth import get_user_model
 from django.core.management.base import BaseCommand
+from django.db import transaction
 
 from loyalty.models import LoyaltyBadge, LoyaltyMember, LoyaltyMemberBadge
 from loyalty.services.points_engine import PointsEngine
@@ -64,23 +65,36 @@ class Command(BaseCommand):
             selected_members = random.sample(members, min(num_awards, len(members)))
 
             for member in selected_members:
-                # Check if already awarded
-                if not LoyaltyMemberBadge.objects.filter(member=member, badge=badge).exists():
+                # Award the points and the badge atomically. Lock the member
+                # row so concurrent command runs serialize on the same member,
+                # then recheck inside the lock: this prevents two runs from both
+                # passing the existence check and awarding duplicate bonus points
+                # for a single badge (the second would otherwise hit the
+                # (member, badge) uniqueness constraint after its points had
+                # already committed).
+                with transaction.atomic():
+                    locked_member = LoyaltyMember.objects.select_for_update().get(pk=member.pk)
+                    if LoyaltyMemberBadge.objects.filter(
+                        member=locked_member, badge=badge
+                    ).exists():
+                        continue
+
                     # Create transaction for points reward
-                    transaction = None
+                    points_transaction = None
                     if badge.points_reward > 0:
-                        transaction = PointsEngine().award_bonus_points(
-                            member=member,
+                        points_transaction = PointsEngine().award_bonus_points(
+                            member=locked_member,
                             points=badge.points_reward,
                             description=f"Earned badge: {badge.name}",
                         )
 
                     # Award badge
                     LoyaltyMemberBadge.objects.create(
-                        member=member, badge=badge, transaction=transaction
+                        member=locked_member, badge=badge, transaction=points_transaction
                     )
-                    awarded_count += 1
-                    self.stdout.write(f'  Awarded "{badge.name}" to {member.customer.username}')
+
+                awarded_count += 1
+                self.stdout.write(f'  Awarded "{badge.name}" to {member.customer.username}')
 
         # Summary
         self.stdout.write("\n" + "=" * 50)

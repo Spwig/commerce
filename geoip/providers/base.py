@@ -150,17 +150,21 @@ class GeoIPProviderBase(ABC):
             return 0.0
 
         score = 0.0
-        weights = {
-            "country": 0.3,
-            "region": 0.2,
-            "city": 0.2,
-            "postal_code": 0.1,
-            "lat": 0.1,
-            "lon": 0.1,
-        }
+        # Each category contributes its weight at most once. We accept the
+        # canonical field names emitted by format_response (and the providers)
+        # alongside their raw aliases, so both standardized and raw inputs are
+        # scored correctly.
+        weighted_fields = (
+            (0.3, ("country_code", "country", "country_iso")),
+            (0.2, ("region_code", "region", "region_name", "state")),
+            (0.2, ("city_name", "city")),
+            (0.1, ("postal_code", "postal", "zip")),
+            (0.1, ("latitude", "lat")),
+            (0.1, ("longitude", "lon", "lng")),
+        )
 
-        for field, weight in weights.items():
-            if data.get(field):
+        for weight, aliases in weighted_fields:
+            if any(data.get(alias) for alias in aliases):
                 score += weight
 
         return min(score, 1.0)
@@ -200,7 +204,28 @@ class GeoIPProviderBase(ABC):
             "lng": "longitude",
         }
 
-        result = {"source": self.name, "confidence": self.get_confidence_score(data)}
+        # Preserve a provider-supplied source/confidence, falling back to this
+        # provider's name and the computed score only when none was given.
+        provided_confidence = data.get("confidence")
+        result = {
+            "source": data.get("source") or self.name,
+            "confidence": (
+                provided_confidence
+                if provided_confidence is not None
+                else self.get_confidence_score(data)
+            ),
+        }
+
+        # Carry through network/device flags even when explicitly False, so a
+        # provider's negative detection is not silently reported as blank.
+        for flag in ("is_vpn", "is_proxy", "is_tor", "is_mobile"):
+            if flag in data:
+                result[flag] = data[flag]
+
+        # Carry through network metadata when present.
+        for meta in ("asn", "isp"):
+            if data.get(meta):
+                result[meta] = data[meta]
 
         # Map fields
         for src, dst in field_mapping.items():

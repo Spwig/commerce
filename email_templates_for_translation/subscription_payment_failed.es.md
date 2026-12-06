@@ -37,7 +37,7 @@ category: Subscriptions
           <mj-section background-color="transparent">
             <mj-column>
               <mj-text font-size="20px" font-weight="600" color="#7f1d1d" align="center" padding-bottom="15px">
-                Información de pago
+                Información del pago
               </mj-text>
 
               <mj-text font-size="14px" color="{{ theme.color.text|default:'#1f2937' }}" padding="5px 0">
@@ -53,14 +53,14 @@ category: Subscriptions
               </mj-text>
 
               <mj-text font-size="14px" color="{{ theme.color.error|default:'#ef4444' }}" padding="5px 0">
-                <strong>Razón:</strong> {{ failure_reason }}
+                <strong>Motivo:</strong> {{ failure_reason }}
               </mj-text>
 
               <mj-divider border-color="#fecaca" border-width="1px" padding="15px 0" />
 
               {% if retry_date %}
               <mj-text font-size="14px" color="{{ theme.color.error|default:'#ef4444' }}" padding="5px 0" font-weight="600">
-                Por favor, actualice su método de pago para el {{ retry_date|date:"F d, Y" }} para evitar interrupciones en el servicio.
+                Por favor, actualice su método de pago antes del {{ retry_date|date:"F d, Y" }} para evitar la interrupción del servicio.
               </mj-text>
               {% endif %}
             </mj-column>
@@ -83,13 +83,13 @@ category: Subscriptions
 
         <mj-text font-size="14px" color="{{ theme.color.text|default:'#1f2937' }}" padding="8px 20px" line-height="1.6">
           <span style="color: {{ theme.color.error|default:'#ef4444' }}; font-size="18px" margin-right: 8px;">2.</span>
-          Actualice su método de pago si la tarjeta ha caducado
+          Actualice su método de pago si la tarjeta ha expirado
         </mj-text>
 
         {% if retry_days %}
         <mj-text font-size="14px" color="{{ theme.color.text|default:'#1f2937' }}" padding="8px 20px" line-height="1.6">
           <span style="color: {{ theme.color.error|default:'#ef4444' }}; font-size="18px" margin-right: 8px;">3.</span>
-          Intentaremos automáticamente el pago en {{ retry_days }} días
+          Reintentaremos el pago automáticamente en {{ retry_days }} días
         </mj-text>
         {% endif %}
       </mj-column>
@@ -114,7 +114,7 @@ category: Subscriptions
       <mj-column>
         <mj-divider border-color="{{ theme.color.border|default:'#e5e7eb' }}" />
         <mj-text font-size="12px" color="#9ca3af" align="center">
-          ¿Necesita ayuda? Póngase en contacto con nosotros en {{ support_email }}
+          ¿Necesita ayuda? Contáctenos en {{ support_email }}
         </mj-text>
       </mj-column>
     </mj-section>
@@ -139,23 +139,23 @@ category: Subscriptions
 
 No pudimos procesar su pago
 
-INFORMACIÓN DE PAGO:
+INFORMACIÓN DEL PAGO:
 Plan: {{ plan_name }}
 Monto: {{ subscription_amount }}
 Método de pago: {{ payment_method }}
-Razón: {{ failure_reason }}
+Motivo: {{ failure_reason }}
 
-{% if retry_date %}Por favor, actualice su método de pago para el {{ retry_date|date:"F d, Y" }} para evitar interrupciones en el servicio.{% endif %}
+{% if retry_date %}Por favor, actualice su método de pago antes del {{ retry_date|date:"F d, Y" }} para evitar la interrupción del servicio.{% endif %}
 
 ¿Qué debe hacer?
 1. Verifique que su método de pago tenga fondos suficientes
-2. Actualice su método de pago si la tarjeta ha caducado
-{% if retry_days %}3. Intentaremos automáticamente el pago en {{ retry_days }} días{% endif %}
+2. Actualice su método de pago si la tarjeta ha expirado
+{% if retry_days %}3. Reintentaremos el pago automáticamente en {{ retry_days }} días{% endif %}
 
 Actualizar método de pago: {{ update_payment_url }}
 Ver suscripción: {{ manage_subscription_url }}
 
-¿Necesita ayuda? Póngase en contacto con nosotros en {{ support_email }}
+¿Necesita ayuda? Contáctenos en {{ support_email }}
 
 ---
 Powered by Spwig - https://spwig.com

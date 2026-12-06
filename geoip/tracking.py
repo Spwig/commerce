@@ -6,9 +6,9 @@ the resolve_location() API view (headless frontend page views).
 """
 
 import logging
-import re
 from urllib.parse import urlparse
 
+from django.conf import settings
 from django.db.models import F
 from user_agents import parse as parse_user_agent
 
@@ -67,8 +67,10 @@ BOT_UA_PATTERNS = (
     "nuclei",
 )
 
-# Regex to strip locale prefix from URL paths (e.g., /en/, /zh-hans/)
-_LOCALE_PREFIX_RE = re.compile(r"^/[a-z]{2}(?:-[a-z]+)?/")
+
+def _configured_language_codes() -> frozenset[str]:
+    """Return the set of configured language codes (lowercased) from settings."""
+    return frozenset(code.lower() for code, _ in getattr(settings, "LANGUAGES", ()))
 
 
 def detect_bot(user_agent_string: str) -> bool:
@@ -98,31 +100,45 @@ def detect_device_type(user_agent_string: str) -> str:
 
 def normalize_url_path(url: str) -> str:
     """
-    Strip locale prefix and query parameters to get a canonical path.
+    Strip the locale prefix and query parameters to get a canonical path.
+
+    Only a first path segment that matches a configured language code
+    (``settings.LANGUAGES``) is treated as a locale and removed; arbitrary
+    two-letter segments such as ``/ai/`` or ``/tv/`` are preserved. A path
+    that is only a locale (``/en`` or ``/en/``) canonicalizes to ``/``.
 
     Examples:
         /en/pricing?utm_source=google  →  /pricing
         /fr/features/                  →  /features/
         /zh-hans/about/                →  /about/
+        /en                            →  /
+        /ai/tools/                     →  /ai/tools/
         /pricing                       →  /pricing
         /                              →  /
     """
     # Strip query params and fragment
     path = urlparse(url).path or "/"
 
-    # Strip locale prefix
-    stripped = _LOCALE_PREFIX_RE.sub("/", path)
+    # Strip the first segment only when it is a configured locale code.
+    first, _, remainder = path.lstrip("/").partition("/")
+    if first and first.lower() in _configured_language_codes():
+        path = "/" + remainder
 
-    return stripped or "/"
+    return path or "/"
 
 
-def track_page_view(request, page_url: str, source: str = "middleware"):
+def track_page_view(
+    request, page_url: str, source: str = "middleware", is_admin_traffic: bool = False
+):
     """
     Create/update VisitorLocation and create a PageView record.
 
     Called from:
     - The resolve_location() API view with source='headless'
     - The GeoIP middleware with source='middleware'
+
+    ``is_admin_traffic`` flags admin/builder/theme requests so staff activity
+    is kept out of ordinary storefront analytics.
     """
     try:
         # Ensure we have a session
@@ -152,7 +168,7 @@ def track_page_view(request, page_url: str, source: str = "middleware"):
             "accept_language": request.META.get("HTTP_ACCEPT_LANGUAGE", "")[:200],
             "device_type": device_type,
             "is_bot": is_bot,
-            "is_admin_traffic": False,
+            "is_admin_traffic": is_admin_traffic,
         }
 
         # Capture UTM parameters (first-touch attribution)
@@ -209,6 +225,9 @@ def track_page_view(request, page_url: str, source: str = "middleware"):
             if is_bot and not visitor.is_bot:
                 visitor.is_bot = True
                 updated_fields.append("is_bot")
+            if is_admin_traffic and not visitor.is_admin_traffic:
+                visitor.is_admin_traffic = True
+                updated_fields.append("is_admin_traffic")
 
         if updated_fields:
             visitor.save(update_fields=updated_fields if not created else None)

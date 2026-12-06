@@ -12,5 +12,21 @@ class GeoipConfig(AppConfig):
         """
         import logging
 
+        from django.db.models.signals import post_delete, post_save
+
+        from .models import CountryMapping
+        from .templatetags.geoip_tags import invalidate_country_name_cache
+
+        post_save.connect(
+            invalidate_country_name_cache,
+            sender=CountryMapping,
+            dispatch_uid="geoip_country_name_cache_save",
+        )
+        post_delete.connect(
+            invalidate_country_name_cache,
+            sender=CountryMapping,
+            dispatch_uid="geoip_country_name_cache_delete",
+        )
+
         logger = logging.getLogger(__name__)
         logger.info("GeoIP app initialized")

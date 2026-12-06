@@ -281,7 +281,7 @@ class CustomerMetricsSerializer(serializers.ModelSerializer):
 class CustomerSegmentSerializer(serializers.ModelSerializer):
     """Serializer for CustomerSegment model"""
 
-    segment_type_display = serializers.CharField(source="get_segment_type_display", read_only=True)
+    segment_type_display = serializers.CharField(source="get_name_display", read_only=True)
 
     class Meta:
         model = CustomerSegment

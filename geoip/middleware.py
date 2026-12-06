@@ -8,6 +8,7 @@ from typing import Any
 
 from django.conf import settings
 from django.core.cache import cache
+from django.db.models import F
 from django.utils import timezone
 from django.utils.functional import SimpleLazyObject
 
@@ -204,6 +205,16 @@ class GeoIPMiddleware:
             if override:
                 return override
 
+            # Honour the country chosen via the GeoIP preference endpoint,
+            # which stores the selected ISO code under ``preferred_country``.
+            preferred_country = request.session.get("preferred_country")
+            if preferred_country:
+                return {
+                    "country_code": preferred_country,
+                    "source": "user_preference",
+                    "confidence": 1.0,
+                }
+
         # Check cookies
         if hasattr(request, "COOKIES"):
             country = request.COOKIES.get("geo_country")
@@ -388,8 +399,12 @@ class GeoIPMiddleware:
         if request.method != "GET":
             return
 
+        # Flag admin/builder/theme paths so staff activity isn't counted as
+        # ordinary storefront traffic.
+        is_admin_traffic = path.startswith(self.ADMIN_PATH_PREFIXES)
+
         # Delegate to shared tracking utility (creates VisitorLocation + PageView)
-        track_page_view(request, path, source="middleware")
+        track_page_view(request, path, source="middleware", is_admin_traffic=is_admin_traffic)
 
     def _process_business_rules(self, request):
         """
@@ -428,10 +443,14 @@ class GeoIPMiddleware:
                     # the business_rules response is identical whether or not the
                     # geo middleware pre-evaluated the rules.
                     request.geo_rules.append({"name": rule.name, "actions": rule.actions})
-                    # Update tracking
-                    rule.times_triggered += 1
-                    rule.last_triggered = timezone.now()
-                    rule.save(update_fields=["times_triggered", "last_triggered"])
+                    # Update tracking with an atomic DB write so concurrent
+                    # requests (and repeats within the 60s rule cache window)
+                    # don't clobber each other's increments via a stale cached
+                    # snapshot.
+                    BusinessRule.objects.filter(pk=rule.pk).update(
+                        times_triggered=F("times_triggered") + 1,
+                        last_triggered=timezone.now(),
+                    )
 
         except Exception as e:
             logger.error(f"Failed to process business rules: {e}")

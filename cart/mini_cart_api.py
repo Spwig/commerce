@@ -175,7 +175,7 @@ def format_cart_for_minicart(cart, just_added_item_id=None):
     # Prefetch product images and bundle components once to avoid an N+1
     # query per parent item.
     parent_items = (
-        cart.items.select_related("product", "variant")
+        cart.items.select_related("product", "variant", "variant__image_asset")
         .filter(parent_bundle__isnull=True)
         .prefetch_related(
             "product__images",

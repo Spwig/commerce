@@ -1870,16 +1870,29 @@ class CommunicationPreferenceAdmin(admin.ModelAdmin):
     @admin.action(description=_("Mark email as verified"))
     def bulk_verify_email(self, request, queryset):
         """Bulk verify email addresses for selected users."""
+        from accounts.services.preference_audit_service import PreferenceAuditService
+        from accounts.services.preference_service import PreferenceService
+
+        # Snapshot the rows that actually transition (unverified -> verified)
+        # before the bulk UPDATE, so each verification is logged. email_verified
+        # feeds consent proof and the historical opt-in reconstruction, so a
+        # silent queryset.update() would leave those gaps.
+        newly_verified = list(queryset.filter(email_verified=False))
+
         count = queryset.update(
             email_verified=True,
             email_verified_at=timezone.now(),
         )
 
         # Invalidate cache for all users
-        from accounts.services.preference_service import PreferenceService
-
         for pref in queryset:
             PreferenceService.invalidate_cache(pref.user.id)
+
+        # Audit each genuine verification.
+        for pref in newly_verified:
+            PreferenceAuditService.log_verification(
+                preference=pref, channel="email", request=request
+            )
 
         self.message_user(
             request, _(f"Successfully verified email for {count} user(s)."), level="SUCCESS"
@@ -1890,7 +1903,17 @@ class CommunicationPreferenceAdmin(admin.ModelAdmin):
         """Bulk unsubscribe users from all marketing communications."""
         count = queryset.count()
 
+        from accounts.services.preference_audit_service import PreferenceAuditService
+        from accounts.services.preference_service import PreferenceService
+
         for pref in queryset:
+            # Capture tracked opt-in state before mutating so the opt-out is
+            # audited like any user action. Admin bulk mutations were previously
+            # unlogged, which left gaps in consent history and broke historical
+            # opt-in reconstruction (_opt_in_counts_as_of rewinds the log).
+            previous_email_marketing = pref.email_marketing
+            previous_sms_marketing = pref.sms_marketing
+
             # Disable all marketing
             pref.email_marketing = False
             pref.sms_marketing = False
@@ -1907,9 +1930,24 @@ class CommunicationPreferenceAdmin(admin.ModelAdmin):
 
             pref.save()
 
-            # Invalidate cache
-            from accounts.services.preference_service import PreferenceService
+            # Audit the opt-out (only the fields that actually changed).
+            changes = {}
+            if previous_email_marketing != pref.email_marketing:
+                changes["email_marketing"] = {
+                    "old": previous_email_marketing,
+                    "new": pref.email_marketing,
+                }
+            if previous_sms_marketing != pref.sms_marketing:
+                changes["sms_marketing"] = {
+                    "old": previous_sms_marketing,
+                    "new": pref.sms_marketing,
+                }
+            if changes:
+                PreferenceAuditService.log_bulk_update(
+                    preference=pref, changes=changes, request=request, source="admin"
+                )
 
+            # Invalidate cache
             PreferenceService.invalidate_cache(pref.user.id)
 
         self.message_user(

@@ -15,11 +15,13 @@ User = get_user_model()
 
 
 @shared_task(name="customers.calculate_customer_ltv")
-def calculate_customer_ltv_task(user_id):
+def calculate_customer_ltv_task(user_id, method=None):
     """
     Calculate LTV for a single customer
     Args:
         user_id: ID of the user to calculate LTV for
+        method: Optional calculation method override; falls back to the
+            configured setting when not supplied.
     """
     from customers.models import CustomerMetrics, LTVSettings
     from customers.services.cohort_service import CohortService
@@ -31,9 +33,9 @@ def calculate_customer_ltv_task(user_id):
         logger.error(f"User {user_id} not found")
         return {"success": False, "error": "User not found"}
 
-    # Get calculation method from settings
+    # Honor an explicit override, otherwise use the configured method
     settings = LTVSettings.get_settings()
-    method = settings.calculation_method
+    method = method or settings.calculation_method
 
     try:
         if method == "simple":
@@ -79,6 +81,10 @@ def calculate_customer_ltv_task(user_id):
                     "error": fit_result.get("error"),
                 }
 
+            # Ensure this customer's metrics exist and are current (fresh
+            # total-spend / average-order values) before predicting.
+            metrics = CustomerMetrics.calculate_for_user(user)
+
             # Predict for this customer
             prediction = service.predict_customer_ltv(user)
 
@@ -89,7 +95,6 @@ def calculate_customer_ltv_task(user_id):
                     ProbabilisticLTVService as PLTVService,
                 )
 
-                metrics = CustomerMetrics.objects.get(user=user)
                 default_currency = PLTVService.get_default_currency()
 
                 metrics.lifetime_value = Money(prediction["ltv"], default_currency)
@@ -122,9 +127,12 @@ def calculate_customer_ltv_task(user_id):
 
 
 @shared_task(name="customers.calculate_all_customer_ltv", base=BackgroundDBTask, ignore_result=True)
-def calculate_all_customer_ltv_task():
+def calculate_all_customer_ltv_task(method=None):
     """
     Calculate LTV for all customers (nightly batch job)
+    Args:
+        method: Optional calculation method override; falls back to the
+            configured setting when not supplied.
     """
     from customers.models import CustomerMetrics, LTVSettings
     from customers.services.cohort_service import CohortService
@@ -132,9 +140,9 @@ def calculate_all_customer_ltv_task():
 
     logger.info("Starting nightly LTV calculation for all customers")
 
-    # Get calculation method from settings
+    # Honor an explicit override, otherwise use the configured method
     settings = LTVSettings.get_settings()
-    method = settings.calculation_method
+    method = method or settings.calculation_method
 
     start_time = timezone.now()
 

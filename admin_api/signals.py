@@ -46,6 +46,13 @@ def record_order_paid_transition(sender, instance, **kwargs):
     transaction never produces a spurious paid-order notification.
     """
     instance._became_paid = False
+
+    # A targeted save() that does not write payment_status leaves the stored
+    # value unchanged, so there is no unpaid->paid transition to record.
+    update_fields = kwargs.get("update_fields")
+    if update_fields is not None and "payment_status" not in update_fields:
+        return
+
     if instance.pk:
         try:
             from orders.models import Order

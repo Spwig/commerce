@@ -6,7 +6,7 @@ category: Subscriptions
 # Email Template: subscription_payment_failed
 
 ## Subject
-⚠️ Оплата не удалась для {{ plan_name }} - Требуется действие - {{ shop_name }}
+⚠️ Ошибка оплаты {{ plan_name }} - Требуется действие - {{ shop_name }}
 
 ## HTML Content
 <mjml>
@@ -17,15 +17,15 @@ category: Subscriptions
       <mj-section background-color="{{ theme.color.background|default:'#ffffff' }}" padding="20px" />
     </mj-attributes>
   </mj-head>
-  <mj-body background-color="{{ theme.color.background_secondary|default:'#f9fafb' }}">
+  <mj-body background-color="{{ theme.color.background_secondaryondary|default:'#f9fafb' }}">
     <!-- Header -->
     <mj-section background-color="{{ theme.color.background|default:'#ffffff' }}" padding="40px 20px">
       <mj-column>
         <mj-text font-size="32px" font-weight="bold" color="{{ theme.color.error|default:'#ef4444' }}" align="center">
-          ⚠️ Оплата не удалась
+          ⚠️ Ошибка оплаты
         </mj-text>
         <mj-text font-size="18px" color="{{ theme.color.text_muted|default:'#6b7280' }}" align="center" padding-top="10px">
-          Мы не смогли обработать вашу оплату
+          Мы не смогли обработать ваш платеж
         </mj-text>
       </mj-column>
     </mj-section>
@@ -37,11 +37,11 @@ category: Subscriptions
           <mj-section background-color="transparent">
             <mj-column>
               <mj-text font-size="20px" font-weight="600" color="#7f1d1d" align="center" padding-bottom="15px">
-                Информация о платеже
+                Информация об оплате
               </mj-text>
 
               <mj-text font-size="14px" color="{{ theme.color.text|default:'#1f2937' }}" padding="5px 0">
-                <strong>План:</strong> {{ plan_name }}
+                <strong>Тариф:</strong> {{ plan_name }}
               </mj-text>
 
               <mj-text font-size="14px" color="{{ theme.color.text|default:'#1f2937' }}" padding="5px 0">
@@ -60,7 +60,7 @@ category: Subscriptions
 
               {% if retry_date %}
               <mj-text font-size="14px" color="{{ theme.color.error|default:'#ef4444' }}" padding="5px 0" font-weight="600">
-                Пожалуйста, обновите способ оплаты до {{ retry_date|date:"F d, Y" }}, чтобы избежать перерыва в обслуживании.
+                Пожалуйста, обновите способ оплаты до {{ retry_date|date:"F d, Y" }}, чтобы избежать прерывания обслуживания.
               </mj-text>
               {% endif %}
             </mj-column>
@@ -73,23 +73,23 @@ category: Subscriptions
     <mj-section background-color="{{ theme.color.background|default:'#ffffff' }}" padding="30px 20px">
       <mj-column>
         <mj-text font-size="20px" font-weight="600" color="{{ theme.color.text|default:'#1f2937' }}" align="center" padding-bottom="15px">
-          Что вам следует сделать?
+          Что вам нужно сделать?
         </mj-text>
 
         <mj-text font-size="14px" color="{{ theme.color.text|default:'#1f2937' }}" padding="8px 20px" line-height="1.6">
           <span style="color: {{ theme.color.error|default:'#ef4444' }}; font-size="18px" margin-right: 8px;">1.</span>
-          Убедитесь, что ваш способ оплаты имеет достаточные средства
+          Убедитесь, что на вашем способе оплаты достаточно средств
         </mj-text>
 
         <mj-text font-size="14px" color="{{ theme.color.text|default:'#1f2937' }}" padding="8px 20px" line-height="1.6">
           <span style="color: {{ theme.color.error|default:'#ef4444' }}; font-size="18px" margin-right: 8px;">2.</span>
-          Обновите способ оплаты, если карта просрена
+          Обновите способ оплаты, если карта истекла
         </mj-text>
 
         {% if retry_days %}
         <mj-text font-size="14px" color="{{ theme.color.text|default:'#1f2937' }}" padding="8px 20px" line-height="1.6">
           <span style="color: {{ theme.color.error|default:'#ef4444' }}; font-size="18px" margin-right: 8px;">3.</span>
-          Мы автоматически попробуем оплатить в течение {{ retry_days }} дней
+          Мы автоматически повторим попытку оплаты через {{ retry_days }} дней
         </mj-text>
         {% endif %}
       </mj-column>
@@ -126,7 +126,7 @@ category: Subscriptions
         <mj-text align="center" padding="0" font-size="11px" color="#9ca3af" line-height="16px">
           <a href="https://spwig.com" style="color: #9ca3af; text-decoration: none; display: inline-flex; align-items: center; gap: 4px;" target="_blank">
             <img src="{{ shop_url }}/static/email_system/img/spwig-favicon.png" alt="Spwig" width="12" height="12" style="vertical-align: middle; display: inline-block;" />
-            Powered by Spwig
+            Работает на Spwig
           </a>
         </mj-text>
       </mj-column>
@@ -135,22 +135,22 @@ category: Subscriptions
 </mjml>
 
 ## Text Content
-⚠️ Оплата не удалась
+⚠️ Ошибка оплаты
 
-Мы не смогли обработать вашу оплату
+Мы не смогли обработать ваш платеж
 
-ИНФОРМАЦИЯ О ПЛАТЕЖЕ:
-План: {{ plan_name }}
+ИНФОРМАЦИЯ ОБ ОПЛАТЕ:
+Тариф: {{ plan_name }}
 Сумма: {{ subscription_amount }}
 Способ оплаты: {{ payment_method }}
 Причина: {{ failure_reason }}
 
-{% if retry_date %}Пожалуйста, обновите способ оплаты до {{ retry_date|date:"F d, Y" }}, чтобы избежать перерыва в обслуживании.{% endif %}
+{% if retry_date %}Пожалуйста, обновите способ оплаты до {{ retry_date|date:"F d, Y" }}, чтобы избежать прерывания обслуживания.{% endif %}
 
-Что вам следует сделать?
-1. Убедитесь, что ваш способ оплаты имеет достаточные средства
-2. Обновите способ оплаты, если карта просрена
-{% if retry_days %}3. Мы автоматически попробуем оплатить в течение {{ retry_days }} дней{% endif %}
+Что вам нужно сделать?
+1. Убедитесь, что на вашем способе оплаты достаточно средств
+2. Обновите способ оплаты, если карта истекла
+{% if retry_days %}3. Мы автоматически повторим попытку оплаты через {{ retry_days }} дней{% endif %}
 
 Обновить способ оплаты: {{ update_payment_url }}
 Посмотреть подписку: {{ manage_subscription_url }}
@@ -158,4 +158,4 @@ category: Subscriptions
 Нужна помощь? Свяжитесь с нами по адресу {{ support_email }}
 
 ---
-Powered by Spwig - https://spwig.com
+Работает на Spwig - https://spwig.com

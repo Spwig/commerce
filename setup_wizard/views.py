@@ -13,6 +13,7 @@ from django.views.decorators.csrf import csrf_protect
 from django.views.decorators.http import require_http_methods
 
 from core.models import SiteSettings
+from staff_roles.decorators import requires_category
 
 from .forms import (
     BusinessAddressForm,
@@ -314,6 +315,7 @@ def wizard_complete(request):
 
 
 @staff_member_required
+@requires_category("settings", "full")
 def wizard_skip(request):
     """Skip the setup wizard."""
     if request.method == "POST":
@@ -331,6 +333,7 @@ def wizard_skip(request):
 
 
 @staff_member_required
+@requires_category("settings", "view", ajax=True)
 @require_http_methods(["GET"])
 def api_step_content(request, group_key):
     """Return rendered form HTML for a wizard group."""
@@ -442,6 +445,7 @@ def api_step_content(request, group_key):
 
 
 @staff_member_required
+@requires_category("settings", "full", ajax=True)
 @csrf_protect
 @require_http_methods(["POST"])
 def api_step_save(request, group_key):
@@ -773,6 +777,7 @@ def create_default_inventory_structure(cleaned_data, site_settings):
 
 
 @staff_member_required
+@requires_category("settings", "view", ajax=True)
 @require_http_methods(["GET"])
 def progress_api(request):
     """API endpoint for getting setup progress."""

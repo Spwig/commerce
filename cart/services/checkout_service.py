@@ -625,6 +625,19 @@ class CheckoutService:
         if session.expires_at < timezone.now():
             errors.append(_("Checkout session has expired"))
 
+        # Membership purchase gate (authoritative backstop). Re-check per line so a
+        # membership that lapsed between add-to-cart and checkout can't buy a
+        # members-only product. is_purchasable fails CLOSED on a resolution error.
+        from membership.pricing import is_purchasable, resolve_access_context
+
+        gate_ctx = resolve_access_context(getattr(session.cart, "user", None))
+        for item in session.cart.items.all():
+            if not is_purchasable(item.product, gate_ctx):
+                errors.append(
+                    _('"%(product)s" is available to members only and can no longer be purchased.')
+                    % {"product": item.product.name}
+                )
+
         # Check stock availability using multi-location inventory
         for item in session.cart.items.all():
             product = item.product
@@ -1626,6 +1639,33 @@ class CheckoutService:
                     _("The voucher %(code)s has just been fully used.") % {"code": locked.code}
                 )
 
+            # Per-customer limit, re-counted under the same lock. The apply-time
+            # check (can_be_used_by_customer) passes on every cart while no
+            # usage is recorded yet, so a customer who applied a
+            # once-per-customer code to several carts redeemed it once per cart.
+            # Counted as can_be_used_by_customer counts it: every VoucherUsage
+            # row for this voucher and user. By this point create_order has
+            # attached a user to every cart (a guest gets a guest user matched
+            # by email), so guests are counted per email here. The lock is held
+            # until create_order commits, so concurrent checkouts of this code
+            # queue here and each sees the others' usage rows.
+            #
+            # Usage from an abandoned, never-paid attempt still counts. A
+            # locally "canceled" payment intent is not proof the provider
+            # cannot still take the payment (the cart-change path never cancels
+            # at the provider and handle_payment_success does not refuse a
+            # canceled intent), so excluding those rows would let a customer
+            # complete the old attempt after checking out a new one. The
+            # max_uses_total cap above already behaves the same way.
+            customer = cart.user if cart.user and cart.user.is_authenticated else None
+            if locked.max_uses_per_customer and customer is not None:
+                customer_uses = VoucherUsage.objects.filter(voucher=locked, user=customer).count()
+                if customer_uses >= locked.max_uses_per_customer:
+                    raise VoucherNoLongerValid(
+                        _("You have reached the usage limit for the voucher %(code)s.")
+                        % {"code": locked.code}
+                    )
+
             if not locked.is_valid:
                 raise VoucherNoLongerValid(
                     _("The voucher %(code)s is no longer valid.") % {"code": locked.code}
@@ -1636,7 +1676,7 @@ class CheckoutService:
 
             VoucherUsage.objects.create(
                 voucher=voucher,
-                user=cart.user if cart.user and cart.user.is_authenticated else None,
+                user=customer,
                 order=order,
                 discount_amount=applied_voucher.discount_amount,
                 cart_total=cart.total_amount,

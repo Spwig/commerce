@@ -1,2 +1,8 @@
 {% load i18n merchant_trans %}
-<span class="price-display{% if on_sale %} price-display--on-sale{% endif %}"><span class="price-display__current">{{ current }}</span>{% if original %} <span class="price-display__original">{{ original }}</span>{% endif %}{% if on_sale and show_badge %} <span class="price-display__badge">{% mtrans 'Sale' %}</span>{% endif %}</span>
+{% comment %}
+Members-only price gate. The login / request-access CTA links are wired in a
+later slice (the request-access flow ships in the invite/approval phase); until
+then this renders a safe, self-explaining label so no price leaks and no broken
+link is emitted.
+{% endcomment %}
+{% if price_hidden %}<span class="price-display price-display--members-only"><span class="price-display__members-label">{% if is_authenticated %}{% mtrans 'Members only' %}{% else %}{% mtrans 'Members only — log in to view' %}{% endif %}</span></span>{% else %}<span class="price-display{% if on_sale %} price-display--on-sale{% endif %}"><span class="price-display__current">{{ current }}</span>{% if original %} <span class="price-display__original">{{ original }}</span>{% endif %}{% if on_sale and show_badge %} <span class="price-display__badge">{% mtrans 'Sale' %}</span>{% endif %}</span>{% endif %}

@@ -5,6 +5,7 @@ Centralized service layer for checking permissions, updating preferences,
 and handling verification workflows for email and SMS communications.
 """
 
+import copy
 import logging
 
 from django.contrib.auth import get_user_model
@@ -522,6 +523,15 @@ class PreferenceService:
         try:
             prefs, _ = cls.get_or_create_for_user(user)
 
+            # Capture the true pre-change state before mutating, so the audit
+            # log records what the user actually held (not an assumed all-True
+            # state) and reconstructions can rewind it faithfully.
+            previous_values = {
+                "email_marketing": prefs.email_marketing,
+                "sms_marketing": prefs.sms_marketing,
+                "app_preferences": copy.deepcopy(prefs.app_preferences),
+            }
+
             # Disable all marketing
             prefs.email_marketing = False
             prefs.sms_marketing = False
@@ -537,6 +547,7 @@ class PreferenceService:
                 preference=prefs,
                 reason=reason,
                 request=request,
+                previous_values=previous_values,
             )
 
             # Invalidate all caches for this user

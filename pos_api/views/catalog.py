@@ -22,13 +22,37 @@ from pos_api.serializers.product import (
 
 
 def _get_terminal_context(request):
-    """Extract warehouse ID and currency from terminal UUID header or query params."""
+    """Resolve the warehouse ID and currency for a POS request.
+
+    Returns ``(warehouse_id, currency, error)``. ``error`` is a ready-to-return
+    400 ``Response`` when the ``warehouse_id`` query param is not a valid integer,
+    otherwise None. A malformed ``X-Terminal-UUID`` header is treated as an
+    unknown terminal rather than a hard error.
+    """
     terminal_uuid = request.headers.get("X-Terminal-UUID")
     warehouse_id = request.query_params.get("warehouse_id")
     currency = None
 
     if warehouse_id:
-        warehouse_id = int(warehouse_id)
+        try:
+            warehouse_id = int(warehouse_id)
+        except (TypeError, ValueError):
+            return (
+                None,
+                None,
+                Response(
+                    {
+                        "success": False,
+                        "error": {
+                            "code": "INVALID_WAREHOUSE",
+                            "message": "warehouse_id must be an integer.",
+                        },
+                    },
+                    status=status.HTTP_400_BAD_REQUEST,
+                ),
+            )
+    else:
+        warehouse_id = None
 
     if terminal_uuid:
         from pos_app.models import POSTerminal
@@ -40,7 +64,9 @@ def _get_terminal_context(request):
             if not warehouse_id:
                 warehouse_id = terminal.warehouse_id
             currency = terminal.effective_currency
-        except POSTerminal.DoesNotExist:
+        except (POSTerminal.DoesNotExist, ValueError):
+            # DoesNotExist: no such active terminal. ValueError: the header was
+            # not a well-formed UUID — treat both as "no terminal identified".
             pass
 
     # Fallback currency from site settings
@@ -50,11 +76,84 @@ def _get_terminal_context(request):
         settings = SiteSettings.objects.first()
         currency = str(settings.default_currency) if settings else "EUR"
 
-    return warehouse_id, currency
+    return warehouse_id, currency, None
 
 
-def _serialize_product(product, warehouse_id=None, currency=None):
-    """Convert a Product model to POS serializer-compatible dict."""
+def _build_stock_index(products, warehouse_id):
+    """Bulk-fetch warehouse stock for a page of products in a few queries.
+
+    Returns ``{(product_id, variant_id): {"available": int, "is_low_stock": bool}}``
+    covering each product on the page, its variants, and the component/option
+    products referenced by any bundle or configurable products. Serialization
+    reads availability from this index instead of issuing a ``StockItem`` query
+    per product and per variant.
+    """
+    from catalog.models import BundleItem, ConfigurationSlotOption, StockItem
+
+    index = {}
+    if not warehouse_id:
+        return index
+
+    product_ids = {p.id for p in products}
+
+    bundle_ids = [p.id for p in products if p.product_type == "bundle"]
+    if bundle_ids:
+        product_ids.update(
+            BundleItem.objects.filter(bundle_id__in=bundle_ids).values_list(
+                "component_product_id", flat=True
+            )
+        )
+
+    configurable_ids = [p.id for p in products if p.product_type == "configurable"]
+    if configurable_ids:
+        product_ids.update(
+            ConfigurationSlotOption.objects.filter(
+                slot__product_id__in=configurable_ids
+            ).values_list("option_product_id", flat=True)
+        )
+
+    rows = StockItem.objects.filter(warehouse_id=warehouse_id, product_id__in=product_ids).values(
+        "product_id",
+        "variant_id",
+        "on_hand",
+        "allocated",
+        "low_stock_threshold",
+        "product__low_stock_threshold",
+    )
+    for row in rows:
+        available = max(0, row["on_hand"] - row["allocated"])
+        threshold = row["low_stock_threshold"] or row["product__low_stock_threshold"]
+        index[(row["product_id"], row["variant_id"])] = {
+            "available": available,
+            "is_low_stock": available <= threshold,
+        }
+    return index
+
+
+def _stock_available(stock_index, product_id, variant_id):
+    """Available units for a (product, variant) at the indexed warehouse (0 if none)."""
+    entry = stock_index.get((product_id, variant_id))
+    return entry["available"] if entry else 0
+
+
+def _variant_stock_total(stock_index, product_id):
+    """Sum of available units across all variant stock rows of ``product_id``."""
+    return sum(
+        entry["available"]
+        for (pid, vid), entry in stock_index.items()
+        if pid == product_id and vid is not None
+    )
+
+
+def _serialize_product(product, warehouse_id=None, currency=None, stock_index=None):
+    """Convert a Product model to POS serializer-compatible dict.
+
+    ``stock_index`` is the bulk warehouse-stock map from ``_build_stock_index``.
+    When not supplied (single-product endpoints) it is built for this product
+    alone, so stock is still resolved without per-variant N+1 queries.
+    """
+    if stock_index is None:
+        stock_index = _build_stock_index([product], warehouse_id)
     # Get primary image using prefetch cache if available
     image = None
     prefetched = getattr(product, "_prefetched_objects_cache", {}).get("images", None)
@@ -72,38 +171,37 @@ def _serialize_product(product, warehouse_id=None, currency=None):
     if primary and primary.media_asset:
         image = primary.media_asset.get_thumbnail("medium")
 
-    # Convert price to terminal currency if needed
-    price_amount = str(product.price.amount) if product.price else "0.00"
-    price_currency = currency or (str(product.price.currency) if product.price else "EUR")
+    # Serialize the effective (sale-aware) price, converting to the terminal
+    # currency when one is requested. On conversion failure keep the real
+    # stored-currency amount AND its currency so the two never disagree.
+    effective = product.get_effective_price() if product.price else None
+    if effective is not None:
+        price_amount = str(effective.amount)
+        price_currency = str(effective.currency)
+    else:
+        price_amount = "0.00"
+        price_currency = currency or "EUR"
 
-    if currency and product.price and str(product.price.currency) != currency:
+    if currency and effective is not None and str(effective.currency) != currency:
         try:
             converted = product.get_price_in_currency(currency)
             price_amount = str(converted.amount)
             price_currency = currency
         except Exception:
-            pass  # Fall back to stored price on conversion error
+            pass  # Fall back to the effective stored price (and its currency)
 
     # Get stock for warehouse
     stock_available = None
     is_low_stock = False
     if warehouse_id and product.track_inventory:
-        from django.db.models import F, Sum, Value
-        from django.db.models.functions import Greatest
-
-        from catalog.models import StockItem
-
         if product.product_type == "variable":
-            # Aggregate stock across all variants (available is a property, not a column)
-            agg = StockItem.objects.filter(
-                product=product, variant__isnull=False, warehouse_id=warehouse_id
-            ).aggregate(total_available=Sum(Greatest(F("on_hand") - F("allocated"), Value(0))))
-            stock_available = agg["total_available"] or 0
+            # Aggregate stock across all variants from the prefetched stock index.
+            stock_available = _variant_stock_total(stock_index, product.id)
             is_low_stock = stock_available > 0 and stock_available <= (
                 product.low_stock_threshold or 5
             )
         elif product.product_type == "bundle":
-            # Bundle stock = minimum available across all required component products
+            # Bundle stock = minimum number of bundles each required component allows.
             from catalog.models import BundleItem
 
             bundle_items = BundleItem.objects.filter(
@@ -115,20 +213,14 @@ def _serialize_product(product, warehouse_id=None, currency=None):
                 if not comp.track_inventory:
                     continue
                 if comp.product_type == "variable":
-                    agg = StockItem.objects.filter(
-                        product=comp, variant__isnull=False, warehouse_id=warehouse_id
-                    ).aggregate(
-                        total_available=Sum(Greatest(F("on_hand") - F("allocated"), Value(0)))
-                    )
-                    comp_avail = agg["total_available"] or 0
+                    if bi.component_variant_id and not bi.allow_variant_selection:
+                        # Bundle pins one variant: only that variant's stock counts.
+                        comp_avail = _stock_available(stock_index, comp.id, bi.component_variant_id)
+                    else:
+                        # Customer may choose any active variant: aggregate across them.
+                        comp_avail = _variant_stock_total(stock_index, comp.id)
                 else:
-                    try:
-                        si = StockItem.objects.get(
-                            product=comp, variant__isnull=True, warehouse_id=warehouse_id
-                        )
-                        comp_avail = si.available
-                    except StockItem.DoesNotExist:
-                        comp_avail = 0
+                    comp_avail = _stock_available(stock_index, comp.id, None)
                 # How many bundles can we make from this component?
                 comp_bundles = comp_avail // bi.quantity if bi.quantity > 0 else comp_avail
                 if min_available is None or comp_bundles < min_available:
@@ -138,7 +230,8 @@ def _serialize_product(product, warehouse_id=None, currency=None):
                 product.low_stock_threshold or 5
             )
         elif product.product_type == "configurable":
-            # Configurable stock: in stock if every required slot has at least one available option
+            # Configurable stock: in stock only if every required slot has at least
+            # ``min_selections`` options each carrying enough units for its quantity.
             from catalog.models import ConfigurationSlot
 
             slots = ConfigurationSlot.objects.filter(
@@ -146,46 +239,28 @@ def _serialize_product(product, warehouse_id=None, currency=None):
             ).prefetch_related("options__option_product", "options__option_variant")
             all_slots_have_stock = True
             for slot in slots:
-                slot_has_option = False
+                sufficient_options = 0
                 for opt in slot.options.all():
+                    needed = opt.quantity or 1
                     if not opt.option_product.track_inventory:
-                        slot_has_option = True
-                        break
-                    if opt.option_variant:
-                        try:
-                            si = StockItem.objects.get(
-                                variant=opt.option_variant, warehouse_id=warehouse_id
-                            )
-                            if si.available > 0:
-                                slot_has_option = True
-                                break
-                        except StockItem.DoesNotExist:
-                            pass
-                    else:
-                        try:
-                            si = StockItem.objects.get(
-                                product=opt.option_product,
-                                variant__isnull=True,
-                                warehouse_id=warehouse_id,
-                            )
-                            if si.available > 0:
-                                slot_has_option = True
-                                break
-                        except StockItem.DoesNotExist:
-                            pass
-                if not slot_has_option:
+                        sufficient_options += 1
+                        continue
+                    avail = _stock_available(
+                        stock_index, opt.option_product_id, opt.option_variant_id
+                    )
+                    if avail >= needed:
+                        sufficient_options += 1
+                if sufficient_options < (slot.min_selections or 1):
                     all_slots_have_stock = False
                     break
             stock_available = 1 if all_slots_have_stock else 0
             is_low_stock = False
         else:
-            try:
-                stock = StockItem.objects.get(
-                    product=product, variant__isnull=True, warehouse_id=warehouse_id
-                )
-                stock_available = stock.available
-                is_low_stock = stock.is_low_stock
-            except StockItem.DoesNotExist:
+            entry = stock_index.get((product.id, None))
+            if entry:
+                stock_available = entry["available"]
+                is_low_stock = entry["is_low_stock"]
+            else:
                 stock_available = 0
 
     # Get category
@@ -217,8 +292,6 @@ def _serialize_product(product, warehouse_id=None, currency=None):
 
     # Include variant data for variable products (offline POS support)
     if product.product_type == "variable":
-        from catalog.models import StockItem
-
         variant_list = []
         # Use prefetched variants if available, otherwise query
         prefetched_variants = getattr(product, "_prefetched_objects_cache", {}).get(
@@ -231,9 +304,18 @@ def _serialize_product(product, warehouse_id=None, currency=None):
                 "selected_attributes__attribute"
             )
         for v in variants_qs:
-            # Variant price
+            # Variant price, converted to the terminal currency the response
+            # advertises (falling back to the actual amount on conversion error).
             effective_price = v.get_effective_price()
-            v_price = str(effective_price.amount) if effective_price else price_amount
+            if effective_price is not None:
+                if currency:
+                    try:
+                        effective_price = product._money_in_currency(effective_price, currency)
+                    except Exception:
+                        pass
+                v_price = str(effective_price.amount)
+            else:
+                v_price = price_amount
 
             # Variant image
             v_image = None
@@ -248,14 +330,10 @@ def _serialize_product(product, warehouse_id=None, currency=None):
                     "color_hex": av.color_hex or None,
                 }
 
-            # Variant stock at this warehouse
+            # Variant stock at this warehouse (from the prefetched stock index)
             v_stock = None
             if warehouse_id and product.track_inventory:
-                try:
-                    si = StockItem.objects.get(variant=v, warehouse_id=warehouse_id)
-                    v_stock = si.available
-                except StockItem.DoesNotExist:
-                    v_stock = 0
+                v_stock = _stock_available(stock_index, product.id, v.id)
 
             variant_list.append(
                 {
@@ -275,7 +353,6 @@ def _serialize_product(product, warehouse_id=None, currency=None):
     # Include bundle data for bundle products
     if product.product_type == "bundle":
         from catalog.models import BundleItem
-        from catalog.models import StockItem as BundleStockItem
 
         bundle_items_qs = (
             BundleItem.objects.filter(bundle=product)
@@ -299,18 +376,12 @@ def _serialize_product(product, warehouse_id=None, currency=None):
                 if bi_primary and bi_primary.media_asset:
                     bi_image = bi_primary.media_asset.get_thumbnail("medium")
 
-            # Component stock
+            # Component stock (from the prefetched stock index)
             bi_stock = None
             if warehouse_id and bi.component_product.track_inventory:
-                try:
-                    si = BundleStockItem.objects.get(
-                        product=bi.component_product,
-                        variant=bi.component_variant,
-                        warehouse_id=warehouse_id,
-                    )
-                    bi_stock = si.available
-                except BundleStockItem.DoesNotExist:
-                    bi_stock = 0
+                bi_stock = _stock_available(
+                    stock_index, bi.component_product_id, bi.component_variant_id
+                )
 
             # Available variants for variant selection
             avail_variants = []
@@ -318,11 +389,7 @@ def _serialize_product(product, warehouse_id=None, currency=None):
                 for v in bi.component_product.variants.filter(is_active=True):
                     v_stock = None
                     if warehouse_id and bi.component_product.track_inventory:
-                        try:
-                            vsi = BundleStockItem.objects.get(variant=v, warehouse_id=warehouse_id)
-                            v_stock = vsi.available
-                        except BundleStockItem.DoesNotExist:
-                            v_stock = 0
+                        v_stock = _stock_available(stock_index, bi.component_product_id, v.id)
                     avail_variants.append(
                         {
                             "id": v.id,
@@ -373,7 +440,6 @@ def _serialize_product(product, warehouse_id=None, currency=None):
             CompatibilityRule,
             ConfigurationPreset,
             ConfigurationSlot,
-            StockItem,
         )
 
         slots_data = []
@@ -387,7 +453,9 @@ def _serialize_product(product, warehouse_id=None, currency=None):
         )
         for slot in slots:
             options_data = []
-            for opt in slot.options.order_by("sort_order"):
+            # Iterate the prefetched options (model ordering is sort_order, pk) so
+            # we don't trigger a fresh query per slot.
+            for opt in slot.options.all():
                 opt_image = None
                 if opt.option_product.images.exists():
                     primary = (
@@ -397,32 +465,27 @@ def _serialize_product(product, warehouse_id=None, currency=None):
                     if primary and primary.media_asset:
                         opt_image = primary.media_asset.get_thumbnail("medium")
 
-                # Option stock at this warehouse
+                # Option stock at this warehouse (from the prefetched stock index)
                 opt_stock = None
                 if warehouse_id and opt.option_product.track_inventory:
-                    try:
-                        si = StockItem.objects.get(
-                            product=opt.option_product,
-                            variant=opt.option_variant,
-                            warehouse_id=warehouse_id,
-                        )
-                        opt_stock = si.available
-                    except StockItem.DoesNotExist:
-                        opt_stock = 0
+                    opt_stock = _stock_available(
+                        stock_index, opt.option_product_id, opt.option_variant_id
+                    )
 
-                opt_price = (
-                    str(opt.option_product.price.amount) if opt.option_product.price else "0.00"
-                )
-                if (
-                    currency
-                    and opt.option_product.price
-                    and str(opt.option_product.price.currency) != currency
-                ):
-                    try:
-                        converted = opt.option_product.get_price_in_currency(currency)
-                        opt_price = str(converted.amount)
-                    except Exception:
-                        pass
+                # Price the selected variant/sale-aware effective price, converted
+                # to the terminal currency (keep the real amount on failure).
+                opt_effective = opt.get_effective_price()
+                if opt_effective is not None:
+                    if currency:
+                        try:
+                            opt_effective = opt.option_product._money_in_currency(
+                                opt_effective, currency
+                            )
+                        except Exception:
+                            pass
+                    opt_price = str(opt_effective.amount)
+                else:
+                    opt_price = "0.00"
 
                 options_data.append(
                     {
@@ -555,7 +618,9 @@ def product_list(request):
     """List products available for POS sale."""
     from catalog.models import Category, Product, ProductImage, ProductVariant
 
-    warehouse_id, currency = _get_terminal_context(request)
+    warehouse_id, currency, error = _get_terminal_context(request)
+    if error:
+        return error
 
     # Base queryset: published products available in POS channel
     products = (
@@ -647,9 +712,12 @@ def product_list(request):
     end = start + page_size
 
     total = products.count()
-    products_page = products[start:end]
+    products_page = list(products[start:end])
 
-    results = [_serialize_product(p, warehouse_id, currency) for p in products_page]
+    # Bulk-fetch warehouse stock for the whole page once, then serialize from the
+    # in-memory index — avoids a per-product/per-variant StockItem query (N+1).
+    stock_index = _build_stock_index(products_page, warehouse_id)
+    results = [_serialize_product(p, warehouse_id, currency, stock_index) for p in products_page]
 
     return Response(
         {
@@ -679,7 +747,9 @@ def product_detail(request, product_id):
     """Get full product details for POS."""
     from catalog.models import Product, ProductImage, ProductVariant
 
-    warehouse_id, currency = _get_terminal_context(request)
+    warehouse_id, currency, error = _get_terminal_context(request)
+    if error:
+        return error
 
     try:
         product = (
@@ -702,6 +772,7 @@ def product_detail(request, product_id):
                 id=product_id,
                 status="published",
                 sales_channel__in=["all", "pos_only"],
+                hide_from_storefront=False,
             )
         )
     except Product.DoesNotExist:
@@ -733,45 +804,61 @@ def barcode_lookup(request, barcode):
     """Look up a product by barcode."""
     from catalog.models import Product, ProductVariant
 
-    warehouse_id, currency = _get_terminal_context(request)
+    warehouse_id, currency, error = _get_terminal_context(request)
+    if error:
+        return error
 
+    # Barcode/SKU fields are not unique, so use a deterministic filtered lookup
+    # (ordered, first match) rather than get(), which raises
+    # MultipleObjectsReturned when two records share a code. The same POS
+    # visibility rule as the list applies (hide_from_storefront excluded).
     # Try product barcode first
-    try:
-        product = Product.objects.get(
+    product = (
+        Product.objects.filter(
             barcode=barcode,
             status="published",
             sales_channel__in=["all", "pos_only"],
+            hide_from_storefront=False,
         )
+        .order_by("id")
+        .first()
+    )
+    if product:
         data = _serialize_product(product, warehouse_id, currency)
         return Response({"success": True, "product": data, "variant_id": None})
-    except Product.DoesNotExist:
-        pass
 
     # Try variant barcode
-    try:
-        variant = ProductVariant.objects.select_related("product").get(
+    variant = (
+        ProductVariant.objects.select_related("product")
+        .filter(
             barcode=barcode,
             is_active=True,
             product__status="published",
             product__sales_channel__in=["all", "pos_only"],
+            product__hide_from_storefront=False,
         )
+        .order_by("id")
+        .first()
+    )
+    if variant:
         data = _serialize_product(variant.product, warehouse_id, currency)
         data["selected_variant_id"] = variant.id
         return Response({"success": True, "product": data, "variant_id": variant.id})
-    except ProductVariant.DoesNotExist:
-        pass
 
     # Try SKU as fallback
-    try:
-        product = Product.objects.get(
+    product = (
+        Product.objects.filter(
             sku=barcode,
             status="published",
             sales_channel__in=["all", "pos_only"],
+            hide_from_storefront=False,
         )
+        .order_by("id")
+        .first()
+    )
+    if product:
         data = _serialize_product(product, warehouse_id, currency)
         return Response({"success": True, "product": data, "variant_id": None})
-    except Product.DoesNotExist:
-        pass
 
     return Response(
         {

@@ -17,6 +17,16 @@ urlpatterns = [
     path(
         "oauth/wizard/<str:provider_type>/", oauth_views.oauth_provider_wizard, name="oauth_wizard"
     ),
+    # Membership (self-serve)
+    path("membership/", views.membership_overview, name="membership_overview"),
+    path("membership/join/<int:tier_id>/", views.membership_join, name="membership_join"),
+    path("membership/accept/<str:token>/", views.membership_accept, name="membership_accept"),
+    path(
+        "membership/request/<int:tier_id>/",
+        views.membership_request_access,
+        name="membership_request_access",
+    ),
+    path("membership/invite/", views.membership_invite, name="membership_invite"),
     # Customer Subscription Management
     path("subscriptions/", views.subscription_list, name="subscription_list"),
     path(

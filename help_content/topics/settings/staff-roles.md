@@ -20,6 +20,7 @@ url_patterns:
   - /admin/accounts/staffmember/
 related:
   - store-settings
+  - managing-members
 published: true
 ---
 
@@ -168,6 +169,8 @@ This is useful when you need a role that's similar to an existing one with minor
 - **Page access** — Attempting to visit a restricted page shows a permission error
 - **Action restrictions** — With "View" access, edit and delete buttons are hidden and save actions are blocked
 - **Superuser bypass** — Superuser accounts always have full access regardless of role assignments
+- **Owner-only settings** — Domain & SSL (your store's web address and security certificate) can only be managed by superuser accounts. No role grants it, whatever its permission levels.
+- **Setup Wizard** — Needs "Full" access to Settings. Staff without it don't see the wizard banner or menu link.
 
 ### POS Terminal
 

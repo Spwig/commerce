@@ -261,6 +261,8 @@
             {% endif %}
         </p>
     </div>
+    {% elif membership_cta %}
+    {% include "page_builder/product/_membership_cta.html" %}
     {% else %}
     <!-- Subscription Options -->
     {% include "page_builder/product/_subscription_options.html" %}

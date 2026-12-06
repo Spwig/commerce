@@ -9,7 +9,7 @@ from typing import Any
 from django.db.models import Count, F, Max, Q, Sum
 from django.utils import timezone
 
-from cart.models import Wishlist
+from cart.models import WishlistItem
 from catalog.models import Product
 from orders.models import OrderItem
 
@@ -75,9 +75,11 @@ class RecommendationService:
 
         # If we don't have enough, add trending products
         if len(recommendations) < limit:
+            existing_ids = [rec["id"] for rec in recommendations]
             trending = (
                 Product.objects.filter(status="published")
                 .filter(_in_stock_q())
+                .exclude(id__in=existing_ids)
                 .distinct()
                 .order_by("-views_count")[: limit - len(recommendations)]
             )
@@ -192,63 +194,56 @@ class RecommendationService:
                     }
                 )
 
-        # 3. Back in stock (from wishlist)
-        try:
-            wishlist = Wishlist.objects.get(user=user)
-            wishlist_products = (
-                wishlist.items.filter(
-                    product__status="published",
-                    product__is_deleted=False,
-                )
-                .filter(
-                    Q(product__track_inventory=False)
-                    | Q(product__allow_backorders=True)
-                    | Q(product__stock_items__on_hand__gt=F("product__stock_items__allocated"))
-                )
-                .select_related("product")
-                .distinct()[:10]
+        # 3. Back in stock (from wishlist). A user may own several named
+        # wishlists (unique only on user+name), so query items across all of
+        # them rather than assuming a single wishlist.
+        wishlist_products = (
+            WishlistItem.objects.filter(
+                wishlist__user=user,
+                product__status="published",
+                product__is_deleted=False,
+            )
+            .filter(
+                Q(product__track_inventory=False)
+                | Q(product__allow_backorders=True)
+                | Q(product__stock_items__on_hand__gt=F("product__stock_items__allocated"))
+            )
+            .select_related("product")
+            .distinct()[:10]
+        )
+
+        for item in wishlist_products:
+            back_in_stock.append(
+                {
+                    "product_id": item.product.id,
+                    "product_name": item.product.name,
+                    "product_slug": item.product.slug,
+                    "product_image": item.product.primary_image_url,
+                    "price": item.product.price,
+                    "discount_price": item.product.effective_price
+                    if item.product.is_on_sale
+                    else None,
+                    "reason": "back_in_stock",
+                    "confidence_score": 0.9,
+                }
             )
 
-            for item in wishlist_products:
-                back_in_stock.append(
-                    {
-                        "product_id": item.product.id,
-                        "product_name": item.product.name,
-                        "product_slug": item.product.slug,
-                        "product_image": item.product.primary_image_url,
-                        "price": item.product.price,
-                        "discount_price": item.product.effective_price
-                        if item.product.is_on_sale
-                        else None,
-                        "reason": "back_in_stock",
-                        "confidence_score": 0.9,
-                    }
-                )
-        except Wishlist.DoesNotExist:
-            pass
-
-        # 4. On sale products (from favorite categories or previously viewed)
-        now = timezone.now()
-        sale_filter = (
-            Q(
-                sale_type__in=["fixed_price", "amount_off", "percentage_off"],
-                status="published",
-                is_deleted=False,
-            )
-            & (Q(sale_start_date__lte=now) | Q(sale_start_date__isnull=True))
-            & (Q(sale_end_date__gte=now) | Q(sale_end_date__isnull=True))
+        # 4. On sale products (from favorite categories or previously viewed).
+        # Reuse the model's active-sale predicate so products with a null/zero
+        # sale_value (whose calculate_sale_price() returns None) are never
+        # surfaced as a bogus "0% off" recommendation.
+        sale_products = (
+            Product.objects.all()
+            .published()
+            .on_sale()
+            .filter(_in_stock_q())
+            .exclude(id__in=purchased_products)
         )
 
         if favorite_categories:
-            sale_filter &= Q(category__name__in=favorite_categories)
+            sale_products = sale_products.filter(category__name__in=favorite_categories)
 
-        sale_products = (
-            Product.objects.filter(sale_filter)
-            .filter(_in_stock_q())
-            .exclude(id__in=purchased_products)
-            .distinct()
-            .order_by("-created_at")[:10]
-        )
+        sale_products = sale_products.distinct().order_by("-created_at")[:10]
 
         for product in sale_products:
             sale_price = product.calculate_sale_price()
@@ -297,33 +292,35 @@ class RecommendationService:
             )
             .values("product")
             .annotate(
-                times_purchased=Count("id"),
+                times_purchased=Sum("quantity"),
                 total_spent=Sum("total_price"),
                 last_purchased=Max("order__created_at"),
             )
             .order_by("-times_purchased")[:limit]
         )
 
+        # Fetch every selected product in one query to avoid an N+1 pattern.
+        products = Product.objects.in_bulk([item["product"] for item in product_purchases])
+
         favorite_products = []
 
         for item in product_purchases:
-            try:
-                product = Product.objects.get(id=item["product"])
-                favorite_products.append(
-                    {
-                        "product_id": product.id,
-                        "product_name": product.name,
-                        "product_slug": product.slug,
-                        "product_image": product.primary_image_url,
-                        "times_purchased": item["times_purchased"],
-                        "total_spent": item["total_spent"],
-                        "last_purchased": item["last_purchased"],
-                        "current_price": product.price,
-                        "is_on_sale": product.is_on_sale,
-                    }
-                )
-            except Product.DoesNotExist:
+            product = products.get(item["product"])
+            if product is None:
                 continue
+            favorite_products.append(
+                {
+                    "product_id": product.id,
+                    "product_name": product.name,
+                    "product_slug": product.slug,
+                    "product_image": product.primary_image_url,
+                    "times_purchased": item["times_purchased"],
+                    "total_spent": item["total_spent"],
+                    "last_purchased": item["last_purchased"],
+                    "current_price": product.price,
+                    "is_on_sale": product.is_on_sale,
+                }
+            )
 
         return favorite_products
 
@@ -349,7 +346,7 @@ class RecommendationService:
             .values("product__category__id", "product__category__name", "product__category__slug")
             .annotate(
                 order_count=Count("order", distinct=True),
-                items_purchased=Count("id"),
+                items_purchased=Sum("quantity"),
                 total_spent=Sum("total_price"),
             )
             .order_by("-total_spent")[:limit]
@@ -393,7 +390,7 @@ class RecommendationService:
             .values("product__brand__id", "product__brand__name", "product__brand__slug")
             .annotate(
                 order_count=Count("order", distinct=True),
-                items_purchased=Count("id"),
+                items_purchased=Sum("quantity"),
                 total_spent=Sum("total_price"),
             )
             .order_by("-total_spent")[:limit]
@@ -427,12 +424,13 @@ class RecommendationService:
         Returns:
             List of recently purchased products
         """
-        # Get recent order items
+        # Get recent order items. select_related("order") so accessing
+        # item.order below does not trigger an N+1 query per item.
         recent_items = (
             OrderItem.objects.filter(
                 order__user=user, order__status__in=["processing", "shipped", "delivered"]
             )
-            .select_related("product")
+            .select_related("product", "order")
             .order_by("-order__created_at")[:limit]
         )
 

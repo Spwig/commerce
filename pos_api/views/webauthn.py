@@ -430,12 +430,16 @@ def webauthn_authenticate_complete(request):
         except POSTerminal.DoesNotExist:
             pass
 
-    # Parse client credential response
+    # Parse client credential response. Building the AuthenticatorData structure
+    # is a credential-parsing step like the base64 decodes above: malformed (e.g.
+    # truncated) bytes are an invalid credential (400 INVALID_CREDENTIAL), not an
+    # unhandled server error.
     try:
         credential_id = _b64decode(credential_data["id"])
         client_data_bytes = _b64decode(credential_data["response"]["clientDataJSON"])
         authenticator_data_bytes = _b64decode(credential_data["response"]["authenticatorData"])
         signature = _b64decode(credential_data["response"]["signature"])
+        authenticator_data = AuthenticatorData(authenticator_data_bytes)
     except (KeyError, Exception):
         return Response(
             {
@@ -451,7 +455,6 @@ def webauthn_authenticate_complete(request):
     )
     credentials = _build_credentials(creds_qs)
 
-    authenticator_data = AuthenticatorData(authenticator_data_bytes)
     server = _get_server(request)
 
     try:

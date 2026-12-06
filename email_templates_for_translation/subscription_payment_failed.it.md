@@ -6,7 +6,7 @@ category: Subscriptions
 # Email Template: subscription_payment_failed
 
 ## Subject
-⚠️ Pagamento fallito per {{ plan_name }} - Azione richiesta - {{ shop_name }}
+⚠️ Pagamento non riuscito per {{ plan_name }} - Azione richiesta - {{ shop_name }}
 
 ## HTML Content
 <mjml>
@@ -22,7 +22,7 @@ category: Subscriptions
     <mj-section background-color="{{ theme.color.background|default:'#ffffff' }}" padding="40px 20px">
       <mj-column>
         <mj-text font-size="32px" font-weight="bold" color="{{ theme.color.error|default:'#ef4444' }}" align="center">
-          ⚠️ Pagamento fallito
+          ⚠️ Pagamento non riuscito
         </mj-text>
         <mj-text font-size="18px" color="{{ theme.color.text_muted|default:'#6b7280' }}" align="center" padding-top="10px">
           Non siamo riusciti a elaborare il tuo pagamento
@@ -60,7 +60,7 @@ category: Subscriptions
 
               {% if retry_date %}
               <mj-text font-size="14px" color="{{ theme.color.error|default:'#ef4444' }}" padding="5px 0" font-weight="600">
-                Aggiorna il tuo metodo di pagamento entro {{ retry_date|date:"F d, Y" }} per evitare interruzioni del servizio.
+                Ti preghiamo di aggiornare il tuo metodo di pagamento entro il {{ retry_date|date:"F d, Y" }} per evitare l'interruzione del servizio.
               </mj-text>
               {% endif %}
             </mj-column>
@@ -73,12 +73,12 @@ category: Subscriptions
     <mj-section background-color="{{ theme.color.background|default:'#ffffff' }}" padding="30px 20px">
       <mj-column>
         <mj-text font-size="20px" font-weight="600" color="{{ theme.color.text|default:'#1f2937' }}" align="center" padding-bottom="15px">
-          Cosa devi fare?
+          Cosa dovresti fare?
         </mj-text>
 
         <mj-text font-size="14px" color="{{ theme.color.text|default:'#1f2937' }}" padding="8px 20px" line-height="1.6">
           <span style="color: {{ theme.color.error|default:'#ef4444' }}; font-size="18px" margin-right: 8px;">1.</span>
-          Verifica che il tuo metodo di pagamento abbia fondi sufficienti
+          Verifica che il tuo metodo di pagamento disponga di fondi sufficienti
         </mj-text>
 
         <mj-text font-size="14px" color="{{ theme.color.text|default:'#1f2937' }}" padding="8px 20px" line-height="1.6">
@@ -89,7 +89,7 @@ category: Subscriptions
         {% if retry_days %}
         <mj-text font-size="14px" color="{{ theme.color.text|default:'#1f2937' }}" padding="8px 20px" line-height="1.6">
           <span style="color: {{ theme.color.error|default:'#ef4444' }}; font-size="18px" margin-right: 8px;">3.</span>
-          Provcheremo automaticamente il pagamento in {{ retry_days }} giorni
+          Riproveremo automaticamente il pagamento tra {{ retry_days }} giorni
         </mj-text>
         {% endif %}
       </mj-column>
@@ -99,11 +99,11 @@ category: Subscriptions
     <mj-section background-color="{{ theme.color.background|default:'#ffffff' }}" padding="10px 20px 30px 20px">
       <mj-column>
         <mj-button href="{{ update_payment_url }}" background-color="{{ theme.color.error|default:'#ef4444' }}" color="{{ theme.color.background|default:'#ffffff' }}" font-size="16px" font-weight="600" border-radius="6px" padding="14px 32px">
-          Aggiorna il metodo di pagamento
+          Aggiorna metodo di pagamento
         </mj-button>
         <mj-text font-size="12px" color="{{ theme.color.text_muted|default:'#6b7280' }}" align="center" padding-top="15px">
           <a href="{{ manage_subscription_url }}" style="color: {{ theme.color.info|default:'#3b82f6' }}; text-decoration: underline;">
-            Visualizza la sottoscrizione
+            Visualizza abbonamento
           </a>
         </mj-text>
       </mj-column>
@@ -114,7 +114,7 @@ category: Subscriptions
       <mj-column>
         <mj-divider border-color="{{ theme.color.border|default:'#e5e7eb' }}" />
         <mj-text font-size="12px" color="#9ca3af" align="center">
-          Hai bisogno di aiuto? Contattaci a {{ support_email }}
+          Hai bisogno di aiuto? Contattaci all'indirizzo {{ support_email }}
         </mj-text>
       </mj-column>
     </mj-section>
@@ -135,7 +135,7 @@ category: Subscriptions
 </mjml>
 
 ## Text Content
-⚠️ Pagamento fallito
+⚠️ Pagamento non riuscito
 
 Non siamo riusciti a elaborare il tuo pagamento
 
@@ -145,17 +145,17 @@ Importo: {{ subscription_amount }}
 Metodo di pagamento: {{ payment_method }}
 Motivo: {{ failure_reason }}
 
-{% if retry_date %}Aggiorna il tuo metodo di pagamento entro {{ retry_date|date:"F d, Y" }} per evitare interruzioni del servizio.{% endif %}
+{% if retry_date %}Ti preghiamo di aggiornare il tuo metodo di pagamento entro il {{ retry_date|date:"F d, Y" }} per evitare l'interruzione del servizio.{% endif %}
 
-Cosa devi fare?
-1. Verifica che il tuo metodo di pagamento abbia fondi sufficienti
+Cosa dovresti fare?
+1. Verifica che il tuo metodo di pagamento disponga di fondi sufficienti
 2. Aggiorna il tuo metodo di pagamento se la carta è scaduta
-{% if retry_days %}3. Provcheremo automaticamente il pagamento in {{ retry_days }} giorni{% endif %}
+{% if retry_days %}3. Riproveremo automaticamente il pagamento tra {{ retry_days }} giorni{% endif %}
 
-Aggiorna il metodo di pagamento: {{ update_payment_url }}
-Visualizza la sottoscrizione: {{ manage_subscription_url }}
+Aggiorna metodo di pagamento: {{ update_payment_url }}
+Visualizza abbonamento: {{ manage_subscription_url }}
 
-Hai bisogno di aiuto? Contattaci a {{ support_email }}
+Hai bisogno di aiuto? Contattaci all'indirizzo {{ support_email }}
 
 ---
 Powered by Spwig - https://spwig.com

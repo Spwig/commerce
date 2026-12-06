@@ -19,6 +19,7 @@ url_patterns:
 related:
   - customer-analytics
   - accounts-vs-customers
+  - managing-members
 published: true
 ---
 

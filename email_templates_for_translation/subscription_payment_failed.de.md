@@ -139,7 +139,7 @@ category: Subscriptions
 
 Wir konnten Ihre Zahlung nicht verarbeiten
 
-ZAHLUNGsinformation:
+ZAHLUNGsinFORMATION:
 Plan: {{ plan_name }}
 Betrag: {{ subscription_amount }}
 Zahlungsmethode: {{ payment_method }}

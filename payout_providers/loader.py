@@ -251,9 +251,37 @@ def get_provider_class(provider_type: str, component=None) -> type | None:
     return PayoutProviderLoader.get_provider(provider_type)
 
 
+# Per-method preference order used to pick a single provider when more than
+# one provider type declares a default account supporting the same method.
+# The DB only enforces one default *per provider type*, so two active
+# default accounts of different types can both support, e.g.,
+# "bank_transfer"; without a defined preference the choice would fall
+# back to the model's name-based ordering and let account names decide
+# which provider handles a payout.
+#
+# The ordering is keyed by payout method because the best provider depends on
+# the method, not on a global ranking: bank transfers prefer Airwallex while
+# PayPal payouts prefer PayPal. Keep these consistent with the
+# method -> provider_type map in ``payout_providers/tasks.py``
+# (``_get_payout_provider_for_affiliate``). Lower index = higher priority.
+METHOD_PROVIDER_TYPE_PRIORITY = {
+    "paypal": ["paypal", "airwallex", "wise"],
+    "bank_transfer": ["airwallex", "wise", "paypal"],
+}
+
+# Fallback ordering for any method without an explicit preference above.
+DEFAULT_PROVIDER_TYPE_PRIORITY = ["airwallex", "paypal", "wise"]
+
+
 def get_default_provider_for_method(method: str):
     """
     Get the default payout provider account for a given payout method.
+
+    When several provider types each have a default account supporting the
+    method, resolve to a single account using the method's entry in
+    ``METHOD_PROVIDER_TYPE_PRIORITY`` (falling back to
+    ``DEFAULT_PROVIDER_TYPE_PRIORITY``) so the result is deterministic and
+    method-appropriate rather than decided by account name ordering.
 
     Args:
         method: The payout method ('paypal', 'bank_transfer', etc.)
@@ -261,17 +289,31 @@ def get_default_provider_for_method(method: str):
     Returns:
         PayoutProviderAccount instance or None
     """
+    from django.db.models import Case, IntegerField, Value, When
+
     from .models import PayoutProviderAccount
 
     if not method:
         return None
 
-    # Return the active default account that declares support for this
-    # method in its persisted supported_methods, rather than mapping
-    # methods to fixed provider types.
-    return PayoutProviderAccount.objects.filter(
-        supported_methods__contains=[method], is_active=True, is_default=True
-    ).first()
+    provider_priority = METHOD_PROVIDER_TYPE_PRIORITY.get(method, DEFAULT_PROVIDER_TYPE_PRIORITY)
+
+    priority_ordering = Case(
+        *[
+            When(provider_type=provider_type, then=Value(index))
+            for index, provider_type in enumerate(provider_priority)
+        ],
+        default=Value(len(provider_priority)),
+        output_field=IntegerField(),
+    )
+
+    return (
+        PayoutProviderAccount.objects.filter(
+            supported_methods__contains=[method], is_active=True, is_default=True
+        )
+        .order_by(priority_ordering, "provider_type")
+        .first()
+    )
 
 
 def clear_provider_cache():

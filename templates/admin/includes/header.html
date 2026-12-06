@@ -121,10 +121,12 @@
                         <span class="dropdown-item-icon"><i class="fas fa-credit-card"></i></span>
                         <span class="dropdown-item-text">{% trans "Payment Providers" %}</span>
                     </a>
+                    {% if perms.core.change_sitesettings %}
                     <a href="{% url 'setup_wizard:start' %}" class="dropdown-item">
                         <span class="dropdown-item-icon"><i class="fas fa-magic"></i></span>
                         <span class="dropdown-item-text">{% trans "Setup Wizard" %}</span>
                     </a>
+                    {% endif %}
                 </div>
 
                 <!-- Appearance -->

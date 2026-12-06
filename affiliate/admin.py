@@ -8,7 +8,19 @@ from datetime import timedelta
 
 from django import forms
 from django.contrib import admin
-from django.db.models import Count, Q, Sum
+from django.contrib.sites.models import Site
+from django.db.models import (
+    Count,
+    DecimalField,
+    Exists,
+    IntegerField,
+    OuterRef,
+    Q,
+    Subquery,
+    Sum,
+    Value,
+)
+from django.db.models.functions import Coalesce
 from django.urls import reverse
 from django.utils import timezone
 from django.utils.html import conditional_escape, format_html
@@ -42,6 +54,35 @@ from .services.email_notifications import (
     send_program_membership_approved_email,
     send_program_membership_rejected_email,
 )
+
+# ============================================
+# Aggregate helpers
+# ============================================
+#
+# Combining several Count/Sum annotations over *different* multi-valued
+# relations in a single annotate() makes the ORM JOIN those relations together,
+# so each row is multiplied by the other relations' row counts (JOIN fan-out),
+# inflating both counts and monetary sums. Every per-object metric below is
+# therefore isolated in its own correlated subquery.
+
+_COUNT_FIELD = IntegerField()
+_AMOUNT_FIELD = DecimalField(max_digits=10, decimal_places=2)
+
+
+def _correlated_scalar(queryset, group_field, aggregate, output_field):
+    """Collapse a correlated queryset to a single aggregated scalar.
+
+    ``queryset`` must already be filtered against the outer row (via
+    ``OuterRef``); ``group_field`` names the correlated column so the subquery
+    yields exactly one grouped row. Returns 0 (not NULL) when nothing matches.
+    """
+    collapsed = queryset.order_by().values(group_field).annotate(_value=aggregate).values("_value")
+    return Coalesce(
+        Subquery(collapsed, output_field=output_field),
+        Value(0),
+        output_field=output_field,
+    )
+
 
 # ============================================
 # Inline Admin Classes
@@ -287,15 +328,25 @@ class ProgramAdmin(admin.ModelAdmin):
         """Override to add programs to context for card-based display"""
         extra_context = extra_context or {}
 
-        # Get programs with annotations for the card display
+        # Get programs with annotations for the card display.
+        # Each metric is its own correlated subquery to avoid JOIN fan-out
+        # between the affiliates and commissions relations.
+        approved_members = AffiliateProgramMembership.objects.filter(
+            program=OuterRef("pk"), status="approved"
+        )
         programs = Program.objects.annotate(
-            affiliates_count=Count(
-                "affiliates", filter=Q(affiliateprogrammembership__status="approved")
+            affiliates_count=_correlated_scalar(
+                approved_members, "program", Count("pk"), _COUNT_FIELD
             ),
-            active_affiliates=Count(
-                "affiliates", filter=Q(affiliateprogrammembership__status="approved")
+            active_affiliates=_correlated_scalar(
+                approved_members, "program", Count("pk"), _COUNT_FIELD
             ),
-            total_earned=Sum("commissions__amount"),
+            total_earned=_correlated_scalar(
+                Commission.objects.filter(program=OuterRef("pk")),
+                "program",
+                Sum("amount"),
+                _AMOUNT_FIELD,
+            ),
         ).order_by("-created_at")
 
         extra_context["programs"] = programs
@@ -330,23 +381,36 @@ class ProgramAdmin(admin.ModelAdmin):
             total_links = Link.objects.filter(program=program).count()
             conversions = program.commissions.filter(status__in=["approved", "paid"]).count()
 
-            # Get members with annotations
+            # Get members with annotations. Each per-member metric is a
+            # separate correlated subquery so the commissions and clicks
+            # relations are not joined together (which would fan out).
             members = (
                 AffiliateProgramMembership.objects.filter(program=program)
                 .select_related("affiliate__user")
                 .annotate(
-                    member_commissions=Count(
-                        "affiliate__commissions", filter=Q(affiliate__commissions__program=program)
+                    member_commissions=_correlated_scalar(
+                        Commission.objects.filter(affiliate=OuterRef("affiliate"), program=program),
+                        "affiliate",
+                        Count("pk"),
+                        _COUNT_FIELD,
                     ),
-                    member_earned=Sum(
-                        "affiliate__commissions__amount",
-                        filter=Q(
-                            affiliate__commissions__program=program,
-                            affiliate__commissions__status__in=["approved", "paid"],
+                    member_earned=_correlated_scalar(
+                        Commission.objects.filter(
+                            affiliate=OuterRef("affiliate"),
+                            program=program,
+                            status__in=["approved", "paid"],
                         ),
+                        "affiliate",
+                        Sum("amount"),
+                        _AMOUNT_FIELD,
                     ),
-                    member_clicks=Count(
-                        "affiliate__links__clicks", filter=Q(affiliate__links__program=program)
+                    member_clicks=_correlated_scalar(
+                        Click.objects.filter(
+                            link__affiliate=OuterRef("affiliate"), link__program=program
+                        ),
+                        "link__affiliate",
+                        Count("pk"),
+                        _COUNT_FIELD,
                     ),
                 )
                 .order_by("-applied_at")
@@ -671,21 +735,41 @@ class AffiliateAdmin(admin.ModelAdmin):
         """Override to add affiliates to context for card-based display"""
         extra_context = extra_context or {}
 
-        # Get affiliates with annotations for the card display
-        # Use different names to avoid conflict with model @property methods
+        # Get affiliates with annotations for the card display.
+        # Use different names to avoid conflict with model @property methods.
+        # Each metric is an isolated correlated subquery so the programs,
+        # links and commissions relations are not joined together (fan-out).
         affiliates = (
             Affiliate.objects.select_related("user")
             .annotate(
-                programs_count=Count(
-                    "programs", filter=Q(affiliateprogrammembership__status="approved")
+                programs_count=_correlated_scalar(
+                    AffiliateProgramMembership.objects.filter(
+                        affiliate=OuterRef("pk"), status="approved"
+                    ),
+                    "affiliate",
+                    Count("pk"),
+                    _COUNT_FIELD,
                 ),
-                links_count=Count("links"),
+                links_count=_correlated_scalar(
+                    Link.objects.filter(affiliate=OuterRef("pk")),
+                    "affiliate",
+                    Count("pk"),
+                    _COUNT_FIELD,
+                ),
                 # Annotations for sorting (prefixed to avoid property conflict)
-                sort_total_earned=Sum(
-                    "commissions__amount", filter=Q(commissions__status__in=["approved", "paid"])
+                sort_total_earned=_correlated_scalar(
+                    Commission.objects.filter(
+                        affiliate=OuterRef("pk"), status__in=["approved", "paid"]
+                    ),
+                    "affiliate",
+                    Sum("amount"),
+                    _AMOUNT_FIELD,
                 ),
-                sort_outstanding_balance=Sum(
-                    "commissions__amount", filter=Q(commissions__status="approved")
+                sort_outstanding_balance=_correlated_scalar(
+                    Commission.objects.filter(affiliate=OuterRef("pk"), status="approved"),
+                    "affiliate",
+                    Sum("amount"),
+                    _AMOUNT_FIELD,
                 ),
             )
             .order_by("-created_at")
@@ -844,24 +928,38 @@ class AffiliateProgramMembershipAdmin(admin.ModelAdmin):
         """Override to add memberships and programs to context for card-based display"""
         extra_context = extra_context or {}
 
-        # Get memberships with annotations for the card display
-        from django.db.models import F
-
+        # Get memberships with annotations for the card display. Each metric is
+        # a correlated subquery scoped to this membership's affiliate and
+        # program, so the commissions and links relations are not joined
+        # together (which would fan out and inflate every value).
         memberships = (
             AffiliateProgramMembership.objects.select_related("affiliate__user", "program")
             .annotate(
-                commissions_count=Count(
-                    "affiliate__commissions", filter=Q(affiliate__commissions__program=F("program"))
-                ),
-                total_earned=Sum(
-                    "affiliate__commissions__amount",
-                    filter=Q(
-                        affiliate__commissions__program=F("program"),
-                        affiliate__commissions__status__in=["approved", "paid"],
+                commissions_count=_correlated_scalar(
+                    Commission.objects.filter(
+                        affiliate=OuterRef("affiliate"), program=OuterRef("program")
                     ),
+                    "affiliate",
+                    Count("pk"),
+                    _COUNT_FIELD,
                 ),
-                links_count=Count(
-                    "affiliate__links", filter=Q(affiliate__links__program=F("program"))
+                total_earned=_correlated_scalar(
+                    Commission.objects.filter(
+                        affiliate=OuterRef("affiliate"),
+                        program=OuterRef("program"),
+                        status__in=["approved", "paid"],
+                    ),
+                    "affiliate",
+                    Sum("amount"),
+                    _AMOUNT_FIELD,
+                ),
+                links_count=_correlated_scalar(
+                    Link.objects.filter(
+                        affiliate=OuterRef("affiliate"), program=OuterRef("program")
+                    ),
+                    "affiliate",
+                    Count("pk"),
+                    _COUNT_FIELD,
                 ),
             )
             .order_by("-applied_at")
@@ -924,7 +1022,7 @@ class LinkAdmin(admin.ModelAdmin):
             return _("Save the link first to get the tracking URL")
 
         url = obj.get_tracking_url()
-        full_url = f"https://yourdomain.com{url}"  # Replace with actual domain
+        full_url = f"https://{Site.objects.get(pk=1).domain}{url}"
         return format_html(
             '<div style="margin-bottom: 0.5rem;">'
             '<input type="text" value="{}" style="width: 100%; padding: 0.5rem;" readonly>'
@@ -1032,9 +1130,14 @@ class ClickAdmin(admin.ModelAdmin):
         (_("Additional Information"), {"fields": ("click_details",), "classes": ("collapse",)}),
     )
 
+    def get_queryset(self, request):
+        """Annotate conversion existence to avoid a per-row query in the list."""
+        qs = super().get_queryset(request)
+        return qs.annotate(_has_conversion=Exists(Commission.objects.filter(click=OuterRef("pk"))))
+
     def has_conversion(self, obj):
         """Check if click resulted in conversion"""
-        has_commission = obj.commissions.exists()
+        has_commission = obj._has_conversion
         if has_commission:
             return format_html(
                 '<span class="badge badge-success"><i class="fas fa-check-circle"></i> {}</span>',
@@ -1358,6 +1461,11 @@ class PayoutAdmin(admin.ModelAdmin):
         "process_with_provider",
     ]
 
+    def get_queryset(self, request):
+        """Annotate the commission count to avoid a per-row query in the list."""
+        qs = super().get_queryset(request)
+        return qs.annotate(_commission_count=Count("commissions", distinct=True))
+
     def changelist_view(self, request, extra_context=None):
         """Override to add statistics for the payout change list."""
         from django.db.models import Q, Sum
@@ -1402,7 +1510,9 @@ class PayoutAdmin(admin.ModelAdmin):
 
     def commission_count_display(self, obj):
         """Display count of commissions in payout"""
-        count = obj.commission_count
+        count = getattr(obj, "_commission_count", None)
+        if count is None:
+            count = obj.commission_count
         return format_html(
             '<span class="badge badge-info"><i class="fas fa-list"></i> {} commission{}</span>',
             count,
@@ -1535,7 +1645,10 @@ class PayoutAdmin(admin.ModelAdmin):
         count = 0
         commission_count = 0
 
-        for payout in queryset.exclude(status="cancelled"):
+        # Only pre-completion payouts may be cancelled. Completed payouts
+        # represent money already sent, so reverting their paid commissions
+        # would make them eligible for a second payout.
+        for payout in queryset.filter(status__in=["pending", "processing"]):
             comm_count = payout.commission_count
             payout.cancel(notes=_("Cancelled by admin"))
             # Send cancellation email

@@ -33,21 +33,41 @@ from pos_api.serializers.customer import (
 User = get_user_model()
 
 
+def _annotated_customers():
+    """Users with POS order stats annotated, serialized in a single query.
+
+    Annotating order count and spend here keeps serialization to one query per
+    result set instead of a per-user aggregate. Carries no eligibility filter,
+    so detail/create keep their original "any account by id/email" semantics.
+    """
+    return User.objects.select_related("profile").annotate(
+        pos_order_count=Count("orders"),
+        pos_order_total=Sum("orders__total_amount"),
+    )
+
+
+def _eligible_customers():
+    """POS-eligible customers: active, non-staff users (order stats annotated).
+
+    The search domain — the accounts a cashier may look up. Only the search
+    endpoint filters to this subset; detail and create operate on any account.
+    """
+    return _annotated_customers().filter(is_active=True, is_staff=False)
+
+
 def _serialize_customer(user):
     """Build a POS customer response dict from a User object."""
     phone = ""
     if hasattr(user, "profile") and user.profile:
         phone = getattr(user.profile, "phone", "") or ""
 
-    total_orders = 0
-    total_spent = "0.00"
-    if hasattr(user, "orders"):
-        order_stats = user.orders.aggregate(
-            count=Count("id"),
-            total=Sum("total_amount"),
-        )
-        total_orders = order_stats["count"] or 0
-        total_spent = str(order_stats["total"] or 0)
+    total_orders = getattr(user, "pos_order_count", None)
+    total_spent_value = getattr(user, "pos_order_total", None)
+    if total_orders is None:
+        # Not annotated (e.g. a freshly created user) — fall back to one aggregate.
+        order_stats = user.orders.aggregate(count=Count("id"), total=Sum("total_amount"))
+        total_orders = order_stats["count"]
+        total_spent_value = order_stats["total"]
 
     return {
         "id": user.id,
@@ -56,8 +76,8 @@ def _serialize_customer(user):
         "last_name": user.last_name,
         "full_name": user.get_full_name(),
         "phone": phone,
-        "total_orders": total_orders,
-        "total_spent": total_spent,
+        "total_orders": total_orders or 0,
+        "total_spent": str(total_spent_value or 0),
     }
 
 
@@ -102,19 +122,12 @@ def customer_search(request):
             status=status.HTTP_400_BAD_REQUEST,
         )
 
-    users = (
-        User.objects.filter(
-            Q(email__icontains=q)
-            | Q(first_name__icontains=q)
-            | Q(last_name__icontains=q)
-            | Q(profile__phone__icontains=q)
-        )
-        .filter(
-            is_active=True,
-            is_staff=False,
-        )
-        .select_related("profile")[:20]
-    )
+    users = _eligible_customers().filter(
+        Q(email__icontains=q)
+        | Q(first_name__icontains=q)
+        | Q(last_name__icontains=q)
+        | Q(profile__phone__icontains=q)
+    )[:20]
 
     results = [_serialize_customer(u) for u in users]
     return Response({"success": True, "results": results, "count": len(results)})
@@ -220,7 +233,7 @@ def customer_create(request):
 def customer_detail(request, customer_id):
     """Get customer details with recent order history."""
     try:
-        user = User.objects.select_related("profile").get(id=customer_id)
+        user = _annotated_customers().get(id=customer_id)
     except User.DoesNotExist:
         return Response(
             {"success": False, "error": {"code": "NOT_FOUND", "message": "Customer not found."}},

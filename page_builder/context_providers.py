@@ -367,9 +367,14 @@ def sale_products_context(content: dict, request=None) -> dict:
         return {}
 
     from catalog.models import Product, Promotion
+    from membership.pricing import access_context_for_request
 
     source = content.get("source", "all_sale")
     max_products = content.get("max_products", 8)
+
+    # Resolve once; .visible_to drops products fully hidden behind membership
+    # (view_blocked) that this viewer can't see. Fails open inside .visible_to.
+    ctx = access_context_for_request(request)
 
     # Get products with active promotions or sale prices
     now = timezone.now()
@@ -385,7 +390,7 @@ def sale_products_context(content: dict, request=None) -> dict:
                 if promotion.end_date and promotion.end_date < now:
                     return {"products": []}
 
-                products = promotion.get_affected_products()[:max_products]
+                products = promotion.get_affected_products().visible_to(ctx)[:max_products]
                 return {"products": list(products), "promotion": promotion}
             except Promotion.DoesNotExist:
                 return {"products": []}
@@ -393,7 +398,10 @@ def sale_products_context(content: dict, request=None) -> dict:
     # Get all published products with an active discount (canonical sale_type
     # mechanism — there is no sale_price/is_active/featured_image field).
     products = (
-        Product.objects.filter(status="published").on_sale().order_by("-updated_at")[:max_products]
+        Product.objects.filter(status="published")
+        .on_sale()
+        .visible_to(ctx)
+        .order_by("-updated_at")[:max_products]
     )
 
     return {"products": list(products)}
@@ -461,7 +469,11 @@ def product_list_context(content: dict, request=None) -> dict:
     elif source == "sale":
         queryset = queryset.on_sale()
 
-    queryset = queryset.order_by("-created_at")
+    from membership.pricing import access_context_for_request
+
+    # Drop products fully hidden behind membership (view_blocked) for this
+    # viewer; fails open inside .visible_to.
+    queryset = queryset.visible_to(access_context_for_request(request)).order_by("-created_at")
 
     return {"products": list(queryset[:max_products])}
 
@@ -515,7 +527,12 @@ def product_grid_context(content: dict, request=None) -> dict:
         if max_price is not None and max_price != "" and max_price != 0:
             qs = qs.filter(price__lte=max_price)
 
-        return qs
+        # Drop products fully hidden behind membership (view_blocked) for this
+        # viewer. Applied in the shared filter helper so both the static and
+        # dynamic grid modes are covered; fails open inside .visible_to.
+        from membership.pricing import access_context_for_request
+
+        return qs.visible_to(access_context_for_request(request))
 
     if data_source == "static":
         # Manual selection mode: resolve product IDs to instances

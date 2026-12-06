@@ -7,6 +7,16 @@ from rest_framework import serializers
 
 from exchange_rates.models import ManualExchangeRate
 
+# Single-tenant install: all manual rates belong to Site ID=1.
+SITE_ID = 1
+
+
+def normalize_currency(value):
+    """Normalize a currency code to a stripped, uppercase string."""
+    if isinstance(value, str):
+        return value.strip().upper()
+    return value
+
 
 class ManualExchangeRateListSerializer(serializers.ModelSerializer):
     """Lightweight serializer for list view"""
@@ -59,14 +69,37 @@ class ManualExchangeRateSerializer(serializers.ModelSerializer):
             raise serializers.ValidationError(_("Exchange rate must be greater than zero."))
         return value
 
+    def validate_base_currency(self, value):
+        return normalize_currency(value)
+
+    def validate_target_currency(self, value):
+        return normalize_currency(value)
+
     def validate(self, data):
-        base = data.get("base_currency", getattr(self.instance, "base_currency", None))
-        target = data.get("target_currency", getattr(self.instance, "target_currency", None))
+        base = normalize_currency(
+            data.get("base_currency", getattr(self.instance, "base_currency", None))
+        )
+        target = normalize_currency(
+            data.get("target_currency", getattr(self.instance, "target_currency", None))
+        )
 
         if base and target and base == target:
             raise serializers.ValidationError(
                 {"target_currency": _("Base and target currencies must be different.")}
             )
+
+        if base and target:
+            existing = ManualExchangeRate.objects.filter(
+                site_id=SITE_ID,
+                base_currency__iexact=base,
+                target_currency__iexact=target,
+            )
+            if self.instance is not None:
+                existing = existing.exclude(pk=self.instance.pk)
+            if existing.exists():
+                raise serializers.ValidationError(
+                    {"base_currency": _("A manual rate for this currency pair already exists.")}
+                )
 
         return data
 
@@ -74,6 +107,11 @@ class ManualExchangeRateSerializer(serializers.ModelSerializer):
 class ManualExchangeRateBulkSerializer(serializers.Serializer):
     """Serializer for bulk create/update of manual rates"""
 
+    # The child is an untyped DictField on purpose: the bulk_upsert view
+    # validates and reports errors per item (by index) and keeps processing the
+    # rest of the batch. A typed child serializer would make one malformed entry
+    # reject the entire request at is_valid(), breaking that partial-processing
+    # contract, so structural validation stays in the view loop.
     rates = serializers.ListField(
         child=serializers.DictField(),
         min_length=1,

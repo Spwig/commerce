@@ -172,6 +172,12 @@ class BrandingLogoUploadSerializer(serializers.Serializer):
         try:
             value.seek(0)
             Image.open(value).verify()
+        except Image.DecompressionBombError as exc:
+            # A raster whose encoded dimensions exceed Pillow's bomb threshold
+            # must be rejected as invalid input, not surface as a 500.
+            raise serializers.ValidationError(
+                _("Uploaded image dimensions are too large to process safely.")
+            ) from exc
         except (UnidentifiedImageError, OSError, ValueError) as exc:
             raise serializers.ValidationError(_("Uploaded file is not a valid image.")) from exc
         finally:

@@ -89,7 +89,7 @@ category: Subscriptions
         {% if retry_days %}
         <mj-text font-size="14px" color="{{ theme.color.text|default:'#1f2937' }}" padding="8px 20px" line-height="1.6">
           <span style="color: {{ theme.color.error|default:'#ef4444' }}; font-size: 18px; margin-right: 8px;">3.</span>
-          我们将在 {{ retry_days }} 天内自动重试支付
+          我们将在 {{ retry_days }} 天后自动重试支付
         </mj-text>
         {% endif %}
       </mj-column>
@@ -139,7 +139,7 @@ category: Subscriptions
 
 我们无法处理您的支付
 
-PAYMENT INFORMATION:
+支付信息：
 计划: {{ plan_name }}
 金额: {{ subscription_amount }}
 支付方式: {{ payment_method }}
@@ -150,7 +150,7 @@ PAYMENT INFORMATION:
 您应该怎么做？
 1. 确认您的支付方式有足够的资金
 2. 如果卡已过期，请更新您的支付方式
-{% if retry_days %}3. 我们将在 {{ retry_days }} 天内自动重试支付{% endif %}
+{% if retry_days %}3. 我们将在 {{ retry_days }} 天后自动重试支付{% endif %}
 
 更新支付方式: {{ update_payment_url }}
 查看订阅: {{ manage_subscription_url }}
