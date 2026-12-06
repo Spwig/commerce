@@ -371,6 +371,9 @@
                     </div>
 
                     {# ========== Book Now / Add to Cart ========== #}
+                    {% if membership_cta %}
+                    {% include "page_builder/product/_membership_cta.html" %}
+                    {% else %}
                     <div class="product-actions product-actions--booking">
                         <button type="button"
                                 class="btn btn--primary btn--lg btn--full-width"
@@ -420,6 +423,7 @@
                             {% endfor %}
                         </div>
                     </div>
+                    {% endif %}
                     {% endif %}
 
                     {# Trust Badges #}

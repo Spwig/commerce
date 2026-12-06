@@ -57,7 +57,10 @@ class SpwigProvider(GeoIPProviderBase):
                 cache_prefix="spwig_geoip:",
             )
 
-            # Test connection with a health check
+            # Test connection with a health check. The health check is
+            # non-critical: a reachable-but-unhealthy response, a non-200
+            # status, or an outright failure all fail open so the provider
+            # still initializes (the service may sit behind a firewall).
             try:
                 import requests
 
@@ -68,14 +71,23 @@ class SpwigProvider(GeoIPProviderBase):
                         logger.info(
                             f"Spwig GeoIP initialized successfully - Database: {health.get('services', {}).get('database', {}).get('ip_ranges', 0):,} IP ranges"
                         )
-                        self._initialized = True
-                        return True
+                    else:
+                        logger.debug(
+                            f"Spwig GeoIP health status {health.get('status')!r} "
+                            "(non-critical); initializing anyway"
+                        )
+                else:
+                    logger.debug(
+                        f"Spwig GeoIP health check returned HTTP {response.status_code} "
+                        "(non-critical); initializing anyway"
+                    )
             except Exception as e:
                 logger.debug(f"Health check failed (non-critical): {e}")
-                # Still mark as initialized even if health check fails
-                # The service might be behind a firewall
-                self._initialized = True
-                return True
+
+            # Health check is non-critical: always fail open once the client
+            # has been created.
+            self._initialized = True
+            return True
 
         except Exception as e:
             logger.error(f"Failed to initialize Spwig GeoIP provider: {e}")

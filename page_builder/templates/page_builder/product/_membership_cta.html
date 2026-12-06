@@ -1,0 +1,31 @@
+{% load i18n merchant_trans %}
+{% comment %}
+Members-only purchase CTA — replaces the add-to-cart button on the product
+detail page when this viewer can't buy the product (membership purchase_blocked
+or price_hidden gate). Server-rendered and CSP-safe. The authoritative block
+lives in the cart/checkout gates; this is the shopper-facing signpost.
+
+Context: membership_cta (dict: price_hidden, required_tier_name, is_member).
+{% endcomment %}
+<div class="members-cta" role="note">
+    <div class="members-cta__head">
+        <i class="fas fa-lock" aria-hidden="true"></i>
+        <span class="members-cta__title">
+            {% mtrans 'Members only' %}{% if membership_cta.required_tier_name %} · {{ membership_cta.required_tier_name }}{% endif %}
+        </span>
+    </div>
+    {% if request.user.is_authenticated %}
+    <p class="members-cta__text">{% mtrans 'This product is available to members. View your membership options to unlock it.' %}</p>
+    <a class="btn btn--primary btn--lg members-cta__action" href="{% url 'accounts:membership_overview' %}">
+        {% mtrans 'View membership options' %}
+    </a>
+    {% else %}
+    <p class="members-cta__text">{% mtrans 'This product is available to members. Log in or join to unlock it.' %}</p>
+    <a class="btn btn--primary btn--lg members-cta__action" href="{% url 'account_login' %}?next={{ request.path|urlencode }}">
+        {% mtrans 'Log in to buy' %}
+    </a>
+    <a class="members-cta__secondary" href="{% url 'accounts:membership_overview' %}">
+        {% mtrans 'Learn about membership' %}
+    </a>
+    {% endif %}
+</div>

@@ -71,7 +71,10 @@ class LTVCalculationMethodFilter(admin.SimpleListFilter):
 
     def queryset(self, request, queryset):
         if self.value() == "not_calculated":
-            return queryset.filter(ltv_calculation_method__isnull=True)
+            # ltv_calculation_method is a non-nullable CharField (default "simple"),
+            # so __isnull never matches. A customer whose LTV has never been
+            # calculated is the one with no ltv_last_calculated timestamp.
+            return queryset.filter(ltv_last_calculated__isnull=True)
         elif self.value():
             return queryset.filter(ltv_calculation_method=self.value())
         return queryset
@@ -545,6 +548,7 @@ class EnhancedCustomerProfileAdmin(CustomFieldsAdminMixin, admin.ModelAdmin):
         "refresh_customer_metrics",
         "export_customer_data",
         "convert_to_affiliate",
+        "convert_to_member",
         "send_activation_invitations",
     ]
 
@@ -670,6 +674,81 @@ class EnhancedCustomerProfileAdmin(CustomFieldsAdminMixin, admin.ModelAdmin):
             )
 
     convert_to_affiliate.short_description = _("Convert to Affiliate")
+
+    @admin.action(description=_("Convert to member"))
+    def convert_to_member(self, request, queryset):
+        """Grant the selected customers a membership in a chosen tier.
+
+        Two-step: the first invocation shows a confirmation page with a tier
+        picker; once confirmed we grant each customer (via GrantService, so the
+        change is atomic and audited) and skip any who are already active members
+        of that tier. Paid tiers are offered too — an admin grant is a comp.
+        """
+        from django.contrib.admin import helpers
+        from django.shortcuts import render
+
+        from membership.models import Membership, MembershipTier
+        from membership.services import GrantService
+        from staff_roles.services import has_category_access
+
+        # Granting a membership (incl. comping a paid tier) requires membership
+        # authority — customer-admin access alone is not enough.
+        if not has_category_access(request.user, "membership", "full"):
+            self.message_user(
+                request,
+                _("You don't have permission to grant memberships."),
+                level=messages.ERROR,
+            )
+            return None
+
+        if request.POST.get("_confirmed"):
+            tier = MembershipTier.objects.filter(
+                pk=request.POST.get("tier_id"), is_enabled=True
+            ).first()
+            if tier is None:
+                self.message_user(request, _("Please choose a valid tier."), level=messages.ERROR)
+                return None
+
+            granted = skipped = 0
+            for profile in queryset.select_related("user"):
+                user = profile.user
+                existing = Membership.objects.filter(customer=user).first()
+                if existing and existing.is_active_member and existing.tier_id == tier.id:
+                    skipped += 1
+                    continue
+                GrantService.convert_customer(
+                    user, tier, source=Membership.SOURCE_ADMIN, actor=request.user, request=request
+                )
+                granted += 1
+
+            if granted:
+                self.message_user(
+                    request,
+                    _("Granted %(n)d customer(s) membership in %(tier)s.")
+                    % {"n": granted, "tier": tier.name},
+                    level=messages.SUCCESS,
+                )
+            if skipped:
+                self.message_user(
+                    request,
+                    _("Skipped %(n)d already-active member(s).") % {"n": skipped},
+                    level=messages.WARNING,
+                )
+            return None
+
+        context = {
+            **self.admin_site.each_context(request),
+            "title": _("Convert customers to members"),
+            "action_name": "convert_to_member",
+            "customers": queryset,
+            "customer_count": queryset.count(),
+            "tiers": MembershipTier.objects.filter(is_enabled=True).order_by("-rank", "name"),
+            "opts": self.model._meta,
+            "action_checkbox_name": helpers.ACTION_CHECKBOX_NAME,
+        }
+        return render(
+            request, "admin/customers/customerprofile/confirm_convert_to_member.html", context
+        )
 
 
 @admin.register(CustomerMetrics)

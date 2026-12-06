@@ -5,6 +5,7 @@ Product attribute management endpoints for the merchant admin API.
 """
 
 import secrets
+from collections import Counter
 
 from django.db import IntegrityError, transaction
 from django.utils.text import slugify
@@ -31,20 +32,32 @@ def generate_error_reference():
     return f"ERR-{secrets.token_hex(3).upper()}"
 
 
-def _generate_unique_attr_slug(name, model_class, exclude_id=None):
-    """Generate a unique slug for an attribute or value."""
-    base_slug = slugify(name)
+def _generate_unique_attr_slug(name, model_class, exclude_id=None, attribute=None):
+    """Generate a unique slug for a ProductAttribute or AttributeValue.
+
+    ``AttributeValue`` slugs are unique per attribute (the model's
+    ``unique_together`` on ``(attribute, slug)``), so pass ``attribute`` to
+    scope collision checks to that attribute. ``ProductAttribute`` slugs are
+    globally unique, so omit ``attribute`` to check all rows.
+    """
+    max_length = model_class._meta.get_field("slug").max_length
+    base_slug = slugify(name)[:max_length]
     if not base_slug:
         base_slug = "attr"
     slug = base_slug
     counter = 2
     while True:
         qs = model_class.objects.filter(slug=slug)
+        if attribute is not None:
+            qs = qs.filter(attribute=attribute)
         if exclude_id:
             qs = qs.exclude(id=exclude_id)
         if not qs.exists():
             return slug
-        slug = f"{base_slug}-{counter}"
+        # Leave room for the "-<counter>" suffix so the slug never exceeds
+        # the column's max_length and triggers a database DataError.
+        suffix = f"-{counter}"
+        slug = f"{base_slug[: max_length - len(suffix)]}{suffix}"
         counter += 1
 
 
@@ -134,7 +147,9 @@ def create_attribute(request):
                 AttributeValue.objects.create(
                     attribute=attribute,
                     value=val_data["value"],
-                    slug=_generate_unique_attr_slug(val_data["value"], AttributeValue),
+                    slug=_generate_unique_attr_slug(
+                        val_data["value"], AttributeValue, attribute=attribute
+                    ),
                     color_hex=val_data.get("color_hex", ""),
                     sort_order=val_data.get("sort_order", 0),
                 )
@@ -236,6 +251,26 @@ def assign_product_attributes(request, product_id):
         )
 
     assignments_data = serializer.validated_data["assignments"]
+
+    # Reject duplicate attribute_id entries up front: processing the same
+    # attribute twice would double-count created/updated and silently keep
+    # only the last occurrence's values and sort order.
+    id_counts = Counter(item["attribute_id"] for item in assignments_data)
+    duplicate_ids = sorted(aid for aid, count in id_counts.items() if count > 1)
+    if duplicate_ids:
+        return Response(
+            {
+                "success": False,
+                "error": {
+                    "code": 400,
+                    "message": _("Duplicate attribute IDs in assignments: %(ids)s.")
+                    % {"ids": ", ".join(str(aid) for aid in duplicate_ids)},
+                    "reference": generate_error_reference(),
+                },
+            },
+            status=status.HTTP_400_BAD_REQUEST,
+        )
+
     created = 0
     updated = 0
     errors = []

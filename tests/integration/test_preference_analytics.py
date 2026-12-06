@@ -441,3 +441,209 @@ def test_preference_analytics_dashboard_compare_mode(client, db):
 
     assert response.status_code == 200
     assert response.context["compare"] is True
+
+
+# =============================================================================
+# Historical reconstruction + audit-coverage regression tests
+#
+# _opt_in_counts_as_of() rewinds the audit log from current values, so it is
+# only correct if every boolean mutation is logged. These tests pin both the
+# reconstruction itself and the fact that the previously-unlogged write paths
+# (self-service preference center, admin bulk verify / unsubscribe) now emit a
+# PreferenceChangeLog.
+# =============================================================================
+
+
+def _backdate(pref, when):
+    """Force a preference's auto_now_add created_at into the past."""
+    CommunicationPreference.objects.filter(pk=pref.pk).update(created_at=when)
+
+
+def _log_at(pref, user, *, old, new, when, action="bulk_update.email_marketing"):
+    """Create a PreferenceChangeLog with a forced timestamp."""
+    log = PreferenceChangeLog.objects.create(
+        user=user,
+        preference=pref,
+        action=action,
+        old_value=old,
+        new_value=new,
+        source="user",
+    )
+    PreferenceChangeLog.objects.filter(pk=log.pk).update(timestamp=when)
+    return log
+
+
+def _admin_request(user):
+    from django.contrib.messages.storage.fallback import FallbackStorage
+    from django.contrib.sessions.middleware import SessionMiddleware
+    from django.test import RequestFactory
+
+    request = RequestFactory().post("/admin/accounts/communicationpreference/")
+    request.user = user
+    SessionMiddleware(lambda r: None).process_request(request)
+    request.session.save()
+    request._messages = FallbackStorage(request)
+    return request
+
+
+def _pref_admin():
+    from django.contrib.admin.sites import AdminSite
+
+    from accounts.admin import CommunicationPreferenceAdmin
+
+    return CommunicationPreferenceAdmin(CommunicationPreference, AdminSite())
+
+
+def test_opt_in_counts_as_of_rewinds_logged_change(db):
+    """A logged opt-out is rewound: the user counts as opted-in before it and
+    opted-out after it."""
+    now = timezone.now()
+    user = UserFactory()
+    prefs = CommunicationPreference.get_or_create_for_user(user)[0]
+    prefs.email_marketing = False  # current (post opt-out) state
+    prefs.save()
+    _backdate(prefs, now - timedelta(days=100))
+    _log_at(
+        prefs,
+        user,
+        old={"email_marketing": True},
+        new={"email_marketing": False},
+        when=now - timedelta(days=10),
+    )
+
+    before = PreferenceAnalyticsService._opt_in_counts_as_of(now - timedelta(days=20))
+    after = PreferenceAnalyticsService._opt_in_counts_as_of(now - timedelta(days=5))
+
+    assert before["marketing"] == 1  # still opted in 20 days ago
+    assert after["marketing"] == 0  # opted out by 5 days ago
+
+
+def test_get_opt_in_metrics_reflects_historical_state_not_current(db):
+    """A report cutoff must not be skewed by opt-outs that happened after it."""
+    now = timezone.now()
+    user = UserFactory()
+    prefs = CommunicationPreference.get_or_create_for_user(user)[0]
+    prefs.email_marketing = False  # opted out *now*
+    prefs.save()
+    _backdate(prefs, now - timedelta(days=100))
+    # The opt-out happened yesterday, i.e. after the report window below.
+    _log_at(
+        prefs,
+        user,
+        old={"email_marketing": True},
+        new={"email_marketing": False},
+        when=now - timedelta(days=1),
+    )
+
+    end_date = now - timedelta(days=3)
+    start_date = end_date - timedelta(days=7)
+    metrics = PreferenceAnalyticsService.get_opt_in_metrics(start_date, end_date)
+
+    # As of 3 days ago the user was still opted in, despite being opted out now.
+    assert metrics["marketing_opted_in"]["count"] == 1
+
+
+def test_admin_bulk_unsubscribe_marketing_is_audited(db):
+    """bulk_unsubscribe_marketing writes a PreferenceChangeLog per changed row."""
+    staff = UserFactory(is_staff=True, is_superuser=True)
+    user = UserFactory()
+    prefs = CommunicationPreference.get_or_create_for_user(user)[0]
+    prefs.email_marketing = True
+    prefs.sms_marketing = True
+    prefs.save()
+
+    qs = CommunicationPreference.objects.filter(pk=prefs.pk)
+    _pref_admin().bulk_unsubscribe_marketing(_admin_request(staff), qs)
+
+    prefs.refresh_from_db()
+    assert prefs.email_marketing is False
+    logs = PreferenceChangeLog.objects.filter(preference=prefs)
+    assert logs.exists()
+    log = logs.latest("timestamp")
+    assert log.source == "admin"
+    assert log.old_value.get("email_marketing") is True
+    assert log.new_value.get("email_marketing") is False
+
+
+def test_admin_bulk_verify_email_is_audited(db):
+    """bulk_verify_email writes a verification log for each row it flips."""
+    staff = UserFactory(is_staff=True, is_superuser=True)
+    user = UserFactory()
+    prefs = CommunicationPreference.get_or_create_for_user(user)[0]
+    prefs.email_verified = False
+    prefs.save()
+
+    qs = CommunicationPreference.objects.filter(pk=prefs.pk)
+    _pref_admin().bulk_verify_email(_admin_request(staff), qs)
+
+    prefs.refresh_from_db()
+    assert prefs.email_verified is True
+    log = PreferenceChangeLog.objects.filter(preference=prefs).latest("timestamp")
+    assert log.old_value.get("email_verified") is False
+    assert log.new_value.get("email_verified") is True
+
+
+def test_admin_bulk_verify_email_skips_already_verified(db):
+    """An already-verified row produces no spurious verification log."""
+    staff = UserFactory(is_staff=True, is_superuser=True)
+    user = UserFactory()
+    prefs = CommunicationPreference.get_or_create_for_user(user)[0]
+    prefs.email_verified = True
+    prefs.save()
+
+    qs = CommunicationPreference.objects.filter(pk=prefs.pk)
+    _pref_admin().bulk_verify_email(_admin_request(staff), qs)
+
+    assert not PreferenceChangeLog.objects.filter(preference=prefs).exists()
+
+
+def test_preference_center_optout_is_audited(db):
+    """Toggling marketing off in the self-service preference center logs it."""
+    from django.test import Client
+    from django.urls import reverse
+
+    from core.models import SiteSettings
+
+    settings = SiteSettings.get_settings()
+    settings.preference_center_enabled = True
+    settings.save(update_fields=["preference_center_enabled"])
+
+    user = UserFactory()
+    prefs = CommunicationPreference.get_or_create_for_user(user)[0]
+    prefs.email_marketing = True
+    prefs.save()
+
+    client = Client()
+    client.force_login(user)
+    # POST with email_marketing absent == opting out.
+    client.post(reverse("accounts:communication_preferences"), data={})
+
+    prefs.refresh_from_db()
+    assert prefs.email_marketing is False
+    log = PreferenceChangeLog.objects.filter(preference=prefs).latest("timestamp")
+    assert log.old_value.get("email_marketing") is True
+    assert log.new_value.get("email_marketing") is False
+
+
+def test_storefront_optin_mirror_is_audited(db):
+    """The storefront double opt-in mirror writes a PreferenceChangeLog for the
+    reconstructed fields it flips (closes the cross-app audit gap)."""
+    from email_marketing.services.subscriptions import _mirror_optin_to_preferences
+
+    user = UserFactory()
+    prefs = CommunicationPreference.get_or_create_for_user(user)[0]
+    prefs.email_enabled = False
+    prefs.email_marketing = False
+    prefs.email_verified = False
+    prefs.save()
+
+    _mirror_optin_to_preferences(user, verified=True)
+
+    prefs.refresh_from_db()
+    assert prefs.email_marketing is True
+    assert prefs.email_verified is True
+    log = PreferenceChangeLog.objects.filter(preference=prefs).latest("timestamp")
+    assert log.old_value.get("email_marketing") is False
+    assert log.new_value.get("email_marketing") is True
+    assert log.old_value.get("email_verified") is False
+    assert log.new_value.get("email_verified") is True

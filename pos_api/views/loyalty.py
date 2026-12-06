@@ -57,7 +57,7 @@ def loyalty_member(request, customer_id):
 
     try:
         member = user.loyalty_member
-    except Exception:
+    except ObjectDoesNotExist:
         return Response(
             {
                 "success": True,

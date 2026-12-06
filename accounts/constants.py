@@ -9,6 +9,12 @@ used for permission checking and preference management.
 # These are essential for account and order management
 TRANSACTIONAL_EMAIL_TYPES = [
     "account_invitation",
+    # Membership invitations and approval/decline notices are direct replies to
+    # the recipient's own action (an invite addressed to them, or a decision on
+    # their request) — transactional, never gated behind marketing consent.
+    "membership_invitation",
+    "membership_request_approved",
+    "membership_request_rejected",
     "order_confirmation",
     "order_shipped",
     "order_delivered",

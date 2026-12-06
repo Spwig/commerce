@@ -1,360 +1,361 @@
 # Spwig Features
 
-> 274 recursos · 20 categorias. Toda entrada é derivada de capacidades verificadas por código. Gerado automaticamente a partir do código-fonte do Spwig.
+> 275 recursos · 20 categorias. Toda entrada é derivada de capacidades verificadas por código. Gerado automaticamente a partir do código-fonte do Spwig.
 
 ## Categorias
 
-- [Catálogo de Produtos](#catálogo-de-produtos) (14)
-- [Configurador de Produto 3D](#configurador-de-produto-3d) (4)
+- [Catálogo de Produtos](#catálogo-de-produtos) (17)
+- [Configurador de Produto 3D](#configurador-de-produto-3d) (2)
 - [Carrinho e Finalização](#carrinho-e-finalização) (17)
 - [Pagamentos](#pagamentos) (13)
-- [Pedidos e Devoluções](#pedidos-e-devoluções) (7)
+- [Pedidos e Devoluções](#pedidos-e-devoluções) (8)
 - [Entrega e Fornecimento](#entrega-e-fornecimento) (10)
-- [Ponto de Venda](#ponto-de-venda) (26)
-- [Assinaturas e Recorrentes](#assinaturas-e-recorrentes) (9)
-- [Análise de Clientes](#análise-de-clientes) (15)
-- [Marketing e Crescimento](#marketing-e-crescimento) (39)
-- [E-mail e comunicações](#e-mail-e-comunicações) (10)
+- [Ponto de Venda](#ponto-de-venda) (24)
+- [Assinaturas e Recorrentes](#assinaturas-e-recorrentes) (7)
+- [Análise de Clientes](#análise-de-clientes) (13)
+- [Marketing e Crescimento](#marketing-e-crescimento) (43)
+- [E-mail e comunicações](#e-mail-e-comunicações) (12)
 - [Blog e Conteúdo](#blog-e-conteúdo) (12)
-- [Design e Loja](#design-e-loja) (14)
-- [Criador de Páginas](#criador-de-páginas) (9)
+- [Design e Loja](#design-e-loja) (13)
+- [Criador de Páginas](#criador-de-páginas) (10)
 - [Biblioteca de Mídia](#biblioteca-de-mídia) (5)
-- [Busca e Descoberta](#busca-e-descoberta) (7)
-- [Internacionalização](#internacionalização) (15)
-- [Comércio Agente](#comércio-agente) (6)
-- [Empresarial e Segurança](#empresarial-e-segurança) (9)
+- [Busca e Descoberta](#busca-e-descoberta) (4)
+- [Internacionalização](#internacionalização) (17)
+- [Comércio Agente](#comércio-agente) (8)
+- [Empresarial e Segurança](#empresarial-e-segurança) (7)
 - [Plataforma e Administração](#plataforma-e-administração) (33)
 
 ## Catálogo de Produtos
 
-- **Produtos de Reserva** — Mercantores vendem marcos, aluguéis e eventos com regras de disponibilidade, precificação dinâmica, sinalizações, listas de espera, reagendamento, cancelamento e saída de calendário iCal.
-- **Validação de Campos Personalizados** — Os valores inseridos são verificados contra o tipo de cada campo, sinalizador de obrigatório, intervalos, opções e formatos, com relatório de erros por campo.
-- **Campos Personalizados** — Adicione seus próprios campos com tipo aos produtos, categorias, pedidos e clientes, organizados em grupos e ordenados conforme desejar.
-- **Configuração do Editor de Design** — Os lojistas configuram alternadores do editor por produto, limites de upload, taxas de preço, superfícies de impressão e modelos de design reutilizáveis.
-- **Entrada de Dados de Campo & Exibição na Loja** — Funcionários entram com valores de campos personalizados nos registros, e os valores agrupados são exibidos na loja com rótulos selecionados e padrões aplicados.
-- **Lixeira de Campos & Recuperação** — Campos e grupos excluídos vão para uma lixeira onde os dados armazenados são retidos para recuperação, ou podem ser removidos permanentemente.
-- **Cartões-presente** — Mercantores emitem cartões-presente financiados e os aceitam como forma de pagamento no checkout com rastreamento de saldo, retenções, capturas e reembolsos.
-- **Gerenciamento de Chaves de Licença** — Mercantores geram automaticamente chaves de licença, impõem limites de ativação de dispositivos, validam licenças localmente ou por meio de provedores externos e notificam integrações sobre eventos de ciclo de vida.
-- **Estoque em Múltiplos Armazéns** — Mercantores rastreiam estoque entre armazéns com alocação, cumprimento na expedição, verificação de disponibilidade, ajustes e um registro imutável de auditoria de movimentação.
-- **Cumprimento Pronto para Impressão** — No checkout, o design do cliente é fixado ao pedido e renderizado em arquivos prontos para impressão na DPI alvo da superfície.
-- **Editor de Design do Produto** — Os clientes personalizam um produto em um canvas Fabric.js com texto, imagens enviadas, clipart e fontes personalizadas, com precificação ao vivo por design.
-- **Requisitos para Compra de Produtos** — Mercantores bloqueiam compras em produtos necessários que o cliente já possua ou tenha no carrinho, garantindo compatibilidade e caminhos de atualização.
-- **Designs de Cliente Salvos** — Clientes conectados salvam designs nomeados, os recarregam posteriormente e excluem os que não desejam mais.
-- **Reserva de Estoque** — Retenção temporária de estoque no nível do carrinho evita venda excessiva a partir do adicionar ao carrinho até o checkout, depois converte-se em alocação de ordem ou cumprimento via POS.
+- **Alertas de Reposição** — Clientes se inscrevem para itens esgotados e são notificados uma vez quando o item é reposicionado.
+- **Produtos de Reserva** — Venda consultas, aulas, locações e eventos com verificação de disponibilidade, reserva de horários, reagendamento, cancelamentos, transições de status e listas de espera.
+- **Designs Personalizados no Carrinho e Checkout** — Um rascunho de design validado carrega seu preço calculado para o carrinho e expira automaticamente se não for comprado.
+- **API de Campos Personalizados** — API somente leitura autenticada permite que integrações externas descubram e leiam definições de campos personalizados.
+- **Lixeira de Campos Personalizados** — Campos e grupos personalizados excluídos são retidos para recuperação, podendo ser restaurados ou removidos permanentemente.
+- **Campos Personalizados** — Anexe campos de dados extras a produtos, categorias, pedidos e perfis de clientes, com padrões, validação, ordenação e exibição na loja.
+- **Configuração de Produtos Personalizados** — A equipe configura quais produtos são personalizáveis, suas superfícies de impressão, opções do editor, modelos iniciais e taxas de design.
+- **Precificação de Taxas de Design** — As taxas por design são calculadas automaticamente com base nas superfícies usadas, imagens enviadas, clipart e objetos de texto.
+- **Downloads Digitais** — Entregue arquivos digitais comprados por meio de links de download assinados com tempo limitado.
+- **Cartões Presente** — Venda, resgate e reembolse cartões presente com saldo, consulta de saldo e pagamento no checkout.
+- **Gestão de Chaves de Licença** — Emita chaves de licença, gerencie ativações de dispositivos em relação a um limite, dispare webhooks de licença e sincronize licenças com provedores externos.
+- **Estoque Multiarmazém** — Rastreie e mova estoque entre armazéns com alocação, atendimento, transferências, baixa por dano e contagens físicas.
+- **Arquivos de Produção Prontos para Impressão** — Na hora do pedido, cada design personalizado é fixado em um snapshot imutável e composto em arquivos prontos para impressão para a produção.
+- **Dependências de Produto** — Exige que o cliente já possua ou esteja comprando um produto pré-requisito antes que um produto dependente possa ser comprado.
+- **Editor de Design de Produto** — Os clientes personalizam produtos em um editor de canvas usando texto, imagens enviadas, clipart e fontes em várias superfícies.
+- **Designs Salvos** — Clientes conectados salvam, recarregam, atualizam e excluem seus próprios designs de produto com miniaturas por superfície.
+- **Reserva de Estoque** — Retenções temporárias de estoque no nível do carrinho impedem a venda excessiva entre a adição ao carrinho e o checkout.
 
 ## Configurador de Produto 3D
 
-- **Visualizador de Produto 3D e AR** — Os compradores visualizam e giram o produto em um visualizador 3D configurável com câmera, iluminação, AR e miniatura gerada automaticamente.
-- **Gerenciamento de Ativos 3D** — Adicione, liste e exclua ativos de textura, geometria e mapeamento de opções de um produto, limitados a esse produto para evitar acesso cruzado.
-- **Configuração do Modelo 3D** — Envie um modelo GLB e o Spwig o analisa em um grafo de cena configurável, mantendo-o atualizado conforme o analisador é atualizado.
-- **Opções Visuais do Produto** — Vincule as opções de slots de configuração de um produto a mudanças visuais ao vivo — cor, textura, troca de peças e mostrar/ocultar partes do modelo.
+- **Visualizador de Produto 3D** — Os compradores veem um produto como um modelo 3D interativo com o ângulo de câmera, iluminação, fundo, exposição, rotação automática e visualização de realidade aumentada escolhidos pelo comerciante.
+- **Configurador 3D ao Vivo** — À medida que o comprador seleciona opções de configuração, o modelo 3D é atualizado para mostrar as cores de base escolhidas, acabamento do material, texturas, peças trocadas e componentes exibidos ou ocultos.
 
 ## Carrinho e Finalização
 
-- **Finalização de Reserva** — Itens do carrinho de reserva são convertidos em registros de reserva confirmados com seu horário, detalhes do recurso e pessoa no momento da finalização.
-- **Finalização e Colocação de Ordem** — Os clientes definem endereços, escolhem um método de pagamento elegível e colocam uma ordem validada com totais recalculados em tempo real convertidos em uma ordem alocada ao estoque.
-- **Recomendações para Carrinho Vazio** — Um carrinho vazio exibe sugestões de produtos em estoque curadoras a partir de produtos recentemente visualizados, relacionados, em promoção, em alta e em destaque.
-- **Pagamento com Cartão Presente e Carteira** — Compradores podem pagar com o saldo do cartão presente ou crédito da carteira da loja via retenção de autorização que pode ser liberada, e as ordens totalmente cobertas pelos meios de pagamento são concluídas sem taxa de gateway.
-- **Finalização sem Cadastro** — Compradores anônimos podem concluir uma compra sem um cadastro, incluindo carrinhos somente digitais que pulam o frete.
-- **Finalização sem Cadastro** — Compradores podem comprar sem cadastro, ou criar um durante a finalização, e cada navegador anônimo só pode abrir seu próprio comprovante de ordem.
-- **Finalização Guiada** — Compradores passam por uma finalização baseada em sessão que captura contato e endereços, mantém totais atuais e valida a prontidão antes de colocar a ordem.
-- **Seleção do Método de Pagamento** — Compradores são exibidos apenas com provedores de pagamento ativos e elegíveis para seu país, moeda e valor, e o provedor selecionado é aplicado na finalização.
-- **Carrinho de Sessão e Usuário** — Compradores mantêm um carrinho persistente entre sessões anônimas e logadas, com carrinhos anônimos que se juntam à conta ao fazer login.
-- **Cálculo de Frete** — Métodos de envio disponíveis são filtrados por zona e elegibilidade do carrinho, precificados por regras de frete e promoções, e selecionáveis na finalização.
-- **Seleção de Frete** — Compradores veem métodos de envio elegíveis para seu destino com taxas ajustadas por regras e opções de coleta, e o custo e estimativa de entrega do método escolhido são aplicados.
-- **Reserva de Estoque** — Adicionar um item segura seu estoque através da finalização e o libera na remoção ou limpeza, evitando venda excessiva.
-- **Finalização de Assinatura** — Itens de carrinho de assinatura são convertidos em assinaturas recorrentes em seu plano e faixa de preço usando o token de pagamento armazenado durante a criação da ordem.
-- **Cálculo de Impostos** — Impostos são calculados por especificidade de endereço geográfico e elegibilidade do produto, com presets de imposto nomeados reutilizáveis.
-- **Aplicação de Voucher** — Clientes aplicam e removem códigos de desconto na finalização, com regras de moeda, valor mínimo, por cliente e combinação aplicadas.
-- **Resgate de Voucher** — Códigos de desconto aplicados são travados e revalidados contra limites e validade no momento da ordem, com uso atomicamente contabilizado e a ordem revertida se os limites forem excedidos.
-- **Listas de Desejos** — Clientes salvam itens nas listas de desejos com anotações, prioridade e alertas de estoque de volta/lançamento, e compartilham uma lista de desejos por meio de um URL público.
+- **Checkout de Reservas** — Converte itens de reserva no carrinho em registros de reserva confirmados em relação ao pedido quando este é realizado.
+- **Recomendações do Carrinho** — Um carrinho vazio ou ativo exibe seções de recomendações rotuladas e deduplicadas, incluindo produtos visualizados recentemente, relacionados, em promoção, em alta e em destaque.
+- **Checkout e Emissão de Pedido** — Clientes inserem endereços de envio e faturamento, escolhem envio e pagamento, e um carrinho validado é convertido em um pedido com totais finais.
+- **Checkout e Realização de Pedido** — Transforma um carrinho validado em um pedido realizado, capturando endereços de envio e faturamento, verificando a prontidão e recalculando o total no momento da realização antes de confirmar o pedido.
+- **Pagamento com Cartão Presente e Misto** — Saldo de cartão presente e carteira é aplicado ao total do pedido, de modo que apenas o valor restante seja cobrado do provedor de pagamento.
+- **Pagamento com Cartão Presente e Crédito da Loja** — Os compradores podem pagar com o saldo de cartões-presente ou crédito da carteira como meios de pagamento retidos, combiná-los com uma cobrança do provedor para o restante e ter pedidos totalmente cobertos liquidados sem cobrança de cartão.
+- **Checkout como Convidado e com Conta** — Os compradores podem finalizar a compra como convidados ou criar uma conta durante o checkout, e os convidados ainda podem visualizar a confirmação do próprio pedido posteriormente.
+- **Seleção do Método de Pagamento** — Exibe os provedores de pagamento disponíveis para o país e a moeda resolvidos do comprador e registra o provedor selecionado para o checkout.
+- **Carrinhos de Sessão e Usuário** — Compradores constroem um carrinho como convidado ou usuário logado, com itens, quantidades e moeda mantidos consistentes, e carrinhos anônimos mesclados na conta no login.
+- **Seleção de Envio e Retirada** — Exibe os métodos de envio e as opções de retirada em loja disponíveis para o destino, com taxas ajustadas por regras e estimativas de entrega, e registra a escolha do comprador.
+- **Cálculo de Envio** — O carrinho retorna os métodos de envio disponíveis para o destino, com custos ajustados por regras e datas estimadas de entrega, prontos para seleção no checkout.
+- **Checkout de Assinatura** — Cria assinaturas recorrentes a partir de linhas de carrinho de assinatura quando o pedido é realizado, vinculadas ao pedido de origem.
+- **Impostos e Totais do Pedido** — Calcula o subtotal do pedido, o desconto do voucher, o custo de envio e o imposto jurisdicional baseado no endereço para um total final armazenado no carrinho.
+- **Cálculo de Impostos** — Carrinhos calculam imposto baseado no destino por linha e sobre o envio, com presets regionais de um clique, como o IVA da UE.
+- **Vouchers e Códigos de Desconto** — Aplica vouchers de desconto ao carrinho e revalida cada um com rastreamento de uso quando o pedido é realizado, interrompendo o pedido se qualquer voucher não for mais válido.
+- **Aplicação de Cupons** — Clientes aplicam ou removem códigos de desconto no checkout, com regras de moeda, limite de uso, combinação, itens em promoção e pedido mínimo aplicadas.
+- **Listas de Desejos** — Clientes mantêm múltiplas listas de desejos nomeadas com notas e prioridade, compartilham-nas por link público e movem itens salvos para o carrinho.
 
 ## Pagamentos
 
-- **3DS / Autenticação do Cliente Forte** — Rotear pagamentos com cartão pelo passo de segundo-fator 3DS/SCA do provedor e concluir o pagamento uma vez que o cliente tenha se autenticado.
-- **Processamento de Pagamento na Finalização** — Criar um pagamento contra uma ordem de finalização pelo valor líquido devido, confirmá-lo, marcá-lo como pago em caso de sucesso ou falha para repetição, e cancelar e liberar estoque se abandonado.
-- **Histórico da Carteira do Cliente** — Clientes podem visualizar seu saldo da carteira e seu histórico de transações completo em ordem crescente, filtrável por tipo, origem e status, a partir das páginas da conta e da API.
-- **Lançamento da Carteira Imutável e Conciliação** — Todo movimento da carteira é registrado em um livro-razão imutável, desvio de moeda é rejeitado, e os saldos são conciliados contra o livro-razão para detectar desvio.
-- **Pagar com Carteira na Finalização** — Clientes podem manter e gastar seu saldo da carteira durante uma sessão de finalização, com retenções capturadas no pagamento, liberadas no cancelamento e expiradas se abandonadas.
-- **Análise de Pagamento** — Veja desempenho agregado de pagamentos e fornecedores, receita ao longo do tempo, status da transação, distribuição de métodos, cobertura, estatísticas de webhooks e métricas de reembolso.
-- **Fornecedores de Pagamento e Conexões** — Instale um fornecedor de pagamento a partir de credenciais criptografadas, verifique a conexão, monte o SDK de checkout na loja virtual e receba e-mails se o SDK da frente do caixa falhar em carregar.
-- **Métodos de Pagamento por País** — Sincronize os métodos de pagamento oferecidos por um fornecedor em cada país, ative ou desative-os por país ou globalmente e mostre apenas fornecedores elegíveis no checkout.
-- **Carteira de Crédito da Loja** — Cada cliente recebe uma única carteira na moeda padrão da loja que pode ser creditada e debitada, mostrando o saldo disponível para gasto.
-- **Ciclo de Vida da Transação e Reembolsos** — Monitore cada pagamento desde o ajuste até o reembolso total ou parcial com verificações de capacidade idempotente, cancelamento de ordem e etapa de declaração de autorização nula antes da captura.
-- **Administração da Carteira** — Os administradores podem pesquisar e inspecionar carteiras de clientes e congelar uma carteira para bloquear todos os créditos, débitos e atividades de retenção.
-- **Reembolsos e Reversões da Carteira** — Os comerciantes podem reembolsar parte ou a totalidade de um pagamento da carteira de volta ao saldo do cliente e reverter créditos elegíveis, com limites por captura impostos.
-- **Verificação de Webhook e Sincronização de Status** — Receba webhooks de fornecedores com verificação de assinatura e deduplicação, reproduza eventos armazenados não processados e consulte fornecedores para reconciliar o estado de pagamento local em divergência.
+- **3DS / Autenticação Forte do Cliente** — Coleta o segundo fator 3DS/SCA e transiciona o pagamento quando o cliente completa a ação necessária.
+- **Carteira de Crédito da Loja** — Cada cliente possui uma carteira de moeda única que pode ser recarregada, consultada e rastreada transação por transação.
+- **Checkout Hospedado e Integrado** — Constrói um checkout neutro em relação ao provedor, cria um pagamento para o valor devido, confirma-o e marca o pedido como pago.
+- **Livro-Razão Imutável e Conciliação** — Cada entrada da carteira é imutável e cada saldo é conciliado com a soma do livro-razão para detectar e relatar divergências.
+- **Pagar com Carteira no Checkout** — Clientes gastam o saldo da carteira no checkout, com reservas segurando fundos durante a sessão e liquidando quando o pedido é pago.
+- **Análise de Pagamentos** — Relata métricas de transações, provedores, receita, métodos de pagamento, webhooks e reembolsos filtradas por data, com comparação do período anterior.
+- **Provedores de Pagamento** — Conecta contas de provedores, testa credenciais, define um padrão e oferece provedores elegíveis no checkout por país de envio.
+- **Reconciliação e Recuperação de Pagamentos** — Consulta provedores para reconciliar estados de pagamento divergentes, registra falhas para nova tentativa posterior, cancela intenções obsoletas e alerta administradores sobre falhas de carregamento do SDK.
+- **Métodos de Pagamento por País** — Sincroniza os métodos de pagamento disponíveis por país a partir do provedor e ativa ou desativa cada um globalmente ou por país.
+- **Reembolso em Crédito da Loja** — Reembolsos podem ser devolvidos à carteira do cliente como um crédito distinto e reversível, mantido separado de outras recargas de saldo.
+- **Ciclo de Vida da Transação** — Liquidar cobranças e executar reembolsos totais ou parciais, cancelamentos e anulações pré-captura com registros vinculados.
+- **Administração de Carteiras** — A equipe pode pesquisar e inspecionar carteiras de clientes, aplicar correções manuais de saldo e congelar uma carteira para bloquear movimentações.
+- **Verificação de Webhooks** — Processa webhooks do provedor com verificação de assinatura e processamento idempotente, e repete eventos que falharam.
 
 ## Pedidos e Devoluções
 
-- **Pedidos em Múltiplas Moedas** — Cada pedido armazena valores em moeda do cliente e moeda base usando a taxa de câmbio travada na compra.
-- **Recompra em Um Clique** — Os clientes reconstruem seu carrinho a partir de um pedido anterior, verificando novamente a disponibilidade e o estoque e pulando itens que já não estejam disponíveis para venda.
-- **Ciclo de Vida do Pedido e Rastreamento** — Os comerciantes movem os pedidos por status validado, cancelam pedidos elegíveis e dão aos clientes rastreamento em tempo real com marcos de cumprimento.
-- **Estatísticas de Pedidos e Mais Vendidos** — Os clientes veem seu histórico de pedidos e resumos de gastos, enquanto os pedidos pagos alimentam contagens de vendas por produto.
-- **Etapas de Reembolso** — Os comerciantes emitem reembolsos totais ou parciais que pagam de volta por meio das capturas originais por prioridade de meio de pagamento com rastreamento completo do estado.
-- **Devoluções e RMA** — Os clientes solicitam devoluções em pedidos entregues e os comerciantes aprovam, rotulam, rastreiam, inspecionam e encerram os mesmos de forma integral.
-- **Endereços Versados** — Os clientes gerenciam endereços de envio e cobrança reutilizáveis; as edições geram uma nova versão para que os pedidos antigos mantenham seu endereço original.
+- **Pedidos Multi-moeda** — Pedidos e reembolsos armazenam equivalentes em moeda base calculados a partir da taxa de câmbio fixada do pedido para relatórios consistentes.
+- **Recompra em Um Clique** — Clientes reconstroem um carrinho a partir de um pedido anterior, com cada produto e variante re-verificado quanto à existência e estoque disponível ou sob encomenda.
+- **Insights de Pedidos e Vendas** — Resuma a contagem de pedidos, gasto em moeda base, valor médio do pedido e mix de status de um cliente, e mantenha contagens de vendas por produto atualizadas a partir de pedidos pagos.
+- **Ciclo de Vida do Pedido** — Funcionários movem pedidos por meio de status validados com números de rastreamento e notas de auditoria, e cancelam pedidos elegíveis dentro da janela do cliente, liberando o estoque reservado.
+- **Notas de Pedido** — Anexe notas internas ou visíveis ao cliente a um pedido, atribuídas ao usuário autor.
+- **Fluxo de Reembolso** — Emita reembolsos planejados entre os meios de pagamento originais (cartão presente/carteira antes do gateway), executados uma vez por pedido sob trava e registrados em moeda base.
+- **Devoluções (RMA)** — Clientes solicitam devoluções em pedidos entregues, e funcionários aprovam ou rejeitam-nas, inspecionam itens recebidos com graus de condição e taxas de reposição, e rastreiam envios de devolução da etiqueta ao recebimento no armazém.
+- **Endereços Versionados** — Clientes mantêm endereços de envio e faturamento reutilizáveis com um padrão único por tipo; edições criam novas versões para que pedidos anteriores ainda referenciem o endereço para o qual foram enviados.
 
 ## Entrega e Fornecimento
 
-- **Integrações de Fornecedor de Transporte** — Conecte contas de fornecedores de transporte para buscar cotações de taxa em tempo real, comprar etiquetas e testar conectividade.
-- **Retirada na Loja** — Ofereça retirada na loja com verificações de horário de funcionamento e tempo de preparo e agendamento de vagas de 30 minutos.
-- **Raio de Entrega Local** — Verifique se o destino está dentro do alcance de entrega de sua própria frota a partir de uma localização de despacho.
-- **Fornecimento em Múltiplas Fábricas** — Resolva a fábrica de origem do envio por país de destino usando uma cadeia de fallback de prioridade.
-- **Tabelas de Taxas** — Consulte o custo de envio a partir de tabelas com níveis baseadas no peso, preço ou quantidade de itens, com escopo por zona.
-- **Etiquetas de Devolução (RMA)** — Gere etiquetas de devolução em PDF com o número RMA e o endereço de devolução para solicitações de devolução.
-- **Rastreamento de Envio** — Inclua webhooks de fornecedores de transporte e consulte fornecedores para atualizar o status do envio e eventos de rastreamento.
-- **Documentos de Envio** — Gere notas de remessa, faturas comerciais e formulários de alfândega CN22/CN23 como PDFs.
-- **Regras e Promoções de Frete** — Calcule o frete do carrinho e o modifique com promoções condicionais de frete grátis, desconto ou acréscimo.
-- **Zonas de Frete** — Defina zonas geográficas por país, estado/província ou padrão de CEP para controlar onde as taxas se aplicam.
+- **Retirada na Loja** — Ofereça retirada em locais ativos com intervalos de 30 minutos, limitados por horários de funcionamento, capacidade e tempo de preparação.
+- **Tarifas e Etiquetas de Transportadoras** — Obtenha tarifas em tempo real de contas de transportadoras conectadas e compre etiquetas de envio com números de rastreamento e custo registrado.
+- **Entrega Local** — Determine se um endereço de entrega está dentro do raio configurado de um local, usando distância de círculo máximo.
+- **Cumprimento Multi-Depósito** — Selecione o depósito de origem por país de destino usando uma fonte primária com alternativas ordenadas por prioridade.
+- **Tabelas de Tarifas** — Cobre preços de envio por faixas a partir de tabelas de consulta com base no peso do carrinho, no subtotal ou na quantidade de itens.
+- **Etiquetas de Devolução** — Gere um PDF de etiqueta de devolução RMA listando os itens devolvidos e as instruções de devolução para o cliente.
+- **Rastreamento de Envios** — Mantenha o rastreamento de envios e pedidos sincronizado e avance o status do pedido conforme webhooks e consultas da transportadora relatam marcos até a entrega.
+- **Documentos de Envio** — Gere notas de embalagem, faturas comerciais e formulários aduaneiros CN22/CN23 para envios internacionais em PDF.
+- **Regras e Descontos de Envio** — Ajuste o custo de envio com regras priorizadas que aplicam envio grátis, descontos, substituições ou sobretaxas por carrinho, endereço, método e cliente.
+- **Zonas de Envio** — Corresponda destinos a zonas geográficas por país, estado e padrão de código postal, mantendo as opções de pagamento do checkout sincronizadas.
 
 ## Ponto de Venda
 
-- **Desbloqueio Biométrico e Senha** — Desbloquear terminais com impressão digital/rosto WebAuthn, cartões de funcionários ou senhas, com bloqueio e escalada de gerente após falhas.
-- **Integração de Leitores de Cartões** — Descobrir, atribuir, marcar e realizar pagamentos com cartões em leitores de hardware, um por terminal.
-- **Exibição Voltada ao Cliente** — Servir a configuração atual do terminal, o modelo de recibo e as manchetes ativas de promoção a uma tela de cliente acoplada.
-- **Exibição Voltada ao Cliente** — Atribuir uma tela secundária a um terminal usando um código de associação numérico único e com tempo limitado.
-- **Entrega de Recibos Digitais** — Enviar recibos de pedidos por e-mail, SMS, WhatsApp e exibir uma página de recibo pública com token para o cliente.
-- **Perfis de Clientes In-Store** — Criar clientes que entram sem marcação e pesquisar perfis existentes com detalhes de pedidos e fidelidade.
-- **Pagamentos com Leitores Integrados** — Realizar pagamentos com cartão presente por meio de leitores conectados com criação, captura, cancelamento e verificação de status.
-- **Modo Offline e Sincronização** — Continuar vendendo offline com sincronização delta de catálogo e envio idempotente de vendas e ajustes de estoque em fila.
-- **Carrinhos Estacionados** — Salvar um carrinho de transação em andamento para atender outro cliente, listá-lo, restaurá-lo ou excluí-lo posteriormente.
-- **Carrinhos Estacionados** — Salvar um carrinho de transação em andamento para recuperação posterior e expirar automaticamente os carrinhos estacionados não restaurados.
-- **Aplicação de Carrinho e Cupons** — Montar carrinhos por produto ou código de barras com seleções de variações/blocos, limites de estoque e cupons de promoção aplicados.
-- **Catálogo e Pesquisa de Código de Barras** — Navegar e pesquisar produtos publicados com estoque no terminal-fábrica e resolver códigos de barras ou SKUs escaneados.
-- **Caixa e Pagamentos com Diversos Meios** — Concluir vendas in-loja pagas em dinheiro, cartão externo, cartão de presente ou uma combinação de meios, com troco e atualizações de estoque.
-- **Pontos de Fidelidade** — Consultar o nível e o saldo de um cliente, pré-visualizar pontos para uma venda e conceder pontos no checkout sem bloqueá-lo.
-- **Recibos Impressos e Digitais** — Gerar recibos de impressora térmica a partir do modelo do terminal e agendar recibos digitais por e-mail, SMS ou WhatsApp.
-- **Reembolsos e Anulações** — Processar reembolsos completos ou parciais e anular vendas da mesma turna, devolvendo estoque e ajustando totais de turna.
-- **Gestão de Turno e Caixa** — Abrir e fechar turnos de atendentes com dinheiro inicial/final, movimentações de caixa e reconciliação da gaveta.
-- **Gestão de Turno e Reconciliação de Caixa** — Abrir e fechar turnos de atendentes com caixa inicial, movimentações de dinheiro e reconciliação entre o esperado e o contado na gaveta.
-- **Controles de Descontos para Funcionários** — Aplicar descontos para funcionários dentro dos limites por funcionário e exigir aprovação de PIN de gerente quando os limites forem excedidos.
-- **Controles de Descontos para Funcionários** — Impor limites de desconto por funcionário, permitindo, recusando ou escalando descontos manuais para aprovação de PIN de gerente.
-- **Login de Funcionários e Controle de Acesso** — Autenticar funcionários com tokens e restringir endpoints do POS com verificações de licença e permissões nomeadas válidas.
-- **Ajustes de Estoque e Estoque entre Localizações** — Ajustar estoque de fábrica com movimentações auditadas e visualizar a disponibilidade de um produto em todas as localizações por distância.
-- **Bloqueio de Terminal e Desbloqueio de Funcionários** — Travar terminais e desbloqueá-los via senha de caixa/gerente, cartão registrado ou biometria, com regras de bloqueio, desbloqueio remoto e registro de auditoria.
-- **Gestão de Terminal** — Atribuir e cadastrar terminais, monitorar batida cardíaca e configuração, e bloquear/desbloquear dispositivos com eventos de desbloqueio auditados.
-- **Gestão de Terminal e Atribuição de Dispositivos** — Habilitar localizações de lojas de varejo e atribuir dispositivos de caixa com um código único que recupere sua configuração.
-- **Relatório de Vendas por Terminal** — Totais diárias por terminal para vendas líquidas/totais, estornos, quantidade de transações, valor médio e divisão por meio de pagamento.
+- **Integração de Leitores de Cartão** — Conecte leitores Stripe Terminal e envie telas de boas-vindas com a marca da loja, geradas a partir do logotipo, com o tamanho adequado para cada tipo de leitor.
+- **Pagamentos com Leitor de Cartão** — Realize pagamentos presenciais com cartão através de um leitor Stripe Terminal conectado, incluindo captura e cancelamento.
+- **Finalização e Formas de Pagamento** — Conclua uma venda no PDV com dinheiro, cartão, cartão-presente ou múltiplas formas de pagamento divididas em uma única venda, com tratamento de troco e pagamento excedente.
+- **Finalização e Pagamentos Mistas** — Registre itens por navegação no catálogo ou leitura de código de barras, aplique vales e cartões-presente e realize o pagamento com dinheiro, cartão e cartão-presente em uma única venda.
+- **Gestão de Clientes no Caixa** — Pesquise clientes com histórico de pedidos e fidelidade, ou crie um cliente avulso durante uma venda.
+- **Tela para o Cliente** — Vincule uma tela secundária a um terminal usando um código de 6 dígitos de uso único e limitado no tempo para mostrar a transação aos clientes.
+- **Comprovantes Digitais e Públicos** — Envie comprovantes por e-mail, SMS ou WhatsApp e forneça aos clientes uma página pública de comprovante tokenizada que podem visualizar sem fazer login.
+- **Fidelidade no Caixa** — Visualize os pontos ganhos por um valor e conceda pontos de fidelidade ao membro em uma venda concluída.
+- **Modo Offline e Sincronização** — Continue vendendo e ajustando o estoque enquanto estiver offline, e depois sincronize as vendas e ajustes em fila de forma idempotente ao reconectar.
+- **Consulta de Pedidos e Comprovantes Digitais** — Consulte pedidos e dados de comprovantes do PDV e envie comprovantes por e-mail, SMS ou WhatsApp.
+- **Carrinhos em Pausa** — Salve um carrinho em andamento e restaure-o mais tarde para atender outro cliente.
+- **Carrinhos em Pausa** — Salve um carrinho no meio da transação e restaure-o mais tarde para atender outro cliente, com expiração automática de carrinhos abandonados.
+- **Reembolsos e Anulações** — Processe reembolsos totais ou parciais e anule pedidos, revertendo pagamentos e atualizando os totais do turno.
+- **Reembolsos e Anulações** — Emita reembolsos totais ou parciais para pedidos do PDV ou da web e anule vendas do mesmo turno, revertendo os totais do turno e as cobranças do provedor.
+- **Relatórios de Vendas** — Agregue os totais diários de vendas e reembolsos de um terminal, a contagem de transações, o valor médio da transação e a divisão por forma de pagamento.
+- **Gestão de Turnos e Caixa** — Abra e feche turnos em um terminal e registre movimentações de entrada e saída de dinheiro no turno aberto.
+- **Gestão de Turnos e Conciliação de Caixa** — Abra e feche turnos de caixa com fundo inicial, movimentações de entrada e saída de dinheiro e conciliação de dinheiro esperado versus contado.
+- **Controles de Desconto para Funcionários** — Caixas aplicam descontos em itens ou carrinhos dentro do seu limite, e descontos acima do limite exigem aprovação por PIN do gerente.
+- **Controles de Desconto para Funcionários** — Aplique descontos para funcionários dentro dos limites por usuário e exija um PIN do gerente para autorizar descontos que excedam esses limites.
+- **Estoque da Loja e Ajustes de Inventário** — Visualize os níveis de estoque do terminal e entre locais e registre ajustes de recebimento, dano, contagem e devolução com trilha de auditoria.
+- **Gestão de Terminais** — Vincule um dispositivo a um terminal de PDV e carregue seu armazém e configuração, com rastreamento de batimento cardíaco.
+- **Gestão e Vinculação de Terminais** — Registre e vincule tablets ou caixas a uma loja, e depois descubra e sincronize automaticamente seus leitores de cartão conectados.
+- **Desbloqueio de Terminal e Segurança Biométrica** — Funcionários fazem login e desbloqueiam terminais por PIN, cartão ou biometria, com desbloqueio exclusivo para gerentes após falhas repetidas.
+- **Desbloqueio e Segurança do Terminal** — Desbloqueie terminais por PIN, cartão de funcionário ou biometria, com escalonamento para gerente e bloqueio após três tentativas malsucedidas.
 
 ## Assinaturas e Recorrentes
 
-- **Histórico de Cobrança** — Os clientes podem visualizar um registro em ordem reversa de cobranças bem-sucedidas, falhas e repetições de assinaturas.
-- **Cancelamento e Reativação** — Cancele assinaturas imediatamente ou ao final do período, expire-as automaticamente e reative-as dentro de uma janela definida.
-- **Recuperação de Pagamento** — Tente automaticamente cobranças de assinatura falhas com backoff durante um período de graça para recuperar pagamentos em dia.
-- **Testes Grátis** — Oferece períodos de teste que se convertem automaticamente em assinaturas pagas e executam a primeira cobrança quando o teste termina.
-- **Pausa e Retomada** — Os clientes podem pausar uma assinatura ativa ou de teste e retomá-la posteriormente, manualmente ou em uma data de retomada programada.
-- **Mudanças de Plano e Adicionais** — Os clientes podem atualizar, reduzir ou agendar mudanças de plano com proporcionalidade e adicionar extras por ciclo a uma assinatura.
-- **Métodos de Pagamento Salvos** — Capture, atualize e remova com segurança o cartão reutilizável usado para cobranças recorrentes de um cliente.
-- **Lembretes de Assinatura** — Envie notificações aos clientes sobre o fim de testes, renovações em andamento e métodos de pagamento expirando.
-- **Assinaturas** — Venda produtos em planos recorrentes com preços em níveis, quantidade ou fixos, e cobre e crie pedidos de renovação automaticamente a cada ciclo.
+- **Cancelamento e Reativação** — Cancele assinaturas imediatamente ou ao final do período, expire-as quando o período expirar e reative as canceladas dentro da janela permitida.
+- **Cobrança e Recuperação de Pagamentos** — Tenta novamente cobranças falhas com atraso progressivo, recupera pagamentos durante um período de carência, cancela assinaturas irrecuperáveis e envia e-mails aos clientes sobre testes, renovações e cartões prestes a expirar.
+- **Períodos de Teste Grátis** — Inicia assinaturas em um período de teste que se converte automaticamente em cobrança paga quando o teste termina.
+- **Pausa e Retomada** — Pausa uma assinatura ativa ou em teste com uma data de retomada automática opcional, e retoma-a manualmente ou automaticamente.
+- **Melhorias e Rebaixamentos de Plano** — Clientes trocam de plano com cobranças ou créditos proporcionais aplicados imediatamente, e alterações agendadas pendentes podem ser canceladas antes de entrarem em vigor.
+- **Cobrança Recorrente** — Define preços e cobra automaticamente cada ciclo de assinatura, aplicando extras e descontos, e gera um pedido pago para cada renovação liquidada.
+- **Métodos de Pagamento Salvos** — Captura e armazena um token de pagamento reutilizável fora da sessão para cada cliente, permitindo que seja atualizado ou removido quando não estiver em uso.
 
 ## Análise de Clientes
 
-- **Recuperação de Carrinho Abandonado** — Captura carrinhos abandonados, envia e-mails de recuperação com tempo definido e acompanha quais carrinhos foram recuperados.
-- **Análise de Coorte** — Agrupa clientes por mês de aquisição, canal e categoria de primeiro pedido e acompanha retenção, receita e LTV médio ao longo do tempo.
-- **Recomendações de Engajamento** — Cada cliente recebe uma pontuação de engajamento e uma frequência recomendada de mensagens baseada no histórico de compras, gastos e opt-in verificado.
-- **Centro de Preferências de Comunicação** — Os clientes controlam quais e-mails e SMS recebem por canal e por aplicativo, e a entrega é bloqueada para honrar essas escolhas e bloqueios de transação.
-- **Auditoria de Consentimento e Análise** — Toda alteração de preferência é registrada com fonte e IP, e tendências de opt-in e adoção são relatadas em um painel, com logs de auditoria removidos conforme um cronograma de retenção.
-- **Painel de Conta do Cliente** — Fornece aos clientes logados uma visão de autosserviço de estatísticas de pedidos, insights de gastos, economias, status de fidelidade e produtos favoritos.
-- **Painel de Análise do Cliente** — Agrega métricas de clientes, como receita por segmento, distribuição de risco de cancelamento, frequência de compras e retenção de coorte para funcionários.
-- **Privacidade de Dados do Cliente (GDPR)** — Os comerciantes podem exportar os dados de preferência e consentimento de um cliente ou anonimizar irreversivelmente o cliente, preservando os registros financeiros, com limites de retenção de auditoria aplicados.
-- **Notas do Cliente** — Permite que os funcionários registrem notas do cliente com datas de follow-up e rastreamento de conclusão.
-- **Segmentação de Clientes** — Atribui cada cliente a um segmento de maior prioridade que corresponda a ele com base em gastos, pedidos concluídos e recência de compra.
-- **Checkout como Convidado e Criação de Conta** — Compradores podem comprar como convidado e depois se tornarem titulares de conta, com registros duplicados para o mesmo e-mail mesclados automaticamente.
-- **Valor de Vida (LTV)** — Estima o valor atual e previsto de vida de cada cliente usando modelos de RFM, coorte histórica e probabilísticos, com níveis de valor e risco de cancelamento.
-- **Verificação de Opt-In (Email e SMS)** — Verificação de opt-in duplo por email e verificação de SMS TCPA-compatível confirmam o consentimento antes que mensagens de marketing sejam enviadas a um cliente.
-- **Recomendações de Produtos Personalizadas** — Sugere produtos em estoque para cada cliente a partir de suas categorias favoritas, histórico de compras e sinais de produtos relacionados.
-- **Avaliação RFM** — Avalia clientes com base em recência, frequência e valor monetário a partir de seu histórico de pedidos entregues.
+- **Recuperação de Carrinho Abandonado** — Carrinhos abandonados são capturados, e-mails de recuperação são enfileirados para compradores selecionados e carrinhos recuperados são marcados.
+- **Análise de Coortes** — Comerciantes agrupam clientes por mês da primeira compra, canal e categoria e acompanham a retenção e a receita ao longo do tempo.
+- **Preferências de Comunicação e Opt-Outs** — Clientes controlam quais e-mails de marketing ou do aplicativo ou SMS recebem, com mensagens transacionais protegidas e uma opção de desinscrição de tudo com um clique, e cada envio é condicionado a essas escolhas.
+- **Painel da Conta do Cliente** — Compradores veem seu próprio histórico de pedidos, tendências de gastos, segmento, status de fidelidade e métricas da conta em um só lugar.
+- **Contas de Cliente e Checkout de Convidado** — Compradores compram como convidados ou clientes registrados, e registros de convidados são convertidos em contas completas e duplicados são consolidados por e-mail.
+- **Notas do Cliente** — A equipe registra notas digitadas sobre um cliente com datas de acompanhamento opcionais e rastreamento do autor.
+- **Rastreador de Economias do Cliente** — Compradores veem quanto economizaram com vales, fidelidade e promoções, além das economias que ainda podem realizar.
+- **Segmentação de Clientes** — Clientes são classificados automaticamente em segmentos, com insights de receita e risco por segmento e uma exportação CSV para a equipe.
+- **Valor Vitalício e Previsão de Cancelamento** — Comerciantes veem o valor vitalício histórico e previsto de cada cliente com uma camada de confiança e uma pontuação de risco de cancelamento.
+- **Insights de Opt-In e Engajamento** — Comerciantes veem totais e taxas de opt-in, relatórios de verificação e tendências, além de uma frequência de contato recomendada por cliente com base no histórico de pedidos e engajamento.
+- **Verificação de Opt-In** — O e-mail de marketing usa confirmação de opt-in duplo e os números de SMS são verificados por um código com tempo limitado antes de mensagens promocionais serem permitidas.
+- **Recomendações Personalizadas de Produtos** — Compradores recebem sugestões de produtos com base em seu histórico de compras, categorias preferidas, lista de desejos e promoções atuais.
+- **Privacidade e Conformidade com o GDPR** — Comerciantes podem anonimizar irreversivelmente um cliente, exportar dados de preferências e consentimento de um cliente e manter um rastro de auditoria imutável com retenção automática de logs.
 
 ## Marketing e Crescimento
 
-- **Crachás de Conquista** — Membros ganham automaticamente crachás quando atendem critérios de pedidos, gastos, avaliações, sequências, horários ou indicações.
-- **Notificações e Relatórios de Afiliados** — Afiliados recebem e-mails com orientação de idioma para eventos de conta, comissão e pagamento, mais um resumo de desempenho mensal.
-- **Pagamentos de Afiliados** — Comissões aprovadas são agregadas em pagamentos, solicitadas pelos afiliados ou geradas em lote, e pagas via PayPal ou Airwallex com rastreamento de status.
-- **Pagamentos de Afiliados** — Envie pagamentos de comissão de afiliados em lote único ou múltiplo por meio do PayPal ou Airwallex, com estimativas de taxas e chegada e cancelamento em andamento.
-- **Programas de Afiliados** — Funcionários criam programas de afiliados com comissões fixas ou percentuais, duração de cookies e limites de pagamento e podem pausar ou arquivá-los.
-- **Cadastro e Aprovação de Afiliados** — Usuários se registram como afiliados, aplicam-se a programas e os funcionários aprovam, suspendem ou rejeitam afiliados e seus membros de programa.
-- **Preenchimento SEO Automático e em Lote** — Preencha automaticamente os metadados SEO em branco ao salvar, ou gere-os para muitos itens em um único lote.
-- **Geração em Lote e Importação/Exportação de Cupons** — Gere até 1.000 códigos únicos de uma vez e importe ou exporte lotes de cupons como CSV/XLSX.
-- **Gerenciamento de Comissões** — Comissões são calculadas por pedido, aprovadas/rejeitadas/pagas por funcionários, revertidas em devoluções ou devoluções e incorporadas no saldo de cada afiliado.
-- **Histórico de Compartilhamento do Cliente** — Permita que clientes logados visualizem seus próprios totais, por plataforma e últimos compartilhamentos.
-- **Download de Feed** — Baixe o feed mais recente gerado para qualquer conta como um arquivo, com contagem de downloads e datas registradas.
-- **Pré-visualização e Validação de Feed** — Pré-visualize um feed de amostra antes da publicação e marque itens que estejam faltando campos necessários, como id, título, preço ou imagem.
-- **Detecção de Fraude e Revisão de Atribuição** — Avalia indicações para fraude, aplica regras de elegibilidade e aprova, rejeita ou expira atribuições automaticamente ou por funcionários antes que os prêmios sejam pagos.
-- **Cartões Presente e Crédito da Loja** — Emita cartões-presente com voucher, consulte o saldo e resgate contra pedidos até que o saldo seja gasto.
-- **Campanhas de Lealdade** — Campanhas baseadas em gatilhos, com etapas múltiplas, visam segmentos e níveis de membros para conceder pontos, enviar e-mails, emitir prêmios ou conceder crachás, com divisões A/B.
-- **Segmentos de Membros de Lealdade** — Segmentos dinâmicos reavaliam membros por nível, pontos, gastos, pedidos, AOV, recência, resgates e outras regras para direcionamento.
-- **Pontos e Prêmios de Lealdade** — Membros ganham pontos a partir de pedidos e ações em um livro de registros imutáveis e os resgatam para descontos, vouchers ou crédito de carteira.
-- **Níveis de Lealdade** — Membros são promovidos ou rebaixados entre níveis com base em pontos, gastos e quantidade de pedidos, com multiplicadores de ganho baseados no nível.
-- **Feeds de Produtos do Marketplace** — Gere feeds do Google Shopping, Facebook/Meta, RSS, XML, CSV/TSV e JSON Lines a partir do seu catálogo publicado, com filtros por categoria, estoque e preço por conta.
-- **Conexões com Provedores do Marketplace** — Conecte e gerencie contas do marketplace com um assistente de configuração guiada, credenciais criptografadas, teste de conexão e uma conta principal designada por loja.
-- **Contas do Provedor de Pagamento** — Conecte, teste, ative/desative, exclua e defina uma conta padrão para cada provedor de pagamento (PayPal, Airwallex).
-- **Componentes do Provedor de Pagamento** — Instale e atualize pacotes de componentes do provedor de pagamento a partir do servidor de atualizações com troca de versão.
-- **Status do Pagamento e Webhooks** — Receba e verifique a assinatura de webhooks do provedor, registre-os para auditoria e reconcilie cada pagamento para concluído, falho ou cancelado.
-- **Proteção de Credenciais do Provedor** — As credenciais do provedor são criptografadas em repouso e mascaradas nos logs.
-- **Rastreamento e Análise de Funis de Indicação** — Rastreia cliques, registros e conversões de primeiro pedido por referidos com totais de funis, estatísticas de referidos principais e divisões de status.
-- **Links e Convites de Indicação** — Cada cliente recebe um link de indicação e um código QR único e pode convidar amigos por e-mail com uma mensagem pessoal.
-- **Prêmios de Indicação** — Emitir prêmios em ambos os lados como crédito de carteira, cupons ou benefícios e enviar e-mails aos participantes durante emissão, resgate, expiração e revogação.
-- **Sincronização de Feed Agendada** — Os feeds são regenerados e enviados aos provedores automaticamente em horários agendados, com limpeza de arquivos de feed expirados.
-- **Gerador de conteúdo SEO** — Gerar títulos, descrições e palavras-chave de meta para produtos, categorias, marcas, páginas e posts de blog.
-- **Cobertura e lacunas SEO** — Veja a completude SEO por tipo e geral e liste quais itens estão faltando ou têm problemas de comprimento.
-- **Integrações de provedor SEO** — Conecte, instale e atualize provedores SEO, com uma conta primária obrigatória por site.
-- **Rastreamento de Compartilhamento** — Registre cada evento de compartilhamento de hóspede e de usuário logado e mantenha os totais por conteúdo e plataforma atualizados.
-- **Crachás de Compartilhamento para Ganhar** — Conceda automaticamente crachás de lealdade a membros quando eles compartilharem conteúdo da loja.
-- **Análise de Compartilhamento** — Forneça KPIs de compartilhamento, tendências, divisão por plataforma e conteúdo, além de relatórios pesquisáveis de contagem de compartilhamento e eventos de compartilhamento.
-- **Botões de Compartilhamento na Loja** — Mostre botões de compartilhamento configuráveis em produtos, categorias, posts de blog e páginas, com contagens de compartilhamento por plataforma em tempo real.
-- **Links de Rastreamento e Atribuição** — Afiliados aprovados geram links de rastreamento únicos; cliques definem cookies de atribuição e pedidos são creditados pelo último clique, com limpeza automática de cliques.
-- **Aplicação de cupons** — Clientes aplicam e removem códigos de desconto no checkout com regras de elegibilidade, sobreposição e valor mínimo aplicadas.
-- **Relatório de uso de cupons** — Veja contagens de uso por cupom, clientes únicos, descontos totais e médios, e resgates recentes.
-- **Cupons e descontos** — Crie códigos de desconto percentual, valor fixo ou cartão-presente com regras e restrições de uso.
+- **Emblemas de Conquista** — Os membros ganham automaticamente emblemas por comportamentos como número de pedidos, gastos, avaliações e sequências, com recompensas em pontos opcionais.
+- **Pagamentos a Afiliados** — Comissões aprovadas acima de um limite mínimo são agrupadas em pagamentos que os afiliados podem solicitar e a equipe processa via PayPal ou Airwallex, com rastreamento completo do status.
+- **Pagamentos a Afiliados** — Paga afiliados individualmente ou em lotes através da conta do provedor adequada, com cancelamento de pagamentos não reivindicados ou sem fundos.
+- **Programas de Afiliados** — Crie e execute múltiplos programas de afiliados com comissões percentuais ou fixas, alternando cada um entre os estados ativo, pausado e arquivado.
+- **Cadastro e Aprovação de Afiliados** — Os afiliados se registram e se candidatam a programas, e a equipe os aprova, rejeita, suspende ou reativa com notificações automáticas.
+- **Revisão e Aprovação de Atribuição** — As atribuições de indicação pendentes são validadas com base em regras de elegibilidade e aprovadas, rejeitadas ou expiradas automaticamente antes da liberação das recompensas.
+- **Sincronização Automática de Feeds** — Regenera e entrega feeds em intervalos horários, diários ou semanais, envia atualizações para provedores que suportam essa função e remove arquivos de feed em cache obsoletos.
+- **Inscrição Automática** — Novos clientes são inscritos como membros do programa de fidelidade no cadastro e recebem o bônus de inscrição configurado.
+- **Preenchimento Automático de SEO** — Preenche automaticamente o título e a descrição meta vazios quando o conteúdo optado é salvo.
+- **Geração de SEO em Lote** — Gera campos de SEO para vários itens de uma vez a partir do admin ou de um comando, direcionando-se a itens que estão sem metadados.
+- **Gestão em Lote de Vouchers** — Gere até 1.000 códigos de uma vez e ative, desative ou clone vouchers em lote a partir do painel administrativo.
+- **Gestão de Comissões** — As comissões são calculadas sobre pedidos elegíveis, aprovadas ou rejeitadas pela equipe e revertidas automaticamente em caso de reembolso ou cancelamento, com o afiliado notificado por e-mail em cada etapa.
+- **Atividade de Compartilhamento do Cliente** — Um cliente conectado pode visualizar seu total de compartilhamentos, o detalhamento por plataforma e os eventos de compartilhamento mais recentes.
+- **Recompensas Bilaterais** — As recompensas para o indicador e o indicado (crédito em loja, cupons ou benefícios) são criadas, emitidas, resgatadas e expiradas, com e-mails de status e reversão automática em pedidos cancelados ou reembolsados.
+- **Contas de Provedores de Feeds** — Conecte várias contas de feeds de marketplace por loja com credenciais testadas e criptografadas, uma conta principal designada e controles para ativar/desativar ou excluir.
+- **Saldo e Resgate de Cartão Presente** — Consulte o saldo restante e original de um cartão presente e resgate contra ele até que o saldo atinja zero.
+- **Provedores de Feeds Instaláveis** — Instale e atualize componentes de provedores de feeds de marketplace a partir do servidor de atualizações do Spwig.
+- **Provedores de Pagamento Instaláveis** — Instala e atualiza integrações de provedores de pagamento como componentes empacotados a partir do servidor de atualização do Spwig.
+- **Campanhas de Fidelidade** — Campanhas de fidelidade em múltiplas etapas, acionadas por eventos, executam ações direcionadas por segmento e nível, com períodos de espera, ramificação de etapas e grupos de controle para testes A/B.
+- **Pontos de Fidelidade** — Os membros ganham, retêm e perdem pontos em um livro-razão imutável que cobre ganhos por pedidos e ações, bônus, ajustes administrativos, expiração, liberação pendente e reversões.
+- **Níveis de Fidelidade** — Os membros são promovidos ou rebaixados automaticamente entre níveis com base em seus gastos, número de pedidos e pontos acumulados ao longo da vida.
+- **Geração de Feeds de Marketplace** — Converte seu catálogo publicado em feeds de produtos padronizados em XML, CSV ou JSON para Google Shopping, Facebook e outros marketplaces, com pré-visualização e download.
+- **Segmentos de Membros** — Os membros são agrupados em segmentos dinâmicos baseados em regras, a partir de critérios de nível, pontos, pedidos, gastos, recência e resgate, para direcionamento.
+- **Relatórios Mensais de Afiliados** — Cada afiliado ativo recebe um relatório mensal agendado com as comissões do mês anterior, principais pedidos e saldo pendente.
+- **Contas de Provedores de Pagamento** — Conecta, testa, ativa e remove múltiplas contas de provedores de pagamento com credenciais criptografadas e uma conta padrão por tipo de provedor.
+- **Rastreamento do Status de Pagamento** — Rastreia cada pagamento até um estado terminal via webhooks do provedor com verificação de assinatura e sincronizações de status agendadas.
+- **Painel de Desempenho do Programa** — Métricas do painel com intervalo de datas cobrem o funil de indicações, taxas de conversão, carga de trabalho pendente, risco, valores de recompensas e principais indicadores, com eventos antigos de baixo valor removidos conforme um cronograma de retenção.
+- **Detecção de Fraude em Indicações** — Cada indicação é pontuada quanto ao risco com base em IPs compartilhados, dispositivos, velocidade e verificações de elegibilidade, e casos de alto risco são reavaliados e rejeitados automaticamente.
+- **Rastreamento do Funil de Indicações** — Cliques, cadastros e primeiros pedidos de cada link de indicação são registrados e agregados em contagens por indicador.
+- **Links e Convites de Indicação** — Cada cliente recebe um link de indicação único que pode ser compartilhado como URL, código QR ou e-mail de convite personalizado.
+- **Recompensas e Resgate** — Os membros gastam pontos em recompensas e descontos, com o ciclo de vida completo do resgate gerenciado: resgatar, confirmar, cumprir, cancelar, expirar e reembolsar.
+- **Relatório de Cobertura de SEO** — Mostra a proporção de conteúdo com campos de SEO preenchidos, sinaliza problemas de qualidade de comprimento e lista itens que ainda estão sem metadados.
+- **Geração de Metadados de SEO** — Gera um título meta, uma descrição meta e palavras-chave para um produto, categoria ou outro item de conteúdo.
+- **Integrações de Provedores de SEO** — Conecta, instala e atualiza provedores externos de SEO com credenciais criptografadas, usando um gerador embutido por padrão.
+- **Rastreamento e Contagens de Compartilhamento** — Cada compartilhamento por um comprador conectado ou anônimo é validado e registrado, com totais por plataforma mantidos e exibidos publicamente na loja.
+- **Recompensas por Compartilhamento** — Membros do programa de fidelidade ganham automaticamente distintivos de conquista ao compartilhar, por meio dos critérios de distintivo social_share.
+- **Análises de Compartilhamento** — A equipe recebe um painel com totais de compartilhamentos, tendências, distribuição por plataforma, principais conteúdos e compartilhadores, com relatórios de contagem e eventos de compartilhamento filtráveis.
+- **Botões de Compartilhamento Social** — Compradores podem compartilhar produtos, categorias, posts de blog e páginas em plataformas sociais ou por e-mail, por meio de botões configuráveis e com controle de posicionamento, exibidos apenas onde o comerciante os habilita.
+- **Links de Rastreamento e Atribuição** — Os afiliados geram links de rastreamento únicos, e os cliques são registrados com um cookie específico do programa para atribuir os pedidos concluídos ao afiliado referenciante.
+- **Aplicação de Voucher no Checkout** — Clientes aplicam um voucher elegível ao carrinho e veem o desconto calculado e registrado no pedido.
+- **Importação e Exportação de Vouchers** — Importe e exporte vouchers como CSV ou XLSX para edição em lote com validação no upload.
+- **Relatórios de Uso de Vouchers** — Visualize usos totais, clientes distintos, totais de desconto, capacidade restante e resgates recentes por voucher.
+- **Vouchers e Cupons** — Crie códigos de desconto percentual, de valor fixo ou de cartão presente com janelas de validade, limites de uso e restrições avançadas.
 
 ## E-mail e comunicações
 
-- **Tradução de Modelo de Email** — Os comerciantes recebem modelos de email traduzidos automaticamente de acordo com o idioma do site, com verificação humana de cada tradução.
-- **Entregabilidade e Autenticação** — Os comerciantes validam SPF/DKIM/DMARC, recebem registros DNS recomendados, assinam com DKIM emails de saída e testam conexões com provedores.
-- **Rastreamento de Entrega** — Os comerciantes veem aberturas e cliques de emails por meio de pixels de rastreamento e links reescritos, com eventos de provedor para rejeições e reclamações.
-- **Atribuição de Link de Campanha por Email** — Links de emails de marketing são automaticamente etiquetados com parâmetros UTM e de atribuição, para que pedidos gerados por campanhas possam ser rastreados.
-- **Fila de Entrega de Email** — Emails são colocados na fila, agendados, enviados pelo provedor configurado, repetidos em caso de falha e podem ser retidos ou liberados.
-- **Modelos de Email** — Os comerciantes enviam emails transacionais e de marketing a partir de modelos localizados e estilizados com tema, que podem ser ativados, clonados e editados.
-- **Notificações por SMS** — Enviar SMS transacionais e com modelos para os clientes com substituição de variáveis e rastreamento do status de entrega.
-- **Configuração do Provedor de SMS** — Navegar, instalar, configurar, testar e atualizar provedores de SMS/WhatsApp com credenciais criptografadas e uma conta padrão por canal.
-- **Versão de Modelo** — Os comerciantes fazem snapshots das edições de modelo, revertam para versões anteriores e clonam modelos do sistema para personalizar de forma segura.
-- **Mensagens por WhatsApp** — Enviar modelos de WhatsApp aprovados previamente com parâmetros para os clientes e rastrear a entrega na caixa de saída.
+- **Tradução de Modelos de E-mail por IA** — Traduz modelos de e-mail para idiomas de destino usando tarefas de tradução por IA que gravam os resultados de volta no modelo.
+- **Rastreamento de Entrega e Engajamento** — Rastreia aberturas, cliques, rejeições e reclamações por meio de pixel de rastreamento, redirecionamentos de cliques, marcação de links UTM e webhooks de provedores verificados.
+- **DNS e Autenticação de E-mail** — Obtém registros SPF/DMARC recomendados, valida MX/SPF/DKIM/DMARC em vários resolvers e assina e-mails de saída com DKIM para entrega autenticada.
+- **Fila e Entrega de E-mails** — Coloca na fila, envia, tenta novamente, libera retidos e agenda e-mails de saída, com recuperação de mensagens travadas e limitação de envios de marketing.
+- **Edição e Versionamento de Modelos de E-mail** — Personaliza, clona e versiona modelos de e-mail transacionais e de marketing, com saída MJML renderizada e possibilidade de reverter para versões anteriores.
+- **Caixa de Saída de Mensagens e Registro de Entrega** — Revise mensagens recentes em uma caixa de saída pesquisável, filtrada por texto, status e tipo, com estados de entrega por mensagem.
+- **Preferências de Mensagem e Ambiente de Teste** — Respeite as preferências de comunicação de cada cliente e restrinja os envios a uma lista branca, enquanto testa no modo sandbox.
+- **Componentes do Provedor e Atualizações** — Instale componentes de provedor de SMS e WhatsApp no servidor de atualizações e atualize-os quando novas versões estiverem disponíveis.
+- **Contas de Envio e Roteamento** — Roteia e-mails para a conta de envio correta por finalidade transacional ou de marketing, testa a conectividade da conta e impede a remoção do último remetente transacional.
+- **Contas de Provedor de SMS e WhatsApp** — Conecte contas de gateway com credenciais criptografadas, teste a conectividade e defina um provedor padrão por canal.
+- **Mensageria SMS** — Envie SMS para clientes usando modelos reutilizáveis com substituição de variáveis, rastreados do envio até o envio bem-sucedido ou falha.
+- **Mensageria WhatsApp** — Envie mensagens de modelo aprovado do WhatsApp com parâmetros por meio de um provedor de WhatsApp conectado.
 
 ## Blog e Conteúdo
 
-- **Caixas de diálogo de Anúncio** — Abra um modal com o corpo completo do anúncio e uma imagem exibida como banner ou fundo de sobreposição.
-- **Agendamento e Direcionamento de Anúncios** — Defina um prazo para que os anúncios parem de ser exibidos automaticamente, com ativação/desativação por anúncio e regras de visibilidade armazenadas.
-- **Posts de Blog e Modos de Conteúdo** — Criar, editar, publicar e despublicar posts de blog escritos em texto rico ou construídos com o construtor de páginas.
-- **Categorias e Tags** — Organizar posts com categorias hierárquicas e tags planas que os leitores podem navegar.
-- **Links Cliquáveis em Anúncios** — Linkar um anúncio a um produto, categoria, postagem de blog, página ou URL personalizada, ou deixá-lo não clicável.
-- **Assinantes por E-mail** — Os leitores se inscrevem com confirmação dupla e recebem e-mails de novos posts, resumos semanais ou mensais de acordo com suas preferências.
-- **Anúncios Multilíngues** — Exiba o título, corpo e texto do link do anúncio no idioma do visitante, usando traduções por idioma armazenadas.
-- **Engajamento do Leitor** — Mostrar o tempo estimado de leitura e posts relacionados, e acompanhar as contagens de visualizações por postagem.
-- **Feed RSS** — Publicar um feed RSS configurável de posts recentes com resumo ou conteúdo completo e envios de imagens-chave.
-- **Publicação Agendada** — Definir uma data e hora futuras para um post e tê-lo publicado automaticamente.
-- **Compartilhamento Automático nas Redes** — Conectar contas de redes sociais e compartilhar automaticamente posts ao publicar, com atualização de token e repetição de compartilhamentos falhos.
-- **Banners de Anúncio na Loja** — Mostre anúncios habilitados na zona de notificação da loja, ordenados por prioridade, com rotação e desistência por sessão.
+- **Links de Anúncios** — Vincule um anúncio a um produto, categoria, post de blog, página ou URL personalizada como destino clicável.
+- **Gerenciamento e Agendamento de Anúncios** — A equipe cria, edita, busca, prioriza, habilita e define a validade de anúncios, e pode anexar grupos de regras de visibilidade.
+- **Pop-ups de Anúncios** — Abra um anúncio em modal com conteúdo completo e uma imagem exibida como banner ou fundo sobreposto.
+- **Categorias e Tags** — Organize publicações com categorias hierárquicas e tags planas, exibindo automaticamente publicações relacionadas.
+- **Assinantes de E-mail** — Leitores se inscrevem com confirmação dupla e recebem notificações imediatas, semanais ou mensais de publicações, que podem ser gerenciadas.
+- **Anúncios Multilíngues** — Forneça traduções por idioma do título, corpo e texto do link do anúncio com base no idioma do visitante.
+- **Criação de Publicações e Conteúdo Duplo** — Escreva publicações em texto rico ou no construtor de páginas completo, com estimativas automáticas de tempo de leitura.
+- **Feed RSS** — Publique um feed RSS de publicações recentes com contagem configurável e modo de conteúdo completo ou apenas resumo.
+- **Publicação Agendada** — Publique publicações agora, agende-as para uma data futura ou reverta-as para rascunho.
+- **Compartilhamento Automático em Redes Sociais** — Conecte contas de redes sociais e compartilhe automaticamente novas publicações com links marcados com UTM, atualização de token e novas tentativas.
+- **Anúncios da Loja** — Exiba anúncios habilitados na loja, ordenados por prioridade, com rotação por rolagem/ciclo/esmaecimento e dispensa por sessão.
+- **Blog da Loja e Descoberta de Publicações** — Visitantes navegam, filtram e pesquisam publicações publicadas, com contagem de visualizações e sugestões de publicações relacionadas.
 
 ## Design e Loja
 
-- **Ações Automatizadas de Formulário** — Cada submissão pode disparar e-mails de resposta automática, e-mails de notificação para sua equipe e webhooks assinados para sistemas externos.
-- **Personalização da Marca** — Substitua cores, tipografia e tokens de espaçamento sem código e veja-os compilados em uma folha de estilo de marca em cache.
-- **Mercado de Componentes e Embalagem** — Empacote, assine, valide, verifique e renderize componentes de loja instaláveis com imporção de posicionamento com base em níveis.
-- **Lógica Condicional** — Regras exibem, ocultam, exigem ou definem campos e etapas com base no que o visitante digita.
-- **Cascata de Tokens de Design** — Tokens de design resolvem por meio de uma ordem de prioridade entre fontes de marca, tema e sistema com reconciliação atômica.
-- **Criador de Formulários** — Funcionários criam e editam formulários de múltiplas etapas em um construtor visual com campos reordenáveis e duplicação em um clique.
-- **Lixeira de Formulários** — Formulários excluídos são enviados para uma lixeira, onde os funcionários podem restaurá-los ou removê-los permanentemente.
-- **Criador de Cabeçalho, Rodapé e Navegação** — Instale pré-configurações de cabeçalho/rodapé e visualize widgets e menus de navegação personalizados para o visitante atual.
-- **Níveis de Segurança da Página** — Regras por nível sanitizam HTML/CSS autorizados e controlam quais componentes e tokens são permitidos em cada página.
-- **Exportação de Respostas** — Baixe respostas concluídas como CSV com metadados de submissão e valores por campo.
-- **Proteção contra Spam** — Um campo de isca bloqueia envios de robôs no navegador; as configurações do reCAPTCHA são configuráveis, mas ainda não são impostas do lado do servidor.
-- **Submissões e Uploads de Arquivos** — Visitantes enviam formulários com campos obrigatórios validados e anexos de arquivos e podem salvar rascunhos parciais para terminar depois.
-- **SDK de Tema e Componente** — Sessões de desenvolvimento proprietárias permitem que os desenvolvedores enviem, validem, compilem e empacotem temas e componentes em um sandbox.
-- **Sistema de Tema** — Instale, ative, visualize e atualize pacotes de tema com versão que compilam em CSS ativo da loja.
+- **Acompanhamentos Automatizados** — Executa ações ordenadas após cada envio — e-mails de notificação, respostas automáticas aos remetentes e posts de webhook para sistemas externos.
+- **Personalização da Marca** — Edite tokens de cores, tipografia e espaçamento sem código e visualize-os sobre o tema ativo antes de publicar.
+- **Lógica Condicional** — Mostra, oculta, exige ou define valores de campos automaticamente com base no que o visitante insere, usando regras definidas pela equipe.
+- **Modo Escuro** — Gere automaticamente CSS para modo escuro a partir dos tokens do tema para visitantes cujo dispositivo prefere um esquema de cores escuro.
+- **Criador de Cabeçalho e Rodapé** — Monte as zonas de cabeçalho e rodapé a partir de layouts e widgets predefinidos, com pré-visualização por widget antes de publicar.
+- **Menus de Navegação** — Mostre ou oculte itens de navegação por visitante usando regras de visibilidade e fixação por mercado.
+- **Exportação de Respostas** — Exporta as respostas concluídas de um formulário para CSV com metadados e valores de campos ordenados, neutralizando células de fórmulas de planilha.
+- **Proteção contra Spam** — Bloqueia envios de spam no servidor com verificações de honeypot e reCAPTCHA, mantendo o segredo do reCAPTCHA criptografado em repouso.
+- **Componentes da Loja e Integridade** — Renderize componentes da loja com controle por nível a partir de pacotes assinados criptograficamente, cuja integridade é verificada antes do uso.
+- **Envios e Validação** — Coleta entradas públicas de formulários com validação de campos no servidor, uploads de arquivos e rascunhos com salvar e retomar.
+- **Área de Trabalho do Desenvolvedor de Temas** — A equipe pode criar e validar pacotes de tema em uma área de trabalho isolada e com escopo de tokens, com CSS ao vivo e sincronização de recarregamento completo.
+- **Sistema de Temas** — Instale, alterne e atualize pacotes de tema versionados que definem as cores, tipografia, espaçamento e layouts de cabeçalho/rodapé da loja virtual.
+- **Construtor Visual de Formulários** — Cria formulários em várias etapas criando, reordenando e configurando campos em um editor visual, e depois duplica ou restaura-os de uma lixeira.
 
 ## Criador de Páginas
 
-- **Criador de Elemento Personalizado** — Componha visualmente elementos de página reutilizáveis a partir de primitivos, os organize em layouts de múltiplas colunas e visualize o resultado em uma tela de construção.
-- **Biblioteca de Elementos Personalizados** — Crie, nomeie, procure, filtre e gerencie uma biblioteca de elementos personalizados salvos para reutilização em toda a loja.
-- **Histórico de Versões de Rascunho e Publicação** — Todo o editável é salvo como um rascunho com versão que os comerciantes podem publicar, e qualquer versão anterior pode ser restaurada.
-- **Vinculação de Dados Dinâmicos** — Vincule o conteúdo do elemento a campos de modelo de loja em tempo real para que elementos personalizados renderizem dados de produto e catálogo atuais na loja.
-- **Páginas Multilíngues** — O conteúdo da página e do elemento é fornecido no idioma do visitante com recuperação para o idioma base quando uma tradução estiver ausente.
-- **Modelos de Página e Elemento** — Comerciantes criam novas páginas a partir de modelos reutilizáveis, duplicam páginas ou elementos inteiros e começam com páginas padrão fornecidas.
-- **Configurações da Página & SEO** — Comerciantes editam metadados da página, acesso, apresentação, tema, mídia e traduções, incluindo campos SEO por página.
-- **Regras de Visibilidade e Personalização** — Comerciantes mostram, ocultam ou personalizam elementos da página por visitante por regras incluindo acesso baseado em tempo e acesso exigindo login.
-- **Editor Visual de Página** — Comerciantes constroem e organizam o conteúdo da página adicionando, editando, reordenando, duplicando e excluindo elementos, com visualizações automáticas de páginas.
+- **Criador de Elementos Personalizados** — Crie, atualize, organize e exclua elementos reutilizáveis do criador de páginas em um único local.
+- **Rascunhos e Histórico de Versões** — Salve rascunhos numerados, publique uma única versão ativa com registro atribuído e reverta para qualquer snapshot anterior.
+- **Editor de Páginas Arrastar e Soltar** — Construa e organize páginas a partir de elementos aninháveis, adicionando, editando, reordenando e copiando-os.
+- **Vinculação Dinâmica de Dados** — Mapeie campos de elementos para dados ao vivo de produtos, pedidos ou clientes para que o conteúdo seja preenchido automaticamente.
+- **Regras de Visibilidade de Elementos** — Mostre, oculte ou adie elementos individuais por visitante com base em geografia, idioma, moeda, dispositivo, status e horário.
+- **Pré-visualização e Renderização ao Vivo** — Pré-visualize um elemento contra um registro escolhido e renderize-o com dados resolvidos antes de ir ao ar.
+- **Páginas Multilíngues** — Coloque em fila a tradução em segundo plano de elementos de texto da página para vários idiomas de destino.
+- **Modelos de Páginas e Elementos** — Comece novas páginas a partir de modelos armazenados e duplique páginas inteiras ou elementos individuais para reutilização, com miniaturas de pré-visualização capturadas automaticamente.
+- **Configurações e SEO por Página** — Defina os metadados de SEO, tema, cabeçalho/rodapé, design, autenticação e comportamento de cache de cada página.
+- **Compositor Visual de Elementos** — Construa o layout de um elemento adicionando, aninhando, reordenando e aplicando predefinições de coluna às partes filhas.
 
 ## Biblioteca de Mídia
 
-- **Otimização Automática de Imagens** — Toda imagem carregada é convertida para WebP/AVIF com miniaturas dimensionadas e fornecida por fontes responsivas de imagem.
-- **Organização da Biblioteca de Mídia** — Organize ativos em pastas e tags, pesquise-os e os edite, atualize-os em lote em uma ação e veja onde cada um é usado.
-- **Lixeira & Restauração** — Ativos excluídos temporariamente são enviados para uma lixeira, onde podem ser restaurados ou permanentemente excluídos pelos funcionários.
-- **Uploads Seguros de Mídia** — Carregue imagens, vídeos e arquivos 3D que são verificados quanto à segurança e têm suas dimensões, formato e metadados detectados automaticamente.
-- **Transmissão de Vídeo e Mídia 3D** — Vídeos carregados são convertidos para formatos web com quadros de capa e transmitidos com suporte de busca.
+- **Biblioteca de Mídia e Organização** — Envie, pesquise, marque e organize mídias em pastas aninhadas, com ações em massa e rastreamento de uso em toda a loja.
+- **Lixeira de Mídia** — Exclua mídias de forma suave, revise itens excluídos, restaure o necessário e purgue permanentemente o restante.
+- **Entrega de Imagens Responsivas** — As imagens da loja são otimizadas e servidas como fontes responsivas AVIF/WebP com miniaturas geradas para carregamento mais rápido das páginas.
+- **Envio Seguro de Mídia** — Os envios são verificados quanto a tipos de arquivo perigosos e scripts disfarçados antes que qualquer ativo seja salvo.
+- **Vídeo e Mídia Rica** — Envie vídeos e ativos 3D que são transcodificados para formatos web, recebem quadros de pôster e são transmitidos com suporte a busca.
 
 ## Busca e Descoberta
 
-- **Correções de Digitação** — Consultas com erros de digitação recebem uma correção sugerida obtida do vocabulário do catálogo e pesquisas populares passadas.
-- **Busca de Documentos e Ativos Digitais** — Texto em arquivos PDF, DOCX, XLSX e texto simples é indexado e pesquisável com trechos correspondentes.
-- **Autocompletar Preditivo** — À medida que os compradores digitam, eles veem sugestões agrupadas rápidas por tipo de conteúdo com redirecionamentos instantâneos para termos conhecidos.
-- **Análise de Busca** — Mercadores acompanham volume de consulta, taxa de resultados nulos, CTR, termos em alta e tempo de resposta, com exportação CSV.
-- **Redirecionamentos de Busca** — Mercadores direcionam consultas específicas diretamente para uma página escolhida usando regras de exata, contém, prefixo ou regex.
-- **Busca de Produtos e Conteúdo na Loja** — Compradores encontram produtos, categorias, marcas e postagens de blog com resultados filtrados, classificados e paginados, com reconhecimento de idioma.
-- **Gerenciamento de Sinônimos** — Mercadores definem sinônimos bidirecionais por idioma e recebem adições recomendadas a partir de consultas sem resultados.
+- **Busca de Documentos** — Indexa e busca o texto de arquivos PDF, Word, Excel e texto enviados, com trechos de resultados destacados.
+- **Análises e Insights de Busca** — Rastreia volume de busca, taxas de resultados zero, cliques, tempos de resposta, consultas em alta e exporta os dados para CSV.
+- **Merchandising de Busca** — Vendedores direcionam resultados de busca com regras de redirecionamento e sinônimos definidos pelo vendedor, além de sugestões de sinônimos baseadas em dados.
+- **Busca no Site da Loja** — Compradores buscam produtos, categorias, marcas e posts de blog com correspondência consciente do idioma, expansão de sinônimos e resultados tolerantes a erros de digitação.
 
 ## Internacionalização
 
-- **Tradução de Conteúdo por IA** — Traduzir produtos, páginas e outro conteúdo para outros idiomas usando modelos de IA locais, executados como trabalhos rastreados.
-- **Moeda e Idioma Automáticos** — Detecta o local de um visitante para sugerir a moeda e idioma certos, armazena as preferências escolhidas e permite que eles corrigirem um local incorreto.
-- **Atribuição de Tráfego de Campanha** — Agrupa contagens de visitantes, visualizações de páginas e páginas por sessão por UTM fonte, meio e campanha para atribuir tráfego a campanhas de marketing.
-- **Provedores Externos de Tradução** — Conectar e testar contas de provedores de tradução terceirizados com credenciais criptografadas como alternativa para modelos locais.
-- **Regras de Negócio Geográficas** — Dispara ações como definição de moeda, exibição de banner ou redirecionamento com base no país, região, dispositivo móvel ou status de VPN do visitante.
-- **Detecção de GeoIP** — Resolve cada IP do visitante para país, região e cidade por meio de uma cascata de provedores configuráveis, testáveis com detecção de VPN/proxy.
-- **Gerenciamento de Idiomas** — Ativar, desativar, reordenar e configurar em massa idiomas da loja, e permitir que os clientes mudem de idioma.
-- **Provedores de Taxa de Câmbio em Tempo Real** — Buscar e atualizar automaticamente as taxas de moeda de provedores externos em um horário programado, com prioridade de fallback de provedor e uma fonte primária única.
-- **Taxas de Câmbio de Ordem Trancadas** — Armazenar um instantâneo imutável da taxa de câmbio e sua origem em cada pedido para registros históricos e contábeis precisos.
-- **Taxas Manuais de Câmbio** — Definir e gerenciar suas próprias taxas de par de moedas, ativá-las ou desativá-las e travá-las para que sincronizações de provedor não as substituam.
-- **Conversão de Moedas Múltiplas** — Converter valores entre moedas usando taxas armazenadas em cache, manuais ou em tempo real com marcação opcional e arredondamento correto para a moeda-alvo.
-- **Relatório de Cobertura de Tradução** — Verificar a cobertura de tradução geral e por idioma em conteúdo, modelos de e-mail e strings da interface do usuário, e o trabalho necessário para concluí-lo.
-- **Trava de Tradução** — Travar campos específicos ou strings da interface por idioma para que traduções manuais nunca sejam sobrescritas por execuções automáticas.
-- **Tradução e Substituição de Strings da Interface** — Traduzir automaticamente as strings da interface da loja e substituir quaisquer uma delas por idioma, com importação/exportação de pacotes de tradução.
-- **Análise de Visitantes** — Registra visualizações de páginas e sessões, classifica robôs e dispositivos e relata tráfego diário, KPIs, jornadas de sessão e divisão por país/dispositivo com limpeza automática dos dados.
+- **Tradução de Conteúdo por IA** — Traduza automaticamente conteúdo de produtos, páginas e e-mails para seus idiomas ativos usando jobs de tradução por IA.
+- **Atualizações Automáticas de Taxa** — As taxas são atualizadas em um cronograma pelos provedores ativos em ordem de prioridade, com status de sincronização registrado e limpeza de taxas obsoletas em cache.
+- **Conversão de Moeda** — Converta valores usando uma taxa resolvida com marcação percentual opcional e arredondamento por moeda, recaindo em taxas manuais, de provedor e em cache.
+- **Provedores de Taxa de Câmbio** — Conecte uma ou mais fontes de taxa de câmbio ativas, teste suas credenciais, selecione uma primária e habilite, desative ou remova-as.
+- **Regras de Negócio Geográficas** — Dispare ações na loja virtual, como definir moeda, exibir um banner ou redirecionar, com base no país, região, dispositivo ou status de VPN do visitante.
+- **Detecção GeoIP e Localização Automática** — Detecta o país, a região e a cidade de cada visitante a partir do IP e define automaticamente a moeda e o idioma, com substituição manual e correções reportadas pelo visitante.
+- **Gestão de Provedores GeoIP** — Configure, teste, priorize e ative ou desative múltiplos provedores de geolocalização a partir de um console de administração para a equipe.
+- **Gerenciamento de Idioma** — Ative, desative, reordene e defina o idioma padrão do site.
+- **Taxas de Câmbio de Ordem Trancada** — Cada pedido armazena uma cópia imutável da taxa usada e sua origem, para que os pedidos históricos sempre reflitam a taxa aplicada na compra.
+- **Taxas de Câmbio Manuais** — Defina, edite, importe em lote, ative ou exclua suas próprias taxas de par de moedas, incluindo o travamento de taxas escolhidas contra sobrescritas do provedor.
+- **Configuração por País** — Mantenha padrões por país — moedas padrão e aceitas, idiomas padrão e suportados, e pertencimento à UE — que orientam a localização.
+- **Complementos de Provedor de Taxa** — Instale novos componentes de provedor de taxa de câmbio no marketplace e atualize-os para a versão mais recente.
+- **Sobrescrita de Texto da Loja** — Personalize e traduza qualquer string da interface da loja por idioma, com pacotes de importação/exportação baixáveis e resolução no momento da renderização.
+- **Relatório de Cobertura de Tradução** — Veja a cobertura agregada e por idioma de tradução em conteúdo, modelos de e-mail e strings da interface da loja.
+- **Provedores de Tradução** — Conecte, teste e habilite contas de provedor de tradução externo com credenciais criptografadas.
+- **Fila de Tradução e Progresso** — Monitore o progresso do job de tradução e repita, cancele ou estimativa do tamanho de uma execução de tradução completa.
+- **Análise de Visitantes e Tráfego** — Painel da equipe com métricas de tráfego de visitantes, incluindo KPIs, taxa de rejeição, tendências, páginas principais e de entrada, atribuição de campanhas, classificação de bots e dispositivos, agregações diárias e retenção de dados.
 
 ## Comércio Agente
 
-- **Controles de Identidade e Confiança do Agente** — Apenas agentes com assinatura criptográfica podem realizar transações, com verificação por agente, limites de gasto, limites de pagamento e controles de bloqueio.
-- **Checkout Agenciado** — Agentes de IA podem criar um carrinho, adicionar detalhes do comprador e endereço de envio e realizar ou cancelar um pedido repreçado e pago em nome do consumidor.
-- **Controles de Comércio Agenciado** — Ative ou desative o comércio agenciado por protocolo com um interruptor de emergência, uma verificação de preparação e um histórico de auditoria imutável de eventos do agente.
-- **Descoberta de Produtos pelo Agente de IA** — Agentes de compras de IA podem descobrir, pesquisar e ler seu catálogo em tempo real por meio de padrões UCP, ACP e MCP.
-- **Mandatos de Pagamento e Ordem Assinados** — Cada pedido de agente pago e sua etapa de pagamento são atestados com um mandato AP2 assinado e verificável.
-- **Gerenciamento de Chaves de Assinatura** — Gera, gira e substitui as chaves de assinatura de transporte e mandato da loja, publicando chaves públicas como JWKS para que os agentes as verifiquem.
+- **Trilha de Auditoria de Agentes** — Registra cada ação do agente em um log de somente acréscimo e à prova de adulteração, verificável pelo lojista.
+- **Checkout e Pedidos de Agentes** — Agentes de IA podem criar, atualizar, concluir, cancelar e recuperar checkouts, com mandatos de pedido assinados anexados aos pedidos pagos.
+- **Habilitação de Comércio por Agentes** — Ativa ou desativa as compras por agentes de IA na loja, com um interruptor de emergência e um veredito de prontidão ao vivo que cobre pagamento, envio e configuração principal.
+- **Descoberta de Agentes e Pontos de Protocolo** — Publica o documento de descoberta, o conjunto de capacidades e as chaves públicas da loja para que agentes de IA possam localizá-la e seus pontos de protocolo.
+- **Identidade e Confiança de Agentes** — Identifica agentes chamadores por solicitação assinada, promove agentes confiáveis para verificados e bloqueia ou desbloqueia agentes manualmente.
+- **Controles de Gastos e Permissões de Agentes** — Defina limites por agente para gastos, meio de pagamento, produtos permitidos e taxa de solicitação.
+- **Catálogo Visível para Agentes** — Permite que agentes de IA pesquisem, consultem e recebam um feed de produtos à venda da loja em um formato padrão.
+- **Gerenciamento de Chaves de Assinatura** — Gera, pré-publica, rotaciona e aposenta as chaves de assinatura da loja para que a confiança dos agentes permaneça válida entre as rotações.
 
 ## Empresarial e Segurança
 
-- **Controle de Acesso** — Todo acesso à área de administração e ação é controlado pelo papel de um funcionário, com acesso somente para visualização ou total, conforme a categoria de permissão.
-- **Provisionamento Automático de Funcionários** — Contas de funcionários são criadas na primeira entrada e seus nomes mantidos em sincronia com as reivindicações do provedor de identidade.
-- **Controle de Acesso Baseado em Grupo** — A participação no grupo do provedor de identidade determina quem recebe acesso de funcionário e superusuário, e bloqueia entradas de não-funcionários.
-- **Configuração do Provedor de Identidade** — Conecte qualquer provedor OIDC por meio de descoberta, com segredo do cliente criptografado em repouso e URLs de descoberta protegidas contra SSRF.
-- **Entrada do Admin por Mobile** — Funcionários entram no aplicativo móvel de administração pelo mesmo provedor de identidade em dispositivos registrados.
-- **Permissões de Funcionário do Ponto de Venda** — Controle quais funcionários podem acessar terminais de Ponto de Venda e quais ações eles podem realizar, resolvidas em todos os seus papéis atribuídos.
-- **Papéis e Permissões de Funcionários** — Defina papéis personalizados de funcionários com permissões granulares de administração e Ponto de Venda, incluindo configurações prontas como Dono da Loja, Gerente e Caixa.
-- **Entrada Única de Funcionários** — Funcionários entram no admin usando o provedor de identidade da sua empresa em vez de senhas separadas para as lojas.
-- **Atribuição de Membros da Equipe** — Adicione ou remova funcionários de papéis para controlar quem tem acesso a quê.
+- **Controle de Acesso Administrativo** — Define quais funcionários podem acessar o painel administrativo, quais seções veem por categoria de permissão e se estão limitados a somente leitura.
+- **Auditoria de Cobertura de Permissões** — Sinaliza áreas gerenciadas pelo administrador que nenhuma categoria de permissão de função cobre, garantindo que nenhuma parte do backend fique sem governança.
+- **Permissões de Funcionários do PDV** — Controla quais funcionários podem usar terminais de PDV e combina seus limites de permissão efetivos entre funções para o caixa no login.
+- **Login com Acesso Único (SSO)** — Funcionários entram e saem do painel administrativo usando o provedor de identidade OIDC existente da sua empresa.
+- **Segurança da Conexão SSO** — Segredos de cliente SSO são criptografados em repouso e as conexões com provedores são restritas a endpoints HTTPS validados para prevenir SSRF e reencaminhamento de DNS.
+- **Provisionamento de Funcionários e Mapeamento de Funções** — Contas de funcionários são criadas no primeiro login e recebem acesso de funcionário ou administrador com base na filiação a grupos do provedor de identidade, e logins de não-funcionários são bloqueados.
+- **Funções de Funcionários e Gestão de Equipe** — Cria funções a partir de oito predefinições ou por clonagem, atribui e remove membros da equipe, e as permissões de cada função são aplicadas automaticamente.
 
 ## Plataforma e Administração
 
-- **Importação de Tipo de Produto Avançado** — Leva pacotes, produtos compostos/configuráveis, assinaturas, reservas, cartões-presente e personalizações de produtos da loja de origem, resolvendo links entre produtos em uma segunda passagem.
-- **Tokens de Acesso à API** — O acesso programático é controlado por tokens de API com escopo e restrição de IP, validados por solicitação com rastreamento de uso.
-- **HTTPS e Certificados SSL Automáticos** — Emita e renove automaticamente certificados gratuitos Let's Encrypt via HTTP-01, com redirecionamento HTTPS, HSTS e fallback de autoassinado.
-- **Repetições Automáticas e Saúde do Ponto Final** — Falhas transitórias são repetidas com backoff exponencial limitado, pontos finais falhos são desativados automaticamente e podem ser redefinidos, e entregas falhas podem ser repetidas manualmente.
-- **Traga Seu Próprio Certificado** — Faça o upload do seu próprio certificado PEM e chave, incluindo certificados da Cloudflare, com extração de metadados e alertas de desvio de domínio.
-- **Mercado de Componentes** — Navegue pelo catálogo Spwig e instale temas, widgets e componentes de provedor, verificados por verificação de soma de verificação e dependência.
-- **Mercado de Componentes** — Mercados navegam, filtram e visualizam temas, widgets e componentes de provedor do mercado Spwig, cada um anotado com seu status de instalação local.
-- **Avaliações e Classificações de Componentes** — Mercados lêem avaliações de componentes e submetem suas próprias classificações de 1 a 5 estrelas atribuídas à sua loja.
-- **Atualizações e Reversão de Componentes** — Detecte atualizações disponíveis de componentes, aplique-as com verificações de saúde pós-instalação e reverta para uma versão anterior se uma verificação falhar.
-- **Migração de Links e Imagens** — Varre o HTML de produtos, blogs e categorias migradas para redefinir links internos para seus novos objetos Spwig e baixar imagens referenciadas para a biblioteca de mídia.
-- **Consentimento de Cookies e Auditoria GDPR** — As escolhas de cookies dos visitantes são normalizadas, classificadas e armazenadas como registros de auditoria GDPR.
-- **Configuração de Domínio Personalizado** — Conecte seu próprio domínio à loja, com validação DNS, configuração NGINX e verificações de acessibilidade realizadas do início ao fim.
-- **Monitoramento de Entrega e Retenção de Registros** — Estatísticas de 24 horas por ponto final (contagens, taxa de sucesso, tempo de resposta, saúde) estão disponíveis e registros de entrega concluídos são removidos após um período configurável de retenção.
-- **Relatório de Erros e Bugs** — Os erros da aplicação são capturados, deduplicados e enviados em lote ao servidor de atualização, e a equipe pode enviar relatórios de bugs sanitizados com contexto do navegador.
-- **Entrega Direcionada por Eventos** — Eventos da loja são enviados para pontos finais inscritos (explícitos ou com wildcard) como cargas úteis HTTP POST, com cada tentativa de entrega e seu resultado registrados.
-- **Central de Ajuda no Aplicativo** — Lojistas e equipe encontram respostas por meio de busca por palavras-chave e semântica sobre tópicos de ajuda, com sugestões contextuais em cada página e feedback de utilidade.
-- **Pacotes de Idioma** — Instale e remova pacotes por idioma que implantam traduções da interface, conteúdo de ajuda e strings de modelo de e-mail.
-- **Gerenciamento de Licenças** — Busque e verifique uma licença recém-assinada e segredos relacionados no servidor de atualizações e persista as mudanças.
-- **Licenciamento e Integridade da Instalação** — A loja registra a aceitação de licença versionada, verifica a impressão digital da instalação, atualiza os segredos da plataforma e rastreia períodos de carência de revogação.
-- **Domínios Personalizados Gerenciados (Hosted)** — Em instalações hospedadas, adicione, verifique e remova um domínio personalizado por meio da plataforma de hospedagem, revertendo para o subdomínio myspwig.com quando desconectado.
-- **Controle de Job de Migração e Rollback** — Cancela, repete, redefine ou faz rollback total de uma importação, recupera jobs cujo trabalhador falhou e repõe itens individuais que falharam sem perder pedidos reais.
-- **Instalação de Componente em Um Clique** — Mercados instalam componentes gratuitos ou com direito à instalação diretamente do mercado via gerenciador de atualizações.
-- **Compras de Componentes Pagos** — Mercados verificam seus direitos de licença e compram componentes pagos por meio de checkout em spwig.com, depois instalam o que possuem.
-- **Atualizações da Plataforma e Correções** — Execute atualizações de versão da plataforma em azul-verde com pré-requisitos, verificação de pacote, verificações de saúde, reversão e relatórios de correção.
-- **Alertas de Sino de Vendas** — Eventos de venda, reembolso e inscrição de desenvolvedores são registrados em um feed exclusivo da sede para visibilidade em tempo real.
-- **Testes Seguros em Ambiente de Sandbox** — No modo sandbox, entregas externas são registradas como bloqueadas em vez de enviadas, enquanto alvos localhost ainda recebem eventos de teste.
-- **Cargas Úteis Assinadas e Verificadas** — Toda carga útil é assinada com HMAC-SHA256, segredos podem ser girados conforme necessário e receptores podem verificar assinaturas com uma verificação de tolerância de idade.
-- **Exclusão Suave e Recuperação** — Os registros podem ser excluídos suavemente e restaurados para proteger contra perda acidental, com um caminho de exclusão definitiva para remoção permanente.
-- **Sincronização Spwig-para-Spwig** — Mova configurações ou dados completos entre duas instâncias Spwig por meio de pontos finais autenticados, com verificações de compatibilidade de versão, transferência de mídia e rollback.
-- **Monitoramento de SSL** — Monitore o domínio, emissor, data de validade e validade do certificado em tempo real, preservando o status atualizado para a loja.
-- **Assistente de Migração da Loja** — Importe categorias, produtos, clientes e pedidos de WooCommerce, Shopify, Magento ou CSV com verificações de conexão pré-importação, mapeamento de campos e transferência de mídia.
-- **Autenticação em Duas Etapas para Dispositivos Confiáveis** — Os usuários podem marcar um dispositivo como confiável para pular a 2FA em logins futuros, com validação, revogação e limpeza automática de expiração.
-- **Pontos Finais de Webhook** — Registre, configure, atualize e exclua pontos finais de webhook com inscrições de eventos por ponto final, configurações de repetição e tempo limite e um teste de conectividade.
+- **Importação Avançada de Tipos de Produto** — Importa tipos de produtos complexos do WooCommerce — bundles, compostos, add-ons, cartões-presente, reservas e assinaturas — resolvendo referências cruzadas entre produtos após a primeira passagem.
+- **Acesso à API e Tokens** — Emita tokens de API com escopo e expiração para integrações e acompanhe o uso de cada token.
+- **HTTPS e SSL Automáticos** — Obtenha um certificado Let's Encrypt gratuito que é instalado e renovado automaticamente para que a loja seja servida via HTTPS.
+- **Tentativas Automáticas e Saúde dos Endpoints** — Entregas falhas são repetidas com backoff exponencial, endpoints com falhas repetidas são desativados automaticamente e você pode redefinir e reativá-los a partir de uma visão de saúde.
+- **Traga Seu Próprio Certificado** — Envie seu próprio certificado e chave PEM, ou use um certificado gerenciado externamente, em vez de SSL emitido automaticamente.
+- **Instalação de Componentes** — Lojistas instalam componentes gratuitos ou licenciados diretamente do Marketplace na versão escolhida.
+- **Marketplace de Componentes** — Navegue pelo catálogo de componentes e instale temas, utilitários, provedores e pacotes de idiomas com verificação de checksum.
+- **Navegação no Marketplace de Componentes** — Lojistas podem navegar, filtrar por tipo e inspecionar componentes do Marketplace, com o status de instalação local exibido.
+- **Avaliações e Comentários de Componentes** — Lojistas leem avaliações de componentes e publicam suas próprias avaliações de 1 a 5 estrelas atribuídas à loja.
+- **Atualizações e Reversão de Componentes** — Verifique atualizações para componentes instalados, atualize-os e faça verificação de saúde após a instalação, além de reverter ou remover uma versão.
+- **Registros de Auditoria de Consentimento e Licença** — Mantenha trilhas de auditoria de consentimento de cookies do GDPR e aceitação de licenças de software com versionamento.
+- **Reescrita de Conteúdo e Links** — Após a importação, baixa imagens incorporadas e encontra links do site antigo para que possam ser revisados e redirecionados para a nova loja.
+- **Configuração de Domínio Personalizado** — Aponte seu próprio domínio para a loja, com verificações de DNS e configuração automática do servidor web.
+- **Logs de Entrega e Monitoramento** — Navegue e inspecione cada tentativa de entrega com payload, status, resposta e tempo, veja estatísticas de endpoints de 24 horas e tenha registros antigos removidos automaticamente.
+- **Relatórios de Erros e Telemetria** — Capture e envie em lote relatórios de erros e bugs deduplicados, além de telemetria anônima de uso com opt-out, para o servidor de atualizações.
+- **Central de Ajuda e Ajuda Contextual** — Tópicos de ajuda multilíngues pesquisáveis com busca por vetores e palavras-chave, sugestões na página, rastreamento de visualizações e feedback.
+- **Gerenciamento de Hotfixes** — Aplique hotfixes numerados da plataforma entre lançamentos completos e reverta-os quando necessário.
+- **Reversão e Recuperação de Importação** — Cancele, repita ou desfaça completamente uma importação — até itens individuais com falha — e recupere tarefas deixadas em execução por um worker inativo.
+- **Instalação de Pacotes de Idioma** — Instale pacotes de idioma que adicionam arquivos de localidade, substituições de strings de interface, conteúdo de ajuda e traduções de modelos de e-mail.
+- **Licenciamento e Ativação** — Registre a instalação para obter credenciais e manter licenças assinadas e segredos de serviço atualizados.
+- **Domínios Gerenciados para Lojas Hospedadas** — Nos planos hospedados no Spwig, anexe, verifique e remova um domínio personalizado por meio do servidor de controle de hospedagem.
+- **Webhooks de Saída** — Registre endpoints que recebem eventos em JSON quando pedidos, produtos, estoque, clientes, envios, assinaturas ou pagamentos são alterados.
+- **Compra e Direitos de Componentes Pagos** — Lojistas veem quais componentes pagos sua licença cobre e recebem um link de compra para adquirir e instalar os demais.
+- **Integridade da Plataforma e Licenciamento** — Detecte adulteração na instalação por meio de uma impressão digital assinada e mantenha os segredos de licença da plataforma atualizados.
+- **Atualizações da Plataforma** — Atualize a plataforma para um novo lançamento com download em etapas, verificações prévias e alternância blue-green que pode ser revertida.
+- **Feed de Atividade de Vendas** — Registre eventos de venda, reembolso e inscrição de desenvolvedores com valor, moeda e produto em um feed de eventos da sede.
+- **Entrega Assinada e Segura** — Cada evento é assinado com HMAC usando um segredo por endpoint e entregue apenas a alvos HTTPS validados, permitindo que os receptores verifiquem a autenticidade e bloqueiem endereços internos.
+- **Exclusão Suave e Recuperação** — Registros excluídos ficam ocultos, mas são recuperáveis, com opção de restauração e exclusão permanente explícita.
+- **Migração e Sincronização Spwig para Spwig** — Migre ou sincronize uma loja completa entre duas instâncias do Spwig com uma pré-visualização de diferenças antes das alterações e transferência de mídia em lotes.
+- **Monitoramento de SSL** — Veja o domínio atual, o modo de SSL, a validade do certificado, a vigência e se a renovação está pendente.
+- **Assistente de Importação de Loja** — Importe catálogo, clientes e pedidos do WooCommerce, Shopify, Magento ou CSV com verificações prévias, mapeamento de campos e transferência de imagens.
+- **Testes e Modo Sandbox** — Envie um evento de teste ao vivo para verificar se um endpoint é acessível e execute no modo sandbox, onde entregas externas são registradas, mas não despachadas.
+- **Dispositivos Confiáveis para 2FA** — Permita que a equipe marque um dispositivo como confiável para pular a 2FA por um período definido, com revogação e expiração automática.

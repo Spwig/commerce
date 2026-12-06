@@ -7,14 +7,39 @@ Uses DailyPageStats/DailyTrafficStats for historical data and raw PageView for c
 
 import logging
 from datetime import date, datetime, timedelta
+from urllib.parse import urlparse
 
-from django.db.models import Avg, Count, Q, Sum
+from django.contrib.sites.models import Site
+from django.db.models import Avg, Count, F, Q
 from django.db.models.functions import ExtractHour, TruncDate
 from django.utils import timezone
 
 from ..models import PageView, VisitorLocation
 
 logger = logging.getLogger(__name__)
+
+
+def _normalize_domain(value):
+    """Return the lowercase hostname for a referrer URL or bare domain."""
+    if not value:
+        return ""
+    # .hostname safely strips port/userinfo and unwraps bracketed IPv6 hosts
+    # (e.g. "[2001:db8::1]" -> "2001:db8::1") instead of splitting on ":".
+    # urlparse raises ValueError on malformed hosts (e.g. an unmatched IPv6
+    # bracket); referrers are user-controlled, so swallow it and let the
+    # caller fall back to the raw value rather than crash the whole response.
+    try:
+        host = urlparse(value).hostname
+        if not host:
+            # Bare domain (no scheme) lands in path; reparse as netloc so
+            # urlparse can extract the hostname.
+            host = urlparse("//" + value.strip()).hostname or ""
+    except ValueError:
+        return ""
+    host = host.lower()
+    if host.startswith("www."):
+        host = host[4:]
+    return host
 
 
 def get_date_range_for_period(period, start_date=None, end_date=None):
@@ -155,15 +180,20 @@ def get_campaign_stats(start, end):
         list of dicts: utm_source, utm_medium, utm_campaign, visitors, page_views
     """
     return list(
-        VisitorLocation.objects.filter(
-            first_seen__range=(start, end),
+        PageView.objects.filter(
+            timestamp__range=(start, end),
             is_bot=False,
+            visitor__isnull=False,
         )
-        .exclude(utm_source="")
-        .values("utm_source", "utm_medium", "utm_campaign")
+        .exclude(visitor__utm_source="")
+        .values(
+            utm_source=F("visitor__utm_source"),
+            utm_medium=F("visitor__utm_medium"),
+            utm_campaign=F("visitor__utm_campaign"),
+        )
         .annotate(
-            visitors=Count("id"),
-            page_views=Sum("page_views"),
+            visitors=Count("visitor", distinct=True),
+            page_views=Count("id"),
         )
         .order_by("-visitors")[:20]
     )
@@ -177,6 +207,13 @@ def get_referrer_stats(start, end, limit=20):
         list of dicts: referrer, count
     """
 
+    try:
+        shop_domain = _normalize_domain(Site.objects.get(pk=1).domain)
+    except Site.DoesNotExist:
+        shop_domain = ""
+
+    # Aggregate every qualifying referrer by parsed domain before limiting so a
+    # domain spread across many low-count URLs is not truncated or undercounted.
     results = (
         PageView.objects.filter(
             timestamp__range=(start, end),
@@ -185,18 +222,14 @@ def get_referrer_stats(start, end, limit=20):
         .exclude(referrer="")
         .values("referrer")
         .annotate(count=Count("id"))
-        .order_by("-count")[: limit * 2]  # Fetch extra for domain dedup
     )
 
-    # Aggregate by domain
     domain_counts = {}
     for row in results:
-        try:
-            from urllib.parse import urlparse
-
-            domain = urlparse(row["referrer"]).netloc or row["referrer"]
-        except Exception:
-            domain = row["referrer"]
+        domain = _normalize_domain(row["referrer"]) or row["referrer"]
+        # Skip self-referrals: internal navigation is not an external referrer.
+        if shop_domain and domain == shop_domain:
+            continue
         domain_counts[domain] = domain_counts.get(domain, 0) + row["count"]
 
     sorted_domains = sorted(domain_counts.items(), key=lambda x: -x[1])[:limit]
@@ -211,15 +244,16 @@ def get_geographic_distribution(start, end):
         list of dicts: country, visitors, page_views
     """
     return list(
-        VisitorLocation.objects.filter(
-            first_seen__range=(start, end),
+        PageView.objects.filter(
+            timestamp__range=(start, end),
             is_bot=False,
+            visitor__isnull=False,
         )
-        .exclude(resolved_country="")
-        .values("resolved_country")
+        .exclude(visitor__resolved_country="")
+        .values(resolved_country=F("visitor__resolved_country"))
         .annotate(
-            visitors=Count("id"),
-            page_views=Sum("page_views"),
+            visitors=Count("visitor", distinct=True),
+            page_views=Count("id"),
         )
         .order_by("-visitors")[:20]
     )

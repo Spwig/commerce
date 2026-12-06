@@ -33,7 +33,7 @@ def _on_sale(**kwargs):
 
 
 def test_simple_on_sale_shows_effective_and_strikethrough():
-    ctx = product_price_display(_on_sale(product_type="simple"), "USD")
+    ctx = product_price_display({"request": None}, _on_sale(product_type="simple"), "USD")
     assert ctx["on_sale"] is True
     assert "60" in ctx["current"]  # effective price
     assert ctx["original"] is not None and "100" in ctx["original"]  # struck-through regular
@@ -41,7 +41,7 @@ def test_simple_on_sale_shows_effective_and_strikethrough():
 
 def test_simple_not_on_sale_has_no_strikethrough():
     p = ProductFactory(product_type="simple", price=Money("30.00", "USD"))
-    ctx = product_price_display(p, "USD")
+    ctx = product_price_display({"request": None}, p, "USD")
     assert ctx["on_sale"] is False
     assert ctx["original"] is None
 
@@ -52,7 +52,7 @@ def test_variable_on_sale_with_inheriting_variants_shows_sale():
     p = _on_sale(product_type="variable")
     ProductVariantFactory(product=p)  # price=None -> inherits
     ProductVariantFactory(product=p)
-    ctx = product_price_display(p, "USD")
+    ctx = product_price_display({"request": None}, p, "USD")
     assert ctx["on_sale"] is True
     assert ctx["original"] is not None
 
@@ -63,7 +63,7 @@ def test_variable_on_sale_with_custom_variants_no_false_sale():
     p = _on_sale(product_type="variable")
     ProductVariantFactory(product=p, pricing_strategy="custom", price=Money("50.00", "USD"))
     ProductVariantFactory(product=p, pricing_strategy="custom", price=Money("70.00", "USD"))
-    ctx = product_price_display(p, "USD")
+    ctx = product_price_display({"request": None}, p, "USD")
     assert ctx["on_sale"] is False
     assert ctx["original"] is None
 

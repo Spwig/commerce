@@ -115,7 +115,9 @@ def product_delta_sync(request):
     """Sync products that changed since a given timestamp."""
     from catalog.models import Product, ProductImage, ProductVariant
 
-    warehouse_id, currency = _get_terminal_context(request)
+    warehouse_id, currency, error = _get_terminal_context(request)
+    if error:
+        return error
 
     since_str = request.query_params.get("since")
     since = None

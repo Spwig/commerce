@@ -1,0 +1,34 @@
+{% extends "page_builder/base.html" %}
+{% load i18n static merchant_trans %}
+
+{% block title %}{% mtrans "Accept Invitation" %}{% endblock %}
+
+{% block extra_css %}
+<link rel="stylesheet" href="{% static 'accounts/css/dashboard.css' %}">
+{% endblock %}
+
+{% block content %}
+<section class="page-header">
+    <div class="container">
+        <h1 class="page-header__title">{% mtrans "You're invited" %}</h1>
+    </div>
+</section>
+
+<section class="section">
+    <div class="container">
+        <div class="account-panel">
+            <p>{% blocktrans with tier=invitation.tier.name %}You've been invited to join <strong>{{ tier }}</strong>.{% endblocktrans %}</p>
+            {% if email_mismatch %}
+            <p class="form-error">{% blocktrans with email=invitation.email %}This invitation was sent to {{ email }}. Please sign in with that email address to accept.{% endblocktrans %}</p>
+            <a href="{% url 'accounts:membership_overview' %}" class="btn btn--secondary">{% mtrans "Back to my membership" %}</a>
+            {% else %}
+            <form method="post" action="{% url 'accounts:membership_accept' invitation.token %}">
+                {% csrf_token %}
+                <button type="submit" class="btn btn--primary">{% mtrans "Accept invitation" %}</button>
+                <a href="{% url 'accounts:membership_overview' %}" class="btn btn--secondary">{% mtrans "Not now" %}</a>
+            </form>
+            {% endif %}
+        </div>
+    </div>
+</section>
+{% endblock %}

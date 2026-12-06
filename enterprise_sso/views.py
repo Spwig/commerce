@@ -1,7 +1,7 @@
 import ipaddress
 import logging
 import socket
-from urllib.parse import urljoin, urlparse
+from urllib.parse import urljoin, urlparse, urlunparse
 
 import requests
 from django.contrib.admin.views.decorators import staff_member_required
@@ -40,7 +40,12 @@ def _validate_discovery_url(url):
         return "discovery_url must include a valid host", None
 
     try:
-        addrinfo = socket.getaddrinfo(hostname, parsed.port or 443, proto=socket.IPPROTO_TCP)
+        port = parsed.port
+    except ValueError:
+        return "discovery_url has an invalid port", None
+
+    try:
+        addrinfo = socket.getaddrinfo(hostname, port or 443, proto=socket.IPPROTO_TCP)
     except socket.gaierror:
         return "Could not resolve discovery host", None
 
@@ -65,26 +70,46 @@ class _PinnedIPHTTPSAdapter(HTTPAdapter):
     ``_validate_discovery_url``) while SNI and certificate verification stay
     bound to the original hostname, preventing a DNS-rebinding SSRF between
     validation and connection.
+
+    The hostname overrides are applied to both the direct pool manager and
+    any proxy manager, so certificate verification still targets the real
+    hostname when Requests routes through an environment-configured HTTPS
+    proxy (the proxy manager keeps its own connection pools that do not
+    inherit the direct pool manager's keyword arguments).
     """
 
     def __init__(self, pinned_ip, *args, **kwargs):
         self._pinned_ip = pinned_ip
+        self._server_hostname = None
         super().__init__(*args, **kwargs)
+
+    def _apply_hostname_overrides(self, connection_pool_kw):
+        # Keep TLS SNI + certificate hostname verification tied to the real
+        # hostname even though the socket connects to the pinned IP (directly
+        # or via a proxy's CONNECT tunnel).
+        if self._server_hostname:
+            connection_pool_kw["server_hostname"] = self._server_hostname
+            connection_pool_kw["assert_hostname"] = self._server_hostname
+
+    def proxy_manager_for(self, proxy, **proxy_kwargs):
+        manager = super().proxy_manager_for(proxy, **proxy_kwargs)
+        self._apply_hostname_overrides(manager.connection_pool_kw)
+        return manager
 
     def send(self, request, **kwargs):
         parsed = urlparse(request.url)
         hostname = parsed.hostname
         port = parsed.port
 
-        # Keep TLS SNI + certificate hostname verification tied to the real
-        # hostname even though we connect to the pinned IP.
-        pool_kw = self.poolmanager.connection_pool_kw
-        pool_kw["server_hostname"] = hostname
-        pool_kw["assert_hostname"] = hostname
+        # Record the real hostname and apply the overrides to the direct pool
+        # manager. ``proxy_manager_for`` (invoked by ``super().send`` when a
+        # proxy is selected) reuses the recorded hostname for its own pools.
+        self._server_hostname = hostname
+        self._apply_hostname_overrides(self.poolmanager.connection_pool_kw)
 
-        host_header = hostname
+        host_header = f"[{hostname}]" if ":" in hostname else hostname
         if port:
-            host_header = f"{hostname}:{port}"
+            host_header = f"{host_header}:{port}"
         request.headers["Host"] = host_header
 
         # Rewrite the netloc to the validated IP so no second DNS lookup can
@@ -152,17 +177,22 @@ def oidc_discover(request):
     try:
         body = json.loads(request.body)
         discovery_url = body.get("discovery_url", "").strip()
-    except (json.JSONDecodeError, AttributeError):
+    except (json.JSONDecodeError, UnicodeDecodeError, AttributeError):
         return JsonResponse({"error": "Invalid request body"}, status=400)
 
     if not discovery_url:
         return JsonResponse({"error": "discovery_url is required"}, status=400)
 
-    # Ensure URL ends with well-known path
-    if not discovery_url.endswith("/.well-known/openid-configuration"):
-        if not discovery_url.endswith("/"):
-            discovery_url += "/"
-        discovery_url += ".well-known/openid-configuration"
+    # Ensure the URL path ends with the well-known discovery path, operating on
+    # the parsed path only so an existing query/fragment is preserved rather
+    # than having the discovery segment concatenated into it.
+    parsed_discovery = urlparse(discovery_url)
+    if not parsed_discovery.path.endswith("/.well-known/openid-configuration"):
+        new_path = parsed_discovery.path
+        if not new_path.endswith("/"):
+            new_path += "/"
+        new_path += ".well-known/openid-configuration"
+        discovery_url = urlunparse(parsed_discovery._replace(path=new_path))
 
     try:
         # Follow redirects manually so every hop is re-validated against the
@@ -178,7 +208,16 @@ def oidc_discover(request):
             session = requests.Session()
             session.mount("https://", _PinnedIPHTTPSAdapter(pinned_ip))
             with session:
-                response = session.get(current_url, timeout=10, allow_redirects=False)
+                # The adapter rewrites the request to the pinned IP and pins
+                # TLS verification to the real hostname on both the direct and
+                # proxy pool managers, so an environment-configured HTTPS proxy
+                # (required for outbound access in some deployments) is honoured
+                # without weakening the SSRF pin or certificate verification.
+                response = session.get(
+                    current_url,
+                    timeout=10,
+                    allow_redirects=False,
+                )
             if response.is_redirect or response.is_permanent_redirect:
                 current_url = urljoin(current_url, response.headers.get("Location", ""))
                 continue

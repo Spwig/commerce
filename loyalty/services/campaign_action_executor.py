@@ -6,6 +6,7 @@ Integrates with existing loyalty services for action processing.
 """
 
 import logging
+from datetime import timedelta
 
 from django.db import transaction
 from django.utils import timezone
@@ -174,7 +175,7 @@ class CampaignActionExecutor:
         from email_system.services.email_sender import EmailSendingService
 
         template_type = action.get("template")
-        action.get("delay_hours", 0)
+        delay_hours = action.get("delay_hours", 0)
 
         if not template_type:
             return {"success": False, "error": "Missing email template"}
@@ -195,6 +196,27 @@ class CampaignActionExecutor:
             email_context["points_awarded"] = action["points"]
         if action.get("reward_id"):
             email_context["reward_id"] = action["reward_id"]
+
+        # Honour a configured delay: hand the email to the scheduled-email
+        # sweep for delivery at the due time instead of sending now. Only a
+        # zero (or missing) delay sends immediately.
+        if delay_hours > 0:
+            from email_system.models import ScheduledEmail
+
+            scheduled = ScheduledEmail.objects.create(
+                template_type=template_type,
+                recipient_email=member.customer.email,
+                context_json=email_context,
+                scheduled_for=timezone.now() + timedelta(hours=delay_hours),
+            )
+            return {
+                "success": True,
+                "action": "send_email",
+                "template": template_type,
+                "scheduled_email_id": scheduled.id,
+                "scheduled_for": scheduled.scheduled_for.isoformat(),
+                "recipient": member.customer.email,
+            }
 
         # Send email
         try:
@@ -258,7 +280,7 @@ class CampaignActionExecutor:
             redemption, redeemed, redeem_message = engine.redeem_reward(
                 member=member,
                 reward=reward,
-                notes=f"Campaign reward: {context.get('campaign_name', 'Unknown')}",
+                admin_note=f"Campaign reward: {context.get('campaign_name', 'Unknown')}",
             )
             if not redeemed:
                 return {"success": False, "error": f"Reward issuance failed: {redeem_message}"}
@@ -280,6 +302,11 @@ class CampaignActionExecutor:
             }
         except Exception as e:
             logger.error(f"Failed to issue reward: {str(e)}")
+            # The redemption, point deduction and reduced reward quantity from
+            # redeem_reward are still pending in this atomic block. Returning the
+            # failure dict normally would commit them while reporting failure, so
+            # mark the whole issuance to roll back before returning.
+            transaction.set_rollback(True)
             return {"success": False, "error": f"Reward issuance failed: {str(e)}"}
 
     @transaction.atomic
@@ -330,14 +357,12 @@ class CampaignActionExecutor:
             from loyalty.services.points_engine import PointsEngine
 
             engine = PointsEngine()
-            transaction = engine.award_bonus_points(
+            bonus_txn = engine.award_bonus_points(
                 member=member,
                 points=bonus_points,
-                reason=f"Badge earned: {badge.name}",
-                related_object_type="badge",
-                related_object_id=str(badge.id),
+                description=f"Badge earned: {badge.name}",
             )
-            points_transaction_id = transaction.id
+            points_transaction_id = bonus_txn.id if bonus_txn else None
 
         return {
             "success": True,
@@ -388,12 +413,20 @@ class CampaignActionExecutor:
 
         # Remove from other segments if specified
         if remove_from_others:
-            removed_count = (
-                LoyaltySegmentMembership.objects.filter(member=member)
-                .exclude(segment=segment)
-                .delete()[0]
+            other_memberships = LoyaltySegmentMembership.objects.filter(member=member).exclude(
+                segment=segment
             )
+            # Capture the affected segments before deleting so their cached
+            # member_count can be refreshed afterwards.
+            affected_segment_ids = list(other_memberships.values_list("segment_id", flat=True))
+            removed_count = other_memberships.delete()[0]
             logger.info(f"Removed member {member.id} from {removed_count} segments")
+
+            # Refresh each affected segment's cached member_count; otherwise the
+            # segments the member left keep a stale (too high) count, skewing
+            # admin displays and segment ordering.
+            for other_segment in LoyaltySegment.objects.filter(id__in=affected_segment_ids):
+                other_segment.refresh_member_count()
 
         # Add to target segment (if not already)
         membership, created = LoyaltySegmentMembership.objects.get_or_create(

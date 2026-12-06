@@ -507,7 +507,7 @@ def top_products(request):
         report_date = date.today()
 
     try:
-        limit = min(int(request.query_params.get("limit", 10)), 50)
+        limit = min(max(int(request.query_params.get("limit", 10)), 1), 50)
     except ValueError:
         limit = 10
 

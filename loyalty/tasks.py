@@ -9,7 +9,7 @@ from datetime import timedelta
 
 from celery import shared_task
 from django.db import transaction
-from django.db.models import Q
+from django.db.models import F, Q
 from django.utils import timezone
 
 from core.celery_utils import BackgroundDBTask
@@ -38,7 +38,7 @@ def trigger_campaign(self, execution_id: int, context: dict | None = None):
     Returns:
         dict: Execution result
     """
-    from loyalty.models import LoyaltyCampaignExecution
+    from loyalty.models import LoyaltyCampaign, LoyaltyCampaignExecution
     from loyalty.services.campaign_orchestrator import CampaignOrchestrator
 
     # Atomically claim this exact execution by primary key. Selecting by
@@ -63,12 +63,13 @@ def trigger_campaign(self, execution_id: int, context: dict | None = None):
             logger.error(f"No execution found with id {execution_id}")
             return {"success": False, "error": "No execution found"}
 
-        # Only pending (first attempt) or a retry we previously reset may be
-        # claimed; anything completed/failed/cancelled has already been handled.
-        if execution.status not in (
-            LoyaltyCampaignExecution.STATUS_PENDING,
-            LoyaltyCampaignExecution.STATUS_PROCESSING,
-        ):
+        # Only pending executions may be claimed. First attempts start pending,
+        # and retries are explicitly reset to pending before being requeued, so a
+        # row already marked processing has been claimed by another worker, while
+        # completed/failed/cancelled rows have already been handled. Treating a
+        # processing row as claimable would let a duplicate delivery re-run the
+        # campaign actions (awarding points/rewards twice).
+        if execution.status != LoyaltyCampaignExecution.STATUS_PENDING:
             logger.info(f"Execution {execution_id} is {execution.status}; nothing to process")
             return {
                 "success": False,
@@ -101,10 +102,11 @@ def trigger_campaign(self, execution_id: int, context: dict | None = None):
         execution.retry_count = self.request.retries
         execution.save(update_fields=["retry_count"])
 
-        # Update campaign statistics on final failure.
-        campaign = execution.campaign
-        campaign.total_failed += 1
-        campaign.save(update_fields=["total_failed"])
+        # Update campaign statistics on final failure with an atomic increment so
+        # concurrent executions of the same campaign cannot lose failure counts.
+        LoyaltyCampaign.objects.filter(pk=execution.campaign_id).update(
+            total_failed=F("total_failed") + 1
+        )
 
         return {"success": False, "error": str(e), "execution_id": execution.id}
 
@@ -224,16 +226,29 @@ def process_campaign_journey_steps():
 
     now = timezone.now()
 
-    # Find executions with pending journey steps
-    executions = LoyaltyCampaignExecution.objects.filter(
-        status=LoyaltyCampaignExecution.STATUS_PROCESSING,
-        next_step_at__lte=now,
-        next_step_at__isnull=False,
-    ).select_related("campaign", "member")[:100]  # Process 100 at a time
+    # Atomically claim a batch of due journey steps so overlapping periodic runs
+    # never process the same execution twice. Locking the rows with
+    # skip_locked=True lets a second worker pass over rows already claimed, and
+    # clearing next_step_at removes the claimed rows from the due set until the
+    # journey processor re-arms it when scheduling the next step.
+    with transaction.atomic():
+        executions = list(
+            LoyaltyCampaignExecution.objects.select_for_update(skip_locked=True)
+            .filter(
+                status=LoyaltyCampaignExecution.STATUS_PROCESSING,
+                next_step_at__lte=now,
+                next_step_at__isnull=False,
+            )
+            .select_related("campaign", "member")[:100]  # Process 100 at a time
+        )
 
-    if not executions:
-        logger.debug("No pending journey steps to process")
-        return None
+        if not executions:
+            logger.debug("No pending journey steps to process")
+            return None
+
+        LoyaltyCampaignExecution.objects.filter(pk__in=[e.pk for e in executions]).update(
+            next_step_at=None
+        )
 
     processed = 0
     failed = 0
@@ -250,12 +265,28 @@ def process_campaign_journey_steps():
                 logger.warning(
                     f"Journey step failed for execution {execution.id}: {result.get('error')}"
                 )
+                _rearm_journey_step(execution)
         except Exception as e:
             logger.error(f"Failed to process journey step for execution {execution.id}: {str(e)}")
             failed += 1
+            _rearm_journey_step(execution)
 
     logger.info(f"Processed {processed} journey steps, failed {failed}")
     return {"processed": processed, "failed": failed}
+
+
+def _rearm_journey_step(execution) -> None:
+    """Restore a claimed journey step's due time after a failed processing attempt.
+
+    Claiming a step clears ``next_step_at`` so overlapping runs skip it; if the
+    step did not complete, re-arm it to its original due time so a later run
+    retries it instead of dropping it permanently.
+    """
+    from loyalty.models import LoyaltyCampaignExecution
+
+    LoyaltyCampaignExecution.objects.filter(pk=execution.pk, next_step_at__isnull=True).update(
+        next_step_at=execution.next_step_at
+    )
 
 
 @shared_task(name="loyalty.trigger_birthday_campaigns", ignore_result=True)
@@ -388,7 +419,7 @@ def _should_run_scheduled_campaign(campaign, now) -> bool:
 
     elif schedule_type == "weekly":
         # Run if day_of_week and hour match
-        target_day = schedule_config.get("day_of_week", 1)  # Monday
+        target_day = schedule_config.get("day_of_week", 0)  # Monday (weekday(): 0=Monday)
         target_hour = schedule_config.get("hour", 9)
         target_minute = schedule_config.get("minute", 0)
         return (
@@ -423,10 +454,13 @@ def _get_campaign_target_members(campaign):
     if not campaign.target_all_members:
         if campaign.target_segment:
             # Dynamic segment evaluation
-            from loyalty.services.segmentation import SegmentEvaluator
+            from loyalty.services.segment_evaluator import SegmentEvaluator
 
             evaluator = SegmentEvaluator()
-            queryset = evaluator.get_segment_members(campaign.target_segment)
+            # get_segment_members returns a list; wrap it back into a queryset so
+            # the tier filter and select_related below keep working.
+            members = evaluator.get_segment_members(campaign.target_segment)
+            queryset = LoyaltyMember.objects.filter(pk__in=[m.pk for m in members])
 
         if campaign.target_tiers.exists():
             queryset = queryset.filter(current_tier__in=campaign.target_tiers.all())

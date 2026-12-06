@@ -6,7 +6,7 @@ category: Subscriptions
 # Email Template: subscription_payment_failed
 
 ## Subject
-⚠️ {{ plan_name }} için Ödeme Başarısızı - Eylem Gerekli - {{ shop_name }}
+⚠️ {{ plan_name }} için ödeme başarısız - Eylem gerekli - {{ shop_name }}
 
 ## HTML Content
 <mjml>
@@ -25,7 +25,7 @@ category: Subscriptions
           ⚠️ Ödeme Başarısız
         </mj-text>
         <mj-text font-size="18px" color="{{ theme.color.text_muted|default:'#6b7280' }}" align="center" padding-top="10px">
-          Ödemenizi işlemek için yeterli değil
+          Ödemenizi işleyemedik
         </mj-text>
       </mj-column>
     </mj-section>
@@ -37,7 +37,7 @@ category: Subscriptions
           <mj-section background-color="transparent">
             <mj-column>
               <mj-text font-size="20px" font-weight="600" color="#7f1d1d" align="center" padding-bottom="15px">
-                Ödeme Bilgisi
+                Ödeme Bilgileri
               </mj-text>
 
               <mj-text font-size="14px" color="{{ theme.color.text|default:'#1f2937' }}" padding="5px 0">
@@ -60,7 +60,7 @@ category: Subscriptions
 
               {% if retry_date %}
               <mj-text font-size="14px" color="{{ theme.color.error|default:'#ef4444' }}" padding="5px 0" font-weight="600">
-                {{ retry_date|date:"F d, Y" }} tarihine kadar ödeme yöntemini güncellemelisiniz, aksi takdirde hizmet kesintisine uğrayabilirsiniz.
+                Hizmet kesintisini önlemek için lütfen {{ retry_date|date:"F d, Y" }} tarihine kadar ödeme yönteminizi güncelleyin.
               </mj-text>
               {% endif %}
             </mj-column>
@@ -77,19 +77,19 @@ category: Subscriptions
         </mj-text>
 
         <mj-text font-size="14px" color="{{ theme.color.text|default:'#1f2937' }}" padding="8px 20px" line-height="1.6">
-          <span style="color: {{ theme.color.error|default:'#ef4444' }}; font-size=18px; margin-right: 8px;">1.</span>
-          Ödeme yönteminde yeterli bakiye olup olmadığını kontrol edin
+          <span style="color: {{ theme.color.error|default:'#ef4444' }}; font-size="18px" margin-right: 8px;">1.</span>
+          Ödeme yönteminizde yeterli bakiye olup olmadığını kontrol edin
         </mj-text>
 
         <mj-text font-size="14px" color="{{ theme.color.text|default:'#1f2937' }}" padding="8px 20px" line-height="1.6">
-          <span style="color: {{ theme.color.error|default:'#ef4444' }}; font-size=18px; margin-right: 8px;">2.</span>
-          Kartınızın süresi dolmuşsa ödeme yöntemini güncelleyin
+          <span style="color: {{ theme.color.error|default:'#ef4444' }}; font-size="18px" margin-right: 8px;">2.</span>
+          Kartınızın süresi dolmuşsa ödeme yönteminizi güncelleyin
         </mj-text>
 
         {% if retry_days %}
         <mj-text font-size="14px" color="{{ theme.color.text|default:'#1f2937' }}" padding="8px 20px" line-height="1.6">
-          <span style="color: {{ theme.color.error|default:'#ef4444' }}; font-size=18px; margin-right: 8px;">3.</span>
-          {{ retry_days }} gün içinde otomatik olarak ödeme denenecektir
+          <span style="color: {{ theme.color.error|default:'#ef4444' }}; font-size="18px" margin-right: 8px;">3.</span>
+          Ödemeyi {{ retry_days }} gün içinde otomatik olarak tekrar deneyeceğiz
         </mj-text>
         {% endif %}
       </mj-column>
@@ -114,7 +114,7 @@ category: Subscriptions
       <mj-column>
         <mj-divider border-color="{{ theme.color.border|default:'#e5e7eb' }}" />
         <mj-text font-size="12px" color="#9ca3af" align="center">
-          Yardıma mı ihtiyacınız var? {{ support_email }} adresinden bize ulaşın
+          Yardıma mı ihtiyacınız var? Bize {{ support_email }} adresinden ulaşın
         </mj-text>
       </mj-column>
     </mj-section>
@@ -126,7 +126,7 @@ category: Subscriptions
         <mj-text align="center" padding="0" font-size="11px" color="#9ca3af" line-height="16px">
           <a href="https://spwig.com" style="color: #9ca3af; text-decoration: none; display: inline-flex; align-items: center; gap: 4px;" target="_blank">
             <img src="{{ shop_url }}/static/email_system/img/spwig-favicon.png" alt="Spwig" width="12" height="12" style="vertical-align: middle; display: inline-block;" />
-            Spwig tarafından desteklenmektedir
+            Spwig ile güçlendirilmiştir
           </a>
         </mj-text>
       </mj-column>
@@ -135,27 +135,27 @@ category: Subscriptions
 </mjml>
 
 ## Text Content
-⚠️ Ödeme Başarısızı
+⚠️ Ödeme Başarısız
 
-Ödemenizi işlemek için yeterli değil
+Ödemenizi işleyemedik
 
-ÖDEME BİLGİSİ:
+ÖDEME BİLGİLERİ:
 Plan: {{ plan_name }}
 Tutar: {{ subscription_amount }}
 Ödeme Yöntemi: {{ payment_method }}
 Neden: {{ failure_reason }}
 
-{% if retry_date %}{{ retry_date|date:"F d, Y" }} tarihine kadar ödeme yöntemini güncellemelisiniz, aksi takdirde hizmet kesintisine uğrayabilirsiniz.{% endif %}
+{% if retry_date %}Hizmet kesintisini önlemek için lütfen {{ retry_date|date:"F d, Y" }} tarihine kadar ödeme yönteminizi güncelleyin.{% endif %}
 
 Ne Yapmalısınız?
-1. Ödeme yönteminde yeterli bakiye olup olmadığını kontrol edin
-2. Kartınızın süresi dolmuşsa ödeme yöntemini güncelleyin
-{% if retry_days %}3. {{ retry_days }} gün içinde otomatik olarak ödeme denenecektir{% endif %}
+1. Ödeme yönteminizde yeterli bakiye olup olmadığını kontrol edin
+2. Kartınızın süresi dolmuşsa ödeme yönteminizi güncelleyin
+{% if retry_days %}3. Ödemeyi {{ retry_days }} gün içinde otomatik olarak tekrar deneyeceğiz{% endif %}
 
 Ödeme Yöntemini Güncelle: {{ update_payment_url }}
 Aboneliği Görüntüle: {{ manage_subscription_url }}
 
-Yardıma mı ihtiyacınız var? {{ support_email }} adresinden bize ulaşın
+Yardıma mı ihtiyacınız var? Bize {{ support_email }} adresinden ulaşın
 
 ---
-Spwig tarafından desteklenmektedir - https://spwig.com
+Spwig ile güçlendirilmiştir - https://spwig.com

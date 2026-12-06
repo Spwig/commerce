@@ -6,7 +6,7 @@ category: Subscriptions
 # Email Template: subscription_payment_failed
 
 ## Subject
-⚠️ {{ shop_name }} 的 {{ plan_name }} 付款失敗 - 需要操作
+⚠️ {{ plan_name }} 付款失敗 - 需要採取行動 - {{ shop_name }}
 
 ## HTML Content
 <mjml>
@@ -41,26 +41,26 @@ category: Subscriptions
               </mj-text>
 
               <mj-text font-size="14px" color="{{ theme.color.text|default:'#1f2937' }}" padding="5px 0">
-                <strong>方案:</strong> {{ plan_name }}
+                <strong>方案：</strong> {{ plan_name }}
               </mj-text>
 
               <mj-text font-size="14px" color="{{ theme.color.text|default:'#1f2937' }}" padding="5px 0">
-                <strong>金額:</strong> {{ subscription_amount }}
+                <strong>金額：</strong> {{ subscription_amount }}
               </mj-text>
 
               <mj-text font-size="14px" color="{{ theme.color.text|default:'#1f2937' }}" padding="5px 0">
-                <strong>付款方式:</strong> {{ payment_method }}
+                <strong>付款方式：</strong> {{ payment_method }}
               </mj-text>
 
               <mj-text font-size="14px" color="{{ theme.color.error|default:'#ef4444' }}" padding="5px 0">
-                <strong>原因:</strong> {{ failure_reason }}
+                <strong>原因：</strong> {{ failure_reason }}
               </mj-text>
 
               <mj-divider border-color="#fecaca" border-width="1px" padding="15px 0" />
 
               {% if retry_date %}
               <mj-text font-size="14px" color="{{ theme.color.error|default:'#ef4444' }}" padding="5px 0" font-weight="600">
-                請在 {{ retry_date|date:"F d, Y" }} 前更新您的付款方式，以避免服務中斷。
+                請在 {{ retry_date|date:"F d, Y" }} 之前更新您的付款方式，以避免服務中斷。
               </mj-text>
               {% endif %}
             </mj-column>
@@ -73,12 +73,12 @@ category: Subscriptions
     <mj-section background-color="{{ theme.color.background|default:'#ffffff' }}" padding="30px 20px">
       <mj-column>
         <mj-text font-size="20px" font-weight="600" color="{{ theme.color.text|default:'#1f2937' }}" align="center" padding-bottom="15px">
-          您應該做什麼？
+          您應該怎麼做？
         </mj-text>
 
         <mj-text font-size="14px" color="{{ theme.color.text|default:'#1f2937' }}" padding="8px 20px" line-height="1.6">
           <span style="color: {{ theme.color.error|default:'#ef4444' }}; font-size="18px" margin-right: 8px;">1.</span>
-          確認您的付款方式有足夠資金
+          檢查您的付款方式是否有足夠的資金
         </mj-text>
 
         <mj-text font-size="14px" color="{{ theme.color.text|default:'#1f2937' }}" padding="8px 20px" line-height="1.6">
@@ -89,7 +89,7 @@ category: Subscriptions
         {% if retry_days %}
         <mj-text font-size="14px" color="{{ theme.color.text|default:'#1f2937' }}" padding="8px 20px" line-height="1.6">
           <span style="color: {{ theme.color.error|default:'#ef4444' }}; font-size="18px" margin-right: 8px;">3.</span>
-          我們將在 {{ retry_days }} 天內自動重試付款
+          我們將在 {{ retry_days }} 天後自動重試付款
         </mj-text>
         {% endif %}
       </mj-column>
@@ -114,7 +114,7 @@ category: Subscriptions
       <mj-column>
         <mj-divider border-color="{{ theme.color.border|default:'#e5e7eb' }}" />
         <mj-text font-size="12px" color="#9ca3af" align="center">
-          需要幫助？請聯繫我們 at {{ support_email }}
+          需要幫助？請聯繫我們 {{ support_email }}
         </mj-text>
       </mj-column>
     </mj-section>
@@ -126,7 +126,7 @@ category: Subscriptions
         <mj-text align="center" padding="0" font-size="11px" color="#9ca3af" line-height="16px">
           <a href="https://spwig.com" style="color: #9ca3af; text-decoration: none; display: inline-flex; align-items: center; gap: 4px;" target="_blank">
             <img src="{{ shop_url }}/static/email_system/img/spwig-favicon.png" alt="Spwig" width="12" height="12" style="vertical-align: middle; display: inline-block;" />
-            由 Spwig 提供
+            由 Spwig 提供技術支援
           </a>
         </mj-text>
       </mj-column>
@@ -139,23 +139,23 @@ category: Subscriptions
 
 我們無法處理您的付款
 
-付款資訊:
-方案: {{ plan_name }}
-金額: {{ subscription_amount }}
-付款方式: {{ payment_method }}
-原因: {{ failure_reason }}
+付款資訊：
+方案：{{ plan_name }}
+金額：{{ subscription_amount }}
+付款方式：{{ payment_method }}
+原因：{{ failure_reason }}
 
-{% if retry_date %}請在 {{ retry_date|date:"F d, Y" }} 前更新您的付款方式，以避免服務中斷。{% endif %}
+{% if retry_date %}請在 {{ retry_date|date:"F d, Y" }} 之前更新您的付款方式，以避免服務中斷。{% endif %}
 
-您應該做什麼？
-1. 確認您的付款方式有足夠資金
+您應該怎麼做？
+1. 檢查您的付款方式是否有足夠的資金
 2. 如果卡片已過期，請更新您的付款方式
-{% if retry_days %}3. 我們將在 {{ retry_days }} 天內自動重試付款{% endif %}
+{% if retry_days %}3. 我們將在 {{ retry_days }} 天後自動重試付款{% endif %}
 
-更新付款方式: {{ update_payment_url }}
-查看訂閱: {{ manage_subscription_url }}
+更新付款方式：{{ update_payment_url }}
+查看訂閱：{{ manage_subscription_url }}
 
-需要幫助？請聯繫我們 at {{ support_email }}
+需要幫助？請聯繫我們 {{ support_email }}
 
 ---
-由 Spwig 提供 - https://spwig.com
+由 Spwig 提供技術支援 - https://spwig.com

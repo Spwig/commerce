@@ -18,7 +18,7 @@ category: Newsletter
         </mj-text>
 
         <mj-text font-size="16px" line-height="1.6" color="{{ theme.color.text|default:'#4b5563' }}">
-          感谢您订阅 {{ store_name }}！请确认您的电子邮件地址，以开始接收我们的更新和优惠。
+          感谢您注册以接收来自 {{ store_name }} 的消息！请确认您的电子邮件地址，以开始接收我们的更新和优惠。
         </mj-text>
 
         <mj-spacer height="30px" />
@@ -48,7 +48,7 @@ category: Newsletter
         <mj-spacer height="20px" />
 
         <mj-text font-size="13px" color="{{ theme.color.text_secondary|default:'#6b7280' }}" align="center">
-          未进行订阅？您可以安全地忽略此邮件。
+          您没有注册？您可以安全地忽略此邮件。
         </mj-text>
       </mj-column>
     </mj-section>
@@ -58,10 +58,10 @@ category: Newsletter
 ## Text Content
 请确认您对 {{ store_name }} 的订阅
 
-感谢您订阅 {{ store_name }}！请确认您的电子邮件地址，以开始接收我们的更新和优惠：
+感谢您注册以接收来自 {{ store_name }} 的消息！请确认您的电子邮件地址，以开始接收我们的更新和优惠：
 
 {{ confirmation_url }}
 
 确认您的电子邮件有助于我们确保您确实希望接收我们的更新，并保持您的收件箱无垃圾邮件。
 
-未进行订阅？您可以安全地忽略此邮件。
+您没有注册？您可以安全地忽略此邮件。

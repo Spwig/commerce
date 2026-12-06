@@ -35,6 +35,21 @@ def _generate_error_reference():
     return f"ERR-{secrets.token_hex(3).upper()}"
 
 
+def _validation_error(message):
+    """Build a standard HTTP 400 response for an invalid query parameter."""
+    return Response(
+        {
+            "success": False,
+            "error": {
+                "code": 400,
+                "message": message,
+                "reference": _generate_error_reference(),
+            },
+        },
+        status=status.HTTP_400_BAD_REQUEST,
+    )
+
+
 # ──────────────────────────────────────────────
 # a) Dashboard
 # ──────────────────────────────────────────────
@@ -527,12 +542,12 @@ def inventory_movements(request):
         pass
 
     warehouse_id = None
-    try:
-        wh_param = request.query_params.get("warehouse_id")
-        if wh_param:
+    wh_param = request.query_params.get("warehouse_id")
+    if wh_param:
+        try:
             warehouse_id = int(wh_param)
-    except (ValueError, TypeError):
-        pass
+        except (ValueError, TypeError):
+            return _validation_error(_("warehouse_id must be a valid integer."))
 
     movement_type = request.query_params.get("movement_type")
     valid_types = (

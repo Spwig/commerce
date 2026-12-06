@@ -156,10 +156,12 @@
                         <span>{% mtrans 'Next' %}</span>
                         <i class="fas fa-arrow-right"></i>
                     </button>
+                    {% if not membership_cta %}
                     <button type="button" class="btn btn--primary btn--lg btn--hidden" id="btn-add-to-cart">
                         <i class="fas fa-shopping-cart"></i>
                         <span>{% mtrans 'Add to Cart' %}</span>
                     </button>
+                    {% endif %}
                 </div>
 
                 <!-- Summary -->
@@ -173,10 +175,14 @@
                         <span class="configurator-summary__total-label">{% mtrans 'Total' %}</span>
                         <span class="configurator-summary__total-price" id="summary-total">-</span>
                     </div>
+                    {% if membership_cta %}
+                    {% include "page_builder/product/_membership_cta.html" %}
+                    {% else %}
                     <button type="button" class="btn btn--primary btn--lg configurator-summary__cta" id="summary-add-to-cart">
                         <i class="fas fa-shopping-cart"></i>
                         <span>{% mtrans 'Add to Cart' %}</span>
                     </button>
+                    {% endif %}
                 </aside>
             </div>
         </div>
@@ -194,6 +200,12 @@
             <!-- JS moves wizard content here on mobile -->
         </div>
         <div class="config-sheet__footer" id="sheet-footer">
+            {% if membership_cta %}
+            <a class="btn btn--primary btn--lg config-sheet__members-cta" href="{% if request.user.is_authenticated %}{% url 'accounts:membership_overview' %}{% else %}{% url 'account_login' %}?next={{ request.path|urlencode }}{% endif %}">
+                <i class="fas fa-lock" aria-hidden="true"></i>
+                <span>{% mtrans 'Members only' %}{% if membership_cta.required_tier_name %} · {{ membership_cta.required_tier_name }}{% endif %}</span>
+            </a>
+            {% else %}
             <div class="config-sheet__footer-price">
                 <span class="config-sheet__footer-label">{% mtrans 'Total' %}</span>
                 <span class="config-sheet__footer-amount" id="sheet-total">-</span>
@@ -202,12 +214,19 @@
                 <i class="fas fa-shopping-cart"></i>
                 <span>{% mtrans 'Add to Cart' %}</span>
             </button>
+            {% endif %}
         </div>
     </div>
 </section>
 
 <!-- Mobile Bottom Bar (fallback for non-3D configurator pages; hidden when sheet active) -->
 <div class="configurator-mobile-bar" id="mobile-bar">
+    {% if membership_cta %}
+    <a class="btn btn--primary btn--lg configurator-mobile-bar__members-cta" href="{% if request.user.is_authenticated %}{% url 'accounts:membership_overview' %}{% else %}{% url 'account_login' %}?next={{ request.path|urlencode }}{% endif %}">
+        <i class="fas fa-lock" aria-hidden="true"></i>
+        <span>{% mtrans 'Members only' %}{% if membership_cta.required_tier_name %} · {{ membership_cta.required_tier_name }}{% endif %}</span>
+    </a>
+    {% else %}
     <div class="configurator-mobile-bar__price">
         <span class="configurator-mobile-bar__label">{% mtrans 'Total' %}</span>
         <span class="configurator-mobile-bar__amount" id="mobile-total">-</span>
@@ -216,6 +235,7 @@
         <i class="fas fa-shopping-cart"></i>
         <span>{% mtrans 'Add to Cart' %}</span>
     </button>
+    {% endif %}
 </div>
 
 {% include "page_builder/product/_tabs.html" %}

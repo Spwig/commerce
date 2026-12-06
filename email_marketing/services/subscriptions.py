@@ -211,22 +211,38 @@ def _mirror_optin_to_preferences(user, *, verified):
     """
     try:
         from accounts.models import CommunicationPreference
+        from accounts.services.preference_audit_service import PreferenceAuditService
         from accounts.services.preference_service import PreferenceService
 
         prefs, _ = CommunicationPreference.get_or_create_for_user(user)
         changed = []
+        # Track flips of the audit-reconstructed fields so the storefront
+        # double opt-in writes a PreferenceChangeLog, like every other
+        # mutation path. Without it, _opt_in_counts_as_of() would seed from the
+        # post-confirmation True value with no event to rewind and count the
+        # user as opted-in for cutoffs predating the actual consent (GDPR proof
+        # gap + inflated historical reports).
+        audit_changes = {}
         if not prefs.email_enabled:
             prefs.email_enabled = True
             changed.append("email_enabled")
         if not prefs.email_marketing:
             prefs.email_marketing = True
             changed.append("email_marketing")
+            audit_changes["email_marketing"] = {"old": False, "new": True}
         if verified and not prefs.email_verified:
             prefs.email_verified = True
             prefs.email_verified_at = timezone.now()
             changed += ["email_verified", "email_verified_at"]
+            audit_changes["email_verified"] = {"old": False, "new": True}
         if changed:
             prefs.save(update_fields=changed)
+            if audit_changes:
+                PreferenceAuditService.log_bulk_update(
+                    preference=prefs,
+                    changes=audit_changes,
+                    source="user",
+                )
             try:
                 PreferenceService.invalidate_cache(user.id)
             except Exception:  # noqa: BLE001 — cache layer is optional

@@ -1,166 +1,178 @@
 ---
-title: Staff Roles & Permissions
+title: Ruoli e permessi del personale
 ---
 
-I ruoli del personale ti permettono di controllare esattamente cosa può vedere e fare ogni membro del team — sia nel pannello di amministrazione che nel terminale POS. Definisci ruoli con permessi specifici, quindi assegnali ai membri del personale. Un utente può avere più ruoli, e i suoi permessi effettivi sono la combinazione di tutti i ruoli assegnati.
+I ruoli del personale ti consentono di controllare esattamente cosa ogni membro del team può visualizzare ed eseguire, sia nel pannello di amministrazione che nel terminale POS. Definisci ruoli con permessi specifici, quindi assegnali ai membri del personale. Un utente può avere più ruoli e i suoi permessi effettivi sono la combinazione di tutti i ruoli assegnati.
 
-![Staff roles](/static/core/admin/img/help/staff-roles/role-list.webp)
+![Ruoli del personale](/static/core/admin/img/help/staff-roles/role-list.webp)
 
-## How It Works
+## Come funziona
 
-1. Crei **ruoli** che definiscono un insieme di permessi (es. "Order Manager", "Cashier")
+1. Crei **ruoli** che definiscono un insieme di permessi (ad esempio, "Gestore ordini", "Cassiere")
 2. Ogni ruolo controlla due tipi di accesso: **permessi del pannello di amministrazione** e **permessi POS**
-3. **Assegnerai i ruoli** ai membri del personale dalla loro pagina del profilo
-4. I permessi effettivi di un membro del personale sono l'**unione** di tutti i loro ruoli — se qualsiasi ruolo concede l'accesso, l'utente lo ha
-5. I permessi sono **cachati** per prestazioni e vengono automaticamente aggiornati quando cambiano i ruoli
+3. **Assegni i ruoli** ai membri del personale dalla loro pagina profilo
+4. I permessi effettivi di un membro del personale sono l'**unione** di tutti i suoi ruoli: se un ruolo concede l'accesso, l'utente lo ha
+5. I permessi sono **memorizzati nella cache** per le prestazioni e vengono aggiornati automaticamente quando i ruoli cambiano
 
-## Predefined Roles
+## Ruoli predefiniti
 
-Spwig include 7 ruoli predefiniti che coprono le strutture di team più comuni. Questi non possono essere eliminati, ma puoi creare ruoli personalizzati per esigenze più specifiche.
+Spwig include 7 ruoli integrati che coprono le strutture di team più comuni. Questi non possono essere eliminati, ma puoi creare ruoli personalizzati per esigenze più specifiche.
 
 | Ruolo | Accesso | Descrizione |
 |------|--------|-------------|
-| **Store Owner** | Amministrazione + POS | Accesso completo a tutto. Per l'amministratore principale del negozio. |
-| **Store Manager** | Amministrazione + POS | Operazioni quotidiane — accesso completo a prodotti, ordini, clienti, marketing e ricerca. Solo visualizzazione per design, email, pagamenti e impostazioni. |
-| **Content Editor** | Amministrazione | Gestisce pagine, post del blog, design e media. Solo visualizzazione per i prodotti. |
-| **Order Manager** | Amministrazione | Gestisce ordini, spedizioni, resi e servizio clienti. Solo visualizzazione per i prodotti. |
-| **Marketing Manager** | Amministrazione | Gestisce promozioni, buoni, affiliati, fedeltà e programmi di referenza. Solo visualizzazione per prodotti, clienti e media. |
-| **Cashier** | Solo POS | Personale POS di prima linea. Può processare vendite e controllare i saldi delle carte regalo. Nessun sconto, rimborso o gestione del denaro. |
-| **Senior Cashier** | Solo POS | Personale POS esperto. Può processare rimborser, applicare sconti (fino al 25%), gestire il denaro e chiudere i turni. |
+| **Proprietario del negozio** | Admin + POS | Accesso completo a tutto. Per l'amministratore principale del negozio. |
+| **Gestore del negozio** | Admin + POS | Operazioni quotidiane: accesso completo a prodotti, ordini, clienti, marketing e ricerca. Solo visualizzazione per design, email, pagamenti e impostazioni. |
+| **Redattore di contenuti** | Admin | Gestisce pagine, post del blog, design e media. Solo visualizzazione per i prodotti. |
+| **Gestore ordini** | Admin | Gestisce ordini, spedizioni, resi e servizio clienti. Solo visualizzazione per i prodotti. |
+| **Gestore marketing** | Admin | Gestisce promozioni, buoni sconto, affiliazioni, fedeltà e programmi di referral. Solo visualizzazione per prodotti, clienti e media. |
+| **Cassiere** | Solo POS | Personale POS di prima linea. Può elaborare vendite e verificare i saldi delle carte regalo. Nessun sconto, rimborso o gestione del contante. |
+| **Cassiere senior** | Solo POS | Personale POS esperto. Può elaborare rimborsi, applicare sconti (fino al 25%), gestire il contante e chiudere i turni. |
 
-## Creating a Custom Role
+## Creazione di un ruolo personalizzato
 
-Naviga verso **Settings > Staff Roles** e clicca **Add Role**.
+Vai a **Impostazioni > Ruoli del personale** e fai clic su **Aggiungi ruolo**.
 
-### General Settings
+### Impostazioni generali
 
 | Impostazione | Descrizione |
 |---------|-------------|
-| **Display Name** | Il nome del ruolo visualizzato nell'amministrazione (es. "Warehouse Staff") |
-| **Description** | Una breve spiegazione di a cosa serve questo ruolo |
-| **Sort Order** | Controlla l'ordine di visualizzazione nell'elenco dei ruoli |
-| **Icon** | Scegli tra 20 icone per identificare visivamente il ruolo |
-| **Badge Color** | Colore utilizzato per i badge dei ruoli (Blu, Verde, Arancione, Rosso, Turchese, Grigio) |
-| **Admin Panel** | Attiva/disattiva se questo ruolo concede l'accesso al pannello di amministrazione |
-| **POS Terminals** | Attiva/disattiva se questo ruolo concede l'accesso ai terminali POS |
+| **Nome visualizzato** | Il nome del ruolo mostrato nell'area di amministrazione (ad esempio, "Personale del magazzino") |
+| **Descrizione** | Una breve spiegazione dello scopo di questo ruolo |
+| **Ordine di visualizzazione** | Controlla l'ordine di visualizzazione nell'elenco dei ruoli |
+| **Icona** | Scegli tra 20 icone per identificare visivamente il ruolo |
+| **Colore del badge** | Colore utilizzato per i badge dei ruoli (Blu, Verde, Arancione, Rosso, Turchese, Grigio) |
+| **Pannello di amministrazione** | Attiva o disattiva se questo ruolo concede l'accesso al backend di amministrazione |
+| **Terminali POS** | Attiva o disattiva se questo ruolo concede l'accesso ai terminali POS |
 
-### Admin Permission Categories
+### Categorie di permessi di amministrazione
 
-La scheda dei permessi amministrativi organizza tutte le funzionalità della piattaforma in 13 categorie. Per ciascuna categoria, puoi impostare uno dei tre livelli di accesso:
+La scheda dei permessi di amministrazione organizza tutte le funzionalità della piattaforma in 13 categorie. Per ogni categoria, imposti uno di tre livelli di accesso:
 
-- **None** — Nessun accesso a questa area (gli elementi del menu sono nascosti)
-- **View** — Accesso in sola lettura (puoi vedere i dati ma non modificarli)
-- **Full** — Accesso completo (puoi visualizzare, creare, modificare e eliminare)
+- **Nessuno** — Nessun accesso a questa area (gli elementi del menu sono nascosti)
+- **Visualizzazione** — Accesso in sola lettura (può visualizzare i dati ma non modificarli)
+- **Completo** — Accesso completo (può visualizzare, creare, modificare ed eliminare)
 
-![Permission categories](/static/core/admin/img/help/staff-roles/permission-categories.webp)
+![Categorie di permessi](/static/core/admin/img/help/staff-roles/permission-categories.webp)
 
-| Categoria | Cosa Controlla |
+| Categoria | Cosa controlla |
 |----------|-----------------|
-| **Product Catalog** | Prodotti, categorie, marchi, attributi, stock, magazzini, asset digitali |
-| **Orders & Fulfillment** | Ordini, rimborser, resi, spedizioni, configurazione della spedizione |
-| **Customers** | Profili clienti, segmenti, analisi |
-| **Content & Pages** | Pagine, post del blog, annunce, moduli |
-| **Design & Theme** | Temi, modelli di header/footer, menù, token di design, CSS personalizzato |
-| **Marketing & Promotions** | Promozioni, buoni, affiliati, fedeltà, referenze, feed dei prodotti |
-| **Media Library** | Immagini, video, cartelle, tag |
-| **Email System** | Conti email, modelli, coda di consegna |
-| **Payments & Billing** | Fornitori di pagamento, transazioni, webhooks, abbonamenti, tassi di cambio |
-| **Search** | Impostazioni di ricerca, sinonimi, reindirizzamenti, analisi |
-| **Store Settings** | Impostazioni del sito, geolocalizzazione, mappature dei paesi, regole aziendali |
-| **POS Management** | Terminali POS, turni, movimenti di denaro, modelli di ricevute |
-| **Users & Roles** | Account utenti del personale, ruoli, token API |
+| **Catalogo prodotti** | Prodotti, categorie, marchi, attributi, scorte, magazzini, asset digitali |
+| **Ordini e gestione** | Ordini, rimborsi, resi, spedizioni, configurazione spedizioni |
+| **Clienti** | Profili clienti, segmenti, analisi |
+| **Contenuto e pagine** | Pagine, articoli blog, annunci, moduli |
+| **Progettazione e tema** | Temi, modelli intestazione/piede, menu, token di progettazione, CSS personalizzato |
+| **Marketing e promozioni** | Promozioni, buoni, affiliati, fedeltà, riferimenti, feed prodotti |
+| **Risorse multimediali** | Immagini, video, cartelle, etichette |
+| **Sistema email** | Account email, modelli, coda consegna |
+| **Pagamenti e fatturazione** | Provider di pagamento, transazioni, webhook, sottoscrizioni, tassi di cambio |
+| **Ricerca** | Impostazioni ricerca, sinonimi, reindirizzamenti, analisi |
+| **Impostazioni negozio** | Impostazioni sito, geolocalizzazione, mappature paese, regole aziendali |
+| **Gestione punto vendita (POS)** | Terminali POS, turni, movimenti contanti, modelli ricevute |
+| **Utenti e ruoli** | Account utenti, ruoli, token API |
 
-Quando un utente ha più ruoli, il **livello di accesso più alto** vince. Per esempio, se il Ruolo A concede "View" per Prodotti e il Ruolo B concede "Full", l'utente ha accesso "Full".
+Quando un utente ha più ruoli, il livello di accesso **più alto** vince. Ad esempio, se il Ruolo A concede "Visualizza" ai prodotti e il Ruolo B concede "Pieno", l'utente riceve l'accesso "Pieno".
 
-### POS Permission Flags
+### Flag di autorizzazione POS
 
-Se il ruolo concede l'accesso POS, la scheda dei permessi POS ti permette di regolare esattamente cosa un operatore POS può fare. Questi sono separati dai permessi amministrativi e vengono controllati direttamente nel terminale POS.
+Se il ruolo concede l'accesso POS, la scheda Autorizzazioni POS ti permette di regolare esattamente cosa può fare un operatore POS. Queste sono distinte dalle autorizzazioni amministrative e vengono verificate al momento del termine POS.
 
-![POS permissions](/static/core/admin/img/help/staff-roles/pos-permissions.webp)
+![Autorizzazioni POS](/static/core/admin/img/help/staff-roles/pos-permissions.webp)
 
-| Gruppo | Permesso | Descrizione |
+| Gruppo | Autorizzazione | Descrizione |
 |-------|-----------|-------------|
-| **General** | Accesso POS | Può utilizzare il sistema POS in generale |
-| **Sales & Discounts** | Sconti Manuali | Può applicare sconti su singoli articoli o a livello di carrello |
-| | Percentuale Massima di Sconto | La percentuale massima di sconto consentita (0–100) |
-| | Override Prezzo | Può sovrascrivere i prezzi dei prodotti al registratore di cassa |
-| **Refunds & Voids** | Processa Rimborser | Può processare rimborser sugli ordini POS |
-| | Annulla Ordini | Può annullare ordini POS dal turno corrente |
-| **Gift Cards** | Emetti Carte Regalo | Può emettere nuove carte regalo al registratore di cassa |
-| | Controlla Saldo Carta Regalo | Può controllare i saldi delle carte regalo |
-| **Cash Management** | Gestione del Denaro | Può eseguire operazioni di deposito e prelievo di denaro |
-| | Apri Cassa | Può aprire la cassa senza un acquisto |
-| | Chiudi Turni | Può chiudere i turni e eseguire la conciliazione del denaro |
-| **Reporting** | Visualizza Report POS | Può visualizzare i report dei turni e le sommari delle vendite |
-| **Inventory** | Regolamento del Stock | Può regolare i livelli di stock (ricezione, danni, riconte, resi) |
+| **Generale** | Accesso POS | Può utilizzare il sistema POS |
+| **Vendite e sconti** | Sconti manuali | Può applicare sconti manuali su singolo articolo o sull'intero ordine |
+| | Percentuale massima sconto | La percentuale massima di sconto consentita (0–100) |
+| | Modifica prezzo | Può modificare i prezzi dei prodotti al momento del pagamento |
+| **Rimborsi e annullamenti** | Processa rimborsi | Può gestire i rimborsi sugli ordini POS |
+| | Annulla ordini | Può annullare gli ordini POS del turno corrente |
+| **Biglietti da regalo** | Emissione biglietti regalo | Può emettere nuovi biglietti regalo al momento del pagamento |
+| | Controllo saldo biglietto regalo | Può verificare il saldo dei biglietti regalo |
+| **Gestione contanti** | Gestione contanti | Può eseguire operazioni di accredito e debito |
+| | Apri cassa | Può aprire la cassa senza un acquisto |
+| | Chiudi i turni | Può chiudere i turni e effettuare la contabilità |
+| **Report** | Visualizza report POS | Può visualizzare report del turno e sintesi vendite |
+| **Inventario** | Aggiustamenti scorte | Può modificare i livelli di scorta (ricezione, danni, ricalcolo, reso) |
 
-Per i permessi booleani, se **qualsiasi** dei ruoli dell'utente lo abilita, l'utente lo ha. Per la Percentuale Massima di Sconto, il **valore più alto** tra tutti i ruoli si applica.
+Per le autorizzazioni booleane, se **uno qualsiasi** dei ruoli dell'utente è abilitato, l'utente ha quell'autorizzazione. Per la percentuale massima di sconto, il valore **più alto** tra tutti i ruoli si applica.
 
-## Managing Staff Members
+## Gestione membri dello staff
 
-Naviga verso **Settings > Staff Management** per visualizzare e gestire il tuo team.
+Vai a **Impostazioni > Gestione personale** per visualizzare e gestire il tuo team.
 
-### Staff List
+### Elenco dipendenti
 
-L'elenco del personale mostra tutti gli utenti con accesso al personale. Per ciascun membro, puoi vedere:
-- **Nome e email**
-- **Ruoli assegnati** (mostrati come badge colorati)
-- **Tipo di accesso** — Solo Amministrazione, Solo POS o Entrambi
+L'elenco dei dipendenti mostra tutti gli utenti con accesso staff. Per ciascun membro, puoi vedere:
+- **Nome ed email**
+- **Ruoli assegnati** (visualizzati come badge colorati)
+- **Tipo di accesso** — Solo admin, Solo POS, o Entrambi
 - **Stato 2FA** — Se l'autenticazione a due fattori è abilitata
-- **Stato Attivo/Inattivo**
+- **Stato Attivo/Non attivo**
 
-Utilizza i filtri per restringere per ruolo, tipo di accesso o stato 2FA.
+Usa i filtri per restringere per ruolo, tipo di accesso o stato 2FA.
 
-### Assigning Roles to Staff
+### Assegnazione ruoli ai dipendenti
 
-1. Clicca su un membro del personale per aprire il suo profilo
-2. Nella sezione **Ruoli**, vedrai le schede per ogni ruolo disponibile
-3. Clicca sul toggle di qualsiasi scheda di ruolo per assegnare o rimuovere il ruolo
-4. Le modifiche hanno effetto immediatamente — non è necessario un pulsante di salvataggio
-5. Il riepilogo **Effective Permissions** qui sotto mostra il risultato combinato di tutti i ruoli assegnati
+1. Fai clic su un dipendente per aprire il profilo
+2. Nella sezione **Ruoli**, vedrai i card per ciascun ruolo disponibile
+3. Fai clic sul pulsante attiva/disattiva su qualsiasi card del ruolo per assegnarlo o rimuoverlo
+4. I cambiamenti si applicano immediatamente — non è necessario salvare
+5. Il riepilogo **Autorizzazioni efficaci** sottostante mostra il risultato combinato di tutti i ruoli assegnati
 
-### Adding a New Staff Member
+### Aggiunta di un nuovo dipendente
 
-1. Naviga verso **Settings > Staff Management** e clicca **Add Staff Member**
-2. Inserisci l'email, il nome e il cognome dell'utente
+1. Vai a **Impostazioni > Gestione personale** e fai clic su **Aggiungi dipendente**
+2. Inserisci l'email, il nome e cognome dell'utente
 3. Imposta una password temporanea
 4. Assegna uno o più ruoli
-5. L'utente può ora accedere con l'accesso fornito dai suoi ruoli
+5. L'utente può ora accedere con l'accesso fornito dai propri ruoli
 
-## Cloning Roles
+## Clonazione ruoli
 
 Per creare un nuovo ruolo basato su uno esistente:
 
-1. Apri il ruolo che desideri copiare
-2. Clicca **Clone Role** in fondo alla pagina
-3. Viene creato un nuovo ruolo con tutti i permessi identici
-4. Rinominalo e modifica i permessi come necessario
-5. Salva il nuovo ruolo
+1.
 
-Questo è utile quando hai bisogno di un ruolo simile a uno esistente con piccole differenze — ad esempio, un "Junior Manager" basato su "Store Manager" ma con meno permessi.
+Apri il ruolo che desideri duplicare
+2.
 
-## How Permissions Are Applied
+Clicca su **Duplica ruolo** in fondo alla pagina
+3.
 
-### Admin Panel
+Viene creato un nuovo ruolo con tutti gli stessi permessi
+4.
 
-- **Visibilità del menu** — Le sezioni del sidebar sono nascoste per le categorie in cui l'utente ha accesso "None"
-- **Accesso alle pagine** — Provare a visitare una pagina restrittiva mostra un errore di permesso
-- **Limitazioni alle azioni** — Con l'accesso "View", i pulsanti di modifica e cancellazione sono nascosti e le azioni di salvataggio sono bloccate
-- **Bypass superuser** — Gli account superuser hanno sempre accesso completo indipendentemente dall'assegnazione dei ruoli
+Rinominalo e regola i permessi secondo le necessità
+5.
 
-### POS Terminal
+Salva il nuovo ruolo
 
-- **Gate di accesso** — Solo gli utenti con almeno un ruolo che ha "POS Terminals" abilitato possono accedere al POS
-- **Toggle delle funzionalità** — I pulsanti e le azioni POS (rimborser, sconti, annullamenti, ecc.) vengono mostrati o nascosti in base ai permessi POS combinati dell'utente
-- **Limite di sconto** — La Percentuale Massima di Sconto impone un limite fisso su quanto grande uno sconto un operatore POS può applicare
-- **Enforcement API** — Tutti i permessi POS vengono controllati a livello server nell'API, non solo nell'interfaccia utente
+Questa funzione è utile quando hai bisogno di un ruolo simile a uno esistente, con lievi differenze — ad esempio, un "Responsabile Junior" basato su "Responsabile Negozio" ma con meno permessi.
 
-## Tips
+## Come vengono applicati i permessi
 
-- **Inizia con i ruoli predefiniti** — I 7 ruoli predefiniti coprono la maggior parte delle strutture di team. Crea ruoli personalizzati solo quando hai bisogno di controlli di accesso più specifici.
-- **Utilizza la funzione di clonazione** — Quando hai bisogno di un ruolo simile a uno esistente, clonalolo e modificalo invece di crearlo da zero.
-- **Assegna più ruoli quando necessario** — Un membro del personale che gestisce sia ordini che marketing può essere assegnato sia al ruolo "Order Manager" che al ruolo "Marketing Manager". I permessi si combinano automaticamente.
-- **Separa l'accesso amministrativo e POS** — I cassieri di solito non necessitano dell'accesso amministrativo, e il personale d'ufficio non necessita dell'accesso POS. Utilizza i toggle di accesso per mantenere le cose pulite.
-- **Imposta limiti di sconto per il personale POS** — La Percentuale Massima di Sconto impedisce ai cassieri di applicare sconti eccessivi. Impostala a 0 per disabilitare i sconti, o un limite ragionevole come 10–25% per il personale senior.
-- **Rivedi i ruoli periodicamente** — Man mano che il tuo team cresce, ispeziona le assegnazioni dei ruoli per assicurarti che il personale abbia l'accesso minimo necessario per il loro lavoro. Rimuovi i ruoli quando le persone cambiano posizione.
-- **Abilita 2FA per i ruoli sensibili** — Il personale con accesso ai pagamenti, alle impostazioni o alla gestione degli utenti dovrebbe avere l'autenticazione a due fattori abilitata per la sicurezza.
+### Pannello di amministrazione
+
+- **Visibilità del menu** — Le sezioni della barra laterale sono nascoste per le categorie in cui l'utente ha accesso "Nessuno"
+- **Accesso alle pagine** — Il tentativo di visitare una pagina riservata mostra un errore di autorizzazione
+- **Limitazioni delle azioni** — Con accesso "Visualizzazione", i pulsanti di modifica ed eliminazione sono nascosti e le azioni di salvataggio sono bloccate
+- **Bypass per superutente** — Gli account superutente hanno sempre accesso completo, indipendentemente dagli assegnazioni di ruolo
+- **Impostazioni solo per il proprietario** — Dominio e SSL (l'indirizzo web del tuo negozio e il certificato di sicurezza) possono essere gestiti solo dagli account superutente. Nessun ruolo lo concede, indipendentemente dai livelli di permesso.
+- **Wizard di configurazione** — Richiede accesso "Completo" alle Impostazioni. Il personale senza tale accesso non vede la barra del wizard né il link nel menu.
+
+### Terminale POS
+
+- **Controllo accesso** — Solo gli utenti con almeno un ruolo che ha "Terminali POS" abilitato possono accedere al POS
+- **Attivazione funzionalità** — I pulsanti e le azioni POS (rimborso, sconto, annullamento, ecc.) vengono mostrati o nascosti in base ai permessi POS combinati dell'utente
+- **Limite di sconto** — La percentuale massima di sconto impone un limite rigido sulla grandezza dello sconto che un operatore POS può applicare
+- **Applicazione via API** — Tutti i permessi POS vengono verificati lato server a livello API, non solo nell'interfaccia utente
+
+## Suggerimenti
+
+- **Inizia con i ruoli predefiniti** — I 7 ruoli integrati coprono la maggior parte delle strutture di team. Crea ruoli personalizzati solo quando hai bisogno di controlli di accesso più specifici.
+- **Usa la funzione di duplicazione** — Quando hai bisogno di un ruolo simile a uno esistente, duplicalo e regolalo anziché crearlo da zero.
+- **Assegna più ruoli se necessario** — Un membro del personale che gestisce sia gli ordini che il marketing può essere assegnato sia al ruolo "Responsabile Ordini" che a "Responsabile Marketing". I permessi si combinano automaticamente.
+- **Separa l'accesso admin e POS** — I cassieri in genere non hanno bisogno di accesso admin, e il personale d'ufficio non ha bisogno di accesso POS. Usa le opzioni di accesso per mantenere le cose ordinate.
+- **Imposta limiti di sconto per il personale POS** — La percentuale massima di sconto impedisce ai cassieri di applicare sconti eccessivi. Impostala a 0 per nessun sconto, o a un limite ragionevole come 10–25% per il personale senior.
+- **Rivedi i ruoli periodicamente** — Man mano che il tuo team cresce, esegui un audit delle assegnazioni di ruolo per assicurarti che il personale abbia l'accesso minimo necessario per il loro lavoro. Rimuovi i ruoli quando le persone cambiano posizione.
+- **Abilita 2FA per i ruoli sensibili** — Il personale con accesso a pagamenti, impostazioni o gestione utenti dovrebbe avere l'autenticazione a due fattori abilitata per la sicurezza.

@@ -93,7 +93,12 @@
                 </div>
 
                 <div class="product-list__actions">
-                    {% if element.content.show_add_to_cart|default:True %}
+                    {% if product.id in members_only_ids %}
+                    <a class="product-card__members-notice" href="{{ product.get_absolute_url }}">
+                        <i class="fas fa-lock" aria-hidden="true"></i>
+                        <span>{% mtrans "Members only" %}</span>
+                    </a>
+                    {% elif element.content.show_add_to_cart|default:True %}
                     <button class="product-list__btn product-list__btn--cart"
                             data-product-id="{{ product.id }}"
                             {% if not product.in_stock and product.stock_quantity <= 0 %}disabled{% endif %}>

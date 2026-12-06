@@ -1122,6 +1122,32 @@ class SiteSettings(models.Model):
         ),
     )
 
+    # Store-wide members-only default. A per-product ProductMembershipPolicy whose
+    # mode is not "off" overrides this; otherwise every product inherits this gate.
+    membership_default_mode = models.CharField(
+        max_length=20,
+        default="off",
+        choices=[
+            ("off", _("Open to everyone")),
+            ("price_hidden", _("Hide price from non-members")),
+            ("purchase_blocked", _("Show price, block purchase by non-members")),
+            ("view_blocked", _("Hide products entirely from non-members")),
+        ],
+        verbose_name=_("Store-wide members-only mode"),
+        help_text=_(
+            "Default members-only gate applied to all products (per-product overrides win)"
+        ),
+    )
+    membership_required_tier = models.ForeignKey(
+        "membership.MembershipTier",
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="store_default_gated",
+        verbose_name=_("Store-wide required tier"),
+        help_text=_("Leave blank to allow any active member; set to require a specific tier"),
+    )
+
     default_reorder_lead_days = models.PositiveIntegerField(
         default=14,
         verbose_name=_("Default Reorder Lead Time (Days)"),

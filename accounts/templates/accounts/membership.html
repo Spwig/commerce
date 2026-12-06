@@ -1,0 +1,88 @@
+{% extends "page_builder/base.html" %}
+{% load i18n static merchant_trans currency_tags %}
+
+{% block title %}{% mtrans "My Membership" %}{% endblock %}
+
+{% block extra_css %}
+<link rel="stylesheet" href="{% static 'accounts/css/dashboard.css' %}">
+{% endblock %}
+
+{% block content %}
+<section class="page-header">
+    <div class="container">
+        <nav class="breadcrumb" aria-label="{% mtrans 'Breadcrumb' %}">
+            <ol class="breadcrumb__list">
+                <li class="breadcrumb__item"><a href="/" class="breadcrumb__link">{% mtrans 'Home' %}</a></li>
+                <li class="breadcrumb__item"><a href="{% url 'accounts:dashboard' %}" class="breadcrumb__link">{% mtrans 'My Account' %}</a></li>
+                <li class="breadcrumb__item breadcrumb__item--active" aria-current="page">{% mtrans 'My Membership' %}</li>
+            </ol>
+        </nav>
+        <h1 class="page-header__title">{% mtrans "My Membership" %}</h1>
+    </div>
+</section>
+
+<section class="section">
+    <div class="container">
+        {% if is_active_member %}
+        <div class="account-panel">
+            <h2>{% mtrans "Your membership" %}</h2>
+            <p>
+                <strong>{{ membership.tier.name }}</strong> — {% mtrans "Active" %}
+                {% if membership.expires_at %}· {% mtrans "renews/expires" %} {{ membership.expires_at|date:"M d, Y" }}{% endif %}
+            </p>
+        </div>
+        {% else %}
+        <div class="account-panel">
+            <p>{% mtrans "You're not a member yet. Choose a tier below to join." %}</p>
+        </div>
+        {% endif %}
+
+        <h2>{% mtrans "Available tiers" %}</h2>
+        <div class="membership-tier-list">
+            {% for row in tiers %}
+            <div class="account-panel membership-tier">
+                <div class="membership-tier__info">
+                    <h3>{{ row.tier.name }}</h3>
+                    {% if row.tier.description %}<p>{{ row.tier.description }}</p>{% endif %}
+                </div>
+                <div class="membership-tier__action">
+                    {% if row.is_current %}
+                        <span class="badge badge--success">{% mtrans "Current plan" %}</span>
+                    {% elif row.action == "subscribe" %}
+                        {% if row.product_url %}
+                        <a href="{{ row.product_url }}" class="btn btn--primary">{% mtrans "Subscribe" %}</a>
+                        {% endif %}
+                    {% elif row.action == "requested" %}
+                        <span class="badge badge--warning">{% mtrans "Request pending" %}</span>
+                    {% elif row.action == "request" %}
+                        <form method="post" action="{% url 'accounts:membership_request_access' row.tier.pk %}">
+                            {% csrf_token %}
+                            <button type="submit" class="btn btn--primary">{% mtrans "Request access" %}</button>
+                        </form>
+                    {% else %}
+                        <form method="post" action="{% url 'accounts:membership_join' row.tier.pk %}">
+                            {% csrf_token %}
+                            <button type="submit" class="btn btn--primary">{% mtrans "Join free" %}</button>
+                        </form>
+                    {% endif %}
+                </div>
+            </div>
+            {% empty %}
+            <p>{% mtrans "No membership tiers are available right now." %}</p>
+            {% endfor %}
+        </div>
+
+        {% if invite_quota %}
+        <h2>{% mtrans "Invite a friend" %}</h2>
+        <div class="account-panel">
+            <p>{% blocktrans count counter=invite_quota %}You have {{ counter }} invitation left.{% plural %}You have {{ counter }} invitations left.{% endblocktrans %}</p>
+            <form method="post" action="{% url 'accounts:membership_invite' %}" class="membership-invite-form">
+                {% csrf_token %}
+                <input type="email" name="email" required placeholder="{% mtrans 'friend@example.com' %}" aria-label="{% mtrans 'Friend’s email' %}">
+                <button type="submit" class="btn btn--primary">{% mtrans "Send invitation" %}</button>
+            </form>
+        </div>
+        {% endif %}
+    </div>
+</section>
+{% endblock %}

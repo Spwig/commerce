@@ -11,6 +11,7 @@ Automatically handles:
 import logging
 
 from django.contrib.auth import get_user_model
+from django.db import transaction
 from django.db.models.signals import post_save, pre_save
 from django.dispatch import receiver
 from django.utils import timezone
@@ -117,17 +118,16 @@ def track_order_status_change(sender, instance, **kwargs):
     """
     Track order status changes before save.
 
-    Stores previous status on instance for comparison in post_save. Invoked by
-    the attribution orchestrator's pre_save hook.
+    Stores previous status and payment_status on the instance for comparison
+    in post_save. Invoked by the attribution orchestrator's pre_save hook.
     """
+    instance._previous_status = None
+    instance._previous_payment_status = None
     if instance.pk:
-        try:
-            previous = Order.objects.get(pk=instance.pk)
-            instance._previous_status = previous.status
-        except Order.DoesNotExist:
-            instance._previous_status = None
-    else:
-        instance._previous_status = None
+        previous = Order.objects.filter(pk=instance.pk).values("status", "payment_status").first()
+        if previous:
+            instance._previous_status = previous["status"]
+            instance._previous_payment_status = previous["payment_status"]
 
 
 def _process_order_attribution(order):
@@ -143,6 +143,14 @@ def _process_order_attribution(order):
         logger.info(
             f"Referral program not active, skipping attribution for order {order.order_number}"
         )
+        return
+
+    # A fully refunded order earns no referral reward. Revocation in
+    # handle_order_cancellation fires only on the transition INTO "refunded",
+    # so an order refunded before it was marked delivered would otherwise
+    # issue a reward that nothing later takes back.
+    if order.payment_status == "refunded":
+        logger.info(f"Order {order.order_number} is fully refunded, skipping referral attribution")
         return
 
     # Check if this is user's first order
@@ -332,22 +340,35 @@ def track_reward_status_change(sender, instance, **kwargs):
 # =====================================================================
 
 
+_REVERSAL_ORDER_STATUSES = ("cancelled", "refunded")
+
+
 def handle_order_cancellation(sender, instance, **kwargs):
     """
-    Handle order cancellation or refund. Invoked by the attribution
-    orchestrator on order save.
+    Reject the referral attribution and revoke its rewards when the order is
+    cancelled or fully refunded. Invoked by the attribution orchestrator on
+    order save.
 
-    If an order with attribution is cancelled/refunded, mark attribution as rejected
-    and revoke any issued rewards.
+    A full refund is detected on either field. RefundService and
+    TenderRefundAllocator record refunds by writing payment_status only and
+    never touch status, so gating on status alone left a reward spendable on
+    an order whose money had been returned. This matches the affiliate
+    commission reversal and the loyalty clawback. A partial refund keeps the
+    reward, as it does in those handlers.
     """
     if not hasattr(instance, "_previous_status"):
         return
 
-    # Check if order was cancelled or refunded
-    if instance.status in ["cancelled", "refunded"] and instance._previous_status not in [
-        "cancelled",
-        "refunded",
-    ]:
+    became_cancelled_or_refunded = (
+        instance.status in _REVERSAL_ORDER_STATUSES
+        and instance._previous_status not in _REVERSAL_ORDER_STATUSES
+    )
+    became_fully_refunded = instance.payment_status == "refunded" and (
+        getattr(instance, "_previous_payment_status", None) != "refunded"
+    )
+
+    if became_cancelled_or_refunded or became_fully_refunded:
+        outcome = "cancelled" if instance.status == "cancelled" else "refunded"
         try:
             # Check if this order has an attribution
             if hasattr(instance, "referral_attribution") and instance.referral_attribution:
@@ -361,20 +382,45 @@ def handle_order_cancellation(sender, instance, **kwargs):
                     f"Order {instance.order_number} cancelled/refunded, rejecting attribution {attribution.id}"
                 )
 
-                # Reject attribution
-                reason = "order_cancelled" if instance.status == "cancelled" else "order_refunded"
-                attribution.reject(
-                    reason=reason, notes=f"Order {instance.order_number} was {instance.status}"
-                )
+                # Reject attribution. The reason/notes come from `outcome`, not
+                # instance.status: on the payment-refund path status is still
+                # e.g. "delivered", and the revoke reason reaches the
+                # customer's revocation email. Savepoint for the same reason as
+                # the per-reward one below: a swallowed DB error here would
+                # otherwise leave the caller's refund transaction aborted, and
+                # the refund rows would silently roll back on commit.
+                with transaction.atomic():
+                    attribution.reject(
+                        reason=f"order_{outcome}",
+                        notes=f"Order {instance.order_number} was {outcome}",
+                    )
 
-                # Revoke any issued rewards
+                # Revoke issued rewards, and pending ones so a later manual
+                # issue cannot pay out on an order that was reversed.
                 from .services.rewards import revoke_reward
 
-                rewards = ReferralReward.objects.filter(attribution=attribution, status="issued")
+                rewards = ReferralReward.objects.filter(
+                    attribution=attribution, status__in=["pending", "issued"]
+                )
                 for reward in rewards:
-                    success = revoke_reward(reward, reason=f"Order {instance.status}")
+                    # One savepoint per reward. This runs inside the refund
+                    # services' atomic block, after the provider has already
+                    # moved money, so a failure here must neither poison that
+                    # transaction nor stop the remaining rewards (e.g. the
+                    # referee's) from being revoked. A credit the customer has
+                    # already spent raises InsufficientBalance and needs a
+                    # human decision.
+                    try:
+                        with transaction.atomic():
+                            success = revoke_reward(reward, reason=f"Order {outcome}")
+                    except Exception:
+                        logger.exception(
+                            f"Failed to revoke reward {reward.id} for {outcome} order "
+                            f"{instance.order_number}; resolve manually"
+                        )
+                        continue
                     if success:
-                        logger.info(f"Revoked reward {reward.id} due to order {instance.status}")
+                        logger.info(f"Revoked reward {reward.id} due to order {outcome}")
                     else:
                         logger.error(f"Failed to revoke reward {reward.id}")
 

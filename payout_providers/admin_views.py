@@ -44,8 +44,13 @@ def filter_providers(request):
     if provider_type:
         queryset = queryset.filter(provider_type=provider_type)
 
-    total_count = queryset.count()
-    providers = queryset.order_by("-is_default", "-is_active", "name")[:100]
+    # Render every matching account. The shared admin-list-filters.js replaces
+    # the results container with this HTML and never requests additional pages,
+    # so any cap here would silently hide matches beyond it while the count
+    # still reported the full total. A merchant's set of payout-provider
+    # accounts is small by nature (one single-tenant store), so returning them
+    # all keeps the rendered cards and the count consistent without pagination.
+    providers = list(queryset.order_by("-is_default", "-is_active", "name"))
 
     html = render_to_string(
         "admin/payout_providers/payoutprovideraccount/partials/provider_cards.html",
@@ -53,4 +58,4 @@ def filter_providers(request):
         request=request,
     )
 
-    return JsonResponse({"html": html, "count": total_count})
+    return JsonResponse({"html": html, "count": len(providers)})

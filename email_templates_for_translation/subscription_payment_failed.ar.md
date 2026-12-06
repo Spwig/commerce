@@ -6,7 +6,7 @@ category: Subscriptions
 # Email Template: subscription_payment_failed
 
 ## Subject
-⚠️ فشلت الدفع لـ {{ plan_name }} - اتخاذ إجراء - {{ shop_name }}
+⚠️ فشل الدفع لـ {{ plan_name }} - مطلوب إجراء - {{ shop_name }}
 
 ## HTML Content
 <mjml>
@@ -22,10 +22,10 @@ category: Subscriptions
     <mj-section background-color="{{ theme.color.background|default:'#ffffff' }}" padding="40px 20px">
       <mj-column>
         <mj-text font-size="32px" font-weight="bold" color="{{ theme.color.error|default:'#ef4444' }}" align="center">
-          ⚠️ فشلت الدفع
+          ⚠️ فشل الدفع
         </mj-text>
         <mj-text font-size="18px" color="{{ theme.color.text_muted|default:'#6b7280' }}" align="center" padding-top="10px">
-          لم نتمكن من معالجة دفعتك
+          تعذر علينا معالجة دفعتك
         </mj-text>
       </mj-column>
     </mj-section>
@@ -60,7 +60,7 @@ category: Subscriptions
 
               {% if retry_date %}
               <mj-text font-size="14px" color="{{ theme.color.error|default:'#ef4444' }}" padding="5px 0" font-weight="600">
-                يرجى تحديث طريقة الدفع بحلول {{ retry_date|date:"F d, Y" }} لتجنب انقطاع الخدمة.
+                يرجى تحديث طريقة الدفع الخاصة بك قبل {{ retry_date|date:"F d, Y" }} لتجنب انقطاع الخدمة.
               </mj-text>
               {% endif %}
             </mj-column>
@@ -73,23 +73,23 @@ category: Subscriptions
     <mj-section background-color="{{ theme.color.background|default:'#ffffff' }}" padding="30px 20px">
       <mj-column>
         <mj-text font-size="20px" font-weight="600" color="{{ theme.color.text|default:'#1f2937' }}" align="center" padding-bottom="15px">
-          ما الذي يجب عليك فعله؟
+          ماذا يجب أن تفعل؟
         </mj-text>
 
         <mj-text font-size="14px" color="{{ theme.color.text|default:'#1f2937' }}" padding="8px 20px" line-height="1.6">
           <span style="color: {{ theme.color.error|default:'#ef4444' }}; font-size="18px" margin-right: 8px;">1.</span>
-          تحقق من توفر الأموال في طريقة الدفع
+          تحقق من أن طريقة الدفع الخاصة بك تحتوي على أموال كافية
         </mj-text>
 
         <mj-text font-size="14px" color="{{ theme.color.text|default:'#1f2937' }}" padding="8px 20px" line-height="1.6">
           <span style="color: {{ theme.color.error|default:'#ef4444' }}; font-size="18px" margin-right: 8px;">2.</span>
-          قم بتحديث طريقة الدفع إذا انتهت بطاقة الائتمان
+          قم بتحديث طريقة الدفع إذا كانت البطاقة منتهية الصلاحية
         </mj-text>
 
         {% if retry_days %}
         <mj-text font-size="14px" color="{{ theme.color.text|default:'#1f2937' }}" padding="8px 20px" line-height="1.6">
           <span style="color: {{ theme.color.error|default:'#ef4444' }}; font-size="18px" margin-right: 8px;">3.</span>
-          سيتم محاولة الدفع تلقائيًا في {{ retry_days }} أيام
+          سنعيد محاولة الدفع تلقائيًا خلال {{ retry_days }} أيام
         </mj-text>
         {% endif %}
       </mj-column>
@@ -114,7 +114,7 @@ category: Subscriptions
       <mj-column>
         <mj-divider border-color="{{ theme.color.border|default:'#e5e7eb' }}" />
         <mj-text font-size="12px" color="#9ca3af" align="center">
-          هل تحتاج إلى مساعدة؟ اتصل بنا على {{ support_email }}
+          هل تحتاج إلى مساعدة؟ تواصل معنا على {{ support_email }}
         </mj-text>
       </mj-column>
     </mj-section>
@@ -135,9 +135,9 @@ category: Subscriptions
 </mjml>
 
 ## Text Content
-⚠️ فشلت الدفع
+⚠️ فشل الدفع
 
-لم نتمكن من معالجة دفعتك
+تعذر علينا معالجة دفعتك
 
 معلومات الدفع:
 الخطة: {{ plan_name }}
@@ -145,17 +145,17 @@ category: Subscriptions
 طريقة الدفع: {{ payment_method }}
 السبب: {{ failure_reason }}
 
-{% if retry_date %}يرجى تحديث طريقة الدفع بحلول {{ retry_date|date:"F d, Y" }} لتجنب انقطاع الخدمة.{% endif %}
+{% if retry_date %}يرجى تحديث طريقة الدفع الخاصة بك قبل {{ retry_date|date:"F d, Y" }} لتجنب انقطاع الخدمة.{% endif %}
 
-ما الذي يجب عليك فعله؟
-1. تحقق من توفر الأموال في طريقة الدفع
-2. قم بتحديث طريقة الدفع إذا انتهت بطاقة الائتمان
-{% if retry_days %}3. سيتم محاولة الدفع تلقائيًا في {{ retry_days }} أيام{% endif %}
+ماذا يجب أن تفعل؟
+1. تحقق من أن طريقة الدفع الخاصة بك تحتوي على أموال كافية
+2. قم بتحديث طريقة الدفع إذا كانت البطاقة منتهية الصلاحية
+{% if retry_days %}3. سنعيد محاولة الدفع تلقائيًا خلال {{ retry_days }} أيام{% endif %}
 
 تحديث طريقة الدفع: {{ update_payment_url }}
 عرض الاشتراك: {{ manage_subscription_url }}
 
-هل تحتاج إلى مساعدة؟ اتصل بنا على {{ support_email }}
+هل تحتاج إلى مساعدة؟ تواصل معنا على {{ support_email }}
 
 ---
 مدعوم بواسطة Spwig - https://spwig.com

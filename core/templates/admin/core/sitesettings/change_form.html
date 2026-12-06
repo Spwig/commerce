@@ -95,10 +95,12 @@
             <i class="fas fa-comment-dots"></i>
             <span class="label">{% trans "Communications" %}</span>
         </button>
+        {% if perms.domain_ssl.view_domainconfiguration %}
         <button type="button" class="admin-tab-btn" data-tab="domain-ssl">
             <i class="fas fa-lock"></i>
             <span class="label">{% trans "Domain & SSL" %}</span>
         </button>
+        {% endif %}
     </div>
 
     {# Error Summary Section - Shows all validation errors with links to fields #}
@@ -1116,6 +1118,26 @@
                             {% endif %}
                         </div>
                     </div>
+                    <div class="form-row field-membership_default_mode">
+                        {{ adminform.form.membership_default_mode.errors }}
+                        <div>
+                            {{ adminform.form.membership_default_mode.label_tag }}
+                            {{ adminform.form.membership_default_mode }}
+                            {% if adminform.form.membership_default_mode.help_text %}
+                                <div class="help">{{ adminform.form.membership_default_mode.help_text|safe }}</div>
+                            {% endif %}
+                        </div>
+                    </div>
+                    <div class="form-row field-membership_required_tier">
+                        {{ adminform.form.membership_required_tier.errors }}
+                        <div>
+                            {{ adminform.form.membership_required_tier.label_tag }}
+                            {{ adminform.form.membership_required_tier }}
+                            {% if adminform.form.membership_required_tier.help_text %}
+                                <div class="help">{{ adminform.form.membership_required_tier.help_text|safe }}</div>
+                            {% endif %}
+                        </div>
+                    </div>
                 </div>
                 <div class="column">
                     <div class="form-row field-safety_stock_multiplier">
@@ -1990,7 +2012,10 @@
 
     {# ============================================================ #}
     {# DOMAIN & SSL TAB                                             #}
+    {# Owner-only: gated on the domain_ssl model permissions, which #}
+    {# no staff role category grants (see the API views).          #}
     {# ============================================================ #}
+    {% if perms.domain_ssl.view_domainconfiguration %}
     <div class="tab-panel" data-panel="domain-ssl">
         {% if license_status.is_hosted %}
         <div class="license-notice-banner license-banner-info form-card-spacer">
@@ -2159,12 +2184,14 @@
             <div class="domain-ssl-result" id="domain-ssl-result"></div>
         </div>
     </div>
+    {% endif %}
 
     </div>{# end .tab-content #}
 
     <script type="text/javascript" src="{% static 'core/admin/js/site_settings_tabs.js' %}"></script>
 
-    {# Domain & SSL — data island read by domain_ssl.js #}
+    {# Domain & SSL — data island read by domain_ssl.js (absent → script no-ops) #}
+    {% if perms.domain_ssl.view_domainconfiguration %}
     {% trans "Email is required for Let's Encrypt" as email_required_label %}
     <script type="application/json" id="domain-ssl-config-data" nonce="{{ request.csp_nonce }}">
     {
@@ -2198,6 +2225,7 @@
         }
     }
     </script>
+    {% endif %}
 
     {# License Status Widget — data island read by site_settings.js #}
     <script type="application/json" id="site-settings-license-data" nonce="{{ request.csp_nonce }}">

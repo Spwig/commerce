@@ -180,7 +180,13 @@ class SearchService:
         return terms
 
     def _search_products(
-        self, query: str, language: str, limit: int = None, engine: SearchEngine = None, **filters
+        self,
+        query: str,
+        language: str,
+        limit: int = None,
+        engine: SearchEngine = None,
+        ctx=None,
+        **filters,
     ) -> list[dict]:
         """Search products with language support."""
         from catalog.models import Product
@@ -246,6 +252,15 @@ class SearchService:
             products = products.filter(effective_price_amount__gte=filters["min_price"])
         if filters.get("max_price"):
             products = products.filter(effective_price_amount__lte=filters["max_price"])
+
+        # Members-only visibility gate: drop products fully hidden behind
+        # membership (view_blocked) that this viewer may not see. Only the
+        # view gate is applied here — price_hidden / purchase_blocked products
+        # still surface in search. A missing ctx degrades to the public context
+        # (correct for anonymous/internal callers), and .visible_to fails open.
+        from membership.pricing import PUBLIC_CONTEXT
+
+        products = products.visible_to(ctx or PUBLIC_CONTEXT)
 
         if limit:
             products = products[:limit]
@@ -490,7 +505,12 @@ class SearchService:
         return results
 
     def autocomplete(
-        self, query: str, language: str = "en", engine_slug: str = "shop", limit: int = None
+        self,
+        query: str,
+        language: str = "en",
+        engine_slug: str = "shop",
+        limit: int = None,
+        ctx=None,
     ) -> dict[str, Any]:
         """
         Fast autocomplete with caching and language support.
@@ -529,8 +549,11 @@ class SearchService:
                 "language": language,
             }
 
-        # Check cache
-        cache_key = self._get_cache_key("auto", query, language, engine_slug)
+        # Check cache. The segment key keeps a member's results from being
+        # served to the public (and vice-versa) now that view_blocked products
+        # are filtered per viewer.
+        segment = getattr(ctx, "segment_key", None) or "public"
+        cache_key = self._get_cache_key("auto", query, language, engine_slug, segment=segment)
         cached = cache.get(cache_key)
         if cached:
             return cached
@@ -557,7 +580,7 @@ class SearchService:
         # Search enabled content types
         if self.settings.search_products:
             results["products"] = self._search_products(
-                query, language, limit=max_results, engine=engine
+                query, language, limit=max_results, engine=engine, ctx=ctx
             )
 
         if self.settings.search_categories:
@@ -600,6 +623,7 @@ class SearchService:
         page: int = 1,
         per_page: int = None,
         sort: str = "relevance",
+        ctx=None,
     ) -> dict[str, Any]:
         """
         Full search with pagination, facets, and language support.
@@ -622,7 +646,9 @@ class SearchService:
                 "language": language,
             }
 
-        # Check cache
+        # Check cache. Segment by membership so a member's view_blocked-filtered
+        # result set is never served to the public (or vice-versa).
+        segment = getattr(ctx, "segment_key", None) or "public"
         cache_key = self._get_cache_key(
             "results",
             query,
@@ -631,6 +657,7 @@ class SearchService:
             page=page,
             per_page=per_page,
             sort=sort,
+            segment=segment,
             **filters,
         )
         cached = cache.get(cache_key)
@@ -649,7 +676,7 @@ class SearchService:
         type_filter = filters.get("type")
 
         if self.settings.search_products and (not type_filter or type_filter == "product"):
-            products = self._search_products(query, language, engine=engine, **filters)
+            products = self._search_products(query, language, engine=engine, ctx=ctx, **filters)
             all_results.extend(products)
 
         if self.settings.search_categories and (not type_filter or type_filter == "category"):

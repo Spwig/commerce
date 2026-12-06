@@ -18,6 +18,7 @@ from django.views.decorators.http import require_GET, require_POST
 from domain_ssl.models import DomainConfiguration
 from domain_ssl.services import domain_service
 from domain_ssl.tasks import configure_domain_task
+from staff_roles.decorators import requires_permission
 
 logger = logging.getLogger(__name__)
 
@@ -27,6 +28,7 @@ _DOMAIN_RE = re.compile(r"^(?!-)[A-Za-z0-9-]{1,63}(?<!-)(\.[A-Za-z0-9-]{1,63})*\
 
 @require_GET
 @staff_member_required
+@requires_permission("domain_ssl.view_domainconfiguration", ajax=True)
 def domain_ssl_status(request):
     """
     GET /api/domain-ssl/status/
@@ -72,6 +74,7 @@ def domain_ssl_status(request):
 
 @require_POST
 @staff_member_required
+@requires_permission("domain_ssl.change_domainconfiguration", ajax=True)
 def validate_dns_view(request):
     """
     POST /api/domain-ssl/validate-dns/
@@ -113,6 +116,7 @@ def validate_dns_view(request):
 
 @require_POST
 @staff_member_required
+@requires_permission("domain_ssl.change_domainconfiguration", ajax=True)
 def configure_domain_view(request):
     """
     POST /api/domain-ssl/configure/
@@ -220,6 +224,7 @@ def configure_domain_view(request):
 
 @require_GET
 @staff_member_required
+@requires_permission("domain_ssl.view_domainconfiguration", ajax=True)
 def domain_ssl_progress(request):
     """
     GET /api/domain-ssl/progress/
@@ -251,6 +256,7 @@ def domain_ssl_progress(request):
 
 @require_POST
 @staff_member_required
+@requires_permission("domain_ssl.change_domainconfiguration", ajax=True)
 def upload_cert_view(request):
     """
     POST /api/domain-ssl/upload-cert/
@@ -423,6 +429,7 @@ def _update_server_request(method, path, json_data=None):
 
 @require_GET
 @staff_member_required
+@requires_permission("domain_ssl.view_domainconfiguration", ajax=True)
 def custom_domain_status(request):
     """
     GET /api/domain-ssl/custom-domain/
@@ -446,6 +453,7 @@ def custom_domain_status(request):
 
 @require_POST
 @staff_member_required
+@requires_permission("domain_ssl.change_domainconfiguration", ajax=True)
 def custom_domain_verify(request):
     """
     POST /api/domain-ssl/custom-domain/verify/
@@ -485,6 +493,7 @@ def custom_domain_verify(request):
 
 @require_POST
 @staff_member_required
+@requires_permission("domain_ssl.change_domainconfiguration", ajax=True)
 def custom_domain_add(request):
     """
     POST /api/domain-ssl/custom-domain/add/
@@ -524,6 +533,7 @@ def custom_domain_add(request):
 
 @require_POST
 @staff_member_required
+@requires_permission("domain_ssl.change_domainconfiguration", ajax=True)
 def custom_domain_remove(request):
     """
     POST /api/domain-ssl/custom-domain/remove/

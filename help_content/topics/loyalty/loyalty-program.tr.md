@@ -2,170 +2,170 @@
 title: Sadakat Programı
 ---
 
-Sadakat Programı, müşterilere alışverişler ve etkileşimler için bir puan tabanlı sistemle ödüllendirme imkanı tanır. Müşteriler puan kazanır, seviyelerde ilerler ve ödülleri kullanır. Yönetici menüsünden **Pazarlama > Sadakat Programı** bölümüne gidin.
+Sadakat Programı, müşterilere satın alma ve etkileşim karşılığında puan tabanlı bir sistemle ödül vermenizi sağlar. Müşteriler puan kazanır, seviyelerde ilerler ve ödüllerini kullanır. Yönetici kenar çubuğunda **Pazarlama > Sadakat Programı** bölümüne gidin.
 
 ![Sadakat paneli](/static/core/admin/img/help/loyalty-program/loyalty-dashboard.webp)
 
 ## Sadakat Paneli
 
-Panel, sadakat programınız hakkında kapsamlı bir genel bakış sağlar:
+Panel, sadakat programınızın kapsamlı bir genel bakışını sunar:
 
-### Ana Göstergeler
+### Temel Metrikler
 
-- **Toplam Üyeler** — Kayıtlı toplam müşteriler
-- **Aktif Üyeler (30g)** — Geçen 30 günde puan kazanmış veya ödülleri kullanmış üyeler
-- **Kalan Puanlar** — Tüm üyelerin kullanılmamış toplam puanları
-- **Ödül Oranı** — Kazanılan puanların kullanılmış oranı
-- **Kazanılan Puanlar (30g)** — Geçen 30 günde kazanılan puanlar
-- **Kullanılan Puanlar (30g)** — Geçen 30 günde kullanılan puanlar
-- **Ortalama Puan/Üye** — Üye başına ortalama puan bakiyesi
-- **Aktif Kurallar** — Şu anda etkin olan kazanma kuralları sayısı
+- **Toplam Üye** — Kayıtlı toplam müşteri sayısı
+- **Aktif Üyeler (30g)** — Son 30 günde puan kazanan veya kullanan üyeler
+- **Kullanılmamış Puanlar** — Tüm üyelere ait toplam kullanılmamış puan
+- **Kullanım Oranı** — Kazanılan puanların kullanılmış yüzdesi
+- **Kazanılan Puanlar (30g)** — Son 30 günde kazanılan puanlar
+- **Kullanılan Puanlar (30g)** — Son 30 günde kullanılan puanlar
+- **Ort. Puan/Üye** — Üye başına ortalama puan bakiyesi
+- **Aktif Kurallar** — Şu anda aktif olan kazanım kuralı sayısı
 
-### Hızlı Eylemler
+### Hızlı İşlemler
 
-Panel, programın tüm yönlerini yönetmek için kısayol kartları içerir:
+Panelde, programın tüm yönlerini yönetmek için kısayol kartları bulunur:
 - **Üyeler** — Sadakat üyelerini görüntüleyin ve yönetin
 - **Seviyeler** — Üyelik seviyelerini yapılandırın
-- **Ödüller** — Ödül kataloğunu ayarlayın
+- **Ödüller** — Ödül kataloğunu oluşturun
 - **Kullanımlar** — Kullanım geçmişini görüntüleyin
-- **Kurallar** — Puanların nasıl kazanıldığını yapılandırın
-- **Şapkalar** — Başarı şapkalarını yönetin
-- **Kampanyalar** — Özel sadakat kampanyaları düzenleyin
+- **Kurallar** — Puanların nasıl kazanılacağını yapılandırın
+- **Rozetler** — Başarı rozetlerini yönetin
+- **Kampanyalar** — Özel sadakat kampanyaları yürütün
 - **Segmentler** — Hedefleme için üye segmentleri oluşturun
 
-### Grafikler ve Analizler
+### Grafikler ve Analitik
 
-- **Üye Kayıt Eğilimi** — Zaman içinde yeni üye kayıtları
-- **Kazanılan Puanlar vs. Kullanılan Puanlar** — Puan akışının dengesini izleyin
+- **Üye Kayıt Eğilimi** — Zaman içindeki yeni üye kayıtları
+- **Kazanılan ve Kullanılan Puanlar** — Puan akış dengesini izleyin
 - **Seviye Dağılımı** — Üyelerin seviyeler arasında nasıl dağıldığını görün
 
-## Programı Kurma
+## Programı Yapılandırma
 
-### Adım 1: Seviyeler Oluşturun
+### Adım 1: Seviyeler Oluşturma
 
 Seviyeler, artan faydalarla üyelik düzeylerini tanımlar:
 
 1. **Sadakat > Seviyeler** bölümüne gidin
 2. Bronz, Gümüş, Altın, Platin gibi seviyeler oluşturun
-3. Her seviye için ayarlayın:
-   - **Ad** — Seviye görüntü adı
-   - **Rütbe** — Sıralama (düşük rütbe = düşük seviye, örneğin, Bronz = 1, Gümüş = 2)
-   - **Renk** — Üye şapkalarında görünen görsel acent renk
-   - **Min Puan Kazan** — Bu seviye için gereken toplam puan
-   - **Min Harcama** — Bu seviye için gereken toplam harcama tutarı
-   - **Min Sipariş** — Bu seviye için gereken sipariş sayısı
-   - **Puan Çarpanı** — Bu seviyedeki üyeler için ekstra kazanma oranı (örneğin, 2.0 = 2x puan)
+3. Her seviye için şunları ayarlayın:
+   - **Ad** — Seviye görüntüleme adı
+   - **Sıra** — Sıralama sırası (düşük sıra = düşük seviye, örn. Bronz = 1, Gümüş = 2)
+   - **Renk** — Üye rozetlerinde görüntülenen görsel vurgu rengi
+   - **Min. Kazanılan Puan** — Bu seviye için nitelik kazanmak için ömür boyu kazanılan puan
+   - **Min. Harcama** — Bu seviye için nitelik kazanmak için toplam harcama tutarı
+   - **Min. Sipariş** — Bu seviye için nitelik kazanmak için sipariş sayısı
+   - **Puan Çarpanı** — Bu seviyedeki üyeler için bonus kazanım oranı (örn. 2.0 = 2x puan)
 
-Bir üye, **herhangi** üç eşikten birini karşıladığında bir seviye için eligible hale gelir. Sadece bir eşik kullanabilir veya üçünü birlikte kullanabilirsiniz.
+Bir üye, üç eşiğin **herhangi birini** karşıladığında bir seviye için nitelik kazanır. Sadece bir eşik kullanabilir veya üçünü de birleştirebilirsiniz.
 
-### Adım 2: Kazanma Kurallarını Yapılandırın
+### Adım 2: Kazanım Kurallarını Yapılandırma
 
-Kurallar, müşterilerin puan kazanma şeklini tanımlar:
+Kurallar, müşterilerin puanları nasıl kazandığını tanımlar:
 
 1. **Sadakat > Kurallar** bölümüne gidin
-2. Dört kural türlerinden birini kullanarak kurallar oluşturun:
+2. Dört kural türünden birini kullanarak kurallar oluşturun:
 
 | Kural Türü | Açıklama | Örnek |
 |-----------|-------------|---------|
-| **Harcama** | Harcanan miktar başına puan | 1 puan her $1 başına |
-| **Ürün** | Satın alınan ürün başına puan | Belirli bir kategorideki her ürün için 50 puan |
-| **Eylem** | Belirli bir eylem için puan | Kayıt için 200 puan |
-| **Etkinlik** | Takvim etkinliği için puan | Doğum gününde ekstra puan |
+| **Harcama** | Harcanan tutar başına puan | 1 $ başına 1 puan |
+| **Ürün** | Satın alınan ürün başına puan | Belirli bir kategorideki ürün başına 50 puan |
+| **Eylem** | Belirli bir eylem için puan | Kayıt olmak için 200 puan |
+| **Olay** | Takvim olayı için puan | Doğum günü bonus puanları |
 
 3. Ek kural ayarlarını yapılandırın:
-   - **Kapsam / Kapsam Filtreleri** — Kuralı belirli ürünler, kategoriler veya müşteri seviyelerine sınırlayın
-   - **Min Sipariş Tutarı** — Kuralın uygulanması için gereken minimum sepet değeri
-   - **İzin Verilen Seviyeler** — Kuralı belirli üyelik seviyelerine sınırlayın
-   - **Özel** — Etkinleştirildiğinde, bu kural diğer kurallarla üst üste gelmez
-   - **Puan Bekleme Günü** — Kazanılan puanların kullanıma hazır hale gelmesi için gereken gün sayısı (iade pencerelerini hesaba katmak için faydalıdır)
-   - **Puan Süresi Bitiş Günü** — Kazanma sonrası puanların süresi bitmesi için gereken gün sayısı (boş bırakın, süresiz kalsın)
-   - **Başlangıç / Bitiş Tarihi** — Kuralı bir tarih aralığına sınırlayın
+   - **Kapsam / Kapsam Filtreleri** — Kuralı belirli ürünler, kategoriler veya müşteri seviyeleriyle sınırlayın
+   - **Min. Sipariş Tutarı** — Kuralın uygulanması için minimum sepet değeri
+   - **İzin Verilen Seviyeler** — Kuralı belirli üyelik seviyeleriyle sınırlayın
+   - **Özel** — Etkinleştirildiğinde, bu kural diğer kurallarla birleştirilemez
+   - **Bekleyen Puan Günleri** — Kazanılan puanların kullanılabilir hale gelmeden önceki gün sayısı (iade sürelerini hesaba katmak için faydalıdır)
+   - **Puan Son Kullanım Günleri** — Kazanıldıktan sonra puanların sona ermeden önceki gün sayısı (son kullanımı yoksa boş bırakın)
+   - **Başlangıç / Bitiş Tarihi** — Kuralı bir tarih aralığıyla sınırlayın
 
-### Adım 3: Ödülleri Kurulum
+### Adım 3: Ödülleri Yapılandırma
 
-Ödüller, müşterilerin puanlarını kullanabileceği şeydir:
+Ödüller, müşterilerin puanlarını kullanabilecekleri şeylerdir:
 
 1. **Sadakat > Ödüller** bölümüne gidin
-2. Aşağıdaki gibi ödüller oluşturun:
-   - **$5 İndirim Kuponu** — 500 puan
+2. Şu türde ödüller oluşturun:
+   - **5 $ İndirim Kuponu** — 500 puan
    - **Ücretsiz Kargo** — 300 puan
-   - **10% İndirim** — 1000 puan
+   - **%10 İndirim** — 1000 puan
 
-> **İndirim Kodu ödülleri şu anda kullanılamıyor.** **Ödül Türü**'si **İndirim Kodu** olarak ayarlanmış bir ödül — yukarıdaki $5 İndirim Kuponu veya 10% İndirim örnekleri gibi — şu anda kullanılamıyor.
+> **Şuan anında indirim kodu ödülüne erişilemiyor.** **Ödül Türü**'nün **İndirim Kodu** olarak ayarlandığı bir ödül — yukarıdaki $5 İndirimli Fatura veya %10 İndirim örnekleri gibi — şu anda indirime uğramıyor.
 
-Üye, açık bir hata mesajı görür ve puanları otomatik olarak bakiyesine geri döner, bu nedenle hiçbir şey kaybedilmez, ancak ödül şu anda kullanılamaz.
+Üye, net bir hata görüntüsüyle karşılaşıyor ve puanları otomatik olarak bakiyelerine döndürülüyor, bu yüzden hiçbir şey kaybolmuyor, ancak ödül hâlâ kullanılamaz durumda.
 
-Bu, bilinçli bir düzeltmedir: ödüllendirme önceki versiyonda başarılı olarak bildiriliyordu ancak sessizce puanları keserek hiçbir şey vermiyordu.
+Bu, bilinçli bir düzeltmeyi ifade ediyor: indirime önce başarıyı bildirması ve aynı zamanda puanların çıkarılmasına ve hiçbir şey verilmemesine neden oluyordu.
 
-Eğer üyeler bir ödüllendirme "çalışmıyorsa" diyorlarsa, bu da budur — yeni bir sorun değil.
+Eğer üyeler bir indirimin "çalışmadığını" söylüyorlarsa, bu budur — yeni bir problem değildir.
 
-İndirim ödülleri, gelecekteki bir sürümde tekrar çalışmaya başlayacak.
+İndirimli ödüller, gelecekteki bir sürümde tekrar çalışacaktır.
 
-Bu, Ücretsiz Kargo, Ücretsiz Ürün veya Deneyim/Avantaj ödüllerini etkilemez.
+Bu, **Ücretsiz Kargo**, **Ücretsiz Ürün** veya **Deneyim/Avantaj** ödüllerini etkilemez.
 
-### Adım 4: Başarılar Oluştur (Opsiyonel)
+### Adım 4: Badges Oluştur (Opsiyonel)
 
-Başarılar, müşteri başarılarını tanır:
+Badgeler, müşteri başarılarını belirtir:
 
-1. **Loyalty > Başarılar**'a gidin
-2. Milestone'lar için başarılar oluşturun:
-   - **İlk Satın Alma** — İlk siparişten sonra verilir
-   - **Büyük Harcama** — 500$+ harcamadan sonra verilir
-   - **Sadık Müşteri** — 10 siparişten sonra verilir
+1. **Loyallik > Badgeler** sayfasına gidin
+2. Mihver noktalar için badgeler oluşturun:
+   - **İlk Sipariş** — İlk siparişten sonra verilir
+   - **Büyük Harcayıcı** — $500'den fazla harcama yaptıktan sonra verilir
+   - **Sabit Müşteri** — 10 sipariş yaptıktan sonra verilir
 
-Başarılar, kazandıklarında ekstra puan verme içerebilir.
+Badgeler, kazanıldıklarında bonus puan ödülleri de içerebilir.
 
 ## Üyeleri Yönetme
 
 ### Üye Listesi
 
-Tüm sadakat üyeleri ile ilgili bilgileri görüntüleyin:
-- Mevcut seviye ve durum
+Şu bilgilerle tüm sadakat üyelerini görüntüleyin:
+- Şu anki seviye ve durum
 - Puan bakiyesi
 - Kayıt tarihi
-- Son etkinlik
+- Son aktivite
 
-### En Çok Puan Kazananlar
+### En Çok Puan Kazananları
 
-Görsel paneller, en aktif üyelerinizi gösterir ve bir sıralama tablosu ile gösterir: sıralama, isim, seviye ve dönem içinde kazanılan puanlar.
+Dashboard, en aktif üyelerini bir liderlik tablosuyla gösterir ve bu tabloda sıralama, isim, seviye ve periyod içinde kazanılan puanlar yer alır.
 
 ### Son İşlemler
 
-Bir işlem günlüğü, tüm son puan etkinliklerini gösterir. İşlem türleri şunları içerir:
+Bir işlem logu, tüm son puan aktivitesini gösterer. İşlem türleri şunları içerir:
 
 | Tür | Anlamı |
 |------|---------|
-| **Kazan** | Kalifiye bir satın alma veya kuraldan puan kredisi |
-| **Kullan** | Bir ödülden harcanan puan |
-| **Bonus** | Bir başarı, kampanya veya el ile verilen ekstra puan |
-| **Düzenleme** | Bir personel tarafından yapılan el ile puan düzeltmesi |
-| **İptal** | Sipariş iptalinden sonra kaldırılan puanlar |
-| **Süresi Dolmuş** | Süresi geçmiş puanlar |
+| **Kazan** | Uygun bir satın alma veya kuraldan puan kredilendirilir |
+| **Kullan** | Bir ödüv için harcanan puanlar |
+| **Bonus** | Bir badgeden, kampanyadan veya manuel ödülle ekstra puanlar |
+| **Düzeltme** | Bir personel tarafından yapılan manuel puan düzeltmesi |
+| **İptal** | Puanlar (örneğin, sipariş iptali sonrası) |
+| **Süresi Doldu** | Süresi dolmuş puanlar |
 
-### El ile Puan Düzenlemeleri
+### Manuel Puan Düzeltmeleri
 
-Herhangi bir üyeye el ile puan ekleyebilir veya düşürebilirsiniz:
+Herhangi bir üyeye puan ekleyebilir ya da çıkarabilirsiniz:
 
-1. Üyenin detay sayfasını açın
-2. **Puan Düzenle**'ye tıklayın
-3. Puan miktarını girin (pozitif puan eklemek için, negatif puan düşürmek için)
-4. Düzenleme nedenini girin
-5. **Kaydet**'e tıklayın
+1. Üye detay sayfasını açın
+2. **Puanları Düzenle** butonuna tıklayın
+3. Puan miktarını girin (eklemek için pozitif, çıkarmak için negatif)
+4. Düzeltme için bir sebep girin
+5. **Kaydet** butonuna tıklayın
 
-Düzenleme, bir işlem olarak kaydedilir ve üyenin işlem geçmişinde görünür.
+Düzeltme, bir işlem olarak kaydedilir ve üyenin işlem geçmişinde görünür olur.
 
 ## Kampanyalar
 
-Sadakat kampanyaları, özel promosyonlar düzenlemenizi sağlar:
-- **Çift Puan Hafta Sonları** — Kazanma oranlarını geçici olarak artırın
-- **Ekstra Puan Olayları** — Belirli eylemler için ekstra puan verin
-- **Seviye Yükseltme Kampanyaları** — Seviye ilerlemesinin eşiğini düşürün
+Sadakat kampanyaları, özel promosyonlar yapmanıza olanak tanır:
+- **Çift puan haftasonları** — Geçici olarak kazanma oranlarını artırır
+- **Bonus puan etkinlikleri** — Belirli eylemler için ekstra puan verir
+- **Seviye upgrade promosyonları** — Seviye ilerlemesi için threshold'u düşürür
 
 ## İpuçları
 
-- Basit kazanma kuralları ile başlayın (1$ harcanan her 1 puan) ve zamanla genişletin.
-- Erkene ulaşılabilir ödül eşiklerini ayarlayarak üyelerin ilgisini koruyun — eğer ödüller ulaşılması zor gibi görünüyorsa, üyeler ilgi kaybeder.
-- Başarılar, deneyimi oyunlaştırarak ve belirli davranışları teşvik ederek kullanın.
-- Ödülleme Oranını izleyin — sağlıklı bir programda 10-30% arası bir ödüllendirme oranı vardır.
-- Düşük dönemlerde kampanyalar düzenleyerek etkileşimi artırın.
-- Kazanılan Puanlar vs. Kullanılan Puanlar grafiğini kullanarak programınızın sürdürülebilirliğini sağlayın.
+- İlk olarak basit kazanma kuralları (örneğin, $1 başına 1 puan) ile başlayın ve zamanla genişletin.
+- Ödül eşiklerini elde edilebilir kılarak üyelerin aktif kalmasını sağlayın — eğer ödüller elde edilebilir gibi görünmüyorsa, üyeler ilgi kaybedebilir.
+- Badgeleri kullanarak deneyimi oyunlaştırmak ve belirli davranışları teşvik etmek için kullanın.
+- İndirime oranı izleyin — sağlıklı bir programın %10-30 arası bir indirime oranı olmalıdır.
+- Etkinliği artırmak için azalan dönemlerde kampanyalar düzenleyin.
+- Programınızın sürdürülebilir olduğundan emin olmak için Puan Kazanılan vs. Kullanılan grafiğini kullanın.

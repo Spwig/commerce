@@ -1,167 +1,178 @@
 ---
-title: Personel Roller ve İzinler
+title: Personel Rolleri ve İzinleri
 ---
 
-Personel rolleri, her bir ekibin üyesinin yönetici paneli ve POS terminalinde ne görebileceğini ve ne yapabileceğini tam olarak kontrol etmenizi sağlar. Belirli izinlerle roller tanımlayın ve ardından bunları personel üyelerine atayın. Bir kullanıcı birden fazla rol taşıyabilir ve etkili izinleri atanan tüm rollerin birleşimidir.
+Personel rolleri, her bir ekip üyesinin yönetim panelinde ve POS terminalinde ne görebileceğini ve ne yapabileceğini tam olarak kontrol etmenizi sağlar. Belirli izinlere sahip roller tanımlayın, ardından bunları personele atayın. Bir kullanıcı birden fazla role sahip olabilir ve etkin izinleri, atanan tüm rollerin birleşimidir.
 
 ![Personel rolleri](/static/core/admin/img/help/staff-roles/role-list.webp)
 
 ## Nasıl Çalışır
 
-1. **Roller** oluşturun, bu roller bir izin setini tanımlar (örneğin, "Sipariş Yöneticisi", "Kasayıcı")
-2. Her rol, iki tür erişim kontrol eder: **yönetici paneli izinleri** ve **POS izinleri**
-3. **Rolleri atayın** personel üyelerine profilleri sayfasından
-4. Bir personelin etkili izinleri, tüm atanan rollerin **birleşimi**dir — eğer herhangi bir rol erişim sağlıyorsa, kullanıcı bunu kullanabilir
-5. İzinler **önbelleğe alınır** performans için ve roller değiştiğinde otomatik olarak yenilenir
+1. İzinler setini tanımlayan **roller** oluşturursunuz (ör. "Sipariş Yöneticisi", "Kasiyer")
+2. Her rol iki tür erişimi kontrol eder: **yönetim paneli izinleri** ve **POS izinleri**
+3. Personel rollerini, profil sayfalarından **atarsınız**
+4. Bir personelin etkin izinleri, rollerinin **birleşimidir** — herhangi bir rol erişim sağlıyorsa, kullanıcıya da erişim sağlanır
+5. Performans için izinler **önbelleğe alınır** ve roller değiştiğinde otomatik olarak yenilenir
 
-## Önceden Tanımlanmış Roller
+## Ön Tanımlı Roller
 
-Spwig, en yaygın ekip yapılarını kapsayan 7 yerleşik rol içerir. Bu roller silinemez, ancak daha spesifik ihtiyaçlar için özel roller oluşturabilirsiniz.
+Spwig, en yaygın ekip yapılarını kapsayan 7 yerleşik rol içerir. Bunlar silinemez, ancak daha spesifik ihtiyaçlar için özel roller oluşturabilirsiniz.
 
 | Rol | Erişim | Açıklama |
 |------|--------|-------------|
-| **Mağaza Sahibi** | Yönetici + POS | Her şeyin tam erişimi. Ana mağaza yöneticisi için |
-| **Mağaza Yöneticisi** | Yönetici + POS | Günlük operasyonlar — ürünleri, siparişleri, müşterileri, pazarlamayı ve aramayı tam erişim. Tasarım, e-posta, ödemeler ve ayarlar için sadece görüntüleme |
-| **İçerik Düzenleyici** | Yönetici | Sayfaları, blog gönderilerini, tasarımı ve medyayı yönetir. Ürünler için sadece görüntüleme |
-| **Sipariş Yöneticisi** | Yönetici | Siparişleri, sevkiyatı, iade ve müşteri hizmetlerini yönetir. Ürünler için sadece görüntüleme |
-| **Pazarlama Yöneticisi** | Yönetici | Promosyonları, kuponları, ortaklık, sadakat ve referans programlarını yönetir. Ürünler, müşteriler ve medya için sadece görüntüleme |
-| **Kasayıcı** | POS sadece | Ön uç POS personeli. Satışları işlemek ve hediye kartı bakiyelerini kontrol etmek için |
-| **Deneyimli Kasayıcı** | POS sadece | Deneyimli POS personeli. İade işlemleri, indirimler (en fazla 25%), nakit yönetimi ve shift kapatma yapabilir |
+| **Mağaza Sahibi** | Yönetim + POS | Her şeye tam erişim. Birincil mağaza yöneticisi içindir. |
+| **Mağaza Yöneticisi** | Yönetim + POS | Günlük operasyonlar — ürünler, siparişler, müşteriler, pazarlama ve arama için tam erişim. Tasarım, e-posta, ödemeler ve ayarlar için yalnızca görüntüleme. |
+| **İçerik Editörü** | Yönetim | Sayfaları, blog yazılarını, tasarımı ve medyayı yönetir. Ürünler için yalnızca görüntüleme. |
+| **Sipariş Yöneticisi** | Yönetim | Siparişleri, kargoyu, iadeleri ve müşteri hizmetlerini yönetir. Ürünler için yalnızca görüntüleme. |
+| **Pazarlama Yöneticisi** | Yönetim | İndirimleri, kuponları, ortaklık, sadakat ve tavsiye programlarını yönetir. Ürünler, müşteriler ve medya için yalnızca görüntüleme. |
+| **Kasiyer** | Sadece POS | Ön saha POS personeli. Satışları işleyebilir ve hediye kartı bakiyelerini kontrol edebilir. İndirim, iade veya nakit yönetimi yapamaz. |
+| **Kıdemli Kasiyer** | Sadece POS | Deneyimli POS personeli. İadeleri işleyebilir, indirim uygulayabilir (en fazla %25), nakit yönetimi yapabilir ve vardiya kapatabilir. |
 
 ## Özel Rol Oluşturma
 
-**Ayarlar > Personel Roller** sayfasına gidin ve **Rol Ekle**'ye tıklayın.
+**Ayarlar > Personel Rollerine** gidin ve **Rol Ekle**'ye tıklayın.
 
 ### Genel Ayarlar
 
 | Ayar | Açıklama |
 |---------|-------------|
-| **Gösterim Adı** | Yönetici panelinde gösterilen rol adı (örneğin, "Depo Personeli") |
-| **Açıklama** | Bu rolün ne için kullanıldığını açıklayan kısa bir açıklama |
-| **Sıralama** | Rol listesindeki gösterim sırasını kontrol eder |
-| **Simge** | Rolün görsel olarak tanımlanması için 20 simgeden birini seçin |
-| **Simge Rengi** | Rol simgeleri için kullanılan renk (Mavi, Yeşil, Turuncu, Kırmızı, Çıtır, Gri) |
-| **Yönetici Paneli** | Bu rolün yönetici arka uç erişimini verip vermediğini ayarlar |
-| **POS Terminali** | Bu rolün POS terminali erişimini verip vermediğini ayarlar |
+| **Görünen Ad** | Yönetim panelinde gösterilen rol adı (ör. "Depo Personeli") |
+| **Açıklama** | Bu rolün ne için kullanıldığına dair kısa bir açıklama |
+| **Sıralama Sırası** | Rol listesindeki görüntüleme sırasını kontrol eder |
+| **Simge** | Rolü görsel olarak tanımlamak için 20 simgeden birini seçin |
+| **Rozet Rengi** | Rol rozetleri için kullanılan renk (Mavi, Yeşil, Turuncu, Kırmızı, Turkuaz, Gri) |
+| **Yönetim Paneli** | Bu rolün yönetim arka uç erişimi sağlayıp sağlamadığını aç/kapat |
+| **POS Terminalleri** | Bu rolün POS terminal erişimi sağlayıp sağlamadığını aç/kapat |
 
-### Yönetici İzin Kategorileri
+### Yönetim İzin Kategorileri
 
-Yönetici izinler sekmesi, tüm platform özelliklerini 13 kategoriye ayırır. Her kategori için, üç erişim düzeyinden birini ayarlayabilirsiniz:
+Yönetim izinleri sekmesi, tüm platform özelliklerini 13 kategoriye ayırır. Her kategori için üç erişim seviyesinden birini ayarlarsınız:
 
-- **Hiçbiri** — Bu alana erişim yok (menü öğeleri gizlenir)
-- **Görüntüleme** — Sadece okunabilir erişim (verileri görebilir ama değiştiremez)
-- **Tam** — Tam erişim (görebilir, oluşturabilir, düzenleyebilir ve silebilir)
+- **Yok** — Bu alana erişim yok (menü öğeleri gizlenir)
+- **Görüntüle** — Salt okunur erişim (verileri görebilir ama değiştiremez)
+- **Tam** — Tam erişim (görüntüleme, oluşturma, düzenleme ve silme)
 
 ![İzin kategorileri](/static/core/admin/img/help/staff-roles/permission-categories.webp)
 
-| Kategori | Ne Kontrol Ediyor |
+| Kategori | Ne Kontrol Eder |
 |----------|-----------------|
 | **Ürün Kataloğu** | Ürünler, kategoriler, markalar, öznitelikler, stok, depolar, dijital varlıklar |
-| **Siparişler & Teslimat** | Siparişler, iadeler, iade işlemleri, sevkiyatlar, taşıma yapılandırması |
-| **Müşteriler** | Müşteri profilleri, segmentler, analiz |
-| **İçerik & Sayfalar** | Sayfalar, blog gönderileri, duyurular, formlar |
-| **Tasarım & Tema** | Temalar, üst bilgi/alt bilgi şablonları, menüler, tasarım token'ları, özel CSS |
-| **Pazarlama & Promosyonlar** | Promosyonlar, kuponlar, ortaklık, sadakat, referanslar, ürün beslemeleri |
-| **Medya Kütüphanesi** | Görseller, videolar, klasörler, etiketler |
-| **E-posta Sistemi** | E-posta hesapları, şablonlar, teslimat kuyruğu |
-| **Ödeme & Faturalandırma** | Ödeme sağlayıcıları, işlemler, webhooks, abonelikler, döviz kurları |
-| **Arama** | Arama ayarları, eşanlamlılar, yönlendirmeler, analiz |
+| **Siparişler ve Karşılama** | Siparişler, iadeler, geri dönüşler, gönderimler, kargo yapılandırması |
+| **Müşteriler** | Müşteri profilleri, segmentler, analitik |
+| **İçerik ve Sayfalar** | Sayfalar, blog yazıları, duyurular, formlar |
+| **Tasarım ve Tema** | Temalar, üst/alt bilgi şablonları, menüler, tasarım belirteçleri, özel CSS |
+| **Pazarlama ve Kampanyalar** | Kampanyalar, kuponlar, ortaklık, sadakat, yönlendirmeler, ürün beslemeleri |
+| **Medya Kitaplığı** | Görseller, videolar, klasörler, etiketler |
+| **E-posta Sistemi** | E-posta hesapları, şablonlar, teslim kuyruğu |
+| **Ödemeler ve Faturalandırma** | Ödeme sağlayıcıları, işlemler, web kancaları, abonelikler, döviz kurları |
+| **Arama** | Arama ayarları, eş anlamlılar, yönlendirmeler, analitik |
 | **Mağaza Ayarları** | Site ayarları, coğrafi konum, ülke eşlemeleri, iş kuralları |
-| **POS Yönetimi** | POS terminalleri, shift'ler, nakit hareketleri, fatura şablonları |
-| **Kullanıcılar & Roller** | Personel kullanıcı hesapları, roller, API token'ları |
+| **POS Yönetimi** | POS terminalleri, vardiya, nakit hareketleri, fiş şablonları |
+| **Kullanıcılar ve Roller** | Personel kullanıcı hesapları, roller, API jetonları |
 
-Bir kullanıcı birden fazla rol sahibi olduğunda, **en yüksek** erişim düzeyi geçerlidir. Örneğin, Rol A ürünleri için "Görüntüle" ve Rol B ürünleri için "Tam" izin veriyorsa, kullanıcı "Tam" erişim sağlar.
+Bir kullanıcının birden fazla rolü varsa, **en yüksek** erişim düzeyi geçerli olur. Örneğin, Rol A Ürünlere "Görüntüle" yetkisi verirken Rol B "Tam" yetkisi veriyorsa, kullanıcı "Tam" erişime sahip olur.
 
-### POS İzin Bayrakları
+### POS Yetki Bayrakları
 
-Rol POS erişimi veriyorsa, POS İzinleri sekmesi, POS operatörünün ne yapabileceğini tam olarak ayarlamanıza olanak tanır. Bu, yönetici izinlerinden ayrıdır ve POS terminalinde kontrol edilir.
+Rol POS erişimi veriyorsa, POS Yetkileri sekmesi, bir POS operatörünün tam olarak ne yapabileceğini ince ayar yapmanıza olanak tanır. Bunlar, yönetici yetkilerinden ayrıdır ve POS terminalinde kontrol edilir.
 
-![POS izinleri](/static/core/admin/img/help/staff-roles/pos-permissions.webp)
+![POS yetkileri](/static/core/admin/img/help/staff-roles/pos-permissions.webp)
 
-| Grup | İzin | Açıklama |
+| Grup | Yetki | Açıklama |
 |-------|-----------|-------------|
-| **Genel** | POS Erişimi | POS sisteminde kullanılabiliyor |
-| **Satışlar & İndirimler** | Manuel İndirimler | Satır öğesi veya sepet seviyesindeki manuel indirimleri uygulayabilir |
+| **Genel** | POS Erişimi | POS sistemini kullanabilir mi |
+| **Satış ve İndirimler** | Manuel İndirimler | Manuel satır öğesi veya sepet düzeyi indirimleri uygulayabilir mi |
 | | Maksimum İndirim % | İzin verilen en yüksek indirim yüzdesi (0–100) |
-| | Fiyat Değiştirme | Kayıtta ürün fiyatlarını geçersiz kılabilir |
-| **İadeler & İptaller** | İade İşlemleri | POS siparişlerinde iade işlemleri yapabilir |
-| | Sipariş İptali | Mevcut shift'ten POS siparişlerini iptal edebilir |
-| **Hediye Kartları** | Hediye Kartı Ver | Kayıtta yeni hediye kartları verebilir |
-| | Hediye Kartı Bakiyesi Kontrolü | Hediye kartı bakiyelerini kontrol edebilir |
-| **Nakit Yönetimi** | Nakit Yönetimi | Nakit giriş ve çıkış işlemleri yapabilir |
-| | Nakit Çantayı Aç | Satış olmadan nakit çantayı açabilir |
-| | Shift Kapat | Shift'leri kapatıp nakit dengeleme yapabilir |
-| **Raporlama** | POS Raporlarını Görüntüle | Shift raporlarını ve satış özetlerini görüntüleyebilir |
-| **Stok** | Stok Ayarlamaları | Stok seviyelerini ayarlayabilir (alınan, hasarlı, yeniden sayım, iade) |
+| | Fiyat Değiştirme | Kasa üzerinde ürün fiyatlarını değiştirebilir mi |
+| **İadeler ve İptaller** | İade İşleme | POS siparişlerinde iade işleyebilir mi |
+| | Sipariş İptali | Mevcut vardiya için POS siparişlerini iptal edebilir mi |
+| **Hediye Kartları** | Hediye Kartı Verme | Kasa üzerinde yeni hediye kartları verebilir mi |
+| | Hediye Kartı Bakiyesi Kontrolü | Hediye kartı bakiyelerini görüntüleyebilir mi |
+| **Nakit Yönetimi** | Nakit Yönetimi | Nakit giriş ve çıkış işlemlerini gerçekleştirebilir mi |
+| | Nakit Kasasını Açma | Satış olmadan nakit kasasını açabilir mi |
+| | Vardiya Kapatma | Vardiyaları kapatabilir ve nakit mutabakatı yapabilir |
+| **Raporlama** | POS Raporlarını Görüntüleme | Vardiya raporlarını ve satış özetlerini görüntüleyebilir mi |
+| **Envanter** | Stok Ayarlamaları | Stok seviyelerini ayarlayabilir (alım, hasar, yeniden sayım, iade) |
 
-Boole tipi izinler için, kullanıcıların herhangi bir rolü bu izini etkinleştirmişse, kullanıcı bu izini kullanabilir. Maksimum İndirim % için, tüm rollerdeki **en yüksek** değer geçerlidir.
+Booleen yetkiler için, kullanıcının rollerinden **herhangi biri** etkinleştiriyorsa, kullanıcıya bu yetki verilir. Maksimum İndirim % için, tüm rollerdeki **en yüksek** değer uygulanır.
 
-## Personel Üyelerini Yönetme
+## Personel Üyelerinin Yönetimi
 
-**Ayarlar > Personel Yönetimi** sayfasına gidin ve ekibinizi görüntüleyin ve yönetin.
+Ekip üyelerinizi görüntülemek ve yönetmek için **Ayarlar > Personel Yönetimi** bölümüne gidin.
 
 ### Personel Listesi
 
-Personel listesi, personel erişimi olan tüm kullanıcıları gösterir. Her üyenin için:
+Personel listesi, personel erişimine sahip tüm kullanıcıları gösterir. Her üye için şunları görebilirsiniz:
 - **Ad ve e-posta**
-- **Atanmış roller** (renkli simgeler olarak gösterilir)
-- **Erişim türü** — Sadece Yönetici, Sadece POS veya Her ikisi de
-- **2FA durumu** — İki faktörlü kimlik doğrulama etkin mi
-- **Aktif/Devre Dışı** durumu
+- **Atanan roller** (renkli rozetler olarak gösterilir)
+- **Erişim türü** — Yalnızca Yönetici, Yalnızca POS veya Her İkisi
+- **2FA durumu** — İki faktörlü kimlik doğrulama etkinleştirilmiş mi
+- **Aktif/Pasif** durumu
 
-Filtreleri kullanarak rol, erişim türü veya 2FA durumuna göre daraltabilirsiniz.
+Rol, erişim türü veya 2FA durumuna göre daraltmak için filtreleri kullanın.
 
-### Personel Üyelerine Roller Atama
+### Personele Rol Atama
 
-1. Bir personel üyesine tıklayarak profilini açın
-2. **Roller** bölümünde, her mevcut rol için kartlar görünecektir
-3. Herhangi bir rol kartındaki anahtarlayıcıyı tıklayarak rolü atayın veya kaldırın
-4. Değişiklikler hemen etkili olur — kaydetme butonuna gerek yoktur
-5. Aşağıdaki **Etkili İzinler** özeti, tüm atanan rollerin birleşimini gösterir
+1. Profilini açmak için bir personel üyesine tıklayın
+2. **Roller** bölümünde, her kullanılabilir rol için kartlar göreceksiniz
+3. Herhangi bir rol kartındaki anahtara tıklayarak rolü atayın veya kaldırın
+4. Değişiklikler anında geçerli olur — kayıt düğmesine gerek yoktur
+5. Aşağıdaki **Geçerli Yetkiler** özeti, atanan tüm rollerin birleşik sonucunu gösterir
 
-### Yeni Personel Üye Ekleme
+### Yeni Personel Üyesi Ekleme
 
-1. **Ayarlar > Personel Yönetimi** sayfasına gidin ve **Personel Üye Ekle**'ye tıklayın
-2. Kullanıcının e-postasını, adını ve soyadını girin
-3. Geçici bir şifre ayarlayın
-4. Bir veya daha fazla rol atayın
-5. Kullanıcı, rollerinin verdiği erişimle giriş yapabilir
+1. **Ayarlar > Personel Yönetimi** bölümüne gidin ve **Personel Üyesi Ekle** düğmesine tıklayın
+2. Kullanıcının e-posta adresini, adını ve soyadını girin
+3. Geçici bir şifre belirleyin
+4. Bir veya birden fazla rol atayın
+5. Kullanıcı artık rollerinin sağladığı erişimle giriş yapabilir
 
-## Rollerı Kopyalama
+## Rollerin Kopyalanması
 
-Mevcut bir rol temelinde yeni bir rol oluşturmak için:
+Mevcut bir role dayalı yeni bir rol oluşturmak için:
 
-1. Kopyalamak istediğiniz rolü açın
-2. Sayfanın alt kısmında **Rol Kopyala**'ya tıklayın
-3. Aynı izinlerle yeni bir rol oluşturulur
-4. Yeniden adlandırın ve gerekirse izinleri düzenleyin
-5. Yeni rolü kaydedin
+1.
 
-Bu, mevcut bir rolle benzer ama küçük farklarla bir rol gerekli olduğunda yararlıdır — örneğin, "Yeni Yönetici" rolü "Mağaza Yöneticisi" rolüne dayanabilir ama daha az iznine sahip olabilir.
+Kopyalamak istediğiniz rolü açın
+2.
+
+Sayfanın altındaki **Rolü Klonla** seçeneğine tıklayın
+3.
+
+Tüm izinlerle aynı yeni bir rol oluşturulur
+4.
+
+Gerekli olduğunda yeniden adlandırın ve izinleri ayarlayın
+5.
+
+Yeni rolü kaydedin
+
+Bu, küçük farklılıklarla mevcut bir role benzer bir role ihtiyacınız olduğunda kullanışlıdır — örneğin, daha az izinle "Mağaza Müdürü"ne dayalı bir "Jr. Müdür".
 
 ## İzinler Nasıl Uygulanır
 
-### Yönetici Paneli
+### Yönetim Paneli
 
-- **Menü görünümü** — Kullanıcının "Hiçbiri" erişimi olan kategorilerde yan panel bölümleri gizlenir
-- **Sayfa erişimi** — Kısıtlı bir sayfaya gitmeye çalışmak bir izin hatası gösterir
-- **Eylem kısıtlamaları** — "Görüntüle" erişimi ile düzenleme ve silme düğmeleri gizlenir ve kaydetme eylemleri engellenir
-- **Superuser atlaması** — Superuser hesapları, rol atamalarından bağımsız olarak her zaman tam erişime sahiptir
+- **Menü görünürlüğü** — Kullanıcının "Yok" erişimine sahip olduğu kategoriler için kenar çubuğu bölümleri gizlenir
+- **Sayfa erişimi** — Kısıtlı bir sayfayı ziyaret etmeye çalışmak bir izin hatası gösterir
+- **Eylem kısıtlamaları** — "Görüntüle" erişimiyle, düzenleme ve silme düğmeleri gizlenir ve kaydetme eylemleri engellenir
+- **Süper kullanıcı atlaması** — Süper kullanıcı hesapları, rol atamalarından bağımsız olarak her zaman tam erişime sahiptir
+- **Sadece sahibi ayarları** — Alan Adı ve SSL (mağazanızın web adresi ve güvenlik sertifikası) yalnızca süper kullanıcı hesapları tarafından yönetilebilir. İzin seviyeleri ne olursa olsun, hiçbir rol bunu vermez.
+- **Kurulum Sihirbazı** — Ayarlar için "Tam" erişim gerektirir. Buna sahip olmayan personel, sihirbaz pankartını veya menü bağlantısını görmez.
 
 ### POS Terminali
 
-- **Giriş kapısı** — En az bir rolü "POS Terminali" etkin olan kullanıcılar POS'a giriş yapabilir
-- **Özellik anahtarları** — POS düğmeleri ve eylemleri (iade, indirim, iptal vb.) kullanıcıların birleştirilmiş POS izinlerine göre gösterilir veya gizlenir
-- **İndirim sınırı** — Maksimum İndirim %, POS operatörünün uygulayabileceği indirim büyüklüğünde sert bir sınır koyar
-- **API uygulaması** — Tüm POS izinleri API katmanında sunucu tarafında kontrol edilir, sadece UI'da değil
+- **Giriş kontrolü** — Yalnızca "POS Terminalleri" etkin olan en az bir role sahip kullanıcılar POS'a giriş yapabilir
+- **Özellik anahtarları** — POS düğmeleri ve eylemleri (iade, indirim, iptal vb.), kullanıcının birleştirilmiş POS izinlerine göre gösterilir veya gizlenir
+- **İndirim sınırı** — Maksimum İndirim %, bir POS operatörünün uygulayabileceği indirimin büyüklüğünü sert bir sınırla zorlar
+- **API uygulaması** — Tüm POS izinleri, yalnızca arayüzde değil, API katmanında sunucu tarafında kontrol edilir
 
 ## İpuçları
 
-- **Önceden tanımlanmış rollerle başlayın** — 7 yerleşik rol, çoğu ekip yapısını kapsar. Daha spesifik erişim kontrolleri gerekmedikçe özel roller oluşturmayın.
-- **Kopyalama özelliğini kullanın** — Mevcut bir rolle benzer bir rol gerekliyse, onu kopyalayın ve düzenleyin, sıfırdan inşa etmek yerine.
-- **Gerekirse birden fazla rol atayın** — Hem siparişleri hem de pazarlamayı yöneten bir personel hem "Sipariş Yöneticisi" hem de "Pazarlama Yöneticisi" rolleri atayılabilir. İzinler otomatik olarak birleşir.
-- **Yönetici ve POS erişimini ayırın** — Kasayıcılar genellikle yönetici erişimine ihtiyaç duymaz ve ofis personeli POS erişimine ihtiyaç duymaz. Erişim anahtarlarını kullanarak her şeyi temiz tutun.
-- **POS personelleri için indirim sınırları ayarlayın** — Maksimum İndirim %, kasayıcıların aşırı indirimler uygulamasını önler. Hiçbir indirim için 0 olarak ayarlayın veya deneyimli personel için 10–25% gibi akıllıca bir sınır ayarlayın.
-- **Rol atamalarını düzenli olarak gözden geçirin** — Ekibiniz büyüdükçe, personelin işlerini yapabilmeleri için gerekli olan minimum erişimi sağladığınızdan emin olun. Pozisyonları değiştiren kişilerden rolleri kaldırın.
-- **Önemli roller için 2FA etkinleştirin** — Ödemelere, ayarlara veya kullanıcı yönetimi erişimi olan personel için güvenlik amacıyla iki faktörlü kimlik doğrulamasını etkinleştirin.
-
+- **Önceden tanımlı rollerle başlayın** — 7 yerleşik rol, çoğu ekip yapısını kapsar. Daha spesifik erişim kontrollerine ihtiyacınız olduğunda yalnızca özel roller oluşturun.
+- **Klonlama özelliğini kullanın** — Mevcut bir role benzer bir role ihtiyacınız olduğunda, sıfırdan oluşturmak yerine onu klonlayın ve ayarlayın.
+- **Gerekli olduğunda birden fazla rol atayın** — Hem sipariş hem de pazarlamayla ilgilenen bir personel, hem "Sipariş Müdürü" hem de "Pazarlama Müdürü" rollerine atanabilir. İzinler otomatik olarak birleşir.
+- **Yönetim ve POS erişimini ayırın** — Kasiyerler genellikle yönetim erişimine ihtiyaç duymaz ve ofis personeli POS erişimine ihtiyaç duymaz. Şeyleri düzenli tutmak için erişim anahtarlarını kullanın.
+- **POS personeli için indirim sınırları belirleyin** — Maksimum İndirim %, kasiyerlerin aşırı indirim uygulamasını engeller. İndirim yoksa 0'a ayarlayın veya kıdemli personel için 10–25% gibi makul bir sınır belirleyin.
+- **Rolleri düzenli olarak gözden geçirin** — Ekibiniz büyüdükçe, personelin işleri için gereken minimum erişime sahip olduğundan emin olmak için rol atamalarını denetleyin. İnsanlar pozisyon değiştirdiğinde rolleri kaldırın.
+- **Hassas roller için 2FA'yı etkinleştirin** — Ödemelere, ayarlara veya kullanıcı yönetimine erişimi olan personelin güvenlik için iki faktörlü kimlik doğrulama etkinleştirilmelidir.

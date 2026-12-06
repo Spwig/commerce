@@ -984,6 +984,44 @@ PERMISSION_CATEGORIES = {
             ],
         },
     },
+    "membership": {
+        "label": _("Membership"),
+        "icon": "fas fa-id-card",
+        "description": _(
+            "Membership tiers, member grants, members-only pricing, invitations, and approvals"
+        ),
+        "sort_order": 18,
+        "permissions": {
+            "view": [
+                "membership.view_membershiptier",
+                "membership.view_membership",
+                "membership.view_memberproductprice",
+                "membership.view_productmembershippolicy",
+                "membership.view_membershipinvitation",
+                "membership.view_membershiprequest",
+            ],
+            "full": [
+                "membership.add_membershiptier",
+                "membership.change_membershiptier",
+                "membership.delete_membershiptier",
+                "membership.add_membership",
+                "membership.change_membership",
+                "membership.delete_membership",
+                "membership.add_memberproductprice",
+                "membership.change_memberproductprice",
+                "membership.delete_memberproductprice",
+                "membership.add_productmembershippolicy",
+                "membership.change_productmembershippolicy",
+                "membership.delete_productmembershippolicy",
+                "membership.add_membershipinvitation",
+                "membership.change_membershipinvitation",
+                "membership.delete_membershipinvitation",
+                "membership.add_membershiprequest",
+                "membership.change_membershiprequest",
+                "membership.delete_membershiprequest",
+            ],
+        },
+    },
 }
 
 # Mapping from sidebar menu group to permission categories
@@ -1005,5 +1043,6 @@ SIDEBAR_CATEGORY_MAP = {
     "media": ["media"],
     "translations": ["translations"],
     "custom_fields": ["custom_fields"],
+    "membership": ["membership"],
     "system": ["system"],
 }

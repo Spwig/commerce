@@ -86,8 +86,16 @@ def send_low_stock_digest(self, cadence: str = "daily"):
         if site_settings.low_stock_alert_frequency != cadence:
             return
 
-        result = InventoryService.get_low_stock_products(page=1, page_size=100)
+        # Gather every low-stock product across all pages, not just the first,
+        # so the digest count and coverage reflect the full catalog.
+        page_size = 100
+        result = InventoryService.get_low_stock_products(page=1, page_size=page_size)
         products = result.get("products", [])
+        total_pages = result.get("pagination", {}).get("total_pages", 1)
+        for page in range(2, total_pages + 1):
+            page_result = InventoryService.get_low_stock_products(page=page, page_size=page_size)
+            products.extend(page_result.get("products", []))
+
         if not products:
             logger.info("Low-stock %s digest: nothing to report", cadence)
             return

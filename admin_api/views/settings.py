@@ -26,7 +26,10 @@ from admin_api.serializers.settings import (
     UpdatePushTokenSerializer,
 )
 from admin_api.throttling import AdminAPIThrottle
-from core.utils import get_default_currency
+
+# Fallback currency used when SiteSettings cannot be read (e.g. the database is
+# unavailable). Deliberately a literal so error paths never touch the database.
+FALLBACK_CURRENCY = "USD"
 
 
 def generate_error_reference():
@@ -64,11 +67,11 @@ def get_settings(request):
     try:
         site_settings = SiteSettings.objects.first()
         store_name = site_settings.site_name if site_settings else "Store"
-        store_currency = site_settings.default_currency if site_settings else get_default_currency()
+        store_currency = site_settings.default_currency if site_settings else FALLBACK_CURRENCY
         store_timezone = site_settings.default_timezone if site_settings else "UTC"
     except DatabaseError:
         store_name = "Store"
-        store_currency = get_default_currency()
+        store_currency = FALLBACK_CURRENCY
         store_timezone = "UTC"
 
     # Get notification preferences for current device
@@ -149,19 +152,25 @@ def register_device(request):
 
     data = serializer.validated_data
 
+    # Only write notification preferences that the client actually sent, so a
+    # re-registration that omits them keeps the device's existing values (and a
+    # brand-new device falls back to the model's defaults) rather than silently
+    # resetting every omitted preference to True.
+    defaults = {
+        "push_token": data["push_token"],
+        "platform": data["platform"],
+        "is_active": True,
+        "failed_attempts": 0,
+    }
+    for field in ("notify_new_orders", "notify_low_stock", "notify_customer_messages"):
+        if field in data:
+            defaults[field] = data[field]
+
     # Create or update device registration
     device, created = DeviceRegistration.objects.update_or_create(
         user=request.user,
         device_id=data["device_id"],
-        defaults={
-            "push_token": data["push_token"],
-            "platform": data["platform"],
-            "notify_new_orders": data.get("notify_new_orders", True),
-            "notify_low_stock": data.get("notify_low_stock", True),
-            "notify_customer_messages": data.get("notify_customer_messages", True),
-            "is_active": True,
-            "failed_attempts": 0,
-        },
+        defaults=defaults,
     )
 
     return Response(
@@ -283,7 +292,7 @@ def update_notifications(request):
     Update notification preferences.
     """
     current_token = getattr(request, "auth", None)
-    if not current_token:
+    if not isinstance(current_token, MobileAuthToken):
         return Response(
             {
                 "success": False,
@@ -445,6 +454,7 @@ def active_sessions(request):
     """
     Get active sessions for current user.
     """
+    from django.db.models import Max
     from django.utils import timezone
 
     current_token = getattr(request, "auth", None)
@@ -456,6 +466,19 @@ def active_sessions(request):
     active_tokens = MobileAuthToken.objects.filter(
         user=request.user, token_type="refresh", is_revoked=False, expires_at__gt=timezone.now()
     ).order_by("-last_used_at", "-created_at")
+
+    # Real session activity happens on access tokens (MobileTokenAuthentication
+    # only updates those), while refresh tokens keep their initial null
+    # last_used_at. Derive each device's last activity from its access tokens so
+    # an actively used device doesn't report a null/stale timestamp.
+    access_last_used = {
+        row["device_id"]: row["last_used"]
+        for row in MobileAuthToken.objects.filter(
+            user=request.user, token_type="access", is_revoked=False
+        )
+        .values("device_id")
+        .annotate(last_used=Max("last_used_at"))
+    }
 
     # Get device registrations for platform info
     device_registrations = {
@@ -475,7 +498,7 @@ def active_sessions(request):
                 "device_name": token.device_name or f"Device {token.device_id[:8]}",
                 "platform": device_registrations.get(token.device_id, ""),
                 "is_current": token.device_id == current_device_id,
-                "last_used_at": token.last_used_at,
+                "last_used_at": access_last_used.get(token.device_id) or token.last_used_at,
                 "last_used_ip": token.last_used_ip,
                 "created_at": token.created_at,
             }

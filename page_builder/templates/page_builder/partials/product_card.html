@@ -89,6 +89,13 @@
                     <i class="fas fa-truck" aria-hidden="true"></i>
                     <span>{% mtrans "Does not ship to" %} {{ ship_destination_name }}</span>
                 </div>
+            {% elif product.id in members_only_ids %}
+                {# Members-only — the full CTA lives on the product page this card links to #}
+                <a href="{% url 'page_builder:product_detail' product_slug=product.slug %}"
+                   class="product-card__members-notice">
+                    <i class="fas fa-lock" aria-hidden="true"></i>
+                    <span>{% mtrans "Members only" %}</span>
+                </a>
             {% elif product.product_type == 'simple' or product.product_type == 'digital' %}
                 {# Direct add to cart #}
                 <button class="product-card__add-btn"

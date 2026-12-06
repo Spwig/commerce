@@ -2,99 +2,99 @@
 title: Menambahkan Produk
 ---
 
-Panduan ini akan memandu Anda dalam membuat produk baru di toko Anda. Formulir produk diatur ke dalam bagian-bagian yang mencakup informasi dasar, media, harga, inventaris, SEO, dan lainnya — sehingga Anda dapat mengisi semuanya sekaligus atau kembali nanti untuk melengkapi bagian-bagian tersebut.
+Panduan ini akan memandu Anda dalam membuat produk baru di toko Anda. Formulir produk diatur ke dalam bagian-bagian yang mencakup informasi dasar, media, harga, inventaris, SEO, dan lainnya — sehingga Anda dapat mengisi semuanya sekaligus atau kembali untuk melengkapi bagian-bagian nanti.
 
 ## Memulai
 
-Dari bilah sisi, navigasikan ke **Products > All Products** untuk melihat katalog produk Anda. Klik tombol **+ Add Product** di sudut kanan atas untuk membuka formulir pembuatan produk.
+Dari bilah sisi, navigasikan ke **Produk > Semua Produk** untuk melihat katalog produk Anda. Klik tombol **+ Tambah Produk** di sudut kanan atas untuk membuka formulir pembuatan produk.
 
-![Product list page](/static/core/admin/img/help/add-product/product-list-page.webp)
+![Halaman daftar produk](/static/core/admin/img/help/add-product/product-list-page.webp)
 
 ## Informasi dasar
 
-Bagian **Basic Information** adalah tempat Anda mendefinisikan identitas inti produk Anda.
+Bagian **Informasi Dasar** adalah tempat Anda mendefinisikan identitas inti produk Anda.
 
-![Add product form](/static/core/admin/img/help/add-product/add-product-form.webp)
+![Formulir tambah produk](/static/core/admin/img/help/add-product/add-product-form.webp)
 
 ### Field wajib
 
-- **Name** — Nama produk yang ditampilkan kepada pelanggan. Klik ikon globe untuk menambahkan terjemahan untuk bahasa lain.
-- **Slug** — Versi nama yang ramah URL (dibuat otomatis). Sesuaikan jika diperlukan.
+- **Nama** — Nama produk yang ditampilkan kepada pelanggan. Klik ikon globe untuk menambahkan terjemahan untuk bahasa lain.
+- **Slug** — Versi nama yang ramah URL (dibuat secara otomatis). Sesuaikan jika diperlukan.
 - **SKU** — Kode unit penyimpanan stok internal Anda.
-- **Product Type** — Pilih dari: Simple, Variable, Digital, Bundle, Gift Card, Customizable, Configurable, atau Booking.
-- **Category** — Tetapkan produk ke kategori untuk organisasi dan navigasi storefront.
+- **Jenis Produk** — Pilih dari: Sederhana, Variabel, Digital, Bundel, Kartu Hadiah, Dapat Dikustomisasi, Dapat Dikonfigurasi, atau Pemesanan.
+- **Kategori** — Tetapkan produk ke kategori untuk organisasi dan navigasi storefront.
 
 ### Status dan visibilitas
 
 Ditemukan di bagian **Status** di bagian bawah formulir:
 
-- **Status** — Atur ke **Draft** saat bekerja, **Published** saat siap dijual, atau **Discontinued** untuk produk yang tidak lagi Anda tawarkan.
-- **Is Featured** — Centang untuk menyorot produk ini di storefront Anda.
-- **Is Digital Product** — Centang jika produk ini mencakup unduhan digital (file, lisensi). Dapat dikombinasikan dengan jenis produk apa pun.
-- **Hide from Storefront** — Menyembunyikan produk dari daftar katalog sambil tetap menjadikannya tersedia sebagai opsi konfigurator atau komponen bundle.
+- **Status** — Atur ke **Draf** saat bekerja, **Diterbitkan** saat siap dijual, atau **Dihentikan** untuk produk yang tidak lagi Anda tawarkan.
+- **Unggulan** — Centang untuk menyorot produk ini di storefront Anda.
+- **Produk Digital** — Centang jika produk ini mencakup unduhan digital (file, lisensi). Dapat dikombinasikan dengan jenis produk apa pun.
+- **Sembunyikan dari Storefront** — Menyembunyikan produk dari daftar katalog sambil tetap menjadikannya tersedia sebagai opsi konfigurator atau komponen bundel.
 
 ### Field opsional
 
-- **Brand** — Kaitkan dengan merek jika berlaku.
-- **Tags** — Tetapkan satu atau lebih tag di kartu **Tags** lebih jauh di tab ini. Tag berbeda dari Collections — mereka adalah label bebas bentuk yang cepat untuk mengorganisasi dan memfilter produk, bukan pengelompokan merchandising. Mulai mengetik untuk mencari tag yang sudah ada, atau ketik nama baru untuk membuatnya secara langsung. Lihat topik bantuan **Product Tags** untuk membuat, mengubah nama, dan menghapus tag secara massal secara langsung.
+- **Merek** — Kaitkan dengan merek jika berlaku.
+- **Tag** — Tetapkan satu atau lebih tag di kartu **Tag** lebih jauh di tab ini. Tag berbeda dari Koleksi — mereka adalah label bebas cepat untuk mengorganisasi dan memfilter produk, bukan pengelompokan merchandising. Mulai mengetik untuk mencari tag yang ada, atau ketik nama baru untuk membuatnya secara langsung. Lihat topik bantuan **Tag Produk** untuk membuat, mengganti nama, dan menghapus tag secara massal secara langsung.
 
-![The Tags card on the Basic Info tab, with two tags applied in the tag picker](/static/core/admin/img/help/add-product/tags-card.webp)
+![Kartu Tag di tab Info Dasar, dengan dua tag yang diterapkan di pemilih tag](/static/core/admin/img/help/add-product/tags-card.webp)
 
 ### Deskripsi produk
 
-- **Short Description** — Muncul dalam daftar produk dan kartu. Jaga agar singkat dan menarik.
-- **Full Description** — Deskripsi produk terperinci yang ditampilkan di halaman detail produk. Gunakan editor teks kaya untuk menambahkan format, gambar, video, dan tabel.
+- **Deskripsi Singkat** — Muncul di daftar produk dan kartu. Jaga agar singkat dan menarik.
+- **Deskripsi Lengkap** — Deskripsi produk terperinci yang ditampilkan di halaman detail produk. Gunakan editor teks kaya untuk menambahkan format, gambar, video, dan tabel.
 
 Kedua field deskripsi mendukung fitur terjemahan — klik ikon globe untuk menyediakan konten dalam bahasa lain.
 
 ### Fitur dan spesifikasi
 
-Bagian **Product Details** berisi dua field data terstruktur:
+Bagian **Detail Produk** berisi dua field data terstruktur:
 
-- **Features** — Pasangan kunci-nilai untuk sorotan produk (misalnya, "Battery Life: 20 hours").
-- **Specifications** — Detail teknis untuk tab spesifikasi di halaman produk (misalnya, "Processor: Intel i7").
+- **Fitur** — Pasangan kunci-nilai untuk sorotan produk (misalnya, "Umur Baterai: 20 jam").
+- **Spesifikasi** — Detail teknis untuk tab spesifikasi di halaman produk (misalnya, "Prosesor: Intel i7").
 
 ## Media
 
-Bagian **Media** memungkinkan Anda mengelola gambar produk menggunakan Media Library terintegrasi.
+Bagian **Media** memungkinkan Anda mengelola gambar produk menggunakan Perpustakaan Media terintegrasi.
 
-![Media tab](/static/core/admin/img/help/add-product/media-tab.webp)
+![Tab Media](/static/core/admin/img/help/add-product/media-tab.webp)
 
-1. Klik **+ Add Images from Media Library** untuk membuka pemilih media.
-2. Pilih gambar yang sudah ada atau unggah yang baru secara langsung.
-3. Seret gambar untuk mengubah urutan mereka — **gambar pertama** menjadi gambar produk utama yang ditampilkan dalam daftar dan kartu.
+1. Klik **+ Tambah Gambar dari Perpustakaan Media** untuk membuka pemilih media.
+2. Pilih gambar yang ada atau unggah yang baru secara langsung.
+3. Seret gambar untuk mengatur ulang urutan — **gambar pertama** menjadi gambar produk utama yang ditampilkan di daftar dan kartu.
 
-Field **Gallery Type**, di kartu **Gallery Settings** di bawah daftar gambar, mengontrol bagaimana gambar ditampilkan di storefront: Standard Gallery, Carousel, Grid Layout, Zoom Gallery, atau 360° View.
+Field **Jenis Galeri**, di kartu **Pengaturan Galeri** di bawah daftar gambar, mengontrol bagaimana gambar ditampilkan di storefront: Galeri Standar, Karusel, Tata Letak Grid, Galeri Zoom, atau Tampilan 360°.
 
 ## Harga
 
 Atur harga produk Anda dan konfigurasikan penjualan.
 
-![Pricing tab](/static/core/admin/img/help/add-product/pricing-tab.webp)
+![Tab Harga](/static/core/admin/img/help/add-product/pricing-tab.webp)
 
 ### Harga reguler
 
-- **Regular Price** — Harga ritel standar yang akan dilihat pelanggan.
+- **Harga Reguler** — Harga ritel standar yang akan dilihat pelanggan.
 
-Mata uang diatur bersamaan dengan jumlah harga.
+Mata uang diatur bersama dengan jumlah harga.
 - **Biaya** — Biaya barang Anda, digunakan untuk perhitungan laba.
 
-Hal ini tidak pernah ditampilkan kepada pelanggan.
+Ini tidak per maih ditampilkan kepada pelanggan.
 
-### Pengaturan penjualan
+### Pengaturan Penjualan
 
-Konfigurasikan diskon sementara:
+Atur diskon sementara:
 
-- **Jenis Penjualan** — Pilih dari: Tidak Ada Penjualan, Harga Penjualan Tetap, Potongan Nominal, atau Potongan Persentase.
-- **Nilai Penjualan** — Jumlah atau persentase diskon.
-- **Tanggal Mulai Penjualan / Tanggal Akhir Penjualan** — Jadwalkan kapan penjualan diaktifkan dan kedaluwarsa. Kosongkan untuk mulai segera atau tanpa tanggal akhir.
+- **Jenis Penjualan** — Pilih dari: Tidak Ada Penjualan, Harga Jual Tetap, Jumlah Diskon, atau Persentase Diskon.
+- **Nilai Penjualan** — Jumlah diskon atau persentase.
+- **Tanggal Mulai Penjualan / Tanggal Berakhir Penjualan** — Jadwalkan kapan penjualan aktif dan berakhir. Biarkan kosong untuk mulai segera atau tidak ada tanggal berakhir.
 
-### Penetapan harga multi-mata uang
+### Harga Berbagai Mata Uang
 
-Jika multi-mata uang diaktifkan di toko Anda, bidang **Strategi Penetapan Harga** akan muncul:
+Jika fitur multi-mata uang diaktifkan di toko Anda, bidang **Strategi Harga** muncul:
 
-- **Penetapan Harga Dinamis** — Harga dalam mata uang lain dihitung secara otomatis menggunakan kurs yang Anda konfigurasikan.
-- **Penetapan Harga Tetap** — Tetapkan harga spesifik untuk setiap mata uang secara independen menggunakan bagian **Penetapan Harga Multi-Mata Uang** yang muncul di bawah.
+- **Harga Dinamis** — Harga dalam mata uang lain dihitung otomatis menggunakan tingkat tukar yang Anda konfigurasi.
+- **Harga Tetap** — Tetapkan harga spesifik untuk setiap mata uang secara terpisah menggunakan bagian **Harga Berbagai Mata Uang** yang muncul di bawahnya.
 
 ## Inventaris
 
@@ -102,49 +102,49 @@ Kelola tingkat stok, perilaku pengiriman, dan atribut produk fisik.
 
 ![Tab Inventaris](/static/core/admin/img/help/add-product/inventory-tab.webp)
 
-### Manajemen stok
+### Pengelolaan Stok
 
-- **Lacak Inventaris** — Aktifkan untuk melacak kuantitas stok (diaktifkan secara default).
-- **Ambang Stok Rendah** — Dapatkan peringatan ketika stok turun di bawah angka ini (default: 5).
-- **Izinkan Backorder** — Aktifkan untuk menerima pesanan bahkan ketika stok habis. Produk baru dimulai dengan nilai **Izinkan Backorder Secara Default** dari **Pengaturan > Pengaturan Toko > Komersial**, tetapi Anda dapat menimpanya per produk di sini kapan saja.
-- **Tindakan Stok Habis** — Timpa perilaku situs-wide atau kategori ketika produk ini habis: sembunyikan, tampilkan sebagai tidak tersedia, tampilkan tombol "Beri Tahu Saya", atau izinkan backorder.
+- **Lacak Inventaris** — Aktifkan untuk melacak jumlah stok (aktif secara default).
+- **Ambang Batas Stok Rendah** — Terima peringatan ketika stok turun di bawah angka ini (default: 5).
+- **Izinkan Pemesanan Kembali** — Aktifkan untuk menerima pesanan bahkan ketika kehabisan stok. Produk baru mulai dengan nilai **Izinkan Pemesanan Kembali Secara Default** dari **Pengaturan > Pengaturan Toko > E-commerce**, tetapi Anda dapat menimpanya per produk di sini kapan pun.
+- **Tindakan Stok Habis** — Menimpa perilaku situs atau kategori ketika produk ini kehabisan stok: sembunyikan, tampilkan sebagai tidak tersedia, tampilkan tombol "Beri Tahu Saya", atau izinkan pemesanan kembali.
 
-Kuantitas stok dikelola per gudang. Setelah menyimpan produk, gunakan bagian **Item Stok** di bagian bawah formulir (atau navigasi ke **Produk > Item Stok**) untuk mengatur kuantitas di setiap lokasi gudang.
+Jumlah stok dikelola per gudang. Setelah menyimpan produk, gunakan bagian **Barang Stok** di bagian bawah formulir (atau navigasi ke **Produk > Barang Stok**) untuk menyetel jumlah di setiap lokasi gudang.
 
-### Atribut fisik
+### Atribut Fisik
 
 Masukkan berat produk (kg) dan dimensi (panjang, lebar, tinggi dalam cm) untuk perhitungan pengiriman yang akurat.
 
 ### Pengiriman
 
-- **Membutuhkan Pengiriman** — Apakah produk ini perlu dikirim ke pelanggan. Diaktifkan secara default untuk produk fisik; storefront dan checkout Anda menggunakannya untuk memutuskan apakah akan mengumpulkan alamat pengiriman dan mengutip biaya pos untuk pesanan. Spwig secara otomatis mematikannya untuk produk Digital, Booking, dan Gift Card, karena produk tersebut tidak pernah dikirim — Anda tidak perlu (dan tidak bisa) mengaktifkannya kembali untuk jenis produk tersebut. Biarkan tercentang untuk produk fisik yang kebetulan mirip dengan produk digital, seperti gift card cetak yang dikirim dalam kotak.
-- **Paket Pengiriman Pilihan** — Secara opsional pilih salah satu paket pengiriman yang Anda konfigurasikan. Ketika diatur, dimensi paket itu sendiri digunakan untuk perhitungan tarif pengiriman alih-alih berat dan dimensi produk ini di atas — berguna ketika produk selalu dikirim dalam kotak atau amplop standar yang sama. Kosongkan untuk menggunakan atribut fisik produk itu sendiri. Kelola paket yang tersedia di bawah **Pengiriman > Paket**.
+- **Membutuhkan Pengiriman** — Apakah produk ini perlu dikirimkan ke pelanggan. Aktif secara default untuk produk fisik; toko Anda dan proses checkout menggunakannya untuk menentukan apakah mengumpulkan alamat pengiriman dan menawarkan biaya pos untuk pesanan. Spwig secara otomatis menonaktifkannya untuk produk Digital, Pemesanan, dan Kartu Hadiah, karena produk-produk ini tidak per maih dikirimkan — Anda tidak perlu (dan tidak bisa) mengaktifkannya kembali untuk jenis produk ini. Biarkan dicentang untuk produk fisik yang tampaknya mirip digital, seperti kartu hadiah cetak yang dikirim dalam kotak.
+- **Kemasan Pengiriman Favorit** — Pilih salah satu kemasan pengiriman yang telah dikonfigurasi secara opsional. Ketika diatur, dimensi kemasan sendiri digunakan untuk perhitungan tarif pengiriman alih-alih berat dan dimensi produk di atas — berguna ketika produk selalu dikirim dalam kotak standar yang sama atau amplop. Biarkan kosong untuk menggunakan atribut fisik produk sendiri. Kelola kemasan yang tersedia di bawah **Pengiriman > Kemasan**.
 
-### Pre-order
+### Pemesanan Awal
 
-Gunakan kartu **Pre-order** untuk menjual produk sebelum memiliki stok — berguna untuk rilis mendatang yang ingin Anda mulai terima pesannya sebelum peluncuran:
+Gunakan kartu **Pemesanan Awal** untuk menjual produk sebelum memiliki stok sama sekali — berguna untuk rilisan mendatang yang ingin Anda mulai menerima pesanan sebelum peluncuran:
 
-- **Apakah Pre-order** — Aktifkan untuk memungkinkan pelanggan membeli produk ini bahkan ketika stok habis.
-- **Tanggal Rilis Pre-order** — Tanggal ketersediaan yang diharapkan, ditampilkan kepada pelanggan.
-- **Pesan Pre-order** — Pesan kustom singkat yang ditampilkan kepada pelanggan, hingga 200 karakter (misalnya, "Dikirim Maret 2026").
+- **Apakah Pemesanan Awal** — Aktifkan untuk memungkinkan pelanggan membeli produk ini bahkan ketika kehabisan stok.
+- **Tanggal Rilis Pemesanan Awal** — Tanggal ketersediaan yang diharapkan, ditampilkan kepada pelanggan.
+- **Pesan Pemesanan Awal** — Pesan khusus singkat yang ditampilkan kepada pelanggan, hingga 200 karakter (misalnya, "Dikirim Maret 2026").
 
-### Identifikasi produk
+### Identifikasi Produk
 
-Kode produk standar untuk daftar marketplace dan sistem inventaris:
+Kode produk standar untuk daftar pasar dan sistem inventaris:
 
-- **GTIN** — Global Trade Item Number
+- **GTIN** — Nomor Barang Perdagangan Global
 - **EAN** — European Article Number
-- **UPC** — Universal Product Code (US)
-- **ISBN** — Untuk buku
+- **UPC** — Universal Product Code (AS)
+- **ISBN** — Untuk buku-buku
 - **ASIN** — Identifikasi Amazon
-- **MPN** — Manufacturer Part Number
+- **MPN** — Nomor Bagian Pabrikan
 
-### Pengiriman internasional / bea cukai
+### Pengiriman Internasional / Kepabeanan
 
-Wajib untuk pengiriman internasional (perluas bagian **Pengiriman Internasional / Bea Cukai**):
+Dibutuhkan untuk pengiriman internasional (perluas bagian **Pengiriman Internasional / Kepabeanan**):
 
 - **Kode HS** — Kode klasifikasi Sistem Harmonisasi
-- **Negara Asal** — Di mana produk diproduksi
+- **Negara Asal** — Dimana produk diproduksi
 - **Harga Satuan Kepabeanan** — Nilai yang dinyatakan per unit untuk kepabeanan
 - **Nomor Izin Ekspor** — Dibutuhkan hanya untuk barang yang dikendalikan atau dibatasi
 - **Tanggal Kadaluarsa Izin Ekspor** — Tanggal kadaluarsa izin ekspor
@@ -165,7 +165,7 @@ Pratinjau **Hasil Pencarian** secara langsung menunjukkan bagaimana produk Anda 
 
 Pada tab **Lanjutan**, kartu **Pengaturan Halaman Produk** memungkinkan Anda mengontrol bagaimana tampilan halaman toko produk ini:
 
-- **Template Halaman** — Menimpa tata letak halaman produk situs default untuk produk ini: Klasik, Lebar Penuh, Fokus Galeri, atau Digital. Biarkan setel ke **Gunakan Default Situs** untuk mewarisi tata letak apa pun yang ditentukan oleh pengaturan Desain Anda — kebanyakan produk sebaiknya tetap pada default agar perubahan template di sana diterapkan secara otomatis.
+- **Template Halaman** — Menimpa tata letak halaman produk situs default untuk produk ini: Klasik, Lebar Penuh, Fokus Galeri, atau Digital. Biarkan setel ke **Gunakan Default Situs** untuk mewarisi tata letak apa pun yang ditentukan oleh pengaturan Desain — kebanyakan produk sebaiknya tetap pada default sehingga perubahan template di sana diterapkan secara otomatis.
 - **Tampilkan Produk Terkait** — Menampilkan produk terkait di bagian bawah halaman.
 - **Tampilkan Ulasan** — Menampilkan ulasan pelanggan.
 - **Tampilkan Spesifikasi** — Menampilkan tab spesifikasi.

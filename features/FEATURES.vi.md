@@ -1,360 +1,361 @@
 # Spwig Features
 
-> 274 tính năng · 20 chủ đề. Mỗi mục đều được tạo ra từ khả năng được xác minh bằng mã nguồn. Được tạo tự động từ mã nguồn Spwig.
+> 275 tính năng · 20 chủ đề. Mỗi mục đều được tạo ra từ khả năng được xác minh bằng mã nguồn. Được tạo tự động từ mã nguồn Spwig.
 
 ## Chủ đề
 
-- [Danh mục sản phẩm](#danh-mục-sản-phẩm) (14)
-- [Trình thiết lập Sản phẩm 3D](#trình-thiết-lập-sản-phẩm-3d) (4)
+- [Danh mục sản phẩm](#danh-mục-sản-phẩm) (17)
+- [Trình thiết lập Sản phẩm 3D](#trình-thiết-lập-sản-phẩm-3d) (2)
 - [Giỏ hàng & Thanh toán](#giỏ-hàng-thanh-toán) (17)
 - [Thanh toán](#thanh-toán) (13)
-- [Đơn hàng & Trả lại](#đơn-hàng-trả-lại) (7)
+- [Đơn hàng & Trả lại](#đơn-hàng-trả-lại) (8)
 - [Giao hàng & Thực hiện đơn hàng](#giao-hàng-thực-hiện-đơn-hàng) (10)
-- [Điểm bán hàng](#điểm-bán-hàng) (26)
-- [Gói Đặt hàng và Gói hàng định kỳ](#gói-đặt-hàng-và-gói-hàng-định-kỳ) (9)
-- [Phân tích Khách hàng](#phân-tích-khách-hàng) (15)
-- [Tiếp thị và Phát triển](#tiếp-thị-và-phát-triển) (39)
-- [Email và giao tiếp](#email-và-giao-tiếp) (10)
+- [Điểm bán hàng](#điểm-bán-hàng) (24)
+- [Gói Đặt hàng và Gói hàng định kỳ](#gói-đặt-hàng-và-gói-hàng-định-kỳ) (7)
+- [Phân tích Khách hàng](#phân-tích-khách-hàng) (13)
+- [Tiếp thị và Phát triển](#tiếp-thị-và-phát-triển) (43)
+- [Email và giao tiếp](#email-và-giao-tiếp) (12)
 - [Blog và Nội dung](#blog-và-nội-dung) (12)
-- [Thiết kế và cửa hàng trực tuyến](#thiết-kế-và-cửa-hàng-trực-tuyến) (14)
-- [Trình xây dựng trang](#trình-xây-dựng-trang) (9)
+- [Thiết kế và cửa hàng trực tuyến](#thiết-kế-và-cửa-hàng-trực-tuyến) (13)
+- [Trình xây dựng trang](#trình-xây-dựng-trang) (10)
 - [Thư viện Media](#thư-viện-media) (5)
-- [Tìm kiếm & Phát hiện](#tìm-kiếm-phát-hiện) (7)
-- [Đa ngôn ngữ](#đa-ngôn-ngữ) (15)
-- [Thương mại Agentic](#thương-mại-agentic) (6)
-- [Doanh nghiệp và Bảo mật](#doanh-nghiệp-và-bảo-mật) (9)
+- [Tìm kiếm & Phát hiện](#tìm-kiếm-phát-hiện) (4)
+- [Đa ngôn ngữ](#đa-ngôn-ngữ) (17)
+- [Thương mại Agentic](#thương-mại-agentic) (8)
+- [Doanh nghiệp và Bảo mật](#doanh-nghiệp-và-bảo-mật) (7)
 - [Nền tảng và Quản trị](#nền-tảng-và-quản-trị) (33)
 
 ## Danh mục sản phẩm
 
-- **Sản phẩm đặt lịch** — Các nhà bán hàng bán các cuộc hẹn, thuê, và sự kiện với các quy tắc tồn kho, giá cả linh hoạt, tiền cọc, danh sách chờ, chỉnh sửa lại thời gian, hủy bỏ, và đầu ra lịch iCal.
-- **Xác minh trường tùy chỉnh** — Các giá trị được nhập được kiểm tra dựa trên loại trường, cờ bắt buộc, phạm vi, lựa chọn, và định dạng, với báo lỗi theo trường.
-- **Trường tùy chỉnh** — Thêm các trường có kiểu của riêng bạn vào sản phẩm, chủ đề, đơn hàng, và khách hàng, được tổ chức thành các nhóm và sắp xếp theo cách bạn muốn.
-- **Cấu hình Trình chỉnh sửa Thiết kế** — Nhà bán hàng cấu hình các công tắc chỉnh sửa theo từng sản phẩm, giới hạn tải lên, tỷ lệ giá, bề mặt in và các mẫu thiết kế có thể tái sử dụng.
-- **Nhập liệu trường & Hiển thị trên cửa hàng** — Nhân viên nhập giá trị trường tùy chỉnh trên các bản ghi, và các giá trị được nhóm hiển thị trên cửa hàng với nhãn được chọn và giá trị mặc định được áp dụng.
-- **Thùng rác trường & Khôi phục** — Các trường và nhóm đã xóa sẽ đi vào thùng rác, nơi dữ liệu được lưu giữ để khôi phục, hoặc có thể xóa mãi.
-- **Thẻ quà tặng** — Các nhà bán hàng cấp thẻ quà tặng được nạp tiền và chấp nhận chúng như phương thức thanh toán tại quầy với việc theo dõi số dư, giữ, ghi nhận, và hoàn tiền.
-- **Quản lý khóa giấy phép** — Các nhà bán hàng tạo khóa giấy phép tự động, kiểm soát giới hạn thiết bị kích hoạt, xác minh giấy phép tại chỗ hoặc thông qua nhà cung cấp bên thứ ba, và thông báo cho các tích hợp về các sự kiện chu kỳ cuộc đời.
-- **Kho hàng Nhiều kho** — Các nhà bán hàng theo dõi tồn kho qua các kho với việc phân bổ, giao hàng khi vận chuyển, kiểm tra tồn kho, điều chỉnh, và một chuỗi ghi lại giao dịch không thể thay đổi.
-- **Hoàn tất Đơn hàng Sẵn sàng In** — Khi thanh toán, thiết kế của khách hàng được cố định vào đơn hàng và được render thành các tệp sẵn sàng in theo DPI mục tiêu của bề mặt.
-- **Trình chỉnh sửa Thiết kế Sản phẩm** — Khách hàng cá nhân hóa sản phẩm trên canvas Fabric.js với văn bản, hình ảnh tải lên, clipart và phông chữ tùy chỉnh, kèm theo định giá trực tiếp theo từng thiết kế.
-- **Yêu cầu Mua sản phẩm** — Các nhà bán hàng kiểm soát việc mua dựa trên các sản phẩm tiền điều kiện mà khách hàng đã sở hữu hoặc có trong giỏ hàng, đảm bảo tính tương thích và con đường nâng cấp.
-- **Thiết kế Đã lưu của Khách hàng** — Khách hàng đã đăng nhập có thể lưu các thiết kế có tên, tải lại chúng sau đó và xóa những thiết kế không còn cần thiết.
-- **Giữ hàng** — Việc giữ hàng ở cấp độ giỏ hàng ngăn việc bán quá số lượng từ thêm vào giỏ hàng đến thanh toán, sau đó chuyển đổi thành việc phân bổ đơn hàng hoặc giao hàng tại quầy.
+- **Thông báo có hàng trở lại** — Khách hàng đăng ký nhận thông báo cho các sản phẩm hết hàng và sẽ được thông báo một lần khi sản phẩm có hàng trở lại.
+- **Sản phẩm đặt lịch** — Bán các cuộc hẹn, lớp học, dịch vụ cho thuê và sự kiện với kiểm tra khả dụng, đặt chỗ, đổi lịch, hủy lịch, chuyển đổi trạng thái và danh sách chờ.
+- **Thiết kế tùy chỉnh trong Giỏ hàng & Thanh toán** — Bản nháp thiết kế đã xác thực sẽ mang theo giá đã tính vào giỏ hàng và tự động hết hạn nếu không được mua.
+- **API Trường Tùy Chỉnh** — API chỉ đọc có xác thực cho phép các tích hợp bên ngoài khám phá và đọc định nghĩa trường tùy chỉnh.
+- **Thùng Rác Trường Tùy Chỉnh** — Các trường và nhóm tùy chỉnh đã xóa được giữ lại để khôi phục, có thể phục hồi hoặc xóa vĩnh viễn.
+- **Trường Tùy Chỉnh** — Gắn các trường dữ liệu bổ sung vào sản phẩm, danh mục, đơn hàng và hồ sơ khách hàng, với giá trị mặc định, xác thực, sắp xếp và hiển thị trên cửa hàng.
+- **Cấu hình sản phẩm tùy chỉnh** — Nhân viên cấu hình các sản phẩm có thể tùy chỉnh, bề mặt in, tùy chọn trình soạn thảo, mẫu khởi đầu và tỷ lệ phí thiết kế.
+- **Định giá phí thiết kế** — Phí cho mỗi thiết kế được tính tự động từ các bề mặt được sử dụng, hình ảnh tải lên, clipart và các đối tượng văn bản.
+- **Tải xuống tệp kỹ thuật số** — Giao các tệp kỹ thuật số đã mua thông qua các liên kết tải xuống có chữ ký và giới hạn thời gian.
+- **Thẻ quà tặng** — Bán, sử dụng và hoàn tiền cho các thẻ quà tặng đã nạp với chức năng tra cứu số dư và thanh toán tại trang thanh toán.
+- **Quản lý khóa bản quyền** — Phát hành khóa bản quyền, quản lý kích hoạt thiết bị theo giới hạn, kích hoạt webhook bản quyền và đồng bộ hóa bản quyền với các nhà cung cấp bên ngoài.
+- **Quản lý tồn kho đa kho** — Theo dõi và di chuyển hàng tồn kho giữa các kho với phân bổ, thực hiện đơn hàng, chuyển kho, ghi nhận hư hỏng và kiểm kê vật lý.
+- **Tệp hoàn tất sẵn sàng in** — Khi có đơn hàng, mỗi thiết kế tùy chỉnh được khóa thành một bản chụp không thể thay đổi và được tổng hợp thành các tệp sẵn sàng in cho sản xuất.
+- **Phụ thuộc sản phẩm** — Yêu cầu khách hàng đã sở hữu hoặc đang mua một sản phẩm tiên quyết trước khi có thể mua một sản phẩm phụ thuộc.
+- **Trình soạn thảo thiết kế sản phẩm** — Khách hàng cá nhân hóa sản phẩm trong trình soạn thảo canvas bằng văn bản, hình ảnh tải lên, clipart và phông chữ trên nhiều bề mặt.
+- **Thiết kế đã lưu** — Khách hàng đã đăng nhập có thể lưu, tải lại, cập nhật và xóa các thiết kế sản phẩm của riêng họ với hình thu nhỏ theo từng bề mặt.
+- **Đặt trước tồn kho** — Giữ hàng tồn kho tạm thời ở cấp độ giỏ hàng để ngăn bán quá số lượng có sẵn giữa lúc thêm vào giỏ và thanh toán.
 
 ## Trình thiết lập Sản phẩm 3D
 
-- **Trình xem Sản phẩm 3D & AR** — Khách mua hàng xem và xoay sản phẩm trong trình xem 3D có thể cấu hình với máy ảnh, ánh sáng, AR và hình thu nhỏ tự động.
-- **Quản lý Tài nguyên 3D** — Thêm, liệt kê và xóa các tài nguyên kết cấu, hình học và ánh xạ tùy chọn của sản phẩm, được giới hạn phạm vi theo sản phẩm đó để ngăn chặn truy cập chéo.
-- **Cấu hình Mô hình 3D** — Tải lên mô hình GLB và Spwig phân tích nó thành cây cảnh có thể cấu hình, giữ cho nó cập nhật khi trình phân tích được nâng cấp.
-- **Tùy chọn Hình ảnh Sản phẩm** — Liên kết các tùy chọn của khe cấu hình sản phẩm với các thay đổi hình ảnh trực tiếp — màu sắc, kết cấu, thay thế bộ phận và hiển thị/ẩn các phần của mô hình.
+- **Trình xem sản phẩm 3D** — Khách hàng xem sản phẩm dưới dạng mô hình 3D tương tác với góc máy, ánh sáng, nền, độ phơi sáng, tự xoay và chế độ xem thực tế tăng cường do nhà bán lẻ chọn.
+- **Trình cấu hình 3D trực tiếp** — Khi khách hàng chọn các tùy chọn cấu hình, mô hình 3D sẽ cập nhật để hiển thị màu cơ sở, hoàn thiện vật liệu, kết cấu, các bộ phận được thay thế và các thành phần hiển thị hoặc ẩn.
 
 ## Giỏ hàng & Thanh toán
 
-- **Thanh toán Đặt hàng** — Các mặt hàng trong giỏ đặt hàng được chuyển thành các bản ghi đặt hàng đã xác nhận với lịch trình, tài nguyên, và thông tin người dùng tại thời điểm thanh toán.
-- **Thanh toán & Đặt hàng** — Khách hàng thiết lập địa chỉ, chọn phương thức thanh toán hợp lệ, và đặt một đơn hàng được kiểm tra và tính toán lại giá trị trong thời gian thực, được chuyển đổi thành đơn hàng được phân bổ kho.
-- **Gợi ý Giỏ hàng Trống** — Giỏ hàng trống hiển thị các gợi ý sản phẩm có sẵn được chọn lọc từ các sản phẩm đã xem gần đây, liên quan, đang giảm giá, được đề xuất, và nổi bật.
-- **Thanh toán Thẻ Quà tặng & Ví** — Người mua có thể thanh toán bằng số dư thẻ quà tặng hoặc tín dụng ví cửa hàng thông qua các cuộc kiểm tra ủy quyền có thể được giải phóng, và các đơn hàng được thanh toán đầy đủ bởi các phương thức thanh toán sẽ không bị tính phí qua cổng.
-- **Thanh toán Khách vãng lai** — Người mua không cần tài khoản có thể hoàn tất giao dịch, bao gồm các giỏ hàng chỉ có sản phẩm số mà không cần vận chuyển.
-- **Thanh toán Khách vãng lai** — Người mua có thể mua mà không cần tài khoản, hoặc tạo tài khoản trong quá trình thanh toán, và mỗi trình duyệt không đăng ký chỉ có thể mở thông báo đặt hàng của riêng nó.
-- **Thanh toán Hướng dẫn** — Người mua di chuyển qua quá trình thanh toán dựa trên phiên, ghi nhận thông tin liên hệ và địa chỉ, giữ cho tổng giá trị luôn cập nhật, và xác minh khả năng sẵn sàng trước khi đặt hàng.
-- **Lựa chọn Phương thức Thanh toán** — Người mua chỉ được hiển thị các nhà cung cấp thanh toán hoạt động và phù hợp với quốc gia, tiền tệ và số tiền của họ, và nhà cung cấp được chọn sẽ được áp dụng cho quá trình thanh toán.
-- **Giỏ hàng & Tài khoản Người dùng** — Người mua giữ một giỏ hàng liên tục qua các phiên không cần tài khoản và đăng nhập, với các giỏ hàng không cần tài khoản được gộp vào tài khoản của họ khi đăng nhập.
-- **Tính toán Vận chuyển** — Các phương thức vận chuyển có sẵn được lọc bởi khu vực và tính phù hợp của giỏ hàng, được tính giá dựa trên quy tắc vận chuyển và chương trình khuyến mãi, và có thể chọn tại thời điểm thanh toán.
-- **Lựa chọn Vận chuyển** — Người mua xem các phương thức vận chuyển phù hợp cho địa điểm của họ với mức giá được điều chỉnh bởi quy tắc và tùy chọn nhận hàng, và chi phí và ước tính giao hàng của phương thức được chọn sẽ được áp dụng.
-- **Duy trì Kho** — Việc thêm một mặt hàng giữ lại hàng hóa của nó thông qua quá trình thanh toán và giải phóng nó khi xóa hoặc thanh toán, ngăn ngừa việc bán quá số lượng.
-- **Thanh toán Đăng ký** — Các mặt hàng giỏ hàng đăng ký được chuyển đổi thành các gói đăng ký lặp lại trên kế hoạch và cấp độ giá bằng token thanh toán được lưu trữ trong quá trình tạo đơn hàng.
-- **Tính toán Thuế** — Thuế được tính dựa trên tính chính xác về địa lý và tính phù hợp của sản phẩm, với các cài đặt thuế được đặt tên có thể sử dụng lại.
-- **Áp dụng Phiếu giảm giá** — Khách hàng áp dụng và xóa mã giảm giá tại thời điểm thanh toán, với các quy tắc được thực thi về tiền tệ, đơn hàng tối thiểu, khách hàng, và kết hợp.
-- **Rút tiền Phiếu giảm giá** — Các mã giảm giá được áp dụng sẽ bị khóa và được kiểm tra lại dựa trên giới hạn và tính hợp lệ tại thời điểm đặt hàng, việc sử dụng được đếm một cách nguyên tử và đơn hàng sẽ bị hủy nếu vượt quá giới hạn.
-- **Danh sách Ưa thích** — Khách hàng lưu sản phẩm vào danh sách ưa thích với ghi chú, ưu tiên, và thông báo về sản phẩm trở lại kho hoặc đang giảm giá, và chia sẻ danh sách ưa thích thông qua URL công khai.
+- **Thanh toán đặt chỗ** — Chuyển đổi các mục trong giỏ hàng đặt chỗ thành bản ghi đặt chỗ đã xác nhận đối với đơn hàng khi đơn hàng được đặt.
+- **Gợi ý sản phẩm trong giỏ** — Giỏ hàng trống hoặc đang hoạt động hiển thị các phần gợi ý có nhãn, không trùng lặp, bao gồm sản phẩm đã xem gần đây, liên quan, đang giảm giá, thịnh hành và nổi bật.
+- **Thanh toán & Đặt hàng** — Khách hàng nhập địa chỉ giao hàng và thanh toán, chọn phương thức vận chuyển và thanh toán, và giỏ hàng hợp lệ được chuyển thành đơn hàng với tổng tiền cuối cùng.
+- **Quy trình thanh toán & đặt hàng** — Chuyển đổi giỏ hàng đã xác thực thành đơn hàng đã đặt, thu thập địa chỉ giao hàng và thanh toán, kiểm tra trạng thái sẵn sàng và định giá lại tổng cộng trước khi cam kết đơn hàng.
+- **Thanh toán bằng thẻ quà tặng & chia nhỏ** — Số dư thẻ quà tặng và ví được áp dụng vào tổng đơn hàng để chỉ phần còn lại bị tính phí cho nhà cung cấp thanh toán.
+- **Thanh toán bằng thẻ quà tặng & tín dụng cửa hàng** — Người mua có thể thanh toán bằng số dư thẻ quà tặng hoặc tín dụng ví như các phương thức thanh toán được giữ, kết hợp chúng với một khoản phí cổng thanh toán cho phần còn lại, và các đơn hàng được chi trả đầy đủ sẽ được xử lý mà không cần phí thẻ.
+- **Thanh toán cho khách vãng lai & tài khoản** — Người mua có thể thanh toán với tư cách khách vãng lai hoặc tạo tài khoản trong quá trình thanh toán, và khách vãng lai vẫn có thể xem xác nhận đơn hàng của họ sau đó.
+- **Chọn phương thức thanh toán** — Hiển thị các nhà cung cấp thanh toán khả dụng cho quốc gia và tiền tệ đã xác định của người mua và ghi lại nhà cung cấp được chọn cho quá trình thanh toán.
+- **Giỏ hàng phiên & người dùng** — Khách hàng tạo giỏ hàng với tư cách khách hoặc người dùng đã đăng nhập, với các mục, số lượng và tiền tệ được giữ nhất quán và giỏ hàng ẩn danh được gộp vào tài khoản khi đăng nhập.
+- **Chọn vận chuyển & nhận hàng tại cửa hàng** — Hiển thị các phương thức vận chuyển và tùy chọn nhận hàng tại cửa hàng khả dụng cho điểm đến với mức phí và ước tính giao hàng được điều chỉnh theo quy tắc, và ghi lại lựa chọn của người mua.
+- **Tính phí vận chuyển** — Giỏ hàng trả về các phương thức vận chuyển khả dụng cho điểm đến với chi phí điều chỉnh theo quy tắc và ngày giao hàng dự kiến, sẵn sàng để chọn khi thanh toán.
+- **Thanh toán đăng ký** — Tạo các đăng ký định kỳ từ các dòng hàng đăng ký trong giỏ hàng khi đơn hàng được đặt, liên kết với đơn hàng nguồn.
+- **Thuế & Tổng đơn hàng** — Tính toán tổng phụ đơn hàng, giảm giá bằng phiếu, chi phí vận chuyển và thuế theo khu vực tài phán dựa trên địa chỉ thành tổng cộng cuối cùng được lưu trong giỏ hàng.
+- **Tính thuế** — Giỏ hàng tính thuế dựa trên điểm đến cho từng dòng hàng và phí vận chuyển, với các cài đặt sẵn theo khu vực chỉ với một cú nhấp chuột như VAT EU.
+- **Phiếu & Mã giảm giá** — Áp dụng các phiếu giảm giá vào giỏ hàng và xác thực lại từng phiếu với theo dõi mức sử dụng khi đơn hàng được đặt, hủy đơn hàng nếu bất kỳ phiếu nào không còn hợp lệ.
+- **Áp dụng phiếu giảm giá** — Khách hàng áp dụng hoặc xóa mã giảm giá khi thanh toán, với các quy tắc về tiền tệ, giới hạn sử dụng, kết hợp, sản phẩm giảm giá và đơn hàng tối thiểu được thực thi.
+- **Danh sách mong muốn** — Khách hàng giữ nhiều danh sách mong muốn có tên với ghi chú và mức độ ưu tiên, chia sẻ chúng qua liên kết công khai và di chuyển các mục đã lưu vào giỏ hàng.
 
 ## Thanh toán
 
-- **3DS / Xác thực Người dùng Cứng** — Đưa các giao dịch thanh toán thẻ qua bước xác thực 3DS/SCA hai yếu tố của nhà cung cấp và hoàn tất thanh toán một khi khách hàng đã xác thực.
-- **Xử lý Thanh toán Giỏ hàng** — Tạo một giao dịch thanh toán cho đơn hàng giỏ hàng với số tiền cần thiết, xác nhận nó, đánh dấu là đã thanh toán nếu thành công hoặc thất bại để thử lại, và hủy bỏ và giải phóng hàng hóa nếu bỏ dở.
-- **Lịch sử Ví Người dùng** — Khách hàng có thể xem số dư ví và sổ cái giao dịch đầy đủ theo thứ tự mới nhất, có thể lọc theo loại, nguồn và trạng thái, từ trang tài khoản và API của họ.
-- **Sổ cái Ví Không thể thay đổi & Đối chiếu** — Mọi hoạt động của ví đều được ghi chép trong sổ cái không thể thay đổi, các lỗi sai về tiền tệ bị từ chối, và số dư được đối chiếu với sổ cái để phát hiện sự sai lệch.
-- **Thanh toán Bằng Ví Tại Thanh toán** — Khách hàng có thể giữ và sử dụng số dư ví của họ trong quá trình thanh toán, các cuộc kiểm tra được ghi nhận khi thanh toán, được giải phóng khi hủy bỏ, và hết hạn nếu bỏ dở.
-- **Phân tích thanh toán** — Xem hiệu suất thanh toán và nhà cung cấp tổng hợp, doanh thu theo thời gian, trạng thái giao dịch, phân bố phương thức, phạm vi bao phủ, thống kê webhook và chỉ số hoàn tiền.
-- **Nhà cung cấp thanh toán & Kết nối** — Cài đặt nhà cung cấp thanh toán từ thông tin xác thực được mã hóa, xác minh kết nối, tích hợp SDK thanh toán trên cửa hàng trực tuyến và nhận email nếu SDK phía trước không tải được.
-- **Phương thức thanh toán theo quốc gia** — Đồng bộ các phương thức thanh toán mà nhà cung cấp cung cấp ở mỗi quốc gia, bật/tắt chúng theo quốc gia hoặc toàn cầu và chỉ hiển thị các nhà cung cấp phù hợp tại thời điểm thanh toán.
-- **Ví Tiền Mặt** — Mỗi khách hàng có một ví duy nhất bằng tiền tệ mặc định của cửa hàng có thể được nạp và rút, hiển thị số dư có sẵn để chi tiêu.
-- **Vòng đời Giao dịch & Hoàn tiền** — Theo dõi mỗi giao dịch từ việc thanh toán đến hoàn tiền toàn phần hoặc một phần với khả năng kiểm tra không trùng lặp, hủy bỏ đơn hàng và bước xác nhận hủy bỏ trước khi ghi có.
-- **Quản trị Ví** — Người quản trị có thể tìm kiếm và kiểm tra ví khách hàng và giao dịch, đồng thời khóa ví để chặn mọi hoạt động nạp, rút và giữ.
-- **Hoàn tiền & Hủy giao dịch Ví** — Người bán có thể hoàn tiền toàn bộ hoặc một phần số tiền thanh toán ví cho khách hàng và hủy các khoản tín dụng có thể hoàn lại, với các giới hạn được áp dụng theo lần ghi có.
-- **Xác minh Webhook & Đồng bộ Trạng thái** — Tiếp nhận webhook của nhà cung cấp với việc xác minh chữ ký và loại bỏ trùng lặp, phát lại các sự kiện chưa xử lý được lưu trữ và kiểm tra trạng thái thanh toán địa phương nếu có sự khác biệt.
+- **3DS / Xác thực khách hàng mạnh** — Thu thập yếu tố thứ hai 3DS/SCA và chuyển đổi thanh toán khi khách hàng hoàn thành hành động yêu cầu.
+- **Ví Tín Dụng Cửa Hàng Cho Khách Hàng** — Mỗi khách hàng có một ví đơn tiền tệ, cho phép nạp tiền, xem và theo dõi từng giao dịch.
+- **Thanh toán lưu trữ & tích hợp** — Xây dựng quy trình thanh toán trung lập nhà cung cấp, tạo thanh toán cho số tiền phải trả, xác nhận nó và đánh dấu đơn hàng đã thanh toán.
+- **Sổ Cái Ví Bất Biến & Đối Chiếu** — Mọi mục trong ví đều bất biến và mỗi số dư được đối chiếu với tổng sổ cái để phát hiện và báo cáo sai lệch.
+- **Thanh Toán Bằng Ví Khi Thanh Toán** — Khách hàng sử dụng số dư ví khi thanh toán, với cơ chế giữ tiền trong phiên và hoàn tất khi đơn hàng được thanh toán.
+- **Phân tích thanh toán** — Báo cáo các chỉ số giao dịch, nhà cung cấp, doanh thu, phương thức thanh toán, webhook và hoàn tiền được lọc theo ngày với so sánh kỳ trước.
+- **Nhà cung cấp thanh toán** — Kết nối tài khoản nhà cung cấp, kiểm tra thông tin xác thực, đặt mặc định và cung cấp các nhà cung cấp đủ điều kiện tại thanh toán theo quốc gia vận chuyển.
+- **Đối soát & Khôi phục thanh toán** — Truy vấn các nhà cung cấp để đối soát các trạng thái thanh toán lệch nhau, ghi lại các lỗi để thử lại sau, hủy các ý định cũ và cảnh báo quản trị viên về các lỗi tải SDK.
+- **Phương thức thanh toán theo quốc gia** — Đồng bộ các phương thức thanh toán khả dụng theo quốc gia từ nhà cung cấp và bật hoặc tắt từng phương thức toàn cục hoặc theo quốc gia.
+- **Hoàn Tiền Về Tín Dụng Cửa Hàng** — Tiền hoàn có thể được trả lại vào ví của khách hàng dưới dạng tín dụng riêng biệt, có thể đảo ngược và tách biệt khỏi các khoản nạp khác.
+- **Chu kỳ giao dịch** — Xử lý các khoản phí và thực hiện hoàn tiền toàn bộ hoặc một phần, hủy bỏ và hủy trước khi ghi nhận với các bản ghi liên kết.
+- **Quản Lý Ví** — Nhân viên có thể tìm kiếm và kiểm tra ví của khách hàng, áp dụng các điều chỉnh số dư thủ công và đóng băng ví để chặn các giao dịch tiền.
+- **Xác thực Webhook** — Tiếp nhận webhook của nhà cung cấp với xác thực chữ ký và xử lý không lặp lại, và thử lại các sự kiện đã thất bại.
 
 ## Đơn hàng & Trả lại
 
-- **Đơn hàng Đa tiền tệ** — Mỗi đơn hàng lưu trữ cả số tiền theo tiền khách hàng và tiền gốc bằng tỷ giá được khóa tại thời điểm mua hàng.
-- **Đặt lại đơn hàng Một lần** — Khách hàng xây dựng lại giỏ hàng từ đơn hàng trước, kiểm tra lại tình trạng tồn kho và khả dụng, bỏ qua các mặt hàng không còn được bán.
-- **Vòng đời Đơn hàng & Theo dõi** — Người bán di chuyển đơn hàng qua các trạng thái đã được xác minh, hủy đơn hàng có thể hoàn tiền và cung cấp theo dõi thời gian thực với các mốc hoàn tất.
-- **Thống kê Đơn hàng & Sản phẩm bán chạy** — Khách hàng xem lịch sử đơn hàng và tổng chi tiêu trong khi các đơn hàng đã mua cung cấp số liệu bán hàng chính xác theo sản phẩm.
-- **Quy trình Hoàn tiền** — Người bán phát hành hoàn tiền toàn phần hoặc một phần, thanh toán lại theo thứ tự ưu tiên của phương thức thanh toán với việc theo dõi trạng thái đầy đủ.
-- **Trả lại & RMA** — Khách hàng yêu cầu trả lại đơn hàng đã nhận và người bán phê duyệt, in nhãn, theo dõi, kiểm tra và đóng chúng một cách toàn diện.
-- **Địa chỉ được phiên bản** — Khách hàng quản lý các địa chỉ giao hàng và thanh toán có thể sử dụng lại; các lần chỉnh sửa tạo ra một phiên bản mới để các đơn hàng trước giữ nguyên địa chỉ ban đầu.
+- **Đơn hàng đa tiền tệ** — Đơn hàng và hoàn tiền lưu trữ các tương đương tiền tệ gốc được tính từ tỷ giá hối đoái cố định của đơn hàng để báo cáo nhất quán.
+- **Đặt lại hàng một cú nhấp** — Khách hàng tạo lại giỏ hàng từ một đơn hàng trước đó, với mỗi sản phẩm và biến thể được kiểm tra lại về sự tồn tại và hàng có sẵn hoặc có thể đặt trước.
+- **Thông tin đơn hàng & doanh số** — Tóm tắt số lượng đơn hàng, chi tiêu bằng tiền tệ gốc, giá trị đơn hàng trung bình và tỷ lệ trạng thái của khách hàng, và giữ số lượng bán hàng theo sản phẩm cập nhật từ các đơn hàng đã thanh toán.
+- **Chu kỳ đơn hàng** — Nhân viên di chuyển đơn hàng qua các trạng thái hợp lệ với số theo dõi và ghi chú kiểm toán, và hủy các đơn hàng đủ điều kiện trong thời gian của khách hàng trong khi giải phóng hàng tồn kho đã đặt trước.
+- **Ghi chú đơn hàng** — Gắn các ghi chú nội bộ hoặc hiển thị cho khách hàng vào một đơn hàng, được quy cho người dùng tạo.
+- **Quy trình hoàn tiền** — Phát hành hoàn tiền được lập kế hoạch trên các phương thức thanh toán gốc (thẻ quà tặng/ví trước cổng thanh toán), được thực hiện một lần cho mỗi đơn hàng dưới khóa và được ghi nhận bằng tiền tệ gốc.
+- **Trả hàng (RMA)** — Khách hàng yêu cầu trả hàng cho các đơn hàng đã giao, và nhân viên phê duyệt hoặc từ chối chúng, kiểm tra các mục nhận được với mức độ tình trạng và phí lưu kho lại, và theo dõi các lô hàng trả từ nhãn đến khi nhận tại kho.
+- **Địa chỉ có phiên bản** — Khách hàng giữ các địa chỉ giao hàng và thanh toán có thể sử dụng lại với một địa chỉ mặc định duy nhất cho mỗi loại; các chỉnh sửa tạo ra các phiên bản mới để các đơn hàng trước đó vẫn tham chiếu đến địa chỉ mà chúng đã giao.
 
 ## Giao hàng & Thực hiện đơn hàng
 
-- **Tích hợp Nhà cung cấp Giao hàng** — Kết nối tài khoản nhà cung cấp giao hàng để lấy báo giá giá cước, mua nhãn và kiểm tra kết nối.
-- **Lấy hàng tại cửa hàng** — Cung cấp khả năng lấy hàng tại cửa hàng với việc kiểm tra giờ hoạt động và thời gian chuẩn bị, đồng thời đặt các khung giờ 30 phút có thể đặt trước.
-- **Khu vực giao hàng địa phương** — Kiểm tra xem địa điểm đến có nằm trong phạm vi giao hàng của đội xe của bạn từ vị trí phân phối hay không.
-- **Thực hiện đơn hàng từ nhiều kho** — Xác định kho lưu trữ hàng hóa dựa trên quốc gia đích bằng chuỗi ưu tiên.
-- **Bảng giá** — Tra cứu chi phí giao hàng từ bảng cấp bậc dựa trên trọng lượng, giá trị hoặc số lượng mặt hàng, được phân vùng theo khu vực.
-- **Nhãn Trả lại (RMA)** — Tạo nhãn trả lại dưới dạng PDF chứa số RMA và địa chỉ trả lại cho yêu cầu trả lại.
-- **Theo dõi Giao hàng** — Tiếp nhận webhook của nhà cung cấp giao hàng và kiểm tra trạng thái đơn hàng và các sự kiện theo dõi.
-- **Tài liệu Giao hàng** — Tạo hóa đơn đóng gói, hóa đơn thương mại và các biểu mẫu hải quan CN22/CN23 dưới dạng PDF.
-- **Quy tắc vận chuyển và khuyến mãi** — Tính toán phí vận chuyển giỏ hàng và thay đổi nó với các chương trình khuyến mãi miễn phí vận chuyển, giảm giá hoặc phụ phí.
-- **Vùng vận chuyển** — Xác định các khu vực địa lý dựa trên quốc gia, tỉnh/thành phố hoặc mẫu mã bưu chính để kiểm soát nơi nào phí áp dụng.
+- **Nhận Hàng Tại Cửa Hàng** — Cung cấp dịch vụ nhận hàng tại các địa điểm hoạt động với các khung giờ 30 phút, giới hạn bởi giờ làm việc, sức chứa và thời gian chuẩn bị.
+- **Phí Vận Chuyển & Nhãn Theo Thời Gian Thực** — Lấy phí vận chuyển theo thời gian thực từ các tài khoản nhà vận chuyển đã kết nối và mua nhãn vận chuyển kèm số theo dõi và chi phí nhà vận chuyển được ghi nhận.
+- **Giao Hàng Nội Địa** — Xác định xem địa chỉ giao hàng có nằm trong bán kính cấu hình của địa điểm hay không bằng khoảng cách đường tròn lớn.
+- **Thực Hiện Đơn Hàng Từ Nhiều Kho** — Chọn kho gửi hàng theo quốc gia đích bằng nguồn chính với các phương án dự phòng theo thứ tự ưu tiên.
+- **Bảng Phí Vận Chuyển** — Áp dụng mức phí vận chuyển phân tầng từ bảng tra cứu dựa trên trọng lượng giỏ hàng, tổng phụ hoặc số lượng mặt hàng.
+- **Nhãn Trả Hàng** — Tạo PDF nhãn trả hàng RMA liệt kê các mặt hàng được trả và hướng dẫn trả hàng cho khách hàng.
+- **Theo Dõi Vận Chuyển** — Giữ đồng bộ việc theo dõi lô hàng và đơn hàng, cập nhật trạng thái đơn hàng khi các webhook và quá trình truy vấn của nhà vận chuyển báo cáo các mốc cho đến khi giao hàng.
+- **Tài Liệu Vận Chuyển** — Tạo phiếu đóng gói cùng hóa đơn thương mại và biểu mẫu hải quan CN22/CN23 cho các lô hàng quốc tế dưới dạng PDF.
+- **Quy Tắc & Giảm Giá Vận Chuyển** — Điều chỉnh chi phí vận chuyển bằng các quy tắc ưu tiên áp dụng miễn phí vận chuyển, giảm giá, ghi đè hoặc phụ phí theo giỏ hàng, địa chỉ, phương thức và khách hàng.
+- **Khu Vực Vận Chuyển** — Khớp các điểm đến với các khu vực địa lý theo quốc gia, bang và mẫu mã bưu chính, giữ đồng bộ các tùy chọn thanh toán khi thanh toán.
 
 ## Điểm bán hàng
 
-- **Mở khóa bằng vân tay và mã PIN** — Mở khóa thiết bị bằng vân tay/điểm ảnh khuôn mặt, thẻ nhân viên hoặc mã PIN, với khả năng khóa tài khoản và nâng quyền quản lý sau khi thất bại.
-- **Tích hợp máy quét thẻ** — Phát hiện, gán, thương hiệu và nhận thanh toán thẻ trên các máy quét phần cứng, mỗi máy quét chỉ được gán cho một thiết bị.
-- **Màn hình hướng người dùng** — Hiển thị cấu hình hiện tại của thiết bị, mẫu hóa đơn và slide quảng cáo đang hoạt động lên màn hình người dùng được ghép đôi.
-- **Màn hình hướng người dùng** — Ghép màn hình phụ với thiết bị bằng mã số một lần, có thời hạn.
-- **Giao nhận hóa đơn điện tử** — Gửi hóa đơn đơn hàng qua email, SMS, WhatsApp và cung cấp trang hóa đơn công khai được mã hóa cho khách hàng.
-- **Hồ sơ khách hàng trong cửa hàng** — Tạo hồ sơ khách hàng không trùng lặp và tìm kiếm hồ sơ hiện có với thông tin đơn hàng và chương trình thành viên.
-- **Thanh toán qua máy quét thẻ** — Nhận thanh toán thẻ tại chỗ thông qua máy quét được kết nối với các chức năng tạo, ghi nhận, hủy và kiểm tra trạng thái.
-- **Chế độ không kết nối và đồng bộ** — Tiếp tục bán hàng khi không có kết nối mạng với đồng bộ danh mục theo dữ liệu thay đổi và tải lên không bị trùng lặp các giao dịch và điều chỉnh tồn kho.
-- **Giỏ hàng đã lưu** — Lưu giỏ hàng đang xử lý để phục vụ khách hàng khác, sau đó liệt kê, khôi phục hoặc xóa nó sau này.
-- **Giỏ hàng đã lưu** — Lưu giỏ hàng đang xử lý để truy xuất sau này và tự động xóa các giỏ hàng đã lưu không được khôi phục.
-- **Ứng dụng giỏ hàng và phiếu giảm giá** — Xây dựng giỏ hàng theo sản phẩm hoặc mã vạch với các lựa chọn biến thể/gói sản phẩm, giới hạn tồn kho và phiếu giảm giá đã áp dụng.
-- **Danh mục POS và tra cứu mã vạch** — Duyệt và tìm kiếm sản phẩm đã đăng ký với tồn kho tại kho và thiết bị, đồng thời giải quyết mã vạch hoặc SKU được quét.
-- **Xử lý thanh toán và thanh toán nhiều hình thức** — Hoàn tất các giao dịch trong cửa hàng thanh toán bằng tiền mặt, thẻ, thẻ quà tặng hoặc kết hợp các hình thức thanh toán, với việc cập nhật tiền thối và tồn kho.
-- **Điểm thưởng POS** — Tra cứu cấp bậc và số điểm hiện có của khách hàng, xem trước điểm cho giao dịch và cấp điểm khi thanh toán mà không làm gián đoạn quá trình.
-- **Hóa đơn in và điện tử** — Tạo hóa đơn in nhiệt từ mẫu của thiết bị và hàng đợi hóa đơn điện tử qua email, SMS hoặc WhatsApp.
-- **Hoàn tiền và hủy giao dịch** — Xử lý hoàn tiền toàn phần hoặc một phần và hủy giao dịch cùng ca, trả lại tồn kho và điều chỉnh tổng ca làm việc.
-- **Quản lý ca làm việc và tiền mặt** — Mở và đóng ca làm việc của nhân viên với số tiền ban đầu, các giao dịch tiền mặt và kiểm tra lại số tiền trong kệ.
-- **Quản lý ca làm việc và kiểm tra tiền mặt** — Mở và đóng ca làm việc của nhân viên với số tiền ban đầu, các giao dịch tiền mặt và kiểm tra sự chênh lệch giữa số tiền dự kiến và số tiền thực tế trong kệ.
-- **Kiểm soát giảm giá cho nhân viên** — Áp dụng giảm giá cho nhân viên trong giới hạn nhất định và yêu cầu phê duyệt PIN của quản lý khi vượt quá giới hạn.
-- **Kiểm soát giảm giá cho nhân viên** — Áp dụng giới hạn giảm giá cho từng nhân viên, cho phép, từ chối hoặc nâng cấp các giảm giá thủ công để phê duyệt PIN của quản lý.
-- **Đăng nhập và kiểm soát quyền truy cập cho nhân viên** — Xác thực nhân viên bằng token và kiểm soát các đầu mối POS phía sau các kiểm tra giấy phép và quyền được chỉ định.
-- **Điều chỉnh tồn kho và tồn kho giữa các địa điểm** — Điều chỉnh tồn kho kho với các chuyển động được kiểm toán và xem tình trạng tồn kho của sản phẩm ở tất cả các địa điểm theo khoảng cách.
-- **Khóa thiết bị và mở khóa cho nhân viên** — Khóa thiết bị và mở khóa chúng bằng mã PIN của nhân viên/quản lý, thẻ được đăng ký hoặc đặc điểm sinh trắc học, với quy tắc khóa tài khoản, mở khóa từ xa và ghi lại nhật ký.
-- **Quản lý thiết bị** — Ghép đôi và đăng ký thiết bị, giám sát nhịp đập và cấu hình, khóa/mở thiết bị với các sự kiện mở khóa được kiểm toán.
-- **Quản lý thiết bị và ghép đôi thiết bị** — Kích hoạt các địa điểm cửa hàng bán lẻ và ghép đôi thiết bị đăng ký với mã duy nhất giúp lấy cấu hình của chúng.
-- **Báo cáo doanh số tại quầy** — Tổng doanh số net/tổng cộng, hoàn tiền, số lượng giao dịch, giá trị trung bình, và phân tích theo phương thức thanh toán hàng ngày cho từng quầy.
+- **Tích hợp máy đọc thẻ** — Kết nối máy đọc Stripe Terminal và đẩy màn hình chào thương hiệu có kích thước phù hợp, được tạo từ logo cửa hàng, đến từng loại máy đọc.
+- **Thanh toán bằng máy đọc thẻ** — Nhận thanh toán thẻ trực tiếp thông qua máy đọc Stripe Terminal đã kết nối, bao gồm thao tác ghi nhận và hủy giao dịch.
+- **Thanh toán & Phương thức thanh toán** — Hoàn tất giao dịch POS bằng tiền mặt, thẻ, thẻ quà tặng hoặc nhiều phương thức thanh toán chia nhỏ trong một giao dịch, kèm xử lý tiền thừa và thanh toán vượt mức.
+- **Thanh toán & Chia nhỏ phương thức thanh toán** — Ghi nhận sản phẩm bằng cách duyệt danh mục hoặc quét mã vạch, áp dụng phiếu giảm giá và thẻ quà tặng, và nhận thanh toán bằng tiền mặt, thẻ và thẻ quà tặng trong một giao dịch.
+- **Quản lý khách hàng tại quầy** — Tìm kiếm khách hàng với lịch sử đơn hàng và điểm tích lũy, hoặc tạo khách hàng đến trực tiếp trong quá trình bán hàng.
+- **Màn hình hiển thị cho khách hàng** — Ghép nối màn hình phụ với thiết bị đầu cuối bằng mã 6 chữ số dùng một lần có thời hạn để hiển thị giao dịch cho khách hàng.
+- **Hóa đơn kỹ thuật số & công khai** — Gửi hóa đơn qua email, SMS hoặc WhatsApp và cung cấp cho khách hàng trang hóa đơn công khai dạng token để xem mà không cần đăng nhập.
+- **Chương trình khách hàng thân thiết tại quầy** — Xem trước số điểm tích lũy được cho một khoản tiền và trao điểm khách hàng thân thiết cho thành viên khi hoàn tất giao dịch.
+- **Chế độ ngoại tuyến & Đồng bộ** — Tiếp tục bán hàng và điều chỉnh tồn kho khi ngoại tuyến, sau đó đồng bộ các giao dịch và điều chỉnh đã xếp hàng một cách idempotent khi kết nối lại.
+- **Tra cứu đơn hàng & Hóa đơn kỹ thuật số** — Tra cứu dữ liệu đơn hàng và hóa đơn POS, và gửi hóa đơn qua email, SMS hoặc WhatsApp.
+- **Giỏ hàng tạm giữ** — Lưu giỏ hàng đang xử lý và khôi phục lại sau đó để phục vụ khách hàng khác.
+- **Giỏ hàng tạm giữ** — Lưu giỏ hàng đang trong giao dịch và khôi phục lại sau đó để phục vụ khách hàng khác, kèm tự động hết hạn các giỏ hàng tạm giữ bị bỏ rơi.
+- **Hoàn tiền & Hủy giao dịch** — Xử lý hoàn tiền toàn bộ hoặc một phần và hủy đơn hàng, đảo ngược thanh toán và cập nhật tổng ca làm việc.
+- **Hoàn tiền & Hủy giao dịch** — Hoàn tiền toàn bộ hoặc một phần cho các đơn hàng POS hoặc web và hủy các giao dịch trong cùng ca, đảo ngược tổng ca và phí nhà cung cấp.
+- **Báo cáo doanh số** — Tổng hợp tổng doanh số và hoàn tiền hàng ngày của thiết bị đầu cuối, số lượng giao dịch, giá trị giao dịch trung bình và phân tích theo phương thức thanh toán.
+- **Quản lý ca & Tiền mặt** — Mở và đóng ca trên thiết bị đầu cuối và ghi nhận các khoản thu chi tiền mặt đối với ca đang mở.
+- **Quản lý ca & Đối soát tiền mặt** — Mở và đóng ca thu ngân với tiền mặt mở đầu, các khoản thu chi tiền mặt, và đối soát tiền mặt kỳ vọng so với thực đếm.
+- **Kiểm soát giảm giá nhân viên** — Thu ngân áp dụng giảm giá sản phẩm hoặc giỏ hàng trong hạn mức của họ, và giảm giá vượt hạn mức yêu cầu mã PIN quản lý để phê duyệt.
+- **Kiểm soát giảm giá nhân viên** — Áp dụng giảm giá nhân viên trong hạn mức theo người dùng và yêu cầu mã PIN quản lý để phê duyệt các khoản giảm giá vượt quá hạn mức đó.
+- **Tồn kho cửa hàng & Điều chỉnh hàng tồn** — Xem mức tồn kho của thiết bị đầu cuối và liên vị trí, và ghi nhận các điều chỉnh nhận hàng, hư hỏng, đếm lại và trả hàng với nhật ký kiểm toán.
+- **Quản lý thiết bị đầu cuối** — Ghép nối thiết bị với thiết bị đầu cuối POS và tải kho hàng cùng cấu hình của nó, kèm theo theo dõi tín hiệu sống.
+- **Quản lý & Ghép nối thiết bị đầu cuối** — Đăng ký và ghép nối máy tính bảng hoặc máy thu ngân với cửa hàng, sau đó tự động phát hiện và đồng bộ các máy đọc thẻ đã kết nối.
+- **Mở khóa thiết bị & Bảo mật sinh trắc học** — Nhân viên đăng nhập và mở khóa thiết bị đầu cuối bằng mã PIN, thẻ từ hoặc sinh trắc học, với mở khóa chỉ dành cho quản lý sau nhiều lần thất bại.
+- **Mở khóa thiết bị & Bảo mật** — Mở khóa thiết bị đầu cuối bằng mã PIN, thẻ nhân viên hoặc sinh trắc học, với nâng cấp lên quản lý và khóa sau ba lần thử thất bại.
 
 ## Gói Đặt hàng và Gói hàng định kỳ
 
-- **Lịch sử thanh toán** — Khách hàng có thể xem lại các ghi nhận theo thứ tự ngược thời gian về các lần thanh toán thành công, thất bại và được thử lại.
-- **Hủy và kích hoạt lại** — Hủy bỏ đăng ký ngay hoặc vào cuối kỳ, tự động hết hạn và kích hoạt lại trong một khoảng thời gian nhất định.
-- **Phục hồi thanh toán thất bại** — Tự động thử lại các lần thanh toán đăng ký thất bại với khoảng thời gian chờ để phục hồi thanh toán bị trễ.
-- **Thử miễn phí** — Cung cấp thời gian dùng thử, chuyển đổi tự động sang đăng ký có phí và tính phí lần đầu khi hết thời gian dùng thử.
-- **Tạm dừng và tiếp tục** — Khách hàng có thể tạm dừng đăng ký đang hoạt động hoặc đang dùng thử và tiếp tục sau này, thủ công hoặc vào ngày tự động tiếp tục được lên kế hoạch.
-- **Thay đổi gói và phụ kiện** — Khách hàng có thể nâng cấp, hạ cấp hoặc lên lịch thay đổi gói với việc tính toán theo tỷ lệ và thêm các tùy chọn bổ sung cho mỗi chu kỳ đăng ký.
-- **Phương thức thanh toán đã lưu** — Lưu trữ an toàn, cập nhật và xóa thẻ có thể sử dụng lại được dùng cho các lần thanh toán định kỳ của khách hàng.
-- **Nhắc nhở đăng ký** — Gửi thông báo cho khách hàng về việc hết hạn dùng thử, gia hạn sắp tới và phương thức thanh toán hết hạn.
-- **Đăng ký** — Bán sản phẩm theo kế hoạch định kỳ với giá theo cấp bậc, số lượng hoặc cố định, và tự động tính phí và tạo đơn gia hạn mỗi chu kỳ.
+- **Hủy & Kích hoạt lại** — Hủy đăng ký ngay lập tức hoặc vào cuối kỳ, hết hạn khi kỳ kết thúc, và kích hoạt lại các đăng ký đã hủy trong khoảng thời gian cho phép.
+- **Nợ khó đòi & Khôi phục thanh toán** — Thử lại các khoản thanh toán thất bại với cơ chế lùi, khôi phục thanh toán trong thời gian ân hạn, hủy các đăng ký không thể khôi phục và gửi email cho khách hàng về dùng thử, gia hạn và thẻ sắp hết hạn.
+- **Dùng thử miễn phí** — Bắt đầu đăng ký với thời gian dùng thử, tự động chuyển sang thanh toán trả phí khi dùng thử kết thúc.
+- **Tạm dừng & Tiếp tục** — Tạm dừng đăng ký đang hoạt động hoặc dùng thử với ngày tự động tiếp tục tùy chọn, và tiếp tục thủ công hoặc tự động.
+- **Nâng cấp & Hạ cấp gói** — Khách hàng chuyển đổi gói với phí hoặc tín dụng tính theo tỷ lệ áp dụng ngay lập tức, và các thay đổi đã lên lịch chờ xử lý có thể bị hủy trước khi có hiệu lực.
+- **Thanh toán định kỳ** — Tự động định giá và tính phí cho mỗi chu kỳ đăng ký, áp dụng tiện ích bổ sung và giảm giá, và tạo đơn hàng đã thanh toán cho mỗi lần gia hạn được xử lý.
+- **Phương thức thanh toán đã lưu** — Lấy và lưu trữ mã thông báo thanh toán có thể sử dụng lại ngoài phiên cho mỗi khách hàng, và cho phép cập nhật hoặc xóa khi không sử dụng.
 
 ## Phân tích Khách hàng
 
-- **Phục hồi giỏ hàng bỏ lỡ** — Ghi nhận các giỏ hàng bị bỏ lỡ, gửi email phục hồi theo thời gian và theo dõi các giỏ hàng đã được phục hồi.
-- **Phân tích nhóm khách hàng** — Nhóm khách hàng theo tháng tiếp cận, kênh và danh mục mua hàng đầu tiên và theo dõi tỷ lệ giữ chân, doanh thu và giá trị trung bình theo thời gian.
-- **Gợi ý tần suất giao tiếp** — Mỗi khách hàng nhận được điểm số tương tác và tần suất nhắn tin được đề xuất dựa trên lịch sử đơn hàng, chi tiêu và sự đồng ý đã xác minh.
-- **Trung tâm Ưu tiên Giao tiếp** — Khách hàng kiểm soát được các email và tin nhắn SMS mà họ nhận được theo từng kênh và ứng dụng, và việc giao hàng bị chặn để tôn trọng những lựa chọn đó và các khóa giao dịch.
-- **Kiểm tra đồng ý và phân tích** — Mọi thay đổi ưu tiên đều được ghi lại với nguồn và IP, và xu hướng đồng ý và sự phát triển được báo cáo trên bảng điều khiển, với các ghi chép kiểm toán được xóa theo lịch trình lưu trữ.
-- **Bảng điều khiển Tài khoản Khách hàng** — Giúp khách hàng đã đăng nhập xem thông tin thống kê đơn hàng, nhận xét chi tiêu, tiết kiệm, trạng thái trung thành và sản phẩm yêu thích của họ.
-- **Bảng điều khiển Phân tích Khách hàng** — Tổng hợp các chỉ số liên quan đến khách hàng như doanh thu theo phân khúc, phân bố rủi ro rời bỏ, tần suất mua hàng và tỷ lệ giữ chân theo nhóm cho nhân viên.
-- **Bảo mật Dữ liệu Khách hàng (GDPR)** — Người bán có thể xuất dữ liệu ưu tiên và đồng ý của khách hàng hoặc làm mờ khách hàng một cách không thể đảo ngược trong khi giữ nguyên hồ sơ tài chính, với các giới hạn lưu trữ kiểm toán được thực thi.
-- **Ghi chú Khách hàng** — Cho phép nhân viên ghi chú khách hàng bằng văn bản với ngày theo dõi và theo dõi hoàn thành.
-- **Phân đoạn Khách hàng** — Gán mỗi khách hàng vào nhóm có độ ưu tiên cao nhất phù hợp dựa trên chi tiêu, đơn hàng đã hoàn tất và thời gian mua hàng gần đây nhất.
-- **Thanh toán Khách hàng và Tạo Tài khoản** — Người mua có thể mua hàng như khách truy cập và sau đó trở thành tài khoản đầy đủ, với các bản ghi trùng lặp cho cùng một địa chỉ email được gộp tự động.
-- **Giá trị Cuộc đời (LTV)** — Ước tính giá trị cuộc đời hiện tại và dự đoán của mỗi khách hàng bằng các mô hình RFM, lịch sử nhóm khách hàng và xác suất, với các cấp độ giá trị và mức độ rủi ro rời bỏ.
-- **Xác minh Đồng ý (Email và SMS)** — Xác minh email double-opt-in và SMS tuân thủ TCPA xác nhận sự đồng ý trước khi gửi thông báo quảng cáo đến khách hàng.
-- **Gợi ý Sản phẩm Cá nhân hóa** — Gợi ý các sản phẩm có sẵn cho mỗi khách hàng từ các danh mục yêu thích, lịch sử mua hàng và các tín hiệu sản phẩm liên quan.
-- **Điểm RFM** — Đánh giá khách hàng dựa trên tần suất, tần suất và giá trị tài chính từ lịch sử đơn hàng đã giao.
+- **Khôi phục giỏ hàng bỏ dở** — Các giỏ hàng bỏ dở được ghi nhận, email khôi phục được xếp hàng cho các người mua được chọn, và các giỏ hàng đã khôi phục được đánh dấu.
+- **Phân tích nhóm khách hàng** — Nhà bán lẻ nhóm khách hàng theo tháng mua hàng đầu tiên, kênh và danh mục, và theo dõi mức độ giữ chân và doanh thu theo thời gian.
+- **Tùy chọn liên lạc & Từ chối nhận** — Khách hàng kiểm soát các email hoặc SMS tiếp thị và ứng dụng mà họ nhận, với các thông báo giao dịch được bảo vệ và hủy đăng ký tất cả bằng một cú nhấp, và mọi lần gửi đều được kiểm soát bởi các lựa chọn đó.
+- **Bảng điều khiển tài khoản khách hàng** — Người mua xem lịch sử đơn hàng, xu hướng chi tiêu, phân khúc, trạng độ trung thành và các chỉ số tài khoản của họ ở một nơi.
+- **Tài khoản khách hàng & Thanh toán khách vãng lai** — Người mua mua sắm với tư cách khách vãng lai hoặc khách hàng đã đăng ký, và các bản ghi khách vãng lai được chuyển đổi thành tài khoản đầy đủ và hợp nhất các bản sao trùng lặp theo email.
+- **Ghi chú khách hàng** — Nhân viên ghi chú có kiểu trên một khách hàng với ngày theo dõi tùy chọn và theo dõi tác giả.
+- **Theo dõi tiết kiệm của khách hàng** — Người mua xem họ đã tiết kiệm bao nhiêu từ phiếu giảm giá, chương trình trung thành và khuyến mãi, cùng với các khoản tiết kiệm mà họ vẫn có thể đạt được.
+- **Phân khúc khách hàng** — Khách hàng được tự động phân loại vào các phân khúc, với thông tin chi tiết về doanh thu và rủi ro theo từng phân khúc và xuất CSV cho nhân viên.
+- **Giá trị vòng đời & Dự đoán rời bỏ** — Nhà bán lẻ xem giá trị vòng đời trong quá khứ và dự kiến của mỗi khách hàng với cấp độ độ tin cậy và điểm rủi ro rời bỏ.
+- **Thông tin chi tiết về Đăng ký & Tương tác** — Nhà bán lẻ xem tổng số đăng ký, tỷ lệ, báo cáo xác minh và xu hướng, cùng với tần suất liên lạc được đề xuất cho mỗi khách hàng dựa trên lịch sử đơn hàng và tương tác.
+- **Xác minh đăng ký** — Email tiếp thị sử dụng xác nhận đăng ký kép và các số SMS được xác minh bằng mã có thời hạn trước khi cho phép các thông báo quảng cáo.
+- **Gợi ý sản phẩm cá nhân hóa** — Người mua nhận được các gợi ý sản phẩm dựa trên lịch sử mua hàng, danh mục yêu thích, danh sách mong muốn và các khuyến mãi hiện tại.
+- **Quyền riêng tư & Tuân thủ GDPR** — Nhà bán lẻ có thể ẩn danh khách hàng một cách không thể đảo ngược, xuất dữ liệu tùy chọn và đồng ý của khách hàng, và giữ lại một bản ghi kiểm toán bất biến với thời hạn lưu trữ nhật ký tự động.
 
 ## Tiếp thị và Phát triển
 
-- **Huy hiệu Thành tựu** — Thành viên tự động nhận được huy hiệu khi đáp ứng các tiêu chí đặt hàng, chi tiêu, đánh giá, streak, thời gian, hoặc giới thiệu.
-- **Thông báo và Báo cáo Đối tác** — Các đối tác nhận được email tùy ngôn ngữ cho các sự kiện tài khoản, hoa hồng, và thanh toán, cộng với báo cáo hiệu suất hàng tháng.
-- **Thanh toán Đối tác** — Hoa hồng đã được phê duyệt được tổng hợp thành các khoản thanh toán - được yêu cầu bởi đối tác hoặc được tạo theo lô - và được thanh toán qua PayPal hoặc Airwallex với việc theo dõi trạng thái.
-- **Thanh toán Hoa hồng Đối tác** — Gửi thanh toán hoa hồng đối tác đơn lẻ hoặc theo lô thông qua PayPal hoặc Airwallex, với ước tính phí và thời gian nhận, cũng như hủy bỏ trong quá trình.
-- **Chương trình Đối tác** — Nhân viên tạo các chương trình đối tác với hoa hồng cố định hoặc theo phần trăm, thời gian lưu trữ cookie và ngưỡng thanh toán, và có thể tạm dừng hoặc lưu trữ chúng.
-- **Đăng ký và Duyệt Đối tác** — Người dùng đăng ký làm đối tác, nộp đơn tham gia chương trình, và nhân viên duyệt, tạm dừng hoặc từ chối đối tác và các thành viên chương trình của họ.
-- **Điều chỉnh SEO Tự động và Đa dạng** — Điền đầy đủ thông tin SEO khi lưu, hoặc tạo thông tin cho nhiều mục cùng lúc.
-- **Tạo và Nhập/Xuất Voucher Đa dạng** — Tạo tối đa 1.000 mã duy nhất cùng lúc và nhập/xuất các lô voucher dưới dạng CSV/XLSX.
-- **Quản lý Hoa hồng** — Hoa hồng được tính theo đơn hàng, được nhân viên phê duyệt/reject/thanh toán, bị hủy khi hoàn hàng hoặc trả lại, và được tích lũy vào số dư của mỗi đối tác.
-- **Lịch sử chia sẻ của khách hàng** — Cho phép khách hàng đã đăng nhập xem tổng số lượt chia sẻ, theo nền tảng và lần chia sẻ gần nhất của họ.
-- **Tải xuống feed** — Tải xuống feed mới nhất cho bất kỳ tài khoản nào dưới dạng tệp, với việc theo dõi số lần tải xuống và thời gian.
-- **Xem trước và kiểm tra feed** — Xem trước một mẫu feed trước khi xuất bản và đánh dấu các mục thiếu trường bắt buộc như id, tiêu đề, giá, hoặc hình ảnh.
-- **Phát hiện Gian lận và Đánh giá** — Đánh giá các trường hợp giới thiệu để phát hiện gian lận, áp dụng các quy tắc phù hợp, và tự động hoặc nhân viên duyệt, từ chối hoặc hết hạn các trường hợp trước khi thưởng được thanh toán.
-- **Thẻ Quà tặng và Tiền Mặt** — Phát hành thẻ quà tặng dựa trên voucher, kiểm tra số dư và sử dụng để thanh toán đơn hàng cho đến khi hết số dư.
-- **Chiến dịch Lòng trung thành** — Chiến dịch dựa trên sự kiện, nhiều bước, nhắm đến các nhóm thành viên và cấp bậc để trao điểm, gửi email, cấp thưởng, hoặc cấp huy hiệu, với phân chia A/B.
-- **Nhóm Thành viên Lòng trung thành** — Các nhóm động được đánh giá lại dựa trên cấp bậc, điểm số, chi tiêu, đơn hàng, AOV, thời gian gần đây, việc sử dụng điểm, và các quy tắc khác để nhắm mục tiêu.
-- **Điểm và Thưởng Lòng trung thành** — Thành viên nhận điểm từ đơn hàng và các hành động trên sổ cái bất biến và sử dụng chúng để nhận giảm giá, phiếu giảm giá, hoặc tín dụng ví.
-- **Cấp bậc Lòng trung thành** — Thành viên được thăng hạng hoặc hạ cấp dựa trên điểm tích lũy, chi tiêu và số lượng đơn hàng, với các nhân tố nhân điểm dựa trên cấp bậc được áp dụng.
-- **Feed Sản phẩm Thị trường** — Tạo feed Google Shopping, Facebook/Meta, RSS, XML, CSV/TSV, và JSON Lines từ danh mục đã xuất bản của bạn, với bộ lọc theo danh mục, hàng tồn kho và giá cho từng tài khoản.
-- **Kết nối Nhà cung cấp Thị trường** — Kết nối và quản lý tài khoản thị trường với trình hướng dẫn thiết lập được hướng dẫn, thông tin đăng nhập được mã hóa, kiểm tra kết nối và tài khoản chính được chỉ định cho mỗi cửa hàng.
-- **Tài khoản Nhà cung cấp Thanh toán** — Kết nối, kiểm tra, bật/tắt, xóa và thiết lập tài khoản mặc định cho mỗi nhà cung cấp thanh toán (PayPal, Airwallex).
-- **Thành phần Nhà cung cấp Thanh toán** — Cài đặt và cập nhật các gói thành phần thanh toán từ máy chủ cập nhật với khả năng chuyển đổi phiên bản.
-- **Trạng thái Thanh toán và Webhooks** — Tiếp nhận và xác minh chữ ký webhooks của nhà cung cấp, ghi nhật ký cho kiểm toán và đối chiếu mỗi khoản thanh toán với trạng thái đã hoàn tất, thất bại hoặc đã hủy.
-- **Bảo vệ Thông tin Đăng nhập** — Thông tin đăng nhập của nhà cung cấp được mã hóa và bị ẩn trong nhật ký.
-- **Theo dõi và Phân tích Ống dẫn Giới thiệu** — Theo dõi các lần nhấp chuột, đăng ký và chuyển đổi đơn hàng đầu tiên theo người giới thiệu với tổng số liệu ống dẫn, thống kê người giới thiệu hàng đầu và phân tích trạng thái.
-- **Liên kết Giới thiệu và Lời mời** — Mỗi khách hàng có một liên kết giới thiệu duy nhất và mã QR, và có thể mời bạn bè qua email với thông điệp cá nhân.
-- **Thưởng Giới thiệu** — Cấp thưởng hai chiều dưới dạng tín dụng ví, phiếu giảm giá hoặc quyền lợi, và gửi email cho người tham gia trong quá trình cấp, sử dụng, hết hạn và hủy bỏ.
-- **Đồng bộ feed định kỳ** — Feed được tạo lại và đẩy đến các nhà cung cấp tự động theo lịch trình hàng giờ, hàng ngày hoặc hàng tuần, với việc dọn dẹp các tệp feed hết hạn một cách tự động.
-- **Máy tạo nội dung SEO** — Tạo tiêu đề, mô tả và từ khóa SEO cho sản phẩm, danh mục, thương hiệu, trang và bài viết blog.
-- **Phạm vi và khoảng trống SEO** — Xem mức độ hoàn chỉnh SEO theo loại và tổng thể, đồng thời liệt kê các mục thiếu hoặc có vấn đề về độ dài.
-- **Tích hợp nhà cung cấp SEO** — Kết nối, cài đặt và cập nhật các nhà cung cấp SEO, với việc cài đặt tài khoản nhà cung cấp chính duy nhất cho mỗi trang web.
-- **Theo dõi lượt chia sẻ** — Ghi nhận mọi sự kiện chia sẻ của khách truy cập và người dùng đã đăng nhập, đồng thời cập nhật số liệu chia sẻ theo nội dung và nền tảng.
-- **Huy hiệu Chia sẻ để Nhận** — Tự động cấp huy hiệu trung thành cho thành viên khi họ chia sẻ nội dung cửa hàng.
-- **Phân tích Chia sẻ** — Cung cấp cho nhân viên các chỉ số KPI chia sẻ, xu hướng, phân tích theo nền tảng và nội dung, cũng như báo cáo số lượt chia sẻ và sự kiện chia sẻ có thể tìm kiếm được.
-- **Nút Chia sẻ Cửa hàng** — Hiển thị các nút chia sẻ mạng xã hội có thể tùy chỉnh trên sản phẩm, danh mục, bài viết blog và trang, kèm theo số liệu chia sẻ theo nền tảng.
-- **Liên kết Theo dõi và Ghi nhận** — Các đối tác được phê duyệt tạo ra các liên kết theo dõi duy nhất; các lần nhấp chuột thiết lập cookie ghi nhận và đơn hàng được ghi nhận dựa trên lần nhấp cuối cùng, với việc dọn dẹp tự động các lần nhấp chuột.
-- **Áp dụng phiếu giảm giá** — Khách hàng áp dụng và xóa mã giảm giá tại quầy thanh toán với các quy tắc xác minh, tích lũy và giá trị tối thiểu được thực thi.
-- **Báo cáo sử dụng phiếu giảm giá** — Xem số lần sử dụng theo phiếu, khách hàng duy nhất, tổng và giá trị giảm giá trung bình, cũng như các lần đổi thưởng gần đây.
-- **Phiếu giảm giá và khuyến mãi** — Tạo mã giảm giá theo phần trăm, giá trị cố định hoặc thẻ quà tặng với các quy tắc và hạn chế sử dụng.
+- **Huy hiệu thành tích** — Thành viên tự động nhận huy hiệu cho các hành vi như số đơn hàng, chi tiêu, đánh giá và chuỗi hoạt động liên tục, kèm phần thưởng điểm tùy chọn.
+- **Thanh toán cho đối tác** — Hoa hồng được phê duyệt vượt ngưỡng tối thiểu sẽ được gộp thành các đợt thanh toán, cho phép đối tác yêu cầu và nhân viên xử lý qua PayPal hoặc Airwallex, kèm theo dõi trạng thái đầy đủ.
+- **Thanh toán cho đối tác** — Thanh toán cho các đối tác riêng lẻ hoặc theo lô thông qua tài khoản nhà cung cấp phù hợp, với khả năng hủy các khoản thanh toán chưa được nhận hoặc chưa được tài trợ.
+- **Chương trình đối tác** — Tạo và vận hành nhiều chương trình đối tác với hoa hồng theo phần trăm hoặc cố định, chuyển đổi trạng thái giữa hoạt động, tạm dừng và đã lưu trữ.
+- **Đăng ký & Phê duyệt đối tác** — Đối tác đăng ký và nộp đơn tham gia chương trình, nhân viên phê duyệt, từ chối, đình chỉ hoặc kích hoạt lại kèm thông báo tự động.
+- **Xem xét & Phê duyệt quy kết** — Các quy kết giới thiệu đang chờ được xác minh theo quy tắc đủ điều kiện và được phê duyệt, từ chối hoặc hết hạn tự động trước khi phát phần thưởng.
+- **Đồng bộ Feed Tự động** — Tạo lại và phân phối feed theo lịch hàng giờ, hàng ngày hoặc hàng tuần, đẩy cập nhật đến các nhà cung cấp hỗ trợ tính năng này và xóa các tệp feed cache cũ.
+- **Đăng ký tự động** — Khách hàng mới được đăng ký làm thành viên trung thành khi tạo tài khoản và nhận thưởng đăng ký đã cấu hình.
+- **Tự động điền SEO** — Tự động điền tiêu đề meta và mô tả trống khi nội dung được lưu.
+- **Tạo SEO hàng loạt** — Tạo các trường SEO cho nhiều mục cùng lúc từ trang quản trị hoặc lệnh, nhắm vào các mục thiếu dữ liệu metadata.
+- **Quản Lý Phiếu Giảm Giá Hàng Loạt** — Tạo tối đa 1.000 mã cùng lúc và kích hoạt, vô hiệu hóa hoặc nhân bản phiếu giảm giá hàng loạt từ trang quản trị.
+- **Quản lý hoa hồng** — Hoa hồng được tính trên các đơn hàng đủ điều kiện, được nhân viên phê duyệt hoặc từ chối, và tự động đảo ngược khi hoàn tiền hoặc hủy đơn, với email gửi cho đối tác ở mỗi bước.
+- **Hoạt động chia sẻ của khách hàng** — Khách hàng đã đăng nhập có thể xem tổng số lượt chia sẻ, chi tiết theo từng nền tảng và các sự kiện chia sẻ gần nhất của họ.
+- **Phần thưởng hai chiều** — Phần thưởng cho người giới thiệu và người được giới thiệu (tín dụng cửa hàng, mã giảm giá hoặc đặc quyền) được tạo, phát hành, sử dụng và hết hạn, kèm email trạng thái và đảo ngược tự động khi đơn hàng bị hủy hoặc hoàn tiền.
+- **Tài khoản Nhà cung cấp Feed** — Kết nối nhiều tài khoản feed marketplace cho mỗi cửa hàng với thông tin xác thực đã kiểm tra và mã hóa, tài khoản chính được chỉ định, cùng các điều khiển bật/tắt hoặc xóa.
+- **Số Dư & Sử Dụng Thẻ Quà Tặng** — Tra cứu số dư còn lại và ban đầu của thẻ quà tặng và sử dụng cho đến khi số dư về zero.
+- **Nhà cung cấp Feed Có thể Cài đặt** — Cài đặt và cập nhật các thành phần nhà cung cấp feed marketplace từ máy chủ cập nhật Spwig.
+- **Nhà cung cấp thanh toán có thể cài đặt** — Cài đặt và cập nhật các tích hợp nhà cung cấp thanh toán dưới dạng các thành phần đóng gói từ máy chủ cập nhật Spwig.
+- **Chiến dịch trung thành** — Các chiến dịch trung thành nhiều bước được kích hoạt theo sự kiện, thực hiện hành động nhắm mục tiêu theo phân khúc và cấp bậc, kèm thời gian làm mát, phân nhánh bước và nhóm kiểm soát A/B.
+- **Điểm trung thành** — Thành viên kiếm, giữ và mất điểm trên sổ cái bất biến, bao gồm kiếm điểm từ đơn hàng và hành động, thưởng, điều chỉnh của quản trị viên, hết hạn, phát hành chờ và đảo ngược.
+- **Cấp bậc trung thành** — Thành viên được tự động thăng hoặc giáng cấp bậc dựa trên chi tiêu, số đơn hàng và tổng điểm trọn đời.
+- **Tạo Feed Marketplace** — Chuyển đổi danh mục đã công bố của bạn thành các feed sản phẩm chuẩn hóa ở định dạng XML, CSV hoặc JSON cho Google Shopping, Facebook và các marketplace khác, kèm theo xem trước và tải xuống.
+- **Phân khúc thành viên** — Thành viên được nhóm vào các phân khúc động dựa trên quy tắc từ cấp bậc, điểm, đơn hàng, chi tiêu, mức độ gần đây và tiêu chí sử dụng để nhắm mục tiêu.
+- **Báo cáo đối tác hàng tháng** — Mỗi đối tác hoạt động nhận báo cáo hàng tháng theo lịch về hoa hồng tháng trước, các đơn hàng hàng đầu và số dư đang chờ.
+- **Tài khoản nhà cung cấp thanh toán** — Kết nối, kiểm tra, bật và xóa nhiều tài khoản nhà cung cấp thanh toán với thông tin xác thực được mã hóa và một tài khoản mặc định cho mỗi loại nhà cung cấp.
+- **Theo dõi trạng thái thanh toán** — Theo dõi từng khoản thanh toán đến trạng thái cuối cùng thông qua webhook của nhà cung cấp được xác thực bằng chữ ký và đồng bộ trạng thái theo lịch.
+- **Bảng điều khiển hiệu suất chương trình** — Chỉ số bảng điều khiển theo khoảng thời gian bao gồm phễu giới thiệu, tỷ lệ chuyển đổi, khối lượng công việc đang chờ, rủi ro, giá trị phần thưởng và người giới thiệu hàng đầu, với các sự kiện giá trị thấp cũ bị xóa theo lịch giữ dữ liệu.
+- **Phát hiện gian lận giới thiệu** — Mỗi lượt giới thiệu được chấm điểm rủi ro dựa trên IP chung, thiết bị, tốc độ và kiểm tra đủ điều kiện, các trường hợp rủi ro cao được xem xét lại và tự động từ chối.
+- **Theo dõi phễu giới thiệu** — Các lượt nhấp, đăng ký và đơn hàng đầu tiên từ mỗi liên kết giới thiệu được ghi lại và tổng hợp thành số lượng theo từng người giới thiệu.
+- **Liên kết & Lời mời giới thiệu** — Mỗi khách hàng có một liên kết giới thiệu duy nhất để chia sẻ dưới dạng URL, mã QR hoặc email lời mời cá nhân hóa.
+- **Phần thưởng & Đổi thưởng** — Thành viên dùng điểm để đổi phần thưởng và giảm giá, với toàn bộ vòng đời đổi thưởng được xử lý: đổi, xác nhận, thực hiện, hủy, hết hạn và hoàn tiền.
+- **Báo cáo độ bao phủ SEO** — Hiển thị tỷ lệ nội dung đã điền trường SEO, đánh dấu các vấn đề về độ dài và chất lượng, đồng thời liệt kê các mục vẫn thiếu metadata.
+- **Tạo Metadata SEO** — Tạo tiêu đề meta, mô tả meta và từ khóa cho sản phẩm, danh mục hoặc các mục nội dung khác.
+- **Tích hợp nhà cung cấp SEO** — Kết nối, cài đặt và cập nhật các nhà cung cấp SEO bên ngoài với thông tin xác thực được mã hóa, mặc định sử dụng trình tạo tích hợp sẵn.
+- **Theo dõi & Đếm lượt chia sẻ** — Mọi lượt chia sẻ của khách hàng đã đăng nhập hoặc khách vãng lai đều được xác thực và ghi lại, với tổng số lượt chia sẻ theo từng nền tảng được duy trì và hiển thị công khai trên cửa hàng.
+- **Phần thưởng Chia sẻ để kiếm điểm** — Thành viên trung thành tự động nhận huy hiệu thành tựu khi chia sẻ, thông qua tiêu chí huy hiệu social_share.
+- **Phân tích dữ liệu chia sẻ** — Nhân viên có bảng điều khiển hiển thị tổng lượt chia sẻ, xu hướng, phân bố nền tảng, nội dung và người chia sẻ hàng đầu, cùng các báo cáo số lượt chia sẻ và sự kiện chia sẻ có thể lọc.
+- **Nút chia sẻ mạng xã hội** — Khách hàng có thể chia sẻ sản phẩm, danh mục, bài viết blog và trang đến các nền tảng mạng xã hội hoặc email thông qua các nút có thể cấu hình, kiểm soát vị trí, chỉ hiển thị ở nơi nhà bán hàng cho phép.
+- **Liên kết theo dõi & Quy kết** — Đối tác tạo các liên kết theo dõi duy nhất, các lượt nhấp được ghi lại với cookie theo phạm vi chương trình để quy kết các đơn hàng hoàn thành về cho đối tác giới thiệu.
+- **Áp Dụng Phiếu Giảm Giá Khi Thanh Toán** — Khách hàng áp dụng phiếu giảm giá hợp lệ vào giỏ hàng và xem mức giảm giá được tính toán và ghi nhận trên đơn hàng.
+- **Nhập & Xuất Phiếu Giảm Giá** — Nhập và xuất phiếu giảm giá dưới dạng CSV hoặc XLSX để chỉnh sửa hàng loạt với kiểm tra xác thực khi tải lên.
+- **Báo Cáo Sử Dụng Phiếu Giảm Giá** — Xem tổng số lần sử dụng, số khách hàng riêng biệt, tổng giảm giá, sức chứa còn lại và các lần sử dụng gần đây cho từng phiếu.
+- **Phiếu Giảm Giá & Mã Giảm Giá** — Tạo mã giảm giá theo phần trăm, giá trị cố định hoặc thẻ quà tặng với thời hạn hiệu lực, giới hạn sử dụng và các hạn chế nâng cao.
 
 ## Email và giao tiếp
 
-- **Dịch thuật Mẫu** — Người bán hàng nhận các mẫu email được dịch tự động theo ngôn ngữ của trang web với việc kiểm tra bằng con người cho mỗi bản dịch.
-- **Khả năng Gửi và Xác thực** — Người bán hàng xác minh SPF/DKIM/DMARC, nhận các bản ghi DNS được đề xuất, ký DKIM cho email đầu ra, và kiểm tra kết nối nhà cung cấp.
-- **Theo dõi Gửi và Tương tác** — Người bán hàng xem email được mở và nhấp chuột thông qua các pixel theo dõi và liên kết được sửa đổi, với các sự kiện nhà cung cấp cho việc gửi lại và khiếu nại.
-- **Phân bổ Liên kết Chiến dịch Email** — Các liên kết email tiếp thị được gán tự động với các tham số UTM và phân bổ để có thể theo dõi các đơn hàng do chiến dịch mang lại.
-- **Hàng đợi Gửi Email** — Email được xếp hàng, được lên lịch, được gửi thông qua nhà cung cấp được cấu hình, được thử lại khi thất bại và có thể bị giữ hoặc phát hành.
-- **Mẫu Email** — Người bán hàng gửi email giao dịch và tiếp thị từ các mẫu được địa phương hóa, được thiết kế theo chủ đề có thể được kích hoạt, nhân bản và chỉnh sửa.
-- **Thông báo SMS** — Gửi SMS giao dịch và mẫu có sẵn cho khách hàng với việc thay thế biến và theo dõi trạng thái giao hàng.
-- **Cài đặt Nhà cung cấp SMS** — Duyệt, cài đặt, cấu hình, kiểm tra và cập nhật các nhà cung cấp SMS/WhatsApp với thông tin đăng nhập được mã hóa và tài khoản mặc định cho mỗi kênh.
-- **Phiên bản Mẫu** — Người bán hàng lưu trữ các bản chỉnh sửa mẫu, quay lại phiên bản trước và nhân bản các mẫu hệ thống để tùy chỉnh một cách an toàn.
-- **Gửi tin nhắn WhatsApp** — Gửi các mẫu WhatsApp được phê duyệt trước và theo tham số cho khách hàng, đồng thời theo dõi trạng thái giao hàng trong hộp thư đi.
+- **Dịch Mẫu Email Bằng AI** — Dịch các mẫu email sang ngôn ngữ đích bằng các tác vụ dịch AI, sau đó ghi kết quả ngược lại vào mẫu.
+- **Theo Dõi Gửi & Tương Tác** — Theo dõi lượt mở, lượt nhấp, email bị trả lại và khiếu nại thông qua pixel theo dõi, chuyển hướng nhấp, gắn thẻ liên kết UTM và webhook từ nhà cung cấp đã xác minh.
+- **DNS & Xác Thực Email** — Nhận các bản ghi SPF/DMARC được khuyến nghị, xác thực MX/SPF/DKIM/DMARC trên các bộ phân giải, và ký DKIM cho email gửi đi để đảm bảo giao hàng đã xác thực.
+- **Hàng Chờ & Gửi Email** — Đặt hàng chờ, gửi, thử lại, giải phóng email bị giữ và lên lịch gửi email ra với khả năng khôi phục tin nhắn bị kẹt và kiểm soát tốc độ gửi email tiếp thị.
+- **Chỉnh Sửa & Phiên Bản Mẫu Email** — Tùy chỉnh, nhân bản và quản lý phiên bản cho các mẫu email giao dịch và tiếp thị, với đầu ra MJML đã render và khả năng hoàn tác về phiên bản trước.
+- **Danh sách tin nhắn và nhật ký giao hàng** — Xem lại các tin nhắn gần đây trong hộp thư đi được lọc bởi nội dung, trạng thái và loại, với trạng thái giao hàng cho từng tin nhắn.
+- **Cài đặt giao tiếp và chế độ kiểm tra** — Tôn trọng các sở thích giao tiếp của khách hàng và giới hạn việc gửi tin nhắn vào danh sách trắng khi kiểm tra trong chế độ kiểm tra.
+- **Thành phần nhà cung cấp và cập nhật** — Cài đặt các thành phần và cập nhật nhà cung cấp SMS và WhatsApp từ máy chủ cập nhật và nâng cấp chúng khi có phiên bản mới.
+- **Tài Khoản Gửi & Định Tuyến** — Định tuyến email đến tài khoản gửi phù hợp theo mục đích giao dịch hoặc tiếp thị, kiểm tra kết nối tài khoản và ngăn chặn việc xóa người gửi giao dịch cuối cùng.
+- **Tài khoản nhà cung cấp SMS và WhatsApp** — Kết nối tài khoản cổng thông tin với thông tin đăng nhập được mã hóa, kiểm tra kết nối và đặt một nhà cung cấp mặc định cho mỗi kênh.
+- **Giao tiếp SMS** — Gửi tin nhắn SMS cho khách hàng bằng các mẫu có thể sử dụng lại với việc thay thế biến, được theo dõi từ lúc gửi cho đến khi gửi thành công hoặc thất bại.
+- **Giao tiếp WhatsApp** — Gửi tin nhắn mẫu WhatsApp đã được phê duyệt với tham số thông qua nhà cung cấp WhatsApp đã kết nối.
 
 ## Blog và Nội dung
 
-- **Cửa sổ bật lên Thông báo** — Mở một cửa sổ bật lên với nội dung đầy đủ của thông báo và hình ảnh được hiển thị dưới dạng banner hoặc nền trang trí.
-- **Lịch trình và Mục tiêu Thông báo** — Thiết lập thời hạn để thông báo tự động dừng hiển thị, kèm theo khả năng bật/tắt từng thông báo và các quy tắc hiển thị đã lưu.
-- **Bài viết blog và chế độ nội dung** — Tạo, chỉnh sửa, xuất bản và hủy xuất bản các bài viết blog được viết bằng văn bản phong phú hoặc được xây dựng bằng trình xây dựng trang.
-- **Danh mục và thẻ** — Tổ chức bài viết với các danh mục phân cấp và các thẻ phẳng mà người đọc có thể duyệt.
-- **Liên kết Thông báo Có thể Nhấp** — Liên kết thông báo với sản phẩm, danh mục, bài viết blog, trang hoặc URL tùy chỉnh, hoặc để nguyên ở chế độ không thể nhấp.
-- **Người đăng ký email** — Người đọc đăng ký bằng cách xác nhận kép và nhận email bản tóm tắt bài viết mới, hàng tuần hoặc hàng tháng theo sở thích của họ.
-- **Thông báo Đa ngôn ngữ** — Hiển thị tiêu đề, nội dung và văn bản liên kết của thông báo bằng ngôn ngữ của người truy cập, sử dụng các bản dịch theo ngôn ngữ đã lưu.
-- **Sự tương tác của người đọc** — Hiển thị thời gian đọc ước tính và các bài viết liên quan, và theo dõi số lần xem cho mỗi bài viết.
-- **Lộ trình RSS** — Xuất một lộ trình RSS có thể cấu hình của các bài đăng gần đây với trích dẫn hoặc nội dung đầy đủ và các tệp đính kèm hình ảnh nổi bật.
-- **Xuất bản có lịch** — Đặt ngày và giờ tương lai cho một bài đăng và để nó được xuất bản tự động.
-- **Chia sẻ tự động trên mạng xã hội** — Kết nối tài khoản mạng xã hội và chia sẻ tự động bài đăng khi xuất bản, với việc làm mới token và thử lại các lần chia sẻ thất bại.
-- **Banner Thông báo Cửa hàng** — Hiển thị các thông báo đã bật trong khu vực thông báo cửa hàng, được sắp xếp theo mức độ ưu tiên, kèm theo khả năng quay vòng và tắt sau mỗi phiên.
+- **Liên kết thông báo** — Liên kết một thông báo đến sản phẩm, danh mục, bài viết blog, trang hoặc URL tùy chỉnh như một điểm đến có thể nhấp.
+- **Quản lý & Lên lịch thông báo** — Nhân viên tạo, chỉnh sửa, tìm kiếm, ưu tiên, kích hoạt và đặt thời hạn hết hạn cho các thông báo, đồng thời có thể gắn các nhóm quy tắc hiển thị.
+- **Thông báo dạng Pop-up** — Mở một thông báo dạng modal với nội dung đầy đủ và hình ảnh hiển thị dưới dạng banner hoặc nền phủ.
+- **Danh Mục & Thẻ** — Tổ chức bài viết bằng danh mục phân cấp và thẻ phẳng, đồng thời tự động hiển thị các bài viết liên quan.
+- **Người Đăng Ký Email** — Người đọc đăng ký với xác nhận kép và nhận thông báo bài viết ngay lập tức, hàng tuần hoặc hàng tháng mà họ có thể quản lý.
+- **Thông báo đa ngôn ngữ** — Cung cấp bản dịch theo từng ngôn ngữ cho tiêu đề, nội dung và văn bản liên kết của thông báo dựa trên ngôn ngữ của khách truy cập.
+- **Viết Bài & Nội Dung Kép** — Viết bài bằng văn bản giàu định dạng hoặc trình tạo trang đầy đủ, với ước tính thời gian đọc tự động.
+- **Nguồn RSS** — Xuất bản nguồn RSS của các bài viết gần đây với số lượng có thể cấu hình và chế độ nội dung đầy đủ hoặc chỉ trích dẫn.
+- **Xuất Bản Theo Lịch** — Xuất bản bài viết ngay, lên lịch cho ngày sau hoặc chuyển chúng trở lại bản nháp.
+- **Chia Sẻ Mạng Xã Hội Tự Động** — Kết nối các tài khoản mạng xã hội và tự động chia sẻ các bài viết mới với liên kết có gắn thẻ UTM, làm mới token và thử lại.
+- **Thông báo cửa hàng** — Hiển thị các thông báo đã kích hoạt trên cửa hàng, sắp xếp theo mức ưu tiên, với chế độ xoay vòng cuộn/lặp/tiêu mờ và tùy chọn đóng theo phiên.
+- **Blog Cửa Hàng & Khám Phá Bài Viết** — Khách truy cập duyệt, lọc và tìm kiếm các bài viết đã xuất bản, với số lượt xem và gợi ý bài viết liên quan.
 
 ## Thiết kế và cửa hàng trực tuyến
 
-- **Hành động tự động** — Mỗi lần nộp form có thể kích hoạt email trả lời tự động, email thông báo đến nhóm của bạn và các webhook được ký cho hệ thống bên ngoài.
-- **Tùy chỉnh thương hiệu** — Ghi đè màu sắc, kiểu chữ và các token khoảng cách mà không cần mã hóa và xem chúng được biên dịch thành một stylesheet thương hiệu đã lưu.
-- **Khu chợ thành phần và đóng gói** — Đóng gói, ký, xác minh, kiểm tra và hiển thị các thành phần cửa hàng cài đặt được với việc thực thi việc đặt vị trí theo cấp.
-- **Logic điều kiện** — Các quy tắc hiển thị, ẩn, yêu cầu hoặc cài đặt trước các trường và bước dựa trên những gì khách truy cập nhập vào.
-- **Dãy token thiết kế** — Các token thiết kế được giải quyết thông qua thứ tự ưu tiên across các nguồn thương hiệu, chủ đề và hệ thống với việc tổng hợp nguyên tử.
-- **Người dùng xây dựng biểu mẫu** — Nhân viên xây dựng và chỉnh sửa biểu mẫu nhiều bước trong trình xây dựng trực quan với các trường có thể sắp xếp lại và nhân bản một cách nhanh chóng.
-- **Thùng rác biểu mẫu** — Biểu mẫu đã xóa sẽ chuyển đến thùng rác, nơi nhân viên có thể khôi phục hoặc xóa vĩnh viễn.
-- **Người xây dựng tiêu đề, chân trang và điều hướng** — Cài đặt các cài đặt trước tiêu đề/chân trang và xem trước các widget và các menu điều hướng được cá nhân hóa cho người truy cập hiện tại.
-- **Cấp độ bảo mật trang** — Các quy tắc theo cấp độ làm sạch HTML/CSS được viết và kiểm soát các thành phần và token nào được phép trên mỗi trang.
-- **Xuất phản hồi** — Tải xuống các phản hồi hoàn tất dưới dạng CSV với thông tin chi tiết và giá trị từng trường.
-- **Bảo vệ chống spam** — Trường bẫy chặn các cuộc gửi biểu mẫu từ bot trong trình duyệt; cài đặt reCAPTCHA có thể tùy chỉnh nhưng chưa được áp dụng về mặt server.
-- **Bài nộp & Tệp đính kèm** — Người dùng truy cập nộp biểu mẫu với các trường bắt buộc đã được kiểm tra và tệp đính kèm, có thể lưu nháp để hoàn tất sau.
-- **SDK Chủ đề và Thành phần** — Các buổi phát triển do nhân viên sở hữu cho phép các nhà phát triển đẩy, kiểm tra, biên dịch và đóng gói các chủ đề và thành phần trong một môi trường sandbox.
-- **Hệ thống Chủ đề** — Cài đặt, kích hoạt, xem trước và cập nhật các gói chủ đề được đánh số hóa mà biên dịch thành CSS đang hoạt động của cửa hàng.
+- **Hành động theo dõi tự động** — Thực hiện các hành động có thứ tự sau mỗi lượt gửi — email thông báo, tự động trả lời người gửi và gửi webhook đến các hệ thống bên ngoài.
+- **Tùy biến thương hiệu** — Chỉnh sửa màu sắc, typography và khoảng cách mà không cần code, xem trước chúng trên nền giao diện hiện tại trước khi xuất bản.
+- **Logic có điều kiện** — Hiển thị, ẩn, yêu cầu hoặc đặt giá trị trường tự động dựa trên những gì khách truy cập nhập, sử dụng các quy tắc do nhân viên định nghĩa.
+- **Chế độ tối** — Tự động tạo CSS cho chế độ tối từ các token của giao diện dành cho khách truy cập thiết bị ưu tiên bảng màu tối.
+- **Trình tạo Header & Footer** — Lắp ráp các khu vực header và footer từ các bố cục và widget có sẵn, với tính năng xem trước từng widget trước khi xuất bản.
+- **Menu điều hướng** — Hiển thị hoặc ẩn các mục điều hướng cho từng khách truy cập bằng quy tắc hiển thị và cố định theo thị trường.
+- **Xuất phản hồi** — Xuất các phản hồi đã hoàn thành của biểu mẫu sang CSV với metadata và giá trị trường có thứ tự, các ô công thức bảng tính được vô hiệu hóa.
+- **Chống spam** — Chặn các lượt gửi spam phía máy chủ bằng kiểm tra honeypot và reCAPTCHA, giữ bí mật reCAPTCHA được mã hóa khi lưu trữ.
+- **Thành phần cửa hàng & Tính toàn vẹn** — Hiển thị các thành phần cửa hàng theo cấp độ từ các gói được ký mã hóa, với tính toàn vẹn được xác minh trước khi sử dụng.
+- **Lượt gửi và xác thực** — Thu thập các mục nhập biểu mẫu công khai với xác thực trường phía máy chủ, tải lên tệp và lưu bản nháp để tiếp tục sau.
+- **Không gian làm việc cho nhà phát triển giao diện** — Nhân viên có thể xây dựng và xác thực các gói giao diện trong không gian làm việc cô lập, có phạm vi token, với đồng bộ CSS trực tiếp và tải lại toàn bộ.
+- **Hệ thống giao diện** — Cài đặt, chuyển đổi và cập nhật các gói giao diện có phiên bản, thiết lập màu sắc, typography, khoảng cách và bố cục header/footer của cửa hàng.
+- **Trình tạo biểu mẫu trực quan** — Xây dựng biểu mẫu nhiều bước bằng cách tạo, sắp xếp lại và cấu hình các trường trong trình chỉnh sửa trực quan, sau đó nhân bản hoặc khôi phục chúng từ thùng rác.
 
 ## Trình xây dựng trang
 
-- **Người xây dựng Thành phần Tùy chỉnh** — Thiết kế các phần tử trang tái sử dụng từ các thành phần cơ bản, sắp xếp chúng trong các bố cục nhiều cột và xem kết quả trên bảng vẽ builder.
-- **Thư viện Thành phần Tùy chỉnh** — Tạo, đặt tên, tìm kiếm, lọc và quản lý một thư viện các thành phần tùy chỉnh đã lưu để sử dụng lại trên toàn bộ cửa hàng.
-- **Lịch sử phiên bản Soạn thảo và Phát hành** — Mọi chỉnh sửa đều được lưu dưới dạng bản nháp được đánh số mà các chủ cửa hàng có thể phát hành, và bất kỳ phiên bản nào trước đó đều có thể được khôi phục.
-- **Gán dữ liệu Động** — Gán nội dung phần tử với các trường mô hình cửa hàng trực tiếp để các thành phần tùy chỉnh hiển thị dữ liệu sản phẩm và danh mục hiện tại trên cửa hàng.
-- **Trang Đa ngôn ngữ** — Nội dung trang và phần tử được cung cấp bằng ngôn ngữ của người truy cập với việc dự phòng ngôn ngữ cơ sở khi không có bản dịch.
-- **Mẫu Trang và Phần tử** — Các chủ cửa hàng tạo trang mới từ các mẫu tái sử dụng, nhân bản toàn bộ trang hoặc phần tử và bắt đầu từ các trang mặc định được cài đặt sẵn.
-- **Cài đặt Trang và SEO** — Các chủ cửa hàng chỉnh sửa metadata trang, truy cập, trình bày, chủ đề, phương tiện và bản dịch, bao gồm các trường SEO theo trang.
-- **Quy tắc Hiển thị và Cá nhân hóa** — Các chủ cửa hàng hiển thị, ẩn hoặc cá nhân hóa các phần tử trang theo người truy cập bằng các quy tắc bao gồm truy cập dựa trên thời gian và yêu cầu đăng nhập.
-- **Trình chỉnh sửa Trang Hình ảnh** — Các chủ cửa hàng xây dựng và sắp xếp nội dung trang bằng cách thêm, chỉnh sửa, sắp xếp, nhân bản và xóa các phần tử, với việc tự động tạo bản xem trước trang.
+- **Trình tạo phần tử tùy chỉnh** — Tạo, cập nhật, sắp xếp và xóa các phần tử trình tạo trang có thể tái sử dụng từ một nơi duy nhất.
+- **Bản nháp & Lịch sử phiên bản** — Lưu các bản nháp đánh số, xuất bản một phiên bản trực tiếp duy nhất với bản ghi có nguồn gốc, và hoàn tác về bất kỳ bản sao lưu nào trước đó.
+- **Trình chỉnh sửa trang kéo-thả** — Xây dựng và sắp xếp các trang từ các phần tử có thể lồng nhau, thêm, chỉnh sửa, sắp xếp lại và sao chép chúng.
+- **Gắn kết dữ liệu động** — Ánh xạ các trường của phần tử với dữ liệu sản phẩm, đơn hàng hoặc khách hàng trực tiếp để nội dung được điền tự động.
+- **Quy tắc hiển thị phần tử** — Hiển thị, ẩn hoặc trì hoãn các phần tử riêng lẻ cho từng khách truy cập theo địa lý, ngôn ngữ, tiền tệ, thiết bị, trạng thái và thời gian.
+- **Xem trước & Hiển thị trực tiếp** — Xem trước một phần tử với bản ghi được chọn và hiển thị nó với dữ liệu đã được giải quyết trước khi đưa lên trực tiếp.
+- **Trang đa ngôn ngữ** — Đặt hàng đợi dịch nền cho các phần tử văn bản trang sang nhiều ngôn ngữ đích khác nhau.
+- **Mẫu trang & phần tử** — Bắt đầu các trang mới từ các mẫu đã lưu và sao chép toàn bộ trang hoặc các phần tử riêng lẻ để tái sử dụng, với hình thu nhỏ xem trước được chụp tự động.
+- **Cài đặt & SEO theo từng trang** — Đặt metadata SEO, giao diện, header/footer, thiết kế, xác thực và hành vi bộ nhớ đệm cho từng trang.
+- **Trình soạn thảo phần tử trực quan** — Xây dựng bố cục của một phần tử bằng cách thêm, lồng, sắp xếp lại và áp dụng các preset cột cho các phần con.
 
 ## Thư viện Media
 
-- **Tối ưu hóa hình ảnh tự động** — Mỗi hình ảnh được tải lên sẽ được chuyển đổi thành WebP/AVIF với hình thu nhỏ có kích thước và được phục vụ thông qua các nguồn hình ảnh đáp ứng.
-- **Tổ chức thư viện Media** — Tổ chức tài nguyên vào các thư mục và thẻ, tìm kiếm và chỉnh sửa chúng, cập nhật hàng loạt trong một hành động và xem nơi mỗi tài nguyên được sử dụng.
-- **Thùng rác & Khôi phục** — Tài nguyên đã xóa sẽ chuyển đến thùng rác, nơi chúng có thể được khôi phục hoặc xóa vĩnh viễn bởi nhân viên.
-- **Tải lên Media an toàn** — Tải lên hình ảnh, video và tệp 3D được kiểm tra an toàn và phát hiện kích thước, định dạng và thông tin mô tả của chúng một cách tự động.
-- **Giao hàng Nội dung Video & 3D** — Các video được tải lên được chuyển đổi thành định dạng web với các khung hình bìa và được phát với khả năng tìm kiếm.
+- **Thư Viện Phương Tiện & Tổ Chức** — Tải lên, tìm kiếm, gắn thẻ và tổ chức phương tiện vào các thư mục lồng nhau, với các thao tác hàng loạt và theo dõi mức độ sử dụng trên toàn cửa hàng.
+- **Thùng Rác Phương Tiện** — Xóa mềm phương tiện, xem xét các mục đã xóa, khôi phục những gì bạn cần và xóa vĩnh viễn phần còn lại.
+- **Giao Hình Ảnh Phản Hồi** — Hình ảnh cửa hàng được tối ưu hóa và phục vụ dưới dạng nguồn phản hồi AVIF/WebP với các hình thu nhỏ được tạo để tải trang nhanh hơn.
+- **Tải Lên Phương Tiện An Toàn** — Các tệp tải lên được sàng lọc để phát hiện các loại tệp nguy hiểm và các script ngụy trang trước khi bất kỳ tài sản nào được lưu.
+- **Video & Phương Tiện Giàu Định Dạng** — Tải lên video và tài sản 3D được chuyển mã sang định dạng web, được gán khung poster và phát trực tiếp với hỗ trợ tua.
 
 ## Tìm kiếm & Phát hiện
 
-- **Sửa chính tả** — Các truy vấn chính tả sai sẽ được đề xuất sửa chữa dựa trên từ vựng danh mục và các lần tìm kiếm phổ biến trước đây.
-- **Tìm kiếm Tài liệu & Tài nguyên Số** — Văn bản trong tệp PDF, DOCX, XLSX và văn bản đơn giản được chỉ mục và tìm kiếm với các đoạn trích phù hợp.
-- **Tự động Hoàn tất** — Khi người mua gõ, họ sẽ thấy các gợi ý được nhóm nhanh theo loại nội dung với việc chuyển hướng tức thì cho các thuật ngữ đã biết.
-- **Phân tích Tìm kiếm** — Người bán hàng theo dõi khối lượng truy vấn, tỷ lệ truy vấn không kết quả, CTR, từ khóa xu hướng và thời gian phản hồi, với việc xuất CSV.
-- **Chuyển hướng Tìm kiếm** — Người bán hàng định hướng các truy vấn cụ thể trực tiếp đến trang được chọn bằng các quy tắc chính xác, chứa, tiền tố hoặc biểu thức chính quy.
-- **Tìm kiếm Sản phẩm & Nội dung Cửa hàng** — Người mua tìm thấy sản phẩm, danh mục, thương hiệu và bài viết blog với kết quả được lọc, sắp xếp, phân trang và có nhận diện ngôn ngữ.
-- **Quản lý Từ đồng nghĩa** — Người bán hàng xác định từ đồng nghĩa hai chiều theo ngôn ngữ và nhận được các gợi ý bổ sung từ các truy vấn không kết quả.
+- **Tìm kiếm tài liệu** — Chỉ mục và tìm kiếm văn bản trong các tệp PDF, Word, Excel và văn bản đã tải lên với các đoạn trích kết quả được tô sáng.
+- **Phân tích & Thông tin tìm kiếm** — Theo dõi khối lượng tìm kiếm, tỷ lệ không có kết quả, tỷ lệ nhấp, thời gian phản hồi, các truy vấn thịnh hành và xuất dữ liệu sang CSV.
+- **Tối ưu hóa tìm kiếm** — Nhà bán hàng điều hướng kết quả tìm kiếm bằng các quy tắc chuyển hướng và từ đồng nghĩa do nhà bán hàng định nghĩa, cùng với các gợi ý từ đồng nghĩa dựa trên dữ liệu.
+- **Tìm kiếm trên trang cửa hàng** — Khách hàng tìm kiếm sản phẩm, danh mục, thương hiệu và bài viết blog với khả năng khớp theo ngôn ngữ, mở rộng từ đồng nghĩa và kết quả chịu sai chính tả.
 
 ## Đa ngôn ngữ
 
-- **Dịch nội dung AI** — Dịch sản phẩm, trang và nội dung khác sang các ngôn ngữ khác bằng các mô hình AI địa phương, được chạy như các công việc được theo dõi.
-- **Tự động chuyển đổi tiền tệ và ngôn ngữ** — Phát hiện vị trí của người truy cập để đề xuất tiền tệ và ngôn ngữ phù hợp, lưu trữ sở thích đã chọn của họ, và cho phép họ sửa vị trí sai.
-- **Phân bổ lưu lượng chiến dịch** — Tổng hợp số lượng người truy cập, lượt xem trang, và số trang mỗi phiên dựa trên UTM nguồn, phương tiện và chiến dịch để phân bổ lưu lượng cho các chiến dịch tiếp thị.
-- **Nhà cung cấp dịch vụ dịch thuật bên thứ ba** — Kết nối và kiểm tra các tài khoản nhà cung cấp dịch vụ dịch thuật bên thứ ba với thông tin đăng nhập được mã hóa như một lựa chọn thay thế cho các mô hình địa phương.
-- **Quy tắc kinh doanh địa phương** — Kích hoạt các hành động như thiết lập tiền tệ, hiển thị thanh thông báo, hoặc chuyển hướng dựa trên quốc gia, khu vực, thiết bị di động hoặc tình trạng VPN của người truy cập.
-- **Phát hiện GeoIP** — Giải mã IP của người truy cập thành quốc gia, khu vực và thành phố thông qua chuỗi cài đặt có thể kiểm tra được với khả năng phát hiện VPN/proxy.
-- **Quản lý Ngôn ngữ** — Kích hoạt, vô hiệu hóa, sắp xếp lại và cấu hình hàng loạt ngôn ngữ cửa hàng, cho phép người mua chuyển đổi ngôn ngữ.
-- **Nhà cung cấp Tỷ giá Trực tiếp** — Lấy và làm mới tỷ giá tiền tệ từ các nhà cung cấp bên thứ ba theo lịch trình, với ưu tiên nhà cung cấp dự phòng và một nguồn chính duy nhất.
-- **Tỷ giá Đơn hàng Đã Cố định** — Lưu trữ một bản chụp không thay đổi của tỷ giá và nguồn gốc của nó trên mỗi đơn hàng để ghi chép chính xác và hồ sơ kế toán.
-- **Tỷ giá Thủ công** — Thiết lập và quản lý tỷ giá cặp tiền tệ của bạn, kích hoạt hoặc vô hiệu hóa chúng và khóa chúng để các lần đồng bộ hóa nhà cung cấp không ghi đè chúng.
-- **Chuyển đổi Đa tiền tệ** — Chuyển đổi số tiền giữa các loại tiền tệ bằng tỷ giá đã lưu trữ, thủ công hoặc trực tiếp, với phí bổ sung tùy chọn và làm tròn chính xác theo loại tiền tệ đích.
-- **Báo cáo Bao phủ Dịch thuật** — Xem tỷ lệ và theo ngôn ngữ bao phủ dịch thuật trên nội dung, mẫu email và chuỗi giao diện người dùng, cũng như công việc cần thiết để hoàn thành.
-- **Khóa Dịch thuật** — Khóa các trường nhất định hoặc chuỗi giao diện người dùng theo ngôn ngữ để các lần chạy tự động không bao giờ ghi đè bản dịch thủ công.
-- **Dịch và Ghi đè Chuỗi Giao diện** — Tự động dịch các chuỗi giao diện người dùng cửa hàng và ghi đè bất kỳ chuỗi nào theo ngôn ngữ, với việc nhập/xuất các gói dịch thuật.
-- **Phân tích người truy cập** — Theo dõi lượt xem trang và phiên, phân loại bot và thiết bị, và báo cáo lưu lượng hàng ngày, KPI, hành trình phiên, và phân tích theo quốc gia/thiết bị với việc xóa bỏ dữ liệu tự động.
+- **Dịch nội dung bằng AI** — Dịch nội dung sản phẩm, trang và email sang các ngôn ngữ đang hoạt động bằng các công việc dịch thuật AI.
+- **Cập nhật tỷ giá tự động** — Tỷ giá được làm mới theo lịch trình từ các nhà cung cấp đang hoạt động theo thứ tự ưu tiên, với trạng thái đồng bộ được ghi nhận và dọn dẹp các tỷ giá đã lỗi.
+- **Chuyển đổi tiền tệ** — Chuyển đổi số tiền bằng tỷ giá đã xác định, với phí hoa hồng theo phần trăm tùy chọn và làm tròn theo từng loại tiền, dựa vào tỷ giá thủ công, nhà cung cấp và tỷ giá đã lưu trữ.
+- **Nhà cung cấp tỷ giá hối đoái** — Kết nối một hoặc nhiều nguồn cung cấp tỷ giá hối đoái trực tiếp, kiểm tra thông tin đăng nhập của chúng, chọn một nhà cung cấp chính và kích hoạt, vô hiệu hóa hoặc xóa chúng.
+- **Quy tắc kinh doanh theo địa lý** — Kích hoạt các hành động trên cửa hàng như đặt tiền tệ, hiển thị banner hoặc chuyển hướng dựa trên quốc gia, khu vực, thiết bị hoặc trạng thái VPN của khách truy cập.
+- **Phát hiện GeoIP & Tự động hóa bản địa** — Xác định quốc gia, khu vực và thành phố của mỗi khách truy cập từ IP và tự động thiết lập tiền tệ cùng ngôn ngữ, kèm theo tùy chọn ghi đè thủ công và chỉnh sửa do khách truy cập báo cáo.
+- **Quản lý nhà cung cấp GeoIP** — Cấu hình, kiểm tra, ưu tiên hóa và bật hoặc tắt nhiều nhà cung cấp định vị địa lý từ bảng quản trị dành cho nhân viên.
+- **Quản lý ngôn ngữ** — Kích hoạt, vô hiệu hóa, sắp xếp lại và đặt ngôn ngữ trang web mặc định.
+- **Tỷ giá giao dịch đơn hàng đã khóa** — Mỗi đơn hàng lưu trữ một bản chụp bất biến của tỷ giá được sử dụng và nguồn gốc của nó, do đó các đơn hàng lịch sử luôn phản ánh tỷ giá được áp dụng tại thời điểm mua hàng.
+- **Tỷ giá trao đổi thủ công** — Thiết lập, chỉnh sửa, nhập hàng loạt, kích hoạt hoặc xóa các tỷ giá cặp tiền tệ của bạn, bao gồm việc khóa các tỷ giá được chọn để chống ghi đè bởi nhà cung cấp.
+- **Cấu hình theo quốc gia** — Duy trì các giá trị mặc định theo quốc gia — tiền tệ mặc định và được chấp nhận, ngôn ngữ mặc định và được hỗ trợ, cùng tư cách thành viên EU — để điều khiển việc bản địa hóa.
+- **Phần mở rộng nhà cung cấp tỷ giá** — Cài đặt các thành phần nhà cung cấp tỷ giá hối đoái mới từ chợ và cập nhật chúng lên phiên bản mới nhất.
+- **Ghi đè văn bản cửa hàng** — Tùy chỉnh và dịch các chuỗi giao diện người dùng cửa hàng theo ngôn ngữ, với các gói nhập/xuất có thể tải xuống và giải quyết tại thời điểm hiển thị.
+- **Báo cáo bao phủ dịch thuật** — Xem tỷ lệ và bao phủ dịch thuật theo ngôn ngữ trên nội dung, mẫu email và chuỗi giao diện người dùng cửa hàng.
+- **Nhà cung cấp dịch thuật** — Kết nối, kiểm tra và kích hoạt các tài khoản nhà cung cấp dịch thuật bên thứ ba với thông tin đăng nhập được mã hóa.
+- **Hàng đợi dịch thuật và tiến trình** — Theo dõi tiến trình công việc dịch thuật và thử lại, hủy bỏ hoặc ước tính kích thước của cuộc dịch tất cả.
+- **Phân tích khách truy cập & lưu lượng** — Bảng điều khiển dành cho nhân viên về lưu lượng khách truy cập với các chỉ số KPI, tỷ lệ thoát, xu hướng và các trang hàng đầu/điểm đến, bao gồm quy kết chiến dịch, phân loại bot và thiết bị, tổng hợp hàng ngày và chính sách lưu trữ dữ liệu.
 
 ## Thương mại Agentic
 
-- **Kiểm soát Nhận dạng và Tin cậy của Người đại diện** — Chỉ có các nhà điều hành được ký bằng mã hóa mới có thể thực hiện giao dịch, với việc kiểm tra từng nhà điều hành, giới hạn chi tiêu, giới hạn thanh toán, và kiểm soát chặn.
-- **Quy trình Thanh toán Bằng Người đại diện** — Các đại diện AI có thể tạo giỏ hàng, thêm thông tin người mua và địa chỉ giao hàng, và đặt hoặc hủy một đơn hàng đã được định giá lại, thanh toán thay cho người mua.
-- **Kiểm soát Thương mại Bằng Người đại diện** — Bật hoặc tắt thương mại bằng người đại diện theo từng giao thức với nút dừng khẩn cấp, kiểm tra tình trạng sẵn sàng, và nhật ký kiểm toán bất biến về các sự kiện của người đại diện.
-- **Phát hiện Sản phẩm Bằng AI** — Các đại diện mua sắm bằng AI có thể phát hiện, tìm kiếm và đọc danh mục sản phẩm trực tiếp của bạn thông qua các tiêu chuẩn UCP, ACP và MCP.
-- **Yêu cầu Thanh toán và Đơn hàng Đã Ký** — Mỗi đơn hàng của đại diện được thanh toán và phần thanh toán của nó được xác nhận bằng một lệnh AP2 đã ký và có thể xác minh được.
-- **Quản lý Khóa Ký** — Tạo, xoay và loại bỏ các khóa ký giao hàng và lệnh của cửa hàng, đồng thời công bố khóa công khai dưới dạng JWKS để các đại diện xác minh.
+- **Nhật ký kiểm toán hoạt động của Agent** — Ghi lại mọi hành động của agent trong một nhật ký chỉ thêm, chống chỉnh sửa, để nhà bán hàng có thể xác minh.
+- **Thanh toán & Đơn hàng của Agent** — Các agent AI có thể tạo, cập nhật, hoàn tất, hủy và truy xuất các phiên thanh toán, kèm theo ủy quyền đơn hàng được ký cho các đơn hàng đã thanh toán.
+- **Bật/Tắt thương mại cho Agent** — Bật hoặc tắt mua sắm bằng agent AI cho cửa hàng, kèm công tắc tắt khẩn cấp và đánh giá trạng thái sẵn sàng trực tiếp bao gồm thanh toán, vận chuyển và cấu hình chính.
+- **Khám phá Agent & Điểm cuối giao thức** — Công bố tài liệu khám phá, bộ khả năng và khóa công khai của cửa hàng để các agent AI có thể tìm thấy cửa hàng và các điểm cuối giao thức của nó.
+- **Định danh & Niềm tin của Agent** — Xác định agent gọi bằng yêu cầu được ký, nâng cấp agent đáng tin cậy thành đã xác minh, và chặn hoặc bỏ chặn agent thủ công.
+- **Kiểm soát chi tiêu & quyền của Agent** — Đặt giới hạn chi tiêu, phương thức thanh toán, hàng hóa được phép và tần suất yêu cầu cho từng agent.
+- **Danh mục hiển thị cho Agent** — Cho phép agent AI tìm kiếm, tra cứu và nhận nguồn dữ liệu đẩy các sản phẩm có thể bán của cửa hàng theo định dạng chuẩn.
+- **Quản lý khóa ký** — Tạo, công bố trước, xoay vòng và ngừng sử dụng các khóa ký của cửa hàng để niềm tin của agent vẫn hợp lệ qua các lần xoay vòng.
 
 ## Doanh nghiệp và Bảo mật
 
-- **Kiểm soát Truy cập** — Mọi khu vực và hành động trong khu vực quản trị đều được kiểm soát bởi vai trò của nhân viên, với quyền truy cập chỉ đọc hoặc đầy đủ được thực thi theo danh mục quyền.
-- **Cấp phát Nhân sự Tự động** — Các tài khoản nhân viên được tạo khi đăng nhập lần đầu và tên của họ được đồng bộ hóa từ các tuyên bố của nhà cung cấp xác thực.
-- **Kiểm soát Truy cập Dựa trên Nhóm** — Việc tham gia nhóm từ nhà cung cấp xác thực quyết định ai được cấp quyền truy cập nhân viên và người dùng siêu cấp, đồng thời chặn việc đăng nhập của những người không phải nhân viên.
-- **Cài đặt Nhà cung cấp và Bảo mật** — Kết nối bất kỳ nhà cung cấp OIDC nào thông qua phát hiện, với bí mật khách hàng được mã hóa ở dạng nghỉ và URL phát hiện được bảo vệ chống SSRF.
-- **Đăng nhập Quản trị Di động** — Nhân viên đăng nhập vào ứng dụng quản trị di động thông qua cùng nhà cung cấp xác thực trên thiết bị đã đăng ký.
-- **Quyền Nhân viên POS** — Kiểm soát nhân viên nào có thể truy cập máy tính tiền mặt và các hành động nào họ có thể thực hiện, được giải quyết trên tất cả các vai trò được gán của họ.
-- **Vai trò và Quyền Nhân viên** — Xác định các vai trò nhân viên tùy chỉnh với các quyền quản trị và POS chi tiết, bao gồm các cài đặt trước sẵn có như Chủ cửa hàng, Quản lý, và Nhân viên thu ngân.
-- **Đăng nhập Một lần Cho Nhân viên** — Nhân viên đăng nhập vào khu vực quản trị bằng nhà cung cấp xác thực của công ty bạn thay vì mật khẩu cửa hàng riêng biệt.
-- **Gán Nhân viên** — Thêm hoặc xóa nhân viên khỏi các vai trò để kiểm soát ai có quyền truy cập vào điều gì.
+- **Kiểm Soát Truy Cập Quản Trị** — Quy định nhân viên nào có thể truy cập khu vực quản trị, các phần họ nhìn thấy theo danh mục phân quyền và liệu họ có bị giới hạn ở chế độ chỉ đọc hay không.
+- **Kiểm Toán Phạm Vi Phân Quyền** — Đánh dấu các khu vực do quản trị viên quản lý mà không danh mục phân quyền vai trò nào bao phủ, đảm bảo không có phần nào của hệ thống phía sau bị bỏ ngỏ.
+- **Phân Quyền Nhân Viên POS** — Kiểm soát nhân viên nào có thể sử dụng thiết bị POS và gộp các giới hạn phân quyền hiệu lực của họ từ các vai trò khác nhau tại thời điểm đăng nhập vào máy thu ngân.
+- **Đăng Nhập SSO** — Nhân viên đăng nhập và đăng xuất khỏi khu vực quản trị bằng nhà cung cấp danh tính OIDC hiện có của công ty bạn.
+- **Bảo Mật Kết Nối SSO** — Bí mật khách hàng SSO được mã hóa khi lưu trữ và các kết nối nhà cung cấp bị giới hạn ở các điểm cuối HTTPS đã xác thực để ngăn chặn SSRF và DNS-rebinding.
+- **Cấp Tài Khoản & Ánh Xạ Vai Trò** — Tài khoản nhân viên được tạo khi đăng nhập lần đầu và được cấp quyền nhân viên hoặc quản trị dựa trên thành viên nhóm của nhà cung cấp danh tính, đồng thời chặn các đăng nhập không phải nhân viên.
+- **Vai Trò & Quản Lý Đội Ngũ** — Tạo vai trò từ tám mẫu có sẵn hoặc bằng cách nhân bản, gán và xóa thành viên nhân viên, và phân quyền của mỗi vai trò được áp dụng tự động.
 
 ## Nền tảng và Quản trị
 
-- **Nhập sản phẩm nâng cao** — Chuyển các sản phẩm gói, sản phẩm tổng hợp/có thể tùy chỉnh, dịch vụ, đặt chỗ, thẻ quà tặng và tùy chỉnh sản phẩm từ cửa hàng nguồn, giải quyết các liên kết chéo sản phẩm trong lần quét thứ hai.
-- **Mã thông báo Truy cập API** — Truy cập theo chương trình được kiểm soát bằng các mã thông báo API có phạm vi và giới hạn IP, được xác thực theo từng yêu cầu với theo dõi mức sử dụng.
-- **HTTPS & Gói chứng chỉ SSL Tự động** — Cấp phát và gia hạn tự động các chứng chỉ Let's Encrypt miễn phí qua HTTP-01, với việc chuyển hướng HTTPS, HSTS và bản sao thử nghiệm tự ký.
-- **Tái thử tự động và Kiểm tra đầu vào** — Lỗi tạm thời được thử lại với khoảng thời gian tăng dần có giới hạn, các đầu vào bị lỗi tự động bị vô hiệu hóa và có thể được đặt lại, và các lần giao hàng thất bại có thể được thử lại thủ công.
-- **Tải lên Chứng chỉ Của Bạn** — Tải lên chứng chỉ PEM và khóa của bạn, bao gồm cả chứng chỉ Origin của Cloudflare, với việc trích xuất thông tin và cảnh báo về sự không khớp tên miền.
-- **Cửa hàng Thành phần** — Duyệt danh mục Spwig và cài đặt các chủ đề, tiện ích và thành phần nhà cung cấp, được kiểm tra bằng mã băm và kiểm tra phụ thuộc.
-- **Cửa hàng Thành phần** — Các chủ cửa hàng duyệt, lọc và xem các chủ đề, tiện ích và thành phần nhà cung cấp từ cửa hàng Spwig, mỗi thành phần đều được ghi chú tình trạng cài đặt tại địa phương.
-- **Đánh giá và Nhận xét Thành phần** — Các chủ cửa hàng đọc các nhận xét về thành phần và gửi đánh giá 1-5 sao do cửa hàng của họ xác định.
-- **Cập nhật Thành phần và Hoàn tác** — Phát hiện các bản cập nhật thành phần có sẵn, áp dụng chúng với các bài kiểm tra sức khỏe sau cài đặt, và hoàn tác về phiên bản trước đó nếu một bài kiểm tra thất bại.
-- **Di chuyển Liên kết Nội dung và Hình ảnh** — Quét HTML sản phẩm, bài viết blog và danh mục đã di chuyển để điều chỉnh các liên kết nội bộ sang các đối tượng Spwig mới và tải hình ảnh được tham chiếu vào thư viện phương tiện.
-- **Đồng ý Cookie & Kiểm toán GDPR** — Lựa chọn cookie của khách truy cập được chuẩn hóa, phân loại và lưu trữ dưới dạng bản ghi kiểm toán GDPR.
-- **Cài đặt Tên miền Tùy chỉnh** — Kết nối tên miền của bạn với cửa hàng, với việc kiểm tra tên miền, cấu hình NGINX và kiểm tra khả năng truy cập được xử lý toàn diện.
-- **Theo dõi Giao hàng và Lưu trữ Logs** — Thống kê 24 giờ cho mỗi đầu vào (số lượng, tỷ lệ thành công, thời gian phản hồi, tình trạng) có sẵn, và các bản ghi giao hàng đã hoàn tất sẽ bị xóa sau khoảng thời gian lưu trữ được cấu hình.
-- **Báo cáo Lỗi & Lỗi phần mềm** — Các lỗi ứng dụng được ghi nhận, loại bỏ trùng lặp và gộp thành lô gửi đến máy chủ cập nhật, và nhân viên có thể gửi báo cáo lỗi đã làm sạch với ngữ cảnh trình duyệt.
-- **Giao hàng Dựa trên Sự kiện** — Các sự kiện cửa hàng được đẩy đến các đầu vào được đăng ký (có thể là cụ thể hoặc toàn bộ) dưới dạng dữ liệu POST HTTP, với mỗi lần giao hàng và kết quả của nó được ghi chép.
-- **Trung tâm Hỗ trợ Trong Ứng dụng** — Nhà bán hàng và nhân viên tìm kiếm câu trả lời thông qua tìm kiếm từ khóa và ngữ nghĩa trên các chủ đề hỗ trợ, với các gợi ý ngữ cảnh trên mỗi trang và phản hồi về mức độ hữu ích.
-- **Gói Ngôn ngữ** — Cài đặt và xóa các gói ngôn ngữ theo từng ngôn ngữ, bao gồm các bản dịch giao diện, nội dung trợ giúp và chuỗi mẫu email.
-- **Quản lý Giấy phép** — Nhận và xác minh giấy phép đã được ký mới và các bí mật liên quan từ máy chủ cập nhật và lưu trữ các thay đổi.
-- **Tính toàn vẹn Giấy phép & Cài đặt** — Cửa hàng ghi nhận việc chấp nhận giấy phép có phiên bản, xác minh dấu vân tay cài đặt của nó, làm mới các bí mật nền tảng và theo dõi các giai đoạn ân hạn thu hồi.
-- **Tên miền Tùy chỉnh Được Quản lý (Được lưu trữ)** — Trên các cài đặt được lưu trữ, thêm, xác minh và xóa tên miền tùy chỉnh thông qua nền tảng lưu trữ, quay lại tên miền myspwig.com khi tách rời.
-- **Kiểm soát Công việc và Phục hồi** — Hủy, thử lại, đặt lại, hoặc hoàn tác toàn bộ quá trình nhập, khôi phục các công việc mà người lao động bị hỏng, và thử lại từng mục thất bại mà không làm mất các đơn hàng thực tế.
-- **Cài đặt Thành phần Một Bước** — Các chủ cửa hàng cài đặt các thành phần miễn phí hoặc được cấp phép trực tiếp từ cửa hàng Spwig thông qua quản lý cập nhật.
-- **Mua Thành phần Có Phí** — Các chủ cửa hàng kiểm tra quyền được cấp giấy phép và mua các thành phần có phí thông qua quy trình thanh toán trên spwig.com, sau đó cài đặt những gì họ sở hữu.
-- **Cập nhật Nền tảng và Cập nhật Nhanh** — Thực hiện các bản cập nhật phiên bản nền tảng xanh-lục với các bài kiểm tra trước, xác minh gói, kiểm tra sức khỏe, hoàn tác và báo cáo cập nhật nhanh.
-- **Cảnh báo Chuông Bán hàng** — Các sự kiện bán hàng, hoàn tiền và đăng ký nhà phát triển được ghi vào một luồng chỉ dành cho trụ sở chính để có khả năng hiển thị theo thời gian thực.
-- **Kiểm tra An toàn Khu vực Thử nghiệm** — Trong chế độ khu vực thử nghiệm, các lần giao hàng bên ngoài được ghi nhận là bị chặn thay vì được gửi, trong khi các mục tiêu localhost vẫn nhận được sự kiện kiểm tra.
-- **Dữ liệu Giao hàng Đã Ký và Xác minh** — Mỗi dữ liệu đều được ký bằng HMAC-SHA256, các bí mật có thể được xoay theo yêu cầu, và người nhận có thể xác minh chữ ký với kiểm tra độ tuổi.
-- **Xóa Mềm & Khôi phục** — Các bản ghi có thể bị xóa mềm và khôi phục để bảo vệ khỏi mất dữ liệu vô tình, với một đường dẫn xóa cứng để xóa vĩnh viễn.
-- **Đồng bộ Từ Spwig này sang Spwig khác** — Chuyển cài đặt hoặc dữ liệu đầy đủ giữa hai phiên bản Spwig qua các đầu vào được xác thực, với kiểm tra tương thích phiên bản, chuyển tải phương tiện và khôi phục.
-- **Theo dõi Chứng chỉ SSL** — Theo dõi tên miền, nhà cung cấp, thời hạn và tính hợp lệ của chứng chỉ đang hoạt động, lưu trữ trạng thái đã được làm mới cho cửa hàng.
-- **Trình hướng dẫn Di chuyển Cửa hàng** — Nhập danh mục, sản phẩm, khách hàng và đơn hàng từ WooCommerce, Shopify, Magento hoặc CSV với các kiểm tra kết nối trước khi nhập, bản đồ trường và chuyển tải phương tiện.
-- **Xác thực Hai Yếu tố Thiết bị Đáng tin cậy** — Người dùng có thể đánh dấu một thiết bị là đáng tin cậy để bỏ qua 2FA trong các lần đăng nhập sau, với xác thực, thu hồi và dọn dẹp hết hạn tự động.
-- **Đầu vào Webhook** — Đăng ký, cấu hình, cập nhật và xóa các đầu vào webhook với các bản đăng ký sự kiện theo từng đầu vào, cài đặt thử lại và thời gian chờ, cũng như kiểm tra kết nối.
+- **Nhập Loại Sản phẩm Nâng cao** — Nhập các loại sản phẩm WooCommerce phức tạp — bundle, composite, add-on, thẻ quà tặng, đặt chỗ và đăng ký — giải quyết các tham chiếu chéo giữa các sản phẩm sau lượt xử lý đầu tiên.
+- **Truy cập API & Token** — Phát hành các token API có phạm vi và thời hạn cho các tích hợp và theo dõi mức sử dụng của từng token.
+- **HTTPS & SSL tự động** — Nhận chứng chỉ Let's Encrypt miễn phí được cài đặt và tự động gia hạn để cửa hàng hoạt động qua HTTPS.
+- **Thử lại Tự động & Sức khỏe Endpoint** — Các lần phân phối thất bại sẽ thử lại với backoff mũ, các endpoint liên tục thất bại sẽ bị tự động vô hiệu hóa, và bạn có thể đặt lại và kích hoạt lại chúng từ trang xem sức khỏe.
+- **Sử dụng chứng chỉ riêng** — Tải lên chứng chỉ và khóa PEM của riêng bạn, hoặc sử dụng chứng chỉ được quản lý bên ngoài, thay vì SSL phát hành tự động.
+- **Cài đặt thành phần** — Nhà bán hàng cài đặt các thành phần miễn phí hoặc có bản quyền trực tiếp từ marketplace ở phiên bản đã chọn.
+- **Marketplace thành phần** — Duyệt danh mục thành phần và cài đặt theme, tiện ích, nhà cung cấp và gói ngôn ngữ với xác minh checksum.
+- **Duyệt Marketplace thành phần** — Nhà bán hàng có thể duyệt, lọc theo loại và kiểm tra các thành phần trong marketplace với trạng thái cài đặt cục bộ được hiển thị.
+- **Đánh giá & nhận xét thành phần** — Nhà bán hàng đọc nhận xét về thành phần và đăng đánh giá sao từ 1 đến 5 gắn với cửa hàng của họ.
+- **Cập nhật & hoàn tác thành phần** — Kiểm tra các thành phần đã cài đặt để cập nhật, cập nhật và kiểm tra sức khỏe sau khi cài đặt, và hoàn tác hoặc xóa một phiên bản.
+- **Hồ sơ kiểm toán đồng ý & giấy phép** — Lưu giữ các dấu vết kiểm toán về sự đồng ý cookie GDPR và chấp nhận giấy phép phần mềm với phiên bản hóa.
+- **Viết lại Nội dung & Liên kết** — Sau khi nhập, tải xuống các hình ảnh nhúng và tìm các liên kết từ trang web cũ để chúng có thể được xem xét và trỏ lại đến cửa hàng mới.
+- **Cấu hình tên miền tùy chỉnh** — Chỉ định tên miền của riêng bạn đến cửa hàng, với kiểm tra DNS và cấu hình máy chủ web tự động.
+- **Nhật ký Phân phối & Giám sát** — Duyệt và kiểm tra mọi lần thử phân phối với payload, trạng thái, phản hồi và thời gian, xem thống kê endpoint 24 giờ, và các bản ghi cũ sẽ được tự động dọn dẹp.
+- **Báo cáo lỗi & Telemetry** — Thu thập và gửi hàng loạt các báo cáo lỗi, báo cáo lỗi phần mềm và dữ liệu telemetry sử dụng ẩn danh có tùy chọn từ chối đến máy chủ cập nhật.
+- **Trung tâm trợ giúp & Trợ giúp ngữ cảnh** — Các chủ đề trợ giúp đa ngôn ngữ có thể tìm kiếm bằng vector và từ khóa, với các gợi ý trong trang, theo dõi lượt xem và phản hồi.
+- **Quản lý bản vá nóng** — Áp dụng các bản vá nóng có đánh số của nền tảng giữa các lần phát hành đầy đủ và hoàn tác chúng khi cần.
+- **Hoàn tác & Khôi phục Nhập** — Hủy, thử lại hoặc hoàn tác hoàn toàn một quá trình nhập — xuống đến từng mục thất bại riêng lẻ — và khôi phục các công việc còn đang chạy do worker bị dừng.
+- **Cài đặt gói ngôn ngữ** — Cài đặt các gói ngôn ngữ bổ sung tệp định dạng khu vực, ghi đè chuỗi giao diện người dùng, nội dung trợ giúp và bản dịch mẫu email.
+- **Bản quyền & kích hoạt** — Tự đăng ký cài đặt để lấy thông tin xác thực và giữ cho các giấy phép được ký và bí mật dịch vụ được làm mới.
+- **Tên miền được quản lý cho cửa hàng lưu trữ** — Trên các gói lưu trữ của Spwig, gắn, xác minh và xóa tên miền tùy chỉnh thông qua máy chủ điều khiển lưu trữ.
+- **Webhooks Đi ra** — Đăng ký các endpoint nhận sự kiện JSON khi đơn hàng, sản phẩm, tồn kho, khách hàng, vận chuyển, đăng ký hoặc thanh toán thay đổi.
+- **Mua & quyền sử dụng thành phần trả phí** — Nhà bán hàng xem các thành phần trả phí nào được giấy phép của họ bao phủ và nhận liên kết mua để mua và cài đặt phần còn lại.
+- **Toàn vẹn nền tảng & Giấy phép** — Phát hiện sự can thiệp vào cài đặt thông qua dấu vân tay có chữ ký và giữ cho các bí mật giấy phép nền tảng được làm mới.
+- **Cập nhật nền tảng** — Nâng cấp nền tảng lên phiên bản mới với tải xuống theo giai đoạn, kiểm tra trước và chuyển đổi blue-green có thể hoàn tác.
+- **Dòng hoạt động bán hàng** — Ghi lại các sự kiện bán hàng, hoàn tiền và đăng ký của nhà phát triển với số tiền, tiền tệ và sản phẩm vào dòng sự kiện của trụ sở.
+- **Phân phối Ký & Bảo mật** — Mỗi sự kiện được ký HMAC bằng bí mật riêng cho từng endpoint và chỉ được phân phối đến các đích HTTPS đã xác thực, để người nhận có thể xác minh tính xác thực và các địa chỉ nội bộ bị chặn.
+- **Xóa mềm & Khôi phục** — Các bản ghi đã xóa bị ẩn nhưng có thể khôi phục, với tùy chọn khôi phục và xóa vĩnh viễn rõ ràng.
+- **Di chuyển & Đồng bộ Spwig-to-Spwig** — Di chuyển hoặc đồng bộ toàn bộ cửa hàng giữa hai instance Spwig với xem trước diff trước khi thay đổi và chuyển media theo lô.
+- **Giám sát SSL** — Xem tên miền hiện tại, chế độ SSL, thời hạn hết hạn của chứng chỉ, tính hợp lệ và xem liệu có cần gia hạn hay không.
+- **Trợ lý Nhập Cửa hàng** — Nhập danh mục, khách hàng và đơn hàng từ WooCommerce, Shopify, Magento hoặc CSV với các kiểm tra trước, ánh xạ trường và chuyển hình ảnh.
+- **Kiểm thử & Chế độ Sandbox** — Gửi một sự kiện kiểm thử trực tiếp để kiểm tra xem endpoint có thể truy cập được không, và chạy ở chế độ sandbox nơi các phân phối bên ngoài được ghi lại nhưng không được gửi đi.
+- **Thiết bị tin cậy cho 2FA** — Cho phép nhân viên đánh dấu một thiết bị là tin cậy để bỏ qua 2FA trong một khoảng thời gian nhất định, với tùy chọn thu hồi và hết hạn tự động.

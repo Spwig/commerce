@@ -38,8 +38,10 @@
     </div>
 </div>
 
-{# Setup Wizard Progress Banner #}
+{# Setup Wizard Progress Banner — the wizard API is gated on settings:full #}
+{% if perms.core.change_sitesettings %}
 {% include "setup_wizard/partials/progress_banner.html" %}
+{% endif %}
 
 {# Translation Setup Banner #}
 {% include "admin/translations/partials/dashboard_banner.html" %}
@@ -2154,6 +2156,8 @@
 <script src="{% static 'management/js/shop_dashboard.js' %}"></script>
 
 {# Setup Wizard Modal #}
+{% if perms.core.change_sitesettings %}
 {% include "setup_wizard/partials/wizard_modal.html" %}
+{% endif %}
 
 {% endblock %}

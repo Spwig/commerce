@@ -1,7 +1,7 @@
 """
 Permission Category Tests
 
-Validates the 17 permission categories:
+Validates the permission categories:
 - Category structure and metadata
 - Permission resolution logic (view/full levels)
 - Sidebar category mapping
@@ -19,9 +19,10 @@ pytestmark = pytest.mark.integrity
 class TestPermissionCategoryStructure:
     """Validate category definition structure"""
 
-    # Expected categories (17 total — the original 13 + system, custom_fields,
+    # Expected categories (18 total — the original 13 + system, custom_fields,
     # translations added as the platform picked up dedicated admin areas for
-    # each, plus analytics for the Revenue Attribution / Insights dashboard).
+    # each, plus analytics for the Revenue Attribution / Insights dashboard,
+    # and membership for the members-club admin area added in 1.9.0).
     EXPECTED_CATEGORIES = [
         "catalog",
         "orders",
@@ -39,6 +40,7 @@ class TestPermissionCategoryStructure:
         "users",
         "translations",
         "custom_fields",
+        "membership",
         "system",
     ]
 
@@ -47,7 +49,7 @@ class TestPermissionCategoryStructure:
     REQUIRED_PERMISSION_LEVELS = ["view", "full"]
 
     def test_all_expected_categories_present(self):
-        """Verify all 17 expected categories are defined"""
+        """Verify all expected categories are defined"""
         actual_categories = set(PERMISSION_CATEGORIES.keys())
         expected_categories = set(self.EXPECTED_CATEGORIES)
 
@@ -58,7 +60,7 @@ class TestPermissionCategoryStructure:
         assert not extra, f"Unexpected extra categories: {extra}"
 
     def test_category_count_is_seventeen(self):
-        """Verify exactly 17 categories exist"""
+        """Verify the category count matches the expected list"""
         assert len(PERMISSION_CATEGORIES) == len(self.EXPECTED_CATEGORIES), (
             f"Expected {len(self.EXPECTED_CATEGORIES)} permission categories, "
             f"found {len(PERMISSION_CATEGORIES)}"

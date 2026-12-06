@@ -42,7 +42,13 @@
                             type="button">
                         <i class="far fa-heart"></i>
                     </button>
-                    {% if product.product_type == 'variable' %}
+                    {% if product.id in members_only_ids %}
+                    <a class="product-card__action-btn"
+                       href="{{ product.get_absolute_url }}"
+                       aria-label="{% mtrans 'Members only' %}">
+                        <i class="fas fa-lock"></i>
+                    </a>
+                    {% elif product.product_type == 'variable' %}
                     <button class="product-card__action-btn product-card__action-btn--quickview"
                             data-product-slug="{{ product.slug }}"
                             aria-label="{% mtrans 'Quick view' %}"

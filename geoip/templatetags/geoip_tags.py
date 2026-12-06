@@ -4,6 +4,8 @@ Template tags for GeoIP functionality
 
 from django import template
 from django.conf import settings
+from django.core.cache import cache
+from django.db import transaction
 from django.utils.safestring import mark_safe
 
 register = template.Library()
@@ -85,35 +87,67 @@ def country_flag(country_code):
     return "".join(chr(0x1F1E6 + ord(c) - ord("A")) for c in country_code.upper())
 
 
+# Fallback names used when a country code has no CountryMapping row.
+_FALLBACK_COUNTRY_NAMES = {
+    "US": "United States",
+    "GB": "United Kingdom",
+    "CA": "Canada",
+    "AU": "Australia",
+    "DE": "Germany",
+    "FR": "France",
+    "ES": "Spain",
+    "IT": "Italy",
+    "JP": "Japan",
+    "CN": "China",
+    "IN": "India",
+    "BR": "Brazil",
+    "MX": "Mexico",
+}
+
+_COUNTRY_NAME_CACHE_KEY = "geoip:country_name_map"
+_COUNTRY_NAME_CACHE_TTL = 300
+
+
+def invalidate_country_name_cache(**kwargs):
+    """Drop the cached country-name map so a CountryMapping change is picked up immediately.
+
+    The delete is deferred to ``transaction.on_commit`` so it runs only after the
+    save/delete is durably committed. Deleting inside the open transaction would
+    let a concurrent request repopulate the cache with the pre-commit data and
+    keep serving stale country names for the full TTL. Outside a transaction,
+    ``on_commit`` runs the callback immediately.
+    """
+    transaction.on_commit(lambda: cache.delete(_COUNTRY_NAME_CACHE_KEY))
+
+
+def _country_name_map():
+    """Return a bulk-loaded {country_code: country_name} map to avoid an N+1 per render."""
+    mapping = cache.get(_COUNTRY_NAME_CACHE_KEY)
+    if mapping is None:
+        from ..models import CountryMapping
+
+        mapping = {
+            code.upper(): name
+            for code, name in CountryMapping.objects.values_list("country_code", "country_name")
+        }
+        cache.set(_COUNTRY_NAME_CACHE_KEY, mapping, _COUNTRY_NAME_CACHE_TTL)
+    return mapping
+
+
 @register.simple_tag
 def country_name(country_code):
     """
     Get country name from country code
     Usage: {% country_name "US" %}
     """
-    from ..models import CountryMapping
-
-    try:
-        mapping = CountryMapping.objects.get(country_code=country_code.upper())
-        return mapping.country_name
-    except CountryMapping.DoesNotExist:
-        # Fallback to basic mapping
-        countries = {
-            "US": "United States",
-            "GB": "United Kingdom",
-            "CA": "Canada",
-            "AU": "Australia",
-            "DE": "Germany",
-            "FR": "France",
-            "ES": "Spain",
-            "IT": "Italy",
-            "JP": "Japan",
-            "CN": "China",
-            "IN": "India",
-            "BR": "Brazil",
-            "MX": "Mexico",
-        }
-        return countries.get(country_code.upper(), country_code)
+    if not country_code:
+        return ""
+    code = country_code.upper()
+    name = _country_name_map().get(code)
+    if name:
+        return name
+    # Fallback to basic mapping
+    return _FALLBACK_COUNTRY_NAMES.get(code, country_code)
 
 
 @register.inclusion_tag("geoip/location_widget.html", takes_context=True)

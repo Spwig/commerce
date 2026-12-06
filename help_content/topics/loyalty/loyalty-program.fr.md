@@ -2,171 +2,170 @@
 title: Programme de fidélité
 ---
 
-Le Programme de fidélité vous permet de récompenser les clients pour leurs achats et leur engagement via un système basé sur des points. Les clients gagnent des points, avancent dans les niveaux et échangent des récompenses. Accédez à **Marketing > Programme de fidélité** dans le menu latéral de l'admin.
+Le programme de fidélité vous permet de récompenser les clients pour leurs achats et leur implication via un système de points. Les clients gagnent des points, passent à des niveaux supérieurs et échangent des récompenses. Accédez à **Marketing > Programme de fidélité** dans la barre latérale d'administration.
 
 ![Tableau de bord de fidélité](/static/core/admin/img/help/loyalty-program/loyalty-dashboard.webp)
 
 ## Tableau de bord de fidélité
 
-Le tableau de bord fournit un aperçu complet de votre programme de fidélité:
+Le tableau de bord vous offre un aperçu complet de votre programme de fidélité :
 
 ### Métriques clés
 
-- **Total Members** — Total des clients inscrits
-- **Active Members (30d)** — Membres qui ont gagné ou échangé des points au cours des 30 derniers jours
-- **Points Outstanding** — Total des points non échangés par tous les membres
-- **Redemption Rate** — Pourcentage des points gagnés qui ont été échangés
-- **Points Earned (30d)** — Points gagnés au cours des 30 derniers jours
-- **Points Redeemed (30d)** — Points échangés au cours des 30 derniers jours
-- **Avg Points/Member** — Moyenne de points par membre
-- **Active Rules** — Nombre de règles de gains actives
+- **Membres totaux** — Nombre total de clients inscrits
+- **Membres actifs (30j)** — Membres ayant gagné ou échangé des points au cours des 30 derniers jours
+- **Points non réclamés** — Total des points non échangés de tous les membres
+- **Taux d'échange** — Pourcentage des points gagnés qui ont été échangés
+- **Points gagnés (30j)** — Points gagnés au cours des 30 derniers jours
+- **Points échangés (30j)** — Points échangés au cours des 30 derniers jours
+- **Moyenne de points/membre** — Solde moyen de points par membre
+- **Règles actives** — Nombre de règles de gain actives en ce moment
 
 ### Actions rapides
 
-Le tableau de bord dispose de cartes raccourcis pour gérer tous les aspects du programme:
-- **Members** — Afficher et gérer les membres de fidélité
-- **Tiers** — Configurer les niveaux de membre
-- **Rewards** — Créer le catalogue de récompenses
-- **Redemptions** — Afficher l'historique des échanges
-- **Rules** — Configurer comment les points sont gagnés
+Le tableau de bord dispose de cartes de raccourci pour gérer tous les aspects du programme :
+- **Membres** — Afficher et gérer les membres de fidélité
+- **Niveaux** — Configurer les niveaux de membre
+- **Récompenses** — Configurer le catalogue de récompenses
+- **Échanges** — Afficher l'historique des échanges
+- **Règles** — Configurer la manière dont les points sont gagnés
 - **Badges** — Gérer les badges d'accomplissement
-- **Campaigns** — Lancer des campagnes de fidélité spéciales
+- **Campagnes** — Lancer des campagnes de fidélité spéciales
 - **Segments** — Créer des segments de membres pour cibler
 
-### Graphiques et analyses
+### Graphiques et analyse
 
-- **Member Enrollment Trend** — Inscriptions de nouveaux membres au fil du temps
-- **Points Earned vs Redeemed** — Suivre l'équilibre du flux de points
-- **Tier Distribution** — Voir la répartition des membres par niveau
+- **Tendance d'inscription des membres** — Inscriptions de nouveaux membres au fil du temps
+- **Points gagnés vs échangés** — Suivre le solde du flux de points
+- **Répartition des niveaux** — Voir comment les membres sont répartis entre les niveaux
 
 ## Configuration du programme
 
-### Étape 1: Créer des niveaux
+### Étape 1 : Créer des niveaux
 
-Les niveaux définissent les niveaux de membre avec des avantages croissants:
+Les niveaux définissent les niveaux de membre avec des avantages croissants :
 
-1. Accédez à **Loyalty > Tiers**
-2. Créez des niveaux comme Bronze, Silver, Gold, Platinum
-3. Pour chaque niveau, définissez:
-   - **Name** — Nom d'affichage du niveau
-   - **Rank** — Ordre de tri (rang plus bas = niveau plus bas, par exemple, Bronze = 1, Silver = 2)
-   - **Color** — Couleur d'accent visuel affichée sur les badges des membres
-   - **Min Points Earned** — Points cumulés au cours de la vie pour être éligible à ce niveau
-   - **Min Spend** — Montant total à dépenser pour être éligible à ce niveau
-   - **Min Orders** — Nombre de commandes pour être éligible à ce niveau
-   - **Points Multiplier** — Taux de gain bonus pour les membres de ce niveau (par exemple, 2.0 = 2x points)
+1. Accédez à **Fidélité > Niveaux**
+2. Créez des niveaux tels que Bronze, Argent, Or, Platine
+3. Pour chaque niveau, définissez :
+   - **Nom** — Nom d'affichage du niveau
+   - **Classement** — Ordre de tri (plus petit classement = niveau inférieur, par exemple, Bronze = 1, Argent = 2)
+   - **Couleur** — Couleur d'accentuation visuelle affichée sur les badges des membres
+   - **Points minimum gagnés** — Points de vieillardise à gagner pour obtenir ce niveau
+   - **Montant minimum de dépenses** — Montant total des dépenses pour obtenir ce niveau
+   - **Nombre minimum de commandes** — Nombre de commandes pour obtenir ce niveau
+   - **Multiplicateur de points** — Taux de gain supplémentaire pour les membres de ce niveau (par exemple, 2,0 = 2x de points)
 
-Un membre est éligible à un niveau si **n'importe laquelle** des trois seuils est atteinte. Vous pouvez utiliser un seul seuil ou combiner les trois.
+Un membre est éligible à un niveau si **l'une** des trois seuils est remplie. Vous pouvez utiliser un seul seuil ou les combiner tous les trois.
 
-### Étape 2: Configurer les règles de gains
+### Étape 2 : Configurer les règles de gain
 
-Les règles définissent comment les clients gagnent des points:
+Les règles définissent comment les clients gagnent des points :
 
-1. Accédez à **Loyalty > Rules**
-2. Créez des règles en utilisant l'un des quatre types de règles:
+1. Accédez à **Fidélité > Règles**
+2. Créez des règles en utilisant l'une des quatre sortes de règles :
 
 | Type de règle | Description | Exemple |
-|---------------|-------------|---------|
-| **Spend** | Points par montant dépensé | 1 point par $1 |
-| **Item** | Points par article acheté | 50 points par produit dans une catégorie spécifique |
-| **Action** | Points pour une action spécifique | 200 points pour s'inscrire |
-| **Event** | Points pour un événement du calendrier | Points bonus d'anniversaire |
+|-----------|-------------|---------|
+| **Achats** | Points par montant dépensé | 1 point par $1 |
+| **Article** | Points par article acheté | 50 points par produit dans une catégorie spécifique |
+| **Action** | Points pour une action spécifique | 200 points pour la souscription |
+| **Événement** | Points pour un événement calendrier | Points de bonus pour anniversaire |
 
-3. Configurez les paramètres supplémentaires de la règle:
-   - **Scope / Scope Filters** — Limiter la règle à des produits, des catégories ou des niveaux de membre spécifiques
-   - **Min Order Amount** — Montant minimum du panier pour que la règle s'applique
-   - **Allowed Tiers** — Limiter la règle à des niveaux de membre spécifiques
-   - **Is Exclusive** — Lorsqu'elle est activée, cette règle ne peut pas s'accumuler avec d'autres règles
-   - **Points Pending Days** — Nombre de jours avant que les points gagnés soient disponibles (utile pour tenir compte des fenêtres de retour)
-   - **Points Expire Days** — Nombre de jours après le gain avant que les points expirent (laissez vide pour aucune expiration)
-   - **Start / End Date** — Limiter la règle à une plage de dates
+3. Configurez les paramètres supplémentaires de la règle :
+   - **Portée / Filtres de portée** — Limiter la règle à des produits, catégories ou niveaux de clients spécifiques
+   - **Montant minimum de commande** — Valeur minimale du panier pour que la règle s'applique
+   - **Niveaux autorisés** — Restreindre la règle à des niveaux de membre spécifiques
+   - **Est exclusif** — Lorsqu'activé, cette règle ne peut pas être cumulée avec d'autres règles
+   - **Jours de points en attente** — Nombre de jours avant que les points gagnés ne deviennent disponibles (utile pour tenir compte de la fenêtre de retour)
+   - **Jours d'expiration des points** — Nombre de jours après la génération avant que les points ne expirent (laissez vide pour pas d'expiration)
+   - **Date de début / de fin** — Restreindre la règle à une plage de dates
 
-### Étape 3: Configurer les récompenses
+### Étape 3 : Configurer les récompenses
 
-Les récompenses sont ce que les clients peuvent échanger contre leurs points:
+Les récompenses sont ce que les clients peuvent échanger contre des points :
 
-1. Accédez à **Loyalty > Rewards**
-2. Créez des récompenses comme:
-   - **$5 Off Coupon** — 500 points
-   - **Free Shipping** — 300 points
-   - **10% Discount** — 1000 points
+1. Accédez à **Fidélité > Récompenses**
+2. Créez des récompenses comme :
+   - **Coupon de $5 de réduction** — 500 points
+   - **Livraison gratuite** — 300 points
+   - **Remise de 10 %** — 1000 points
 
+> **Les récompenses de code promo ne peuvent pas être utilisées pour le moment.** Une récompense dont le **Type de récompense** est défini sur **Code promo** — comme les exemples de coupon de 5 $ de réduction ou de 10 % de réduction ci-dessus — échoue actuellement lors de la rédemption.
 
-> **Les codes de réduction ne peuvent pas être utilisés pour le moment.** Une récompense avec **Type de récompense** défini sur **Code de réduction** — comme le coupon de 5 $ de réduction ou l'exemple de 10 % de réduction ci-dessus — ne parvient actuellement pas à être utilisée.
+Le membre voit un message d'erreur clair et ses points sont automatiquement restitués à son solde, donc rien n'est perdu, mais la récompense n'est pas encore utilisable.
 
-Le membre voit un message d'erreur clair et ses points lui sont automatiquement restitués sur son solde, donc rien n'est perdu, mais la récompense n'est pas utilisable pour le moment.
+Il s'agit d'une correction délibérée : la rédemption signalait auparavant un succès tout en déduisant silencieusement les points et sans rien émettre.
 
-C'est une correction délibérée : le système de rédemption signalait autrefois un succès tout en déduisant silencieusement les points et en ne délivrant rien.
+Si des membres mentionnent qu'une rédemption « ne fonctionne pas », c'est cela — ce n'est pas un nouveau problème.
 
-Si les membres mentionnent que la rédemption "ne fonctionne pas", il s'agit de cela — ce n'est pas un nouveau problème.
-
-Les récompenses en points reprendront fonctionnement à partir d'une mise à jour à venir.
+Les récompenses de remise recommenceront à fonctionner dans une prochaine version.
 
 Cela n'affecte pas les récompenses de livraison gratuite, de produit gratuit ou d'expérience/avantage.
 
-### Étape 4 : Créer des badges (facultatif)
+### Étape 4 : Créer des badges (Facultatif)
 
 Les badges reconnaissent les réalisations des clients :
 
-1. Accédez à **Loyalty > Badges**
-2. Créez des badges pour des paliers :
-   - **Premier achat** — Attribué après le premier achat
-   - **Gros dépensier** — Attribué après un dépense de 500 $ ou plus
+1. Accédez à **Fidélité > Badges**
+2. Créez des badges pour les jalons :
+   - **Premier achat** — Attribué après la première commande
+   - **Grand dépensier** — Attribué après avoir dépensé 500 $ ou plus
    - **Client fidèle** — Attribué après 10 commandes
 
-Les badges peuvent inclure des récompenses supplémentaires en points lorsqu'ils sont obtenus.
+Les badges peuvent inclure des attributions de points bonus lorsqu'ils sont obtenus.
 
 ## Gestion des membres
 
 ### Liste des membres
 
-Affichez tous les membres de fidélité avec leurs :
-- Niveau actuel et statut
+Affichez tous les membres du programme de fidélité avec leurs :
+- Niveau et statut actuels
 - Solde de points
 - Date d'inscription
 - Activité récente
 
 ### Meilleurs gagnants de points
 
-Le tableau de bord met en évidence vos membres les plus actifs avec un classement montrant le rang, le nom, le niveau et les points gagnés pendant la période.
+Le tableau de bord met en avant vos membres les plus actifs avec un classement affichant le rang, le nom, le niveau et les points gagnés sur la période.
 
 ### Transactions récentes
 
-Un journal des transactions affiche toute l'activité récente en points. Les types de transactions incluent :
+Un journal des transactions affiche toutes les activités de points récentes. Les types de transactions incluent :
 
 | Type | Signification |
 |------|---------|
-| **Gagner** | Points crédités à partir d'un achat éligible ou d'une règle |
-| **Réduire** | Points dépensés pour une récompense |
-| **Bonus** | Points supplémentaires provenant d'un badge, d'une campagne ou d'une attribution manuelle |
+| **Gain** | Points crédités suite à un achat éligible ou à une règle |
+| **Rédemption** | Points dépensés pour une récompense |
+| **Bonus** | Points supplémentaires issus d'un badge, d'une campagne ou d'une attribution manuelle |
 | **Ajustement** | Correction manuelle des points effectuée par un membre du personnel |
-| **Révoquer** | Points retirés (par exemple, après annulation d'une commande) |
-| **Expirer** | Points qui ont dépassé leur date d'expiration |
+| **Révocation** | Points retirés (par exemple, après l'annulation d'une commande) |
+| **Expiration** | Points dont la date d'expiration est dépassée |
 
-### Ajustements manuels de points
+### Ajustements manuels des points
 
-Vous pouvez manuellement ajouter ou soustraire des points à tout membre :
+Vous pouvez ajouter ou déduire manuellement des points pour n'importe quel membre :
 
 1. Ouvrez la page de détails du membre
 2. Cliquez sur **Ajuster les points**
-3. Entrez le montant de points (positif pour ajouter, négatif pour soustraire)
-4. Entrez une raison pour l'ajustement
+3. Saisissez le montant des points (positif pour ajouter, négatif pour déduire)
+4. Saisissez une raison pour l'ajustement
 5. Cliquez sur **Enregistrer**
 
-L'ajustement est enregistré comme une transaction et est visible dans l'historique des transactions du membre.
+L'ajustement est enregistré en tant que transaction et est visible dans l'historique des transactions du membre.
 
 ## Campagnes
 
 Les campagnes de fidélité vous permettent de lancer des promotions spéciales :
-- **Double points le week-end** — Augmenter temporairement le taux de gains
-- **Événements de points bonus** — Attribuer des points supplémentaires pour des actions spécifiques
-- **Promotions de passage de niveau** — Réduire le seuil pour le passage de niveau
+- **Week-ends à points doubles** — Augmentation temporaire des taux de gain
+- **Événements de points bonus** — Attribution de points supplémentaires pour des actions spécifiques
+- **Promotions de montée de niveau** — Abaissement du seuil pour l'avancement de niveau
 
 ## Conseils
 
-- Commencez avec des règles simples de gains (1 point par 1 $ dépensé) et développez progressivement.
-- Fixez des seuils de récompense atteignables pour maintenir l'engagement des membres — si les récompenses semblent inaccessibles, les membres perdent l'intérêt.
-- Utilisez des badges pour gamifier l'expérience et encourager des comportements spécifiques.
-- Suivez le taux de rédemption — un programme sain a un taux de rédemption compris entre 10 et 30 %.
+- Commencez par des règles de gain simples (1 point par 1 $ dépensé) et élargissez-les au fil du temps.
+- Fixez des seuils de récompense atteignables pour maintenir l'engagement des membres — si les récompenses semblent inaccessibles, les membres perdent leur intérêt.
+- Utilisez les badges pour gamifier l'expérience et encourager des comportements spécifiques.
+- Surveillez le Taux de rédemption — un programme sain a un taux de rédemption de 10 à 30 %.
 - Lancez des campagnes pendant les périodes creuses pour stimuler l'engagement.
-- Utilisez le graphique Points gagnés vs Points réduits pour vous assurer que votre programme est durable.
+- Utilisez le graphique des Points gagnés par rapport aux Points rédimés pour vous assurer que votre programme est durable.

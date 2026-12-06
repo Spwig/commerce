@@ -25,6 +25,8 @@ published: true
 
 This guide explains how to connect a custom domain to your Spwig store and set up SSL certificates for secure HTTPS access. You can configure a domain during installation or add one later.
 
+> **Who can change this:** Domain & SSL controls your store's web address and its security certificate, so only superuser (store owner) accounts can manage it. No staff role grants access, and staff members don't see the **Domain & SSL** tab in Site Settings.
+
 ## Adding a domain after installation
 
 If you installed Spwig without a domain (using the server's IP address), you can add one at any time.

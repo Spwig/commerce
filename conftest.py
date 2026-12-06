@@ -228,3 +228,25 @@ def test_gateway_on_disk() -> "object":
     ProviderRegistry._providers.clear()
     ProviderRegistry._slug_to_key.clear()
     ProviderRegistry._discovered = False
+
+
+@pytest.fixture(scope="session", autouse=True)
+def _register_pillow_plugins():
+    """Force-register all Pillow format plugins once per worker process.
+
+    Pillow registers format handlers lazily: ``Image.open`` runs ``preinit()``
+    (JPEG/PNG/GIF/…), but the WEBP and AVIF *open* handlers are only registered
+    by the full ``Image.init()``. Under xdist each worker is a fresh process, so
+    whether WEBP/AVIF is registered before a test's first decode depends on the
+    order tests happen to run in that worker. When it isn't, ``Image.open`` of a
+    WEBP/AVIF byte stream raises ``UnidentifiedImageError`` and surfaces as an
+    intermittent failure — e.g. media_library's ``TestImageProcessor``
+    ("cannot identify image file" / dimensions coming back ``None``), which
+    flaked red on unrelated PRs roughly half the time.
+
+    Calling ``Image.init()`` once up front makes plugin availability
+    deterministic across every worker. Idempotent and cheap.
+    """
+    from PIL import Image
+
+    Image.init()

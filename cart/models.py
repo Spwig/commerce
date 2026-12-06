@@ -998,9 +998,12 @@ class CartItem(models.Model):
             if cart_currency and base_currency and cart_currency != base_currency:
                 self.unit_price = self.product.get_price_in_currency(cart_currency)
             elif self.variant:
-                self.unit_price = self.variant.get_price()
+                # Sale-aware effective price — matches CartService.add_item and the
+                # display tags. The deprecated get_price() ignored active sales, so
+                # this stale fallback could price variants above what was shown.
+                self.unit_price = self.variant.get_effective_price()
             else:
-                self.unit_price = self.product.price
+                self.unit_price = self.product.get_effective_price()
         # Anchor the as-priced value once; currency syncs convert from this,
         # never from a previously converted unit_price
         if self.base_unit_price is None and self.unit_price is not None:

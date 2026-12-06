@@ -253,6 +253,17 @@ def _compute_badges():
         logger.debug("Badge computation failed for affiliate_payouts_pending", exc_info=True)
 
     try:
+        from membership.models import MembershipRequest
+
+        requests_count = MembershipRequest.objects.filter(
+            status=MembershipRequest.STATUS_PENDING
+        ).count()
+        if requests_count > 0:
+            badges["membership_requests_pending"] = requests_count
+    except Exception:
+        logger.debug("Badge computation failed for membership_requests_pending", exc_info=True)
+
+    try:
         from sms_system.models import SMSOutbox
 
         sms_failed_count = SMSOutbox.objects.filter(status="failed").count()

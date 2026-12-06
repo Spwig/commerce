@@ -9,6 +9,7 @@ import csv
 import uuid
 
 from django.contrib import admin, messages
+from django.core.exceptions import PermissionDenied
 from django.db import models
 from django.db.models import Count, Q
 from django.http import HttpResponse, HttpResponseRedirect
@@ -36,7 +37,19 @@ from loyalty.models import (
     LoyaltyTransaction,
 )
 from loyalty.services.ledger_service import LedgerService
+from loyalty.services.redemption_engine import RedemptionEngine
 from media_library.widgets import MediaLibrarySelectWidget
+
+# Characters that make a spreadsheet treat a cell as a formula.
+_CSV_FORMULA_MARKERS = ("=", "+", "-", "@")
+
+
+def _neutralize_csv_value(value):
+    """Prefix formula-leading strings so spreadsheets don't execute exported cells."""
+    if isinstance(value, str) and value[:1] in _CSV_FORMULA_MARKERS:
+        return "'" + value
+    return value
+
 
 # ============================================
 # Inline Admin Classes
@@ -135,6 +148,7 @@ class LoyaltyMemberAdmin(admin.ModelAdmin):
         "updated_at",
         "member_stats",
     )
+    list_select_related = ("customer", "current_tier", "balance")
     autocomplete_fields = ["customer", "current_tier"]
 
     fieldsets = (
@@ -288,11 +302,35 @@ class LoyaltyMemberAdmin(admin.ModelAdmin):
         """Custom view for adjusting member points"""
         member = get_object_or_404(LoyaltyMember, id=member_id)
 
-        if request.method == "POST":
-            points = int(request.POST.get("points", 0))
-            reason = request.POST.get("reason", "")
+        # admin_view only proves an active staff login; adjusting a balance also
+        # requires model-level change permission on this member.
+        if not self.has_change_permission(request, member):
+            raise PermissionDenied
 
-            if points != 0 and reason:
+        # Members may legitimately have no balance row yet, so never dereference
+        # the reverse one-to-one blind.
+        balance = getattr(member, "balance", None)
+
+        if request.method == "POST":
+            try:
+                points = int(request.POST.get("points", "").strip())
+            except (TypeError, ValueError):
+                points = None
+            reason = request.POST.get("reason", "").strip()
+
+            if points is None:
+                messages.error(request, _("Points must be a whole number"))
+            elif points == 0 or not reason:
+                messages.error(request, _("Points and reason are required"))
+            elif points < 0 and abs(points) > (balance.available_points if balance else 0):
+                available = balance.available_points if balance else 0
+                messages.error(
+                    request,
+                    _(
+                        "Cannot deduct {points} points; member only has {available} available"
+                    ).format(points=abs(points), available=available),
+                )
+            else:
                 try:
                     ledger = LedgerService()
                     ledger.manual_adjustment(
@@ -310,12 +348,10 @@ class LoyaltyMemberAdmin(admin.ModelAdmin):
                     )
                 except Exception as e:
                     messages.error(request, _("Error adjusting points: {}").format(str(e)))
-            else:
-                messages.error(request, _("Points and reason are required"))
 
         context = {
             "member": member,
-            "balance": member.balance,
+            "balance": balance,
             "title": _("Adjust Points for {}").format(member.customer.get_full_name()),
             "opts": self.model._meta,
             "has_view_permission": self.has_view_permission(request, member),
@@ -373,8 +409,10 @@ class LoyaltyMemberAdmin(admin.ModelAdmin):
                 [
                     member.id,
                     str(member.uuid),
-                    member.customer.get_full_name() or member.customer.username,
-                    member.customer.email,
+                    _neutralize_csv_value(
+                        member.customer.get_full_name() or member.customer.username
+                    ),
+                    _neutralize_csv_value(member.customer.email),
                     member.current_tier.name if member.current_tier else "",
                     _("Active") if member.is_active else _("Inactive"),
                     member.enrolled_at.strftime("%Y-%m-%d %H:%M:%S") if member.enrolled_at else "",
@@ -423,6 +461,7 @@ class LoyaltyTransactionAdmin(admin.ModelAdmin):
         "transaction_type",
         "created_at",
     )
+    list_select_related = ("member__customer",)
     search_fields = (
         "member__customer__username",
         "member__customer__email",
@@ -723,6 +762,14 @@ class LoyaltyTierAdmin(admin.ModelAdmin):
     search_fields = ("name", "description")
     readonly_fields = ("created_at", "updated_at")
 
+    def get_queryset(self, request):
+        """Annotate the active-member count so the changelist avoids an N+1 COUNT."""
+        return (
+            super()
+            .get_queryset(request)
+            .annotate(active_member_count=Count("members", filter=Q(members__is_active=True)))
+        )
+
     fieldsets = (
         (
             _("Basic Information"),
@@ -796,7 +843,9 @@ class LoyaltyTierAdmin(admin.ModelAdmin):
 
     def members_count(self, obj):
         """Count of members in this tier"""
-        count = LoyaltyMember.objects.filter(current_tier=obj, is_active=True).count()
+        count = getattr(obj, "active_member_count", None)
+        if count is None:
+            count = LoyaltyMember.objects.filter(current_tier=obj, is_active=True).count()
         return format_html(
             '<a href="{}?current_tier__id__exact={}"><i class="fas fa-users"></i> {}</a>',
             reverse("admin:loyalty_loyaltymember_changelist"),
@@ -845,6 +894,15 @@ class LoyaltyBadgeAdmin(admin.ModelAdmin):
     list_filter = ("is_active", "criteria_type")
     search_fields = ("name", "description")
     readonly_fields = ("created_at", "updated_at")
+
+    def get_queryset(self, request):
+        """Annotate the earned count and join the image to avoid changelist N+1s."""
+        return (
+            super()
+            .get_queryset(request)
+            .select_related("image")
+            .annotate(times_earned=Count("earned_by"))
+        )
 
     fieldsets = (
         (_("Basic Information"), {"fields": ("name", "description", "is_active")}),
@@ -936,7 +994,9 @@ class LoyaltyBadgeAdmin(admin.ModelAdmin):
 
     def earned_count(self, obj):
         """Count of members who earned this badge"""
-        count = obj.earned_by.count()
+        count = getattr(obj, "times_earned", None)
+        if count is None:
+            count = obj.earned_by.count()
         return format_html('<i class="fas fa-medal"></i> {}', count)
 
     earned_count.short_description = _("Times Earned")
@@ -973,6 +1033,7 @@ class LoyaltyBalanceAdmin(admin.ModelAdmin):
         "lifetime_earned_display",
         "lifetime_redeemed_display",
     )
+    list_select_related = ("member", "member__customer")
     search_fields = (
         "member__customer__username",
         "member__customer__email",
@@ -1048,6 +1109,7 @@ class LoyaltyMemberBadgeAdmin(admin.ModelAdmin):
     """Admin interface for Member Badge Awards"""
 
     list_display = ("member_link", "badge", "earned_at")
+    list_select_related = ("member", "member__customer", "badge")
     list_filter = ("earned_at", "badge")
     search_fields = (
         "member__customer__username",
@@ -1357,6 +1419,7 @@ class LoyaltyRedemptionAdmin(admin.ModelAdmin):
         "created_at",
         "expires_at",
     )
+    list_select_related = ("member", "member__customer", "reward")
     search_fields = (
         "redemption_code",
         "member__customer__username",
@@ -1494,17 +1557,28 @@ class LoyaltyRedemptionAdmin(admin.ModelAdmin):
     mark_fulfilled.short_description = _("Mark as fulfilled")
 
     def cancel_redemptions(self, request, queryset):
-        """Cancel selected redemptions"""
-        updated = 0
+        """Cancel selected redemptions, refunding points and restoring inventory."""
+        engine = RedemptionEngine()
+        cancelled = 0
         for redemption in queryset.filter(status__in=["pending", "confirmed"]):
-            if redemption.can_cancel():
-                redemption.status = "cancelled"
-                redemption.cancelled_at = timezone.now()
-                redemption.cancellation_reason = "Cancelled by admin"
-                redemption.save()
-                updated += 1
+            # Route through the service so spent points are refunded, limited
+            # reward inventory is restored, and any issued benefit is revoked —
+            # directly flipping status leaves all of that inconsistent.
+            success, message = engine.cancel_redemption(redemption, reason="Cancelled by admin")
+            if success:
+                cancelled += 1
+            else:
+                self.message_user(
+                    request,
+                    _("Could not cancel {code}: {reason}").format(
+                        code=redemption.redemption_code, reason=message
+                    ),
+                    messages.ERROR,
+                )
 
-        self.message_user(request, _("{} redemptions cancelled").format(updated), messages.SUCCESS)
+        self.message_user(
+            request, _("{} redemptions cancelled").format(cancelled), messages.SUCCESS
+        )
 
     cancel_redemptions.short_description = _("Cancel selected redemptions")
 
@@ -1650,7 +1724,9 @@ class LoyaltyCampaignAdmin(admin.ModelAdmin):
 
     def pause_campaigns(self, request, queryset):
         """Pause selected campaigns"""
-        queryset.update(status="paused")
+        # Clear is_active too, so background jobs that select on is_active=True
+        # stop treating a paused campaign as live.
+        queryset.update(status=LoyaltyCampaign.STATUS_PAUSED, is_active=False)
         self.message_user(
             request, _("{} campaigns paused").format(queryset.count()), messages.SUCCESS
         )
@@ -1682,6 +1758,8 @@ class LoyaltyCampaignExecutionAdmin(admin.ModelAdmin):
     ]
 
     list_filter = ["status", "campaign", "triggered_at", "completed_at"]
+
+    list_select_related = ("member", "member__customer", "campaign")
 
     search_fields = [
         "campaign__name",
@@ -1741,7 +1819,7 @@ class LoyaltyCampaignExecutionAdmin(admin.ModelAdmin):
         """Display member name with link"""
         return format_html(
             '<a href="{}">{}</a>',
-            f"/admin/loyalty/loyaltymember/{obj.member.id}/change/",
+            reverse("admin:loyalty_loyaltymember_change", args=[obj.member.id]),
             obj.member.customer.get_full_name() or obj.member.customer.username,
         )
 
@@ -1939,6 +2017,8 @@ class LoyaltySegmentMembershipAdmin(admin.ModelAdmin):
 
     list_display = ["segment", "member_display", "assigned_at", "assigned_by"]
 
+    list_select_related = ("member__customer", "segment", "assigned_by")
+
     list_filter = ["segment", "assigned_at"]
 
     search_fields = [
@@ -1959,7 +2039,7 @@ class LoyaltySegmentMembershipAdmin(admin.ModelAdmin):
         """Display member name with link"""
         return format_html(
             '<a href="{}">{}</a>',
-            f"/admin/loyalty/loyaltymember/{obj.member.id}/change/",
+            reverse("admin:loyalty_loyaltymember_change", args=[obj.member.id]),
             obj.member.customer.get_full_name() or obj.member.customer.username,
         )
 

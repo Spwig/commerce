@@ -1,166 +1,178 @@
 ---
-title: Staff Roles & Permissions
+title: Vai trò và quyền của nhân viên
 ---
 
-Staff roles let you control exactly what each team member can see and do — in both the admin panel and the POS terminal. Define roles with specific permissions, then assign them to staff members. A user can hold multiple roles, and their effective permissions are the combination of all assigned roles.
+Các vai trò của nhân viên cho phép bạn kiểm soát chính xác những gì mỗi thành viên trong nhóm có thể xem và thực hiện — cả trong bảng điều khiển quản trị và máy tính tiền mặt. Xác định các vai trò với các quyền nhất định, sau đó gán chúng cho nhân viên. Một người dùng có thể đảm nhận nhiều vai trò, và quyền hiệu lực của họ là sự kết hợp của tất cả các vai trò đã được gán.
 
-![Staff roles](/static/core/admin/img/help/staff-roles/role-list.webp)
+![Vai trò nhân viên](/static/core/admin/img/help/staff-roles/role-list.webp)
 
-## How It Works
+## Cách hoạt động
 
-1. You create **roles** that define a set of permissions (e.g., "Order Manager", "Cashier")
-2. Each role controls two types of access: **admin panel permissions** and **POS permissions**
-3. You **assign roles** to staff members from their profile page
-4. A staff member's effective permissions are the **union** of all their roles — if any role grants access, the user has it
-5. Permissions are **cached** for performance and automatically refreshed when roles change
+1. Bạn tạo **các vai trò** xác định một tập hợp quyền (ví dụ: "Người quản lý đơn hàng", "Nhân viên thu ngân")
+2. Mỗi vai trò kiểm soát hai loại truy cập: **quyền bảng điều khiển quản trị** và **quyền máy tính tiền mặt**
+3. Bạn **gán vai trò** cho nhân viên từ trang hồ sơ của họ
+4. Quyền hiệu lực của nhân viên là **tập hợp** của tất cả các vai trò của họ — nếu bất kỳ vai trò nào cấp quyền truy cập, người dùng sẽ có quyền đó
+5. Quyền được **lưu trữ** để hiệu suất và tự động làm mới khi vai trò thay đổi
 
-## Predefined Roles
+## Các vai trò được định sẵn
 
-Spwig includes 7 built-in roles that cover the most common team structures. These cannot be deleted, but you can create custom roles for more specific needs.
+Spwig bao gồm 7 vai trò tích hợp sẵn bao phủ cấu trúc nhóm phổ biến nhất. Những vai trò này không thể xóa được, nhưng bạn có thể tạo các vai trò tùy chỉnh cho các nhu cầu cụ thể hơn.
 
-| Role | Access | Description |
+| Vai trò | Truy cập | Mô tả |
 |------|--------|-------------|
-| **Store Owner** | Admin + POS | Full access to everything. For the primary store administrator. |
-| **Store Manager** | Admin + POS | Day-to-day operations — full access to products, orders, customers, marketing, and search. View-only for design, email, payments, and settings. |
-| **Content Editor** | Admin | Manages pages, blog posts, design, and media. View-only for products. |
-| **Order Manager** | Admin | Handles orders, shipping, returns, and customer service. View-only for products. |
-| **Marketing Manager** | Admin | Manages promotions, vouchers, affiliate, loyalty, and referral programs. View-only for products, customers, and media. |
-| **Cashier** | POS only | Frontline POS staff. Can process sales and check gift card balances. No discounts, refunds, or cash management. |
-| **Senior Cashier** | POS only | Experienced POS staff. Can process refunds, apply discounts (up to 25%), manage cash, and close shifts. |
+| **Chủ cửa hàng** | Quản trị + Máy tính tiền mặt | Truy cập đầy đủ mọi thứ. Dành cho quản trị viên cửa hàng chính. |
+| **Quản lý cửa hàng** | Quản trị + Máy tính tiền mặt | Các hoạt động hàng ngày — truy cập đầy đủ sản phẩm, đơn hàng, khách hàng, tiếp thị và tìm kiếm. Chỉ xem cho thiết kế, email, thanh toán và cài đặt. |
+| **Người chỉnh sửa nội dung** | Quản trị | Quản lý trang, bài viết blog, thiết kế và phương tiện. Chỉ xem cho sản phẩm. |
+| **Người quản lý đơn hàng** | Quản trị | Xử lý đơn hàng, vận chuyển, trả lại và dịch vụ khách hàng. Chỉ xem cho sản phẩm. |
+| **Quản lý tiếp thị** | Quản trị | Quản lý khuyến mãi, phiếu giảm giá, đại lý, chương trình trung thành và giới thiệu. Chỉ xem cho sản phẩm, khách hàng và phương tiện. |
+| **Nhân viên thu ngân** | Chỉ máy tính tiền mặt | Nhân viên thu ngân tuyến đầu. Có thể xử lý doanh số và kiểm tra số dư thẻ quà tặng. Không có chiết khấu, hoàn tiền hoặc quản lý tiền mặt. |
+| **Nhân viên thu ngân cấp cao** | Chỉ máy tính tiền mặt | Nhân viên thu ngân có kinh nghiệm. Có thể xử lý hoàn tiền, áp dụng chiết khấu (tối đa 25%), quản lý tiền mặt và đóng ca. |
 
-## Creating a Custom Role
+## Tạo vai trò tùy chỉnh
 
-Navigate to **Settings > Staff Roles** and click **Add Role**.
+Đi đến **Cài đặt > Vai trò nhân viên** và nhấp vào **Thêm vai trò**.
 
-### General Settings
+### Cài đặt chung
 
-| Setting | Description |
+| Cài đặt | Mô tả |
 |---------|-------------|
-| **Display Name** | The role name shown in the admin (e.g., "Warehouse Staff") |
-| **Description** | A brief explanation of what this role is for |
-| **Sort Order** | Controls the display order in the role list |
-| **Icon** | Choose from 20 icons to visually identify the role |
-| **Badge Color** | Color used for role badges (Blue, Green, Orange, Red, Teal, Gray) |
-| **Admin Panel** | Toggle whether this role grants admin backend access |
-| **POS Terminals** | Toggle whether this role grants POS terminal access |
+| **Tên hiển thị** | Tên vai trò được hiển thị trong bảng điều khiển quản trị (ví dụ: "Nhân viên kho") |
+| **Mô tả** | Giải thích ngắn gọn về vai trò này |
+| **Thứ tự sắp xếp** | Kiểm soát thứ tự hiển thị trong danh sách vai trò |
+| **Biểu tượng** | Chọn từ 20 biểu tượng để xác định vai trò một cách trực quan |
+| **Màu sắc thẻ** | Màu được sử dụng cho thẻ vai trò (Xanh dương, Xanh lá, Cam, Đỏ, Xanh lá cây nước, Xám) |
+| **Bảng điều khiển quản trị** | Bật tắt xem vai trò này có cấp quyền truy cập bảng điều khiển quản trị không |
+| **Máy tính tiền mặt** | Bật tắt xem vai trò này có cấp quyền truy cập máy tính tiền mặt không |
 
-### Admin Permission Categories
+### Các danh mục quyền quản trị
 
-The admin permissions tab organizes all platform features into 13 categories. For each category, you set one of three access levels:
+Tab quyền quản trị tổ chức tất cả các tính năng nền tảng thành 13 danh mục. Đối với mỗi danh mục, bạn đặt một trong ba cấp độ truy cập:
 
-- **None** — No access to this area (menu items are hidden)
-- **View** — Read-only access (can see data but not change it)
-- **Full** — Complete access (can view, create, edit, and delete)
+- **Không** — Không truy cập vào khu vực này (các mục menu bị ẩn)
+- **Xem** — Truy cập chỉ đọc (có thể xem dữ liệu nhưng không thay đổi được)
+- **Toàn diện** — Truy cập đầy đủ (có thể xem, tạo, chỉnh sửa và xóa)
 
-![Permission categories](/static/core/admin/img/help/staff-roles/permission-categories.webp)
+![Các danh mục quyền](/static/core/admin/img/help/staff-roles/permission-categories.webp)
 
-| Category | What It Controls |
+| Danh mục | Nội dung kiểm soát |
 |----------|-----------------|
-| **Product Catalog** | Products, categories, brands, attributes, stock, warehouses, digital assets |
-| **Orders & Fulfillment** | Orders, refunds, returns, shipments, shipping configuration |
-| **Customers** | Customer profiles, segments, analytics |
-| **Content & Pages** | Pages, blog posts, announcements, forms |
-| **Design & Theme** | Themes, header/footer templates, menus, design tokens, custom CSS |
-| **Marketing & Promotions** | Promotions, vouchers, affiliate, loyalty, referrals, product feeds |
-| **Media Library** | Images, videos, folders, tags |
-| **Email System** | Email accounts, templates, delivery queue |
-| **Payments & Billing** | Payment providers, transactions, webhooks, subscriptions, exchange rates |
-| **Search** | Search settings, synonyms, redirects, analytics |
-| **Store Settings** | Site settings, geolocation, country mappings, business rules |
-| **POS Management** | POS terminals, shifts, cash movements, receipt templates |
-| **Users & Roles** | Staff user accounts, roles, API tokens |
+| **Danh mục sản phẩm** | Sản phẩm, danh mục, thương hiệu, thuộc tính, tồn kho, kho, tài nguyên kỹ thuật số |
+| **Đơn hàng & Xử lý** | Đơn hàng, hoàn tiền, trả hàng, vận chuyển, cấu hình vận chuyển |
+| **Khách hàng** | Hồ sơ khách hàng, phân khúc, phân tích |
+| **Nội dung & Trang** | Trang, bài viết blog, thông báo, biểu mẫu |
+| **Thiết kế & Giao diện** | Giao diện, mẫu header/footer, menu, token thiết kế, CSS tùy chỉnh |
+| **Marketing & Khuyến mãi** | Khuyến mãi, phiếu giảm giá, liên kết, lòng trung thành, giới thiệu, feed sản phẩm |
+| **Thư viện phương tiện** | Hình ảnh, video, thư mục, thẻ |
+| **Hệ thống email** | Tài khoản email, mẫu, hàng đợi gửi |
+| **Thanh toán & Hóa đơn** | Nhà cung cấp thanh toán, giao dịch, webhooks, đăng ký, tỷ giá hối đoái |
+| **Tìm kiếm** | Cài đặt tìm kiếm, từ đồng nghĩa, chuyển hướng, phân tích |
+| **Cài đặt cửa hàng** | Cài đặt trang web, định vị địa lý, ánh xạ quốc gia, quy tắc kinh doanh |
+| **Quản lý POS** | Thiết bị POS, ca làm việc, giao dịch tiền mặt, mẫu hóa đơn |
+| **Người dùng & Vai trò** | Tài khoản người dùng nhân viên, vai trò, token API |
 
-When a user has multiple roles, the **highest** access level wins. For example, if Role A grants "View" to Products and Role B grants "Full", the user gets "Full" access.
+Khi một người dùng có nhiều vai trò, mức quyền truy cập **cao nhất** sẽ được ưu tiên. Ví dụ, nếu Vai trò A cấp quyền "Xem" cho Sản phẩm và Vai trò B cấp quyền "Toàn quyền", người dùng sẽ có quyền "Toàn quyền".
 
-### POS Permission Flags
+### Cờ phân quyền POS
 
-If the role grants POS access, the POS Permissions tab lets you fine-tune exactly what a POS operator can do. These are separate from admin permissions and are checked at the POS terminal.
+Nếu vai trò cấp quyền truy cập POS, tab Phân quyền POS cho phép bạn tinh chỉnh chính xác những gì một nhân viên POS có thể thực hiện. Những quyền này tách biệt với phân quyền quản trị và được kiểm tra tại thiết bị POS.
 
-![POS permissions](/static/core/admin/img/help/staff-roles/pos-permissions.webp)
+![Phân quyền POS](/static/core/admin/img/help/staff-roles/pos-permissions.webp)
 
-| Group | Permission | Description |
+| Nhóm | Phân quyền | Mô tả |
 |-------|-----------|-------------|
-| **General** | POS Access | Can use the POS system at all |
-| **Sales & Discounts** | Manual Discounts | Can apply manual line-item or cart-level discounts |
-|  | Maximum Discount % | The highest discount percentage allowed (0–100) |
-|  | Price Override | Can override product prices at the register |
-| **Refunds & Voids** | Process Refunds | Can process refunds on POS orders |
-|  | Void Orders | Can void POS orders from the current shift |
-| **Gift Cards** | Issue Gift Cards | Can issue new gift cards at the register |
-|  | Check Gift Card Balance | Can look up gift card balances |
-| **Cash Management** | Cash Management | Can perform cash-in and cash-out operations |
-|  | Open Cash Drawer | Can open the cash drawer without a sale |
-|  | Close Shifts | Can close shifts and perform cash reconciliation |
-| **Reporting** | View POS Reports | Can view shift reports and sales summaries |
-| **Inventory** | Stock Adjustments | Can adjust stock levels (receive, damage, recount, return) |
+| **Chung** | Truy cập POS | Có thể sử dụng hệ thống POS hay không |
+| **Bán hàng & Giảm giá** | Giảm giá thủ công | Có thể áp dụng giảm giá thủ công cho từng mặt hàng hoặc toàn bộ giỏ hàng |
+| | % Giảm giá tối đa | Phần trăm giảm giá tối đa được phép (0–100) |
+| | Ghi đè giá | Có thể ghi đè giá sản phẩm tại quầy thu ngân |
+| **Hoàn tiền & Hủy** | Xử lý hoàn tiền | Có thể xử lý hoàn tiền cho các đơn hàng POS |
+| | Hủy đơn hàng | Có thể hủy các đơn hàng POS từ ca hiện tại |
+| **Thẻ quà tặng** | Phát hành thẻ quà tặng | Có thể phát hành thẻ quà tặng mới tại quầy thu ngân |
+| | Kiểm tra số dư thẻ quà tặng | Có thể tra cứu số dư thẻ quà tặng |
+| **Quản lý tiền mặt** | Quản lý tiền mặt | Có thể thực hiện các thao tác nạp và rút tiền mặt |
+| | Mở ngăn kéo tiền | Có thể mở ngăn kéo tiền mà không cần giao dịch bán hàng |
+| | Đóng ca | Có thể đóng ca và thực hiện đối chiếu tiền mặt |
+| **Báo cáo** | Xem báo cáo POS | Có thể xem báo cáo ca làm việc và tóm tắt doanh số |
+| **Tồn kho** | Điều chỉnh tồn kho | Có thể điều chỉnh mức tồn kho (nhập, hư hỏng, đếm lại, trả hàng) |
 
-For boolean permissions, if **any** of a user's roles enables it, the user has it. For the Maximum Discount %, the **highest** value across all roles applies.
+Đối với các phân quyền boolean, nếu **bất kỳ** vai trò nào của người dùng kích hoạt nó, người dùng sẽ có quyền đó. Đối với % Giảm giá tối đa, giá trị **cao nhất** trong tất cả các vai trò sẽ được áp dụng.
 
-## Managing Staff Members
+## Quản lý thành viên nhân viên
 
-Navigate to **Settings > Staff Management** to view and manage your team.
+Truy cập **Cài đặt > Quản lý nhân viên** để xem và quản lý đội ngũ của bạn.
 
-### Staff List
+### Danh sách nhân viên
 
-The staff list shows all users with staff access. For each member, you can see:
-- **Name and email**
-- **Assigned roles** (shown as colored badges)
-- **Access type** — Admin only, POS only, or Both
-- **2FA status** — Whether two-factor authentication is enabled
-- **Active/Inactive** status
+Danh sách nhân viên hiển thị tất cả người dùng có quyền truy cập nhân viên. Đối với mỗi thành viên, bạn có thể xem:
+- **Tên và email**
+- **Vai trò được gán** (hiển thị dưới dạng huy hiệu màu)
+- **Loại quyền truy cập** — Chỉ quản trị, chỉ POS, hoặc Cả hai
+- **Trạng thái 2FA** — Xác thực hai yếu tố có được bật hay không
+- **Trạng thái Hoạt động/Không hoạt động**
 
-Use the filters to narrow by role, access type, or 2FA status.
+Sử dụng bộ lọc để thu hẹp phạm vi theo vai trò, loại quyền truy cập hoặc trạng thái 2FA.
 
-### Assigning Roles to Staff
+### Gán vai trò cho nhân viên
 
-1. Click on a staff member to open their profile
-2. In the **Roles** section, you'll see cards for each available role
-3. Click the toggle on any role card to assign or remove it
-4. Changes take effect immediately — no save button needed
-5. The **Effective Permissions** summary below shows the combined result of all assigned roles
+1. Nhấp vào một thành viên nhân viên để mở hồ sơ của họ
+2. Trong phần **Vai trò**, bạn sẽ thấy các thẻ cho mỗi vai trò khả dụng
+3. Nhấp vào công tắc trên bất kỳ thẻ vai trò nào để gán hoặc xóa vai trò đó
+4. Thay đổi có hiệu lực ngay lập tức — không cần nút lưu
+5. Tóm tắt **Phân quyền hiệu lực** bên dưới hiển thị kết quả tổng hợp của tất cả các vai trò đã gán
 
-### Adding a New Staff Member
+### Thêm thành viên nhân viên mới
 
-1. Navigate to **Settings > Staff Management** and click **Add Staff Member**
-2. Enter the user's email, first name, and last name
-3. Set a temporary password
-4. Assign one or more roles
-5. The user can now log in with the access their roles provide
+1. Truy cập **Cài đặt > Quản lý nhân viên** và nhấp vào **Thêm thành viên nhân viên**
+2. Nhập email, tên và họ của người dùng
+3. Đặt mật khẩu tạm thời
+4. Gán một hoặc nhiều vai trò
+5. Người dùng bây giờ có thể đăng nhập với quyền truy cập do vai trò của họ cung cấp
 
-## Cloning Roles
+## Nhân bản vai trò
 
-To create a new role based on an existing one:
+Để tạo một vai trò mới dựa trên vai trò hiện có:
 
-1. Open the role you want to copy
-2. Click **Clone Role** at the bottom of the page
-3. A new role is created with all the same permissions
-4. Rename it and adjust permissions as needed
-5. Save the new role
+1.
 
-This is useful when you need a role that's similar to an existing one with minor differences — for example, a "Junior Manager" based on "Store Manager" but with fewer permissions.
+Mở vai trò mà bạn muốn sao chép
+2.
 
-## How Permissions Are Applied
+Nhấp vào **Nhân bản vai trò** ở cuối trang
+3.
 
-### Admin Panel
+Một vai trò mới được tạo với tất cả các quyền giống hệt
+4.
 
-- **Menu visibility** — Sidebar sections are hidden for categories where the user has "None" access
-- **Page access** — Attempting to visit a restricted page shows a permission error
-- **Action restrictions** — With "View" access, edit and delete buttons are hidden and save actions are blocked
-- **Superuser bypass** — Superuser accounts always have full access regardless of role assignments
+Đổi tên và điều chỉnh quyền theo nhu cầu
+5.
 
-### POS Terminal
+Lưu vai trò mới
 
-- **Login gate** — Only users with at least one role that has "POS Terminals" enabled can log in to the POS
-- **Feature toggles** — POS buttons and actions (refund, discount, void, etc.) are shown or hidden based on the user's merged POS permissions
-- **Discount cap** — The Maximum Discount % enforces a hard limit on how large a discount a POS operator can apply
-- **API enforcement** — All POS permissions are checked server-side at the API layer, not just in the UI
+Điều này hữu ích khi bạn cần một vai trò tương tự vai trò hiện có với một số khác biệt nhỏ — ví dụ, một "Quản lý cấp thấp" dựa trên "Quản lý cửa hàng" nhưng với ít quyền hơn.
 
-## Tips
+## Cách các quyền được áp dụng
 
-- **Start with predefined roles** — The 7 built-in roles cover most team structures. Create custom roles only when you need more specific access controls.
-- **Use the clone feature** — When you need a role similar to an existing one, clone it and adjust rather than building from scratch.
-- **Assign multiple roles when needed** — A staff member who handles both orders and marketing can be assigned both "Order Manager" and "Marketing Manager" roles. Permissions combine automatically.
-- **Separate admin and POS access** — Cashiers typically don't need admin access, and office staff don't need POS access. Use the access toggles to keep things clean.
-- **Set discount limits for POS staff** — The Maximum Discount % prevents cashiers from applying excessive discounts. Set it to 0 for no discounts, or a reasonable cap like 10–25% for senior staff.
-- **Review roles periodically** — As your team grows, audit role assignments to ensure staff have the minimum access needed for their job. Remove roles when people change positions.
-- **Enable 2FA for sensitive roles** — Staff with access to payments, settings, or user management should have two-factor authentication enabled for security.
+### Bảng điều khiển quản trị
+
+- **Hiển thị menu** — Các phần trong thanh bên bị ẩn đối với các danh mục mà người dùng có quyền truy cập "Không có"
+- **Truy cập trang** — Việc cố gắng truy cập một trang bị hạn chế sẽ hiển thị lỗi quyền
+- **Hạn chế thao tác** — Với quyền "Xem", các nút chỉnh sửa và xóa bị ẩn và các thao tác lưu bị chặn
+- **Vượt qua của siêu người dùng** — Các tài khoản siêu người dùng luôn có quyền truy cập đầy đủ bất kể việc gán vai trò
+- **Cài đặt chỉ dành cho chủ sở hữu** — Tên miền & SSL (địa chỉ web và chứng chỉ bảo mật của cửa hàng bạn) chỉ có thể được quản lý bởi các tài khoản siêu người dùng. Không vai trò nào cấp quyền này, bất kể cấp độ quyền của nó.
+- **Trợ lý cài đặt** — Cần quyền "Toàn bộ" đối với Cài đặt. Nhân viên không có quyền này sẽ không thấy biểu ngữ trợ lý cài đặt hoặc liên kết menu.
+
+### Máy POS
+
+- **Rào cản đăng nhập** — Chỉ những người dùng có ít nhất một vai trò được bật "Máy POS" mới có thể đăng nhập vào POS
+- **Công tắc tính năng** — Các nút và thao tác POS (hoàn tiền, giảm giá, hủy, v.v.) được hiển thị hoặc ẩn dựa trên các quyền POS đã hợp nhất của người dùng
+- **Giới hạn giảm giá** — % Giảm giá Tối đa áp dụng giới hạn cứng về mức giảm giá lớn nhất mà nhân viên POS có thể áp dụng
+- **Thực thi API** — Tất cả các quyền POS được kiểm tra phía máy chủ ở lớp API, không chỉ trong giao diện người dùng
+
+## Mẹo
+
+- **Bắt đầu với các vai trò có sẵn** — 7 vai trò tích hợp sẵn bao phủ hầu hết các cấu trúc nhóm. Chỉ tạo vai trò tùy chỉnh khi bạn cần kiểm soát truy cập cụ thể hơn.
+- **Sử dụng tính năng nhân bản** — Khi bạn cần một vai trò tương tự vai trò hiện có, hãy nhân bản nó và điều chỉnh thay vì xây dựng từ đầu.
+- **Gán nhiều vai trò khi cần** — Một nhân viên xử lý cả đơn hàng và marketing có thể được gán cả vai trò "Quản lý đơn hàng" và "Quản lý marketing". Các quyền sẽ được kết hợp tự động.
+- **Tách biệt quyền truy cập quản trị và POS** — Nhân viên thu ngân thường không cần quyền truy cập quản trị, và nhân viên văn phòng không cần quyền truy cập POS. Sử dụng các công tắc truy cập để giữ mọi thứ gọn gàng.
+- **Đặt giới hạn giảm giá cho nhân viên POS** — % Giảm giá Tối đa ngăn nhân viên thu ngân áp dụng các mức giảm giá quá mức. Đặt nó thành 0 để không có giảm giá, hoặc một giới hạn hợp lý như 10–25% cho nhân viên cấp cao.
+- **Xem xét các vai trò định kỳ** — Khi nhóm của bạn phát triển, kiểm toán việc gán vai trò để đảm bảo nhân viên có mức truy cập tối thiểu cần thiết cho công việc của họ. Xóa các vai trò khi người thay đổi vị trí.
+- **Bật 2FA cho các vai trò nhạy cảm** — Nhân viên có quyền truy cập vào thanh toán, cài đặt hoặc quản lý người dùng nên bật xác thực hai yếu tố để đảm bảo bảo mật.

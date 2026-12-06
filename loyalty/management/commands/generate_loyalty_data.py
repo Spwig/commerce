@@ -387,13 +387,16 @@ class Command(BaseCommand):
                 days_ago = random.randint(1, 120)  # Spread over 120 days
                 bonus_date = timezone.now() - timedelta(days=days_ago)
 
-                LoyaltyTransaction.objects.create(
+                # Create the transaction, then backdate it: created_at is
+                # auto_now_add, so the historical bonus_date is only persisted
+                # via _backdate (same as the orders path).
+                bonus_transaction = LoyaltyTransaction.objects.create(
                     member=member,
                     transaction_type=LoyaltyTransaction.TYPE_BONUS,
                     points=points,
                     description=bonus_type,
-                    created_at=bonus_date,
                 )
+                self._backdate(bonus_transaction, created_at=bonus_date)
 
                 # Update balance
                 balance = member.balance

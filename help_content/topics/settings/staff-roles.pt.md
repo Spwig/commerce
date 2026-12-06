@@ -1,168 +1,178 @@
 ---
-title: Papeis e Permissões de Funcionários
+title: Funções e Permissões da Equipe
 ---
 
-Os papeis de funcionários permitem que você controle exatamente o que cada membro da equipe pode ver e fazer — tanto no painel de administração quanto no terminal POS. Defina papeis com permissões específicas, depois atribua-os aos membros da equipe. Um usuário pode ter múltiplos papeis, e suas permissões efetivas são a combinação de todos os papeis atribuídos.
+As funções da equipe permitem que você controle exatamente o que cada membro da equipe pode ver e fazer — tanto no painel de administração quanto no terminal de vendas. Defina funções com permissões específicas e, em seguida, atribua-as aos funcionários. Um usuário pode ter várias funções e suas permissões efetivas são a combinação de todas as funções atribuídas.
 
-![Papeis de funcionários](/static/core/admin/img/help/staff-roles/role-list.webp)
+![Funções da equipe](/static/core/admin/img/help/staff-roles/role-list.webp)
 
 ## Como Funciona
 
-1. Você cria **papeis** que definem um conjunto de permissões (ex: "Gerente de Pedidos", "Caixa")
-2. Cada papel controla dois tipos de acesso: **permissões do painel de administração** e **permissões do POS**
-3. Você **atribui papeis** a membros da equipe a partir da página do perfil
-4. As permissões efetivas de um membro da equipe são a **união** de todos os seus papeis — se qualquer papel conceder acesso, o usuário tem acesso
-5. As permissões são **armazenadas em cache** para desempenho e atualizadas automaticamente quando os papeis mudam
+1. Você cria **funções** que definem um conjunto de permissões (por exemplo, "Gerente de Pedidos", "Caixa")
+2. Cada função controla dois tipos de acesso: **permissões do painel de administração** e **permissões do terminal de vendas"
+3. Você **atribui funções** aos funcionários a partir da página do perfil deles
+4. As permissões efetivas de um funcionário são a **união** de todas as suas funções — se alguma função conceder acesso, o usuário o terá
+5. As permissões são **armazenadas em cache** para desempenho e atualizadas automaticamente quando as funções mudam
 
-## Papeis Predefinidos
+## Funções Predefinidas
 
-O Spwig inclui 7 papéis integrados que cobrem as estruturas de equipe mais comuns. Esses não podem ser excluídos, mas você pode criar papéis personalizados para necessidades mais específicas.
+O Spwig inclui 7 funções internas que cobrem as estruturas mais comuns da equipe. Essas não podem ser excluídas, mas você pode criar funções personalizadas para necessidades mais específicas.
 
-| Papel | Acesso | Descrição |
+| Função | Acesso | Descrição |
 |------|--------|-------------|
-| **Proprietário da Loja** | Admin + POS | Acesso completo a tudo. Para o administrador principal da loja. |
-| **Gerente da Loja** | Admin + POS | Operações diárias — acesso completo a produtos, pedidos, clientes, marketing e busca. Apenas visualização para design, e-mail, pagamentos e configurações. |
-| **Editor de Conteúdo** | Admin | Gerencia páginas, posts de blog, design e mídia. Apenas visualização para produtos. |
-| **Gerente de Pedidos** | Admin | Gerencia pedidos, envios, devoluções e atendimento ao cliente. Apenas visualização para produtos. |
-| **Gerente de Marketing** | Admin | Gerencia promoções, cupons, afiliados, programas de fidelidade e indicações. Apenas visualização para produtos, clientes e mídia. |
-| **Caixa** | POS apenas | Funcionário de linha de frente do POS. Pode processar vendas e verificar saldos de cartões-presente. Nenhuma permissão para descontos, devoluções ou gestão de caixa. |
-| **Caixa Sênior** | POS apenas | Funcionário experiente do POS. Pode processar devoluções, aplicar descontos (até 25%), gerenciar o caixa e fechar turnos. |
+| **Proprietário da Loja** | Admin + POS | Acesso total a tudo. Para o administrador principal da loja. |
+| **Gerente da Loja** | Admin + POS | Operações do dia a dia — acesso total a produtos, pedidos, clientes, marketing e pesquisa. Apenas leitura para design, e-mail, pagamentos e configurações. |
+| **Editor de Conteúdo** | Admin | Gerencia páginas, postagens de blog, design e mídia. Apenas leitura para produtos. |
+| **Gerente de Pedidos** | Admin | Trata pedidos, envio, devoluções e atendimento ao cliente. Apenas leitura para produtos. |
+| **Gerente de Marketing** | Admin | Gerencia promoções, cupons, afiliados, programas de fidelidade e indicação. Apenas leitura para produtos, clientes e mídia. |
+| **Caixa** | Apenas POS | Funcionários da linha de frente do terminal de vendas. Pode processar vendas e verificar o saldo de cartões-presente. Nenhuma descontos, devoluções ou gestão de dinheiro. |
+| **Caixa Sênior** | Apenas POS | Funcionários experientes do terminal de vendas. Pode processar devoluções, aplicar descontos (até 25%), gerenciar dinheiro e encerrar turnos. |
 
-## Criando um Papel Personalizado
+## Criando uma Função Personalizada
 
-Navegue até **Configurações > Papeis de Funcionários** e clique em **Adicionar Papel**.
+Navegue até **Configurações > Funções da Equipe** e clique em **Adicionar Função**.
 
 ### Configurações Gerais
 
 | Configuração | Descrição |
 |---------|-------------|
-| **Nome de Exibição** | O nome do papel mostrado no painel de administração (ex: "Funcionário de Armazém") |
-| **Descrição** | Uma breve explicação do que esse papel é para |
-| **Ordem de Classificação** | Controla a ordem de exibição na lista de papéis |
-| **Ícone** | Escolha entre 20 ícones para identificar visualmente o papel |
-| **Cor do Badge** | Cor usada para badges de papel (Azul, Verde, Laranja, Vermelho, Ciano, Cinza) |
-| **Painel de Administração** | Ative se esse papel concede acesso ao backend de administração |
-| **Terminais POS** | Ative se esse papel concede acesso a terminais POS |
+| **Nome Exibido** | O nome da função exibido no painel de administração (por exemplo, "Funcionário do Armazém") |
+| **Descrição** | Uma explicação breve do que essa função serve |
+| **Ordem de Classificação** | Controla a ordem de exibição na lista de funções |
+| **Icone** | Escolha entre 20 ícones para identificar visualmente a função |
+| **Cor do Crachá** | Cor usada para crachás de funções (Azul, Verde, Laranja, Vermelho, Turquesa, Cinza) |
+| **Painel de Administração** | Ative ou desative se essa função concede acesso ao painel de administração |
+| **Terminals de Vendas** | Ative ou desative se essa função concede acesso aos terminais de vendas |
 
-### Categorias de Permissão de Administração
+### Categorias de Permissões do Painel de Administração
 
-A guia de permissões de administração organiza todas as funcionalidades da plataforma em 13 categorias. Para cada categoria, você define um dos três níveis de acesso:
+A aba de permissões do painel de administração organiza todos os recursos da plataforma em 13 categorias. Para cada categoria, você define um dos três níveis de acesso:
 
-- **Nenhum** — Nenhum acesso a essa área (itens de menu são ocultos)
-- **Visualizar** — Acesso somente leitura (pode ver dados, mas não alterá-los)
-- **Completo** — Acesso completo (pode visualizar, criar, editar e excluir)
+- **Nenhum** — Nenhum acesso a essa área (os itens do menu estão ocultos)
+- **Visualizar** — Acesso somente leitura (você pode ver os dados, mas não pode alterá-los)
+- **Total** — Acesso completo (você pode visualizar, criar, editar e excluir)
 
-![Categorias de permissão](/static/core/admin/img/help/staff-roles/permission-categories.webp)
+![Categorias de permissões](/static/core/admin/img/help/staff-roles/permission-categories.webp)
 
-| Categoria | O que Controla |
+| Categoria | O que ele controla |
 |----------|-----------------|
 | **Catálogo de Produtos** | Produtos, categorias, marcas, atributos, estoque, armazéns, ativos digitais |
-| **Pedidos e Conclusão** | Pedidos, devoluções, devoluções, envios, configuração de envio |
-| **Clientes** | Perfil de clientes, segmentos, análises |
+| **Pedidos e Atendimento** | Pedidos, reembolsos, devoluções, envios, configuração de envio |
+| **Clientes** | Perfis de clientes, segmentos, análises |
 | **Conteúdo e Páginas** | Páginas, posts de blog, anúncios, formulários |
 | **Design e Tema** | Temas, modelos de cabeçalho/rodapé, menus, tokens de design, CSS personalizado |
-| **Marketing e Promoções** | Promoções, cupons, afiliados, programas de fidelidade, indicações, feeds de produtos |
+| **Marketing e Promoções** | Promoções, cupons, afiliados, fidelidade, indicações, feeds de produtos |
 | **Biblioteca de Mídia** | Imagens, vídeos, pastas, tags |
-| **Sistema de E-mail** | Contas de e-mail, modelos, fila de entrega |
-| **Pagamentos e Faturamento** | Fornecedores de pagamento, transações, webhooks, assinaturas, taxas de câmbio |
+| **Sistema de E-mails** | Contas de e-mail, modelos, fila de entrega |
+| **Pagamentos e Cobrança** | Provedores de pagamento, transações, webhooks, assinaturas, taxas de câmbio |
 | **Busca** | Configurações de busca, sinônimos, redirecionamentos, análises |
-| **Configurações da Loja** | Configurações do site, geolocalização, mapeamento de países, regras de negócios |
-| **Gerenciamento POS** | Terminais POS, turnos, movimentos de dinheiro, modelos de recibos |
-| **Usuários e Papeis** | Contas de usuários de staff, papeis, tokens de API |
+| **Configurações da Loja** | Configurações do site, geolocalização, mapeamento de países, regras de negócio |
+| **Gerenciamento de PDV** | Terminais de PDV, turnos, movimentações de caixa, modelos de recibo |
+| **Usuários e Perfis** | Contas de usuários da equipe, perfis, tokens de API |
 
-Quando um usuário tem múltiplos papeis, o **maior** nível de acesso vence. Por exemplo, se o Papel A concede "Visualizar" para Produtos e o Papel B concede "Completo", o usuário tem acesso "Completo".
+Quando um usuário tem vários perfis, o **nível de acesso mais alto** vence. Por exemplo, se o Perfil A conceder "Visualizar" aos Produtos e o Perfil B conceder "Total", o usuário terá acesso "Total".
 
-### Bandeiras de Permissão POS
+### Flags de Permissão do PDV
 
-Se o papel concede acesso ao POS, a guia de Permissões POS permite que você ajuste exatamente o que um operador POS pode fazer. Essas são separadas das permissões de administração e são verificadas no terminal POS.
+Se o perfil conceder acesso ao PDV, a guia Permissões do PDV permite ajustar exatamente o que um operador do PDV pode fazer. Essas permissões são separadas das permissões do administrador e são verificadas no terminal do PDV.
 
-![Permissões POS](/static/core/admin/img/help/staff-roles/pos-permissions.webp)
+![Permissões do PDV](/static/core/admin/img/help/staff-roles/pos-permissions.webp)
 
 | Grupo | Permissão | Descrição |
 |-------|-----------|-------------|
-| **Geral** | Acesso ao POS | Pode usar o sistema POS em todos os momentos |
-| **Vendas e Descontos** | Descontos Manuais | Pode aplicar descontos manuais em itens ou no nível do carrinho |
-| | Percentual Máximo de Desconto | O maior percentual de desconto permitido (0–100) |
-| | Sobrescrita de Preço | Pode sobrescrever os preços dos produtos no caixa |
-| **Devoluções e Anulações** | Processar Devoluções | Pode processar devoluções em pedidos POS |
-| | Anular Pedidos | Pode anular pedidos POS do turno atual |
-| **Cartões-presente** | Emitir Cartões-presente | Pode emitir novos cartões-presente no caixa |
-| | Verificar Saldo do Cartão-presente | Pode verificar os saldos dos cartões-presente |
+| **Geral** | Acesso ao PDV | Pode usar o sistema do PDV em todos os lugares |
+| **Vendas e Descontos** | Descontos Manuais | Pode aplicar descontos manuais em itens ou no carrinho |
+| | Desconto Máximo % | A porcentagem de desconto mais alta permitida (0–100) |
+| | Substituição de Preço | Pode substituir os preços dos produtos no caixa |
+| **Reembolsos e Cancelamentos** | Processar Reembolsos | Pode processar reembolsos em pedidos do PDV |
+| | Cancelar Pedidos | Pode cancelar pedidos do PDV do turno atual |
+| **Cartões Presente** | Emitir Cartões Presente | Pode emitir novos cartões presentes no caixa |
+| | Consultar Saldo do Cartão Presente | Pode verificar o saldo dos cartões presentes |
 | **Gestão de Dinheiro** | Gestão de Dinheiro | Pode realizar operações de entrada e saída de dinheiro |
-| | Abrir Caixa | Pode abrir o caixa sem uma venda |
-| | Fechar Turnos | Pode fechar turnos e realizar reconciliação de dinheiro |
-| **Relatórios** | Ver Relatórios POS | Pode ver relatórios de turnos e resumos de vendas |
-| **Estoque** | Ajustes de Estoque | Pode ajustar os níveis de estoque (receber, danos, reccontagem, devoluções) |
+| | Abrir Gaveta de Caixa | Pode abrir a gaveta de caixa sem uma venda |
+| | Encerrar Turnos | Pode encerrar turnos e realizar a conciliação de caixa |
+| **Relatórios** | Ver Relatórios do PDV | Pode ver relatórios de turno e resumos de vendas |
+| **Estoque** | Ajustes de Estoque | Pode ajustar os níveis de estoque (recebimento, danos, recontoagem, devolução) |
 
-Para permissões booleanas, se **qualquer** um dos papeis do usuário as habilitar, o usuário tem acesso. Para o Percentual Máximo de Desconto, o **maior** valor entre todos os papeis se aplica.
+Para permissões booleanas, se **algum** dos perfis do usuário estiver habilitado, o usuário terá acesso a ele. Para o Desconto Máximo %, o **maior** valor entre todos os perfis aplica-se.
 
-## Gerenciando Membros da Equipe
+## Gerenciamento de Funcionários
 
 Navegue até **Configurações > Gerenciamento de Funcionários** para visualizar e gerenciar sua equipe.
 
 ### Lista de Funcionários
 
-A lista de funcionários mostra todos os usuários com acesso de funcionário. Para cada membro, você pode ver:
+A lista de funcionários mostra todos os usuários com acesso de equipe. Para cada membro, você pode ver:
 - **Nome e e-mail**
-- **Papeis atribuídos** (mostrados como badges coloridos)
-- **Tipo de acesso** — Apenas Admin, Apenas POS ou Ambos
-- **Status de 2FA** — Se a autenticação de dois fatores está ativada
+- **Perfis atribuídos** (mostrados como faixas coloridas)
+- **Tipo de acesso** — Apenas Admin, Apenas PDV, ou Ambos
+- **Status de 2FA** — Se a autenticação de dois fatores estiver habilitada
 - **Status Ativo/Inativo**
 
-Use os filtros para estreitar por papel, tipo de acesso ou status de 2FA.
+Use os filtros para estreitar por perfil, tipo de acesso ou status de 2FA.
 
-### Atribuindo Papeis a Funcionários
+### Atribuindo Perfis aos Funcionários
 
-1. Clique em um membro da equipe para abrir seu perfil
-2. Na seção **Papeis**, você verá cartões para cada papel disponível
-3. Clique no interruptor de qualquer cartão de papel para atribuir ou remover
-4. As alterações têm efeito imediatamente — não é necessário clicar em um botão de salvar
-5. A resumo **Permissões Efetivas** abaixo mostra o resultado combinado de todos os papeis atribuídos
+1. Clique em um funcionário para abrir seu perfil
+2. Na seção **Perfis**, você verá cartões para cada perfil disponível
+3. Clique no interruptor de qualquer cartão de perfil para atribuir ou remover
+4. As alterações entram em vigor imediatamente — não é necessário salvar
+5. O resumo **Permissões Efetivas** abaixo mostra o resultado combinado de todos os perfis atribuídos
 
-### Adicionando um Novo Membro da Equipe
+### Adicionando um Novo Funcionário
 
-1. Navegue até **Configurações > Gerenciamento de Funcionários** e clique em **Adicionar Membro da Equipe**
+1. Navegue até **Configurações > Gerenciamento de Funcionários** e clique em **Adicionar Funcionário**
 2. Insira o e-mail, nome e sobrenome do usuário
 3. Defina uma senha temporária
-4. Atribua um ou mais papeis
-5. O usuário agora pode fazer login com o acesso fornecido pelos seus papeis
+4. Atribua um ou mais perfis
+5. O usuário agora pode entrar com o acesso que seus perfis proporcionam
 
-## Clonando Papeis
+## Clonagem de Perfis
 
-Para criar um novo papel com base em um existente:
+Para criar um novo perfil baseado em um existente:
 
-1. Abra o papel que deseja copiar
-2. Clique em **Clonar Papel** no final da página
-3. Um novo papel é criado com todas as mesmas permissões
-4. Renomeie-o e ajuste as permissões conforme necessário
-5. Salve o novo papel
+1.
 
-Isso é útil quando você precisa de um papel semelhante a um existente, mas com pequenas diferenças — por exemplo, um "Gerente Júnior" baseado em "Gerente de Loja" mas com menos permissões.
+Abra a função que deseja copiar
+2.
 
-## Como as Permissões são Aplicadas
+Clique em **Clonar Função** na parte inferior da página
+3.
 
-### Painel de Administração
+Uma nova função é criada com todas as mesmas permissões
+4.
 
-- **Visibilidade do menu** — Seções do menu lateral são ocultas para categorias onde o usuário tem acesso "Nenhum"
-- **Acesso a páginas** — Tentar visitar uma página restrita mostra um erro de permissão
-- **Restrições de ação** — Com acesso "Visualizar", os botões de edição e exclusão são ocultos e as ações de salvar são bloqueadas
-- **Bypass de superusuário** — Contas de superusuário sempre têm acesso completo, independentemente das atribuições de papel
+Renomeie-a e ajuste as permissões conforme necessário
+5.
 
-### Terminal POS
+Salve a nova função
 
-- **Porta de login** — Apenas usuários com pelo menos um papel que tenha "Terminais POS" habilitado podem fazer login no POS
-- **Comutadores de funcionalidade** — Botões e ações do POS (devolução, desconto, anulação, etc.) são mostrados ou ocultos com base nas permissões POS combinadas do usuário
-- **Limite de desconto** — O Percentual Máximo de Desconto impõe um limite rígido sobre o tamanho do desconto que um operador POS pode aplicar
-- **Enforce no API** — Todas as permissões do POS são verificadas no lado do servidor na camada de API, e não apenas na interface do usuário
+Isso é útil quando você precisa de uma função semelhante a uma existente, com pequenas diferenças — por exemplo, um "Gerente Júnior" baseado em "Gerente da Loja", mas com menos permissões.
+
+## Como as Permissões São Aplicadas
+
+### Painel Administrativo
+
+- **Visibilidade do menu** — As seções da barra lateral são ocultas para categorias em que o usuário tem acesso "Nenhum"
+- **Acesso à página** — Tentar visitar uma página restrita exibe um erro de permissão
+- **Restrições de ação** — Com acesso "Visualizar", os botões de editar e excluir são ocultados e as ações de salvar são bloqueadas
+- **Bypass de superusuário** — As contas de superusuário sempre têm acesso total, independentemente das atribuições de função
+- **Configurações exclusivas do proprietário** — Domínio e SSL (o endereço web da sua loja e o certificado de segurança) só podem ser gerenciados por contas de superusuário. Nenhuma função concede isso, independentemente dos níveis de permissão.
+- **Assistente de Configuração** — Requer acesso "Total" às Configurações. Colaboradores sem esse acesso não veem o banner do assistente nem o link do menu.
+
+### Terminal PDV
+
+- **Controle de login** — Apenas usuários com pelo menos uma função que tenha "Terminais PDV" habilitados podem fazer login no PDV
+- **Alternativas de recursos** — Os botões e ações do PDV (estorno, desconto, anulação, etc.) são exibidos ou ocultados com base nas permissões de PDV mescladas do usuário
+- **Limite de desconto** — O Desconto Máximo % impõe um limite rígido sobre o tamanho do desconto que um operador de PDV pode aplicar
+- **Aplicação via API** — Todas as permissões do PDV são verificadas no servidor na camada de API, e não apenas na interface
 
 ## Dicas
 
-- **Comece com papeis predefinidos** — Os 7 papéis integrados cobrem a maioria das estruturas de equipe. Crie papeis personalizados apenas quando precisar de controles de acesso mais específicos.
-- **Use a funcionalidade de clonagem** — Quando você precisar de um papel semelhante a um existente, clone-o e faça ajustes em vez de construir do zero.
-- **Atribua múltiplos papeis quando necessário** — Um membro da equipe que lida com pedidos e marketing pode ser atribuído aos papeis "Gerente de Pedidos" e "Gerente de Marketing". As permissões se combinam automaticamente.
-- **Separe o acesso ao admin e ao POS** — Caixas geralmente não precisam de acesso ao admin, e funcionários de escritório não precisam de acesso ao POS. Use os interruptores de acesso para manter as coisas limpas.
-- **Defina limites de desconto para funcionários do POS** — O Percentual Máximo de Desconto impede que os caixas apliquem descontos excessivos. Defina-o para 0 para descontos nulos, ou um limite razoável como 10–25% para funcionários sêniores.
-- **Revise os papeis periodicamente** — À medida que sua equipe cresce, faça uma auditoria das atribuições de papeis para garantir que os funcionários tenham o mínimo de acesso necessário para o seu trabalho. Remova os papeis quando as pessoas mudarem de posição.
-- **Ative 2FA para papeis sensíveis** — Funcionários com acesso a pagamentos, configurações ou gerenciamento de usuários devem ter a autenticação de dois fatores ativada para segurança.
-
-Lembre-se: preserve todos os formatos markdown, caminhos de imagem, blocos de código e termos técnicos exatamente como mostrado nas regras de preservação.
+- **Comece com funções predefinidas** — As 7 funções integradas cobrem a maioria das estruturas de equipe. Crie funções personalizadas apenas quando precisar de controles de acesso mais específicos.
+- **Use o recurso de clonagem** — Quando precisar de uma função semelhante a uma existente, clone-a e ajuste, em vez de construir do zero.
+- **Atribua múltiplas funções quando necessário** — Um colaborador que lida tanto com pedidos quanto com marketing pode ser atribuído às funções "Gerente de Pedidos" e "Gerente de Marketing". As permissões são combinadas automaticamente.
+- **Separe o acesso administrativo e o acesso ao PDV** — Operadores de caixa geralmente não precisam de acesso administrativo, e funcionários de escritório não precisam de acesso ao PDV. Use as alternativas de acesso para manter as coisas organizadas.
+- **Defina limites de desconto para funcionários do PDV** — O Desconto Máximo % impede que operadores de caixa apliquem descontos excessivos. Defina-o como 0 para nenhum desconto, ou um limite razoável, como 10–25%, para funcionários seniores.
+- **Revise as funções periodicamente** — À medida que sua equipe cresce, audite as atribuições de funções para garantir que os funcionários tenham o acesso mínimo necessário para suas funções. Remova funções quando as pessoas mudarem de cargo.
+- **Ative a 2FA para funções sensíveis** — Funcionários com acesso a pagamentos, configurações ou gerenciamento de usuários devem ter a autenticação de dois fatores habilitada para segurança.

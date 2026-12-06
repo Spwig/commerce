@@ -30,7 +30,7 @@ category: Subscriptions
       </mj-column>
     </mj-section>
 
-    <!-- Gagal Pembayaran Card -->
+    <!-- Failed Payment Card -->
     <mj-section background-color="{{ theme.color.background|default:'#ffffff' }}" padding="30px 20px">
       <mj-column>
         <mj-wrapper background-color="#fef2f2" padding="30px" border="2px solid {{ theme.color.error|default:'#ef4444' }}" border-radius="12px">
@@ -41,7 +41,7 @@ category: Subscriptions
               </mj-text>
 
               <mj-text font-size="14px" color="{{ theme.color.text|default:'#1f2937' }}" padding="5px 0">
-                <strong>Plan:</strong> {{ plan_name }}
+                <strong>Langganan:</strong> {{ plan_name }}
               </mj-text>
 
               <mj-text font-size="14px" color="{{ theme.color.text|default:'#1f2937' }}" padding="5px 0">
@@ -49,7 +49,7 @@ category: Subscriptions
               </mj-text>
 
               <mj-text font-size="14px" color="{{ theme.color.text|default:'#1f2937' }}" padding="5px 0">
-                <strong>Cara Pembayaran:</strong> {{ payment_method }}
+                <strong>Metode Pembayaran:</strong> {{ payment_method }}
               </mj-text>
 
               <mj-text font-size="14px" color="{{ theme.color.error|default:'#ef4444' }}" padding="5px 0">
@@ -60,7 +60,7 @@ category: Subscriptions
 
               {% if retry_date %}
               <mj-text font-size="14px" color="{{ theme.color.error|default:'#ef4444' }}" padding="5px 0" font-weight="600">
-                Harap perbarui metode pembayaran Anda pada {{ retry_date|date:"F d, Y" }} untuk menghindari gangguan layanan.
+                Silakan perbarui metode pembayaran Anda sebelum {{ retry_date|date:"F d, Y" }} untuk menghindari gangguan layanan.
               </mj-text>
               {% endif %}
             </mj-column>
@@ -69,33 +69,33 @@ category: Subscriptions
       </mj-column>
     </mj-section>
 
-    <!-- Bagian Apa yang Harus Dilakukan -->
+    <!-- What to Do Section -->
     <mj-section background-color="{{ theme.color.background|default:'#ffffff' }}" padding="30px 20px">
       <mj-column>
         <mj-text font-size="20px" font-weight="600" color="{{ theme.color.text|default:'#1f2937' }}" align="center" padding-bottom="15px">
-          Apa yang Harus Anda Lakukan?
+          Apa yang Harus Dilakukan?
         </mj-text>
 
         <mj-text font-size="14px" color="{{ theme.color.text|default:'#1f2937' }}" padding="8px 20px" line-height="1.6">
           <span style="color: {{ theme.color.error|default:'#ef4444' }}; font-size="18px" margin-right: 8px;">1.</span>
-          Pastikan metode pembayaran Anda memiliki dana yang cukup
+          Periksa apakah metode pembayaran Anda memiliki dana yang cukup
         </mj-text>
 
         <mj-text font-size="14px" color="{{ theme.color.text|default:'#1f2937' }}" padding="8px 20px" line-height="1.6">
           <span style="color: {{ theme.color.error|default:'#ef4444' }}; font-size="18px" margin-right: 8px;">2.</span>
-          Perbarui metode pembayaran Anda jika kartu telah kedaluwarsa
+          Perbarui metode pembayaran Anda jika kartu sudah kedaluwarsa
         </mj-text>
 
         {% if retry_days %}
         <mj-text font-size="14px" color="{{ theme.color.text|default:'#1f2937' }}" padding="8px 20px" line-height="1.6">
           <span style="color: {{ theme.color.error|default:'#ef4444' }}; font-size="18px" margin-right: 8px;">3.</span>
-          Kami akan mencoba kembali pembayaran secara otomatis dalam {{ retry_days }} hari
+          Kami akan mencoba pembayaran secara otomatis dalam {{ retry_days }} hari
         </mj-text>
         {% endif %}
       </mj-column>
     </mj-section>
 
-    <!-- Tombol CTA -->
+    <!-- CTA Buttons -->
     <mj-section background-color="{{ theme.color.background|default:'#ffffff' }}" padding="10px 20px 30px 20px">
       <mj-column>
         <mj-button href="{{ update_payment_url }}" background-color="{{ theme.color.error|default:'#ef4444' }}" color="{{ theme.color.background|default:'#ffffff' }}" font-size="16px" font-weight="600" border-radius="6px" padding="14px 32px">
@@ -109,7 +109,7 @@ category: Subscriptions
       </mj-column>
     </mj-section>
 
-    <!-- Blok Bantuan -->
+    <!-- Support Block -->
     <mj-section background-color="{{ theme.color.background|default:'#ffffff' }}" padding="20px">
       <mj-column>
         <mj-divider border-color="{{ theme.color.border|default:'#e5e7eb' }}" />
@@ -119,14 +119,14 @@ category: Subscriptions
       </mj-column>
     </mj-section>
 
-    <!-- Footer Branding Spwig -->
+    <!-- Spwig Branding Footer -->
     <mj-section padding="15px 0 10px 0" background-color="transparent">
       <mj-column>
         <mj-divider border-color="{{ theme.color.border|default:'#e5e7eb' }}" border-width="1px" padding="0 0 12px 0"></mj-divider>
         <mj-text align="center" padding="0" font-size="11px" color="#9ca3af" line-height="16px">
           <a href="https://spwig.com" style="color: #9ca3af; text-decoration: none; display: inline-flex; align-items: center; gap: 4px;" target="_blank">
             <img src="{{ shop_url }}/static/email_system/img/spwig-favicon.png" alt="Spwig" width="12" height="12" style="vertical-align: middle; display: inline-block;" />
-            Dikembangkan oleh Spwig
+            Didukung oleh Spwig
           </a>
         </mj-text>
       </mj-column>
@@ -140,17 +140,17 @@ category: Subscriptions
 Kami tidak dapat memproses pembayaran Anda
 
 INFORMASI PEMBAYARAN:
-Plan: {{ plan_name }}
+Langganan: {{ plan_name }}
 Jumlah: {{ subscription_amount }}
-Cara Pembayaran: {{ payment_method }}
+Metode Pembayaran: {{ payment_method }}
 Alasan: {{ failure_reason }}
 
-{% if retry_date %}Harap perbarui metode pembayaran Anda pada {{ retry_date|date:"F d, Y" }} untuk menghindari gangguan layanan.{% endif %}
+{% if retry_date %}Silakan perbarui metode pembayaran Anda sebelum {{ retry_date|date:"F d, Y" }} untuk menghindari gangguan layanan.{% endif %}
 
-Apa yang Harus Anda Lakukan?
-1. Pastikan metode pembayaran Anda memiliki dana yang cukup
-2. Perbarui metode pembayaran Anda jika kartu telah kedaluwarsa
-{% if retry_days %}3. Kami akan mencoba kembali pembayaran secara otomatis dalam {{ retry_days }} hari{% endif %}
+Apa yang Harus Dilakukan?
+1. Periksa apakah metode pembayaran Anda memiliki dana yang cukup
+2. Perbarui metode pembayaran Anda jika kartu sudah kedaluwarsa
+{% if retry_days %}3. Kami akan mencoba pembayaran secara otomatis dalam {{ retry_days }} hari{% endif %}
 
 Perbarui Metode Pembayaran: {{ update_payment_url }}
 Lihat Langganan: {{ manage_subscription_url }}
@@ -158,4 +158,4 @@ Lihat Langganan: {{ manage_subscription_url }}
 Butuh bantuan? Hubungi kami di {{ support_email }}
 
 ---
-Dikembangkan oleh Spwig - https://spwig.com
+Didukung oleh Spwig - https://spwig.com

@@ -2,131 +2,148 @@
 title: Müşteri Hesaplarını Yönetme
 ---
 
-Müşteri hesapları, satıcıların müşteri bilgilerini, sipariş geçmişini ve tercihlerini izlemesini sağlar. Yönetmek için admin yan çubuğunda **Müşteriler > Tüm Müşteriler** bölümüne gidin.
+Müşteri hesapları, satıcıların müşteri bilgilerini, sipariş geçmişini ve tercihlerini takip etmesine olanak tanır. Müşteri hesaplarını yönetmek için yönetim kenar çubuğunda **Müşteriler > Tüm Müşteriler** bölümüne gidin.
 
 ![Müşteri Ekle](/static/core/admin/img/help/managing-customer-accounts/add-customer.webp)
 
-## Müşteri Hesapları ve Müşteri Profillerini Anlamak
+## Müşteri Hesapları ile Müşteri Profillerini Anlama
 
-**Müşteri Hesapları**, Kullanıcı modelinde saklanan oturum açma kimlik bilgileri (e-posta/şifre) anlamına gelir. **Müşteri Profilleri**, telefon numarası, doğum tarihi, tercihler ve analizler gibi ek müşteri bilgilerini saklar. Her müşteri hesabı, bu genişletilmiş veriyi saklayan bir profil ile ilişkilidir.
+**Müşteri Hesapları**, User modelinde saklanan giriş bilgilerini (e-posta/şifre) ifade eder. **Müşteri Profilleri** ise telefon numarası, doğum tarihi, tercihler ve analitik gibi ek müşteri bilgilerini saklar. Her müşteri hesabı, bu genişletilmiş verileri saklayan bir profile karşılık gelir.
 
-Admin panelinde müşterileri yönetirken, arka planda kullanıcı hesaplarına bağlanan Müşteri Profilleri ile çalışıyorsunuz.
+Yönetim panelinde müşterileri yönetirken, arka planda User hesaplarına bağlanan Müşteri Profilleri üzerinde çalışırsınız.
 
 ## Tüm Müşterileri Görüntüleme
 
-Müşteri listesi, anahtar metriklerle birlikte kayıtlı tüm müşterileri gösterir:
+Müşteri listesi, kayıtlı tüm müşterileri temel metriklerle birlikte gösterir:
 
 | Sütun | Açıklama |
 |--------|-------------|
 | **Kullanıcı** | Müşteri adı ve e-posta adresi |
 | **Ortaklık Durumu** | Müşterinin aynı zamanda bir ortaklık ortağı olup olmadığı |
 | **Müşteri Değeri** | Müşterinin harcadığı toplam tutar (renk kodlu) |
-| **Müşteri Segmenti** | RFM segmenti (Şampiyon, Loyal, Riskli, vb.) |
-| **Toplam Siparişler** | Tamamlanan sipariş sayısı |
-| **Son Siparişden Gün Sayısı** | Son satın alma tarihi |
-| **VIP Müşteri** | Müşteri VIP olarak işaretlenmişse bir badge |
+| **Müşteri Segmenti** | RFM segmenti (Şampiyon, Sadık, Risk Altında vb.) |
+| **Toplam Sipariş** | Tamamlanan sipariş sayısı |
+| **Son Siparişten Geçen Gün** | Son alışverişin yakınlığı |
+| **VIP Müşteri** | Müşteri VIP olarak işaretlendiyse rozet |
 
 ### Müşterileri Filtreleme
 
-Filtre yan çubuğunu kullanarak listeyi daraltın:
+Listeyi daraltmak için filtre kenar çubuğunu kullanın:
 
-- **Ortaklık Durumu** — Ortak, Ortak Değil, Ortak Bekleme, Aktif, Askıda, Reddedildi
-- **Dashboard Düzeni** — Müşterinin tercih ettiği dashboard düzeni
-- **Bülten Aboneliği** — Müşterinin bültenlere abone olup olmadığı
-- **Pazarlama E-postaları** — Müşterinin pazarlama e-postalarına abone olup olmadığı
-- **Oluşturulma Tarihi** — Kayıt tarihine göre filtrele
+- **Hesap Türü** — Misafir veya Kayıtlı
+- **Ortaklık Durumu** — Ortak, Ortak Değil, Ortaklık Beklemede, Aktif, Askıya Alınmış, Reddedildi
+- **Panel Düzeni** — Müşterinin tercih ettiği panel düzeni
+- **Oluşturulma Tarihi** — Kayıt tarihine göre filtreleme
 
-### Müşteri Arama
+### Müşterileri Arama
 
-Arama çubuğunu kullanarak müşterileri şu kriterlerle bulun:
-
+Müşterileri bulmak için arama çubuğunu kullanın:
 - Kullanıcı adı
 - E-posta adresi
-- İsim
-- Soyisim
+- Ad
+- Soyad
 - Telefon numarası
+
+### Toplu İşlemler
+
+Bir veya daha fazla müşteri seçin ve toplu işlemleri uygulamak için **İşlem** açılır menüsünü kullanın:
+
+- **Müşteri metriklerini yenile** — Seçilen müşteriler için analitik, LTV ve RFM puanlarını yeniden hesaplar
+- **Müşteri verilerini dışa aktar** — Profil, sipariş ve analitik verilerini içeren bir CSV dosyası indirir
+- **Ortaklığa Dönüştür** — Seçilen müşteriler için bir ortaklık profili oluşturur (inceleme bekleniyor)
+- **Aktivasyon davet e-postası gönder** — Seçilen misafir hesaplarına misafirten kayıtlıya geçiş e-postası gönderir
 
 ## Müşteri Detaylarını Görüntüleme
 
-Bir müşterinin adını tıklayarak tam profilini görüntüleyin. Müşteri detay sayfası aşağıdaki bilgileri gösterir:
+Tam profillerini görüntülemek için bir müşterinin adına tıklayın. Müşteri detay sayfası şunları gösterir:
 
 ![Müşteri Detayı](/static/core/admin/img/help/managing-customer-accounts/customer-detail.webp)
 
-### Müşteri Bilgisi Bölümü
+### Müşteri Bilgileri Bölümü
 
-Temel iletişim detayları ve hesap durumu:
-- **Kullanıcı** — Arka planda saklanan Kullanıcı hesabına bağlantı
+Temel iletişim bilgileri ve hesap durumu:
+- **Kullanıcı** — Altta yatan User hesabına bağlantı
 - **Telefon** — Müşterinin telefon numarası
-- **Doğum Tarihi** — Yaş doğrulama ve doğum günleri kampanyaları için
+- **Doğum Tarihi** — Yaş doğrulaması ve doğum günü promosyonları için
 
-### Dashboard Tercihleri
+### B2B / Şirket Bilgileri
 
-Müşterinin hesap dashboard'ını nasıl özelleştirdiğini gösterir:
-- **Dashboard Düzeni** — Ağaç, liste veya sıkışık görünüm
-- **Sipariş Geçmişi Göster** — Dashboard'da sipariş geçmişi görünür mü
-- **İstek Listesi Göster** — Dashboard'da istek listesi görünür mü
-- **Son Görülen Ürünler Göster** — Son görüntülenen ürünler görünür mü
-- **Öneriler Göster** — Ürün önerileri görünür mü
+İşletme müşterileri için şunları kaydedebilirsiniz:
+- **Şirket Adı** — İşletme veya şirket adı
+- **Vergi No / KDV Numarası** — İşletme vergi veya KDV kayıt numarası
+- **İşletme Müşterisi** — Hesabı B2B olarak sınıflandırmak için bunu işaretleyin
+
+Bu alanlar, toptan ve ticari müşterileri perakende müşterilerden ayrı yönetmenize yardımcı olur.
+
+### Panel Tercihleri
+
+Müşterinin hesap panelini nasıl özelleştirdiği:
+- **Panel Düzeni** — Izgara, liste veya kompakt görünüm
+- **Sipariş Geçmişini Göster** — Sipariş geçmişinin panelde görünip görünmediği
+- **İstek Listesini Göster** — İstek listesinin panelde görünip görünmediği
+- **Son Ürünleri Göster** — Son görüntülenen ürünlerin görünip görünmediği
+- **Önerileri Göster** — Ürün önerilerinin görünip görünmediği
 
 ### İletişim Tercihleri
 
-Müşterinin çeşitli iletişimler için aboneliği durumu:
-- **Bülten Aboneliği** — Genel bültenlere abone olundu
-- **Pazarlama E-postaları** — Pazarlama e-postalarına abone olundu
-- **Sipariş Bildirimleri** — Sipariş durumu güncellemeleri için abone olundu
+Müşterinin çeşitli iletişim türleri için katılım durumu:
+- **Bülten Aboneliği** — Genel bültenlere katıldı
+- **Pazarlama E-postaları** — Promosyonel e-postalara katıldı
+- **Sipariş Bildirimleri** — Sipariş durumu güncellemelerine katıldı
 
 ### Müşteri Analitiği
 
-Müşteri davranışları ve değerleri için salt okunur özeti:
-- **Müşteri Analitiği Özeti** — RFM puanları, segmenti, ömür değeri
+Müşteri davranışı ve değerine ilişkin salt okunur özetler:
+- **Müşteri Analitik Özeti** — RFM puanları, segment, yaşam boyu değer
 - **Satın Alma Davranışı Özeti** — Sipariş sıklığı, ortalama sipariş değeri, tercih edilen kategoriler
-- **Etkileşim Özeti** — Son oturum, e-posta açma oranları, site etkinliği
+- **Etkileşim Özeti** — Son giriş, e-posta açılma oranları, site etkinliği
 
-Bu analitik alanları otomatik olarak hesaplanır ve el ile düzenlenemez. Ayrıntılar için [Müşteri Analitiği'ni Anlamak](customer-analytics.md) bölümüne bakın.
+Bu analitik alanlar otomatik olarak hesaplanır ve manuel olarak düzenlenemez. Ayrıntılar için [Müşteri Analitiğini Anlama](customer-analytics.md) bölümüne bakın.
 
 ## Müşteri Hesabı Oluşturma
 
-Satıcılar, telefon siparişleri, mağaza toplama işlemleri veya toptan müşteri kaydı için manuel olarak müşteri hesapları oluşturabilir.
+Satıcılar, telefonla gelen siparişler, mağazadan teslimat veya toptan müşterileri önceden kaydetmek için müşteri hesaplarını manuel olarak oluşturabilir.
 
-1. Üst sağ köşedeki **+ Müşteri Profili Ekle**'ye tıklayın
-2. Gerekli ve isteğe bağlı alanları doldurun:
+1. Sağ üstteki **+ Müşteri Profili Ekle** seçeneğine tıklayın
+2. Zorunlu ve isteğe bağlı alanları doldurun:
 
-| Alan | Gerekli | Açıklama |
+| Alan | Zorunlu | Açıklama |
 |-------|----------|-------------|
 | **Kullanıcı** | Evet | Mevcut bir Kullanıcı hesabı seçin veya yeni bir tane oluşturun |
 | **Telefon** | Hayır | Müşterinin telefon numarası |
-| **Doğum Tarihi** | Hayır | Yaş doğrulama ve doğum günleri kampanyaları için |
-| **Bülten Aboneliği** | Hayır | Müşteriyi bültenlere abone edin |
-| **Pazarlama E-postaları** | Hayır | Müşteriyi pazarlama e-postalarına abone edin |
+| **Doğum Tarihi** | Hayır | Yaş doğrulama ve doğum günü kampanyaları için |
+| **Şirket Adı** | Hayır | B2B müşterileri için işletme adı |
+| **Vergi Kimlik No / KDV Numarası** | Hayır | İşletme vergi kimlik numarası |
+| **İşletme Müşterisi** | Hayır | B2B hesabı olarak işaretlemek için seçin |
 
-### Profil Ekleme Esnasında Yeni Kullanıcı Oluşturma
+### Profil Eklerken Yeni Kullanıcı Oluşturma
 
-Müşteri henüz bir Kullanıcı hesabı oluşturmadıysa:
+Eğer müşterinin henüz bir Kullanıcı hesabı yoksa:
 1. Kullanıcı alanının yanındaki **+** simgesine tıklayın
-2. Müşterinin **e-posta adresini** girin (bu, kullanıcı adı olur)
+2. Müşterinin **e-posta adresini** girin (bu, kullanıcı adı olarak kullanılır)
 3. İsteğe bağlı olarak **ad** ve **soyad** girin
-4. İsteğe bağlı olarak bir **şifre** ayarlayın
-5. Şifre ayarlamadıysanız, **Şifre sıfırlama e-postası gönder** kutusunu işaretleyin
+4. İsteğe bağlı olarak bir **şifre** belirleyin
+5. Şifre belirlemediyseniz **Şifre sıfırlama e-postası gönder** seçeneğini işaretleyin
 6. Kullanıcı hesabını kaydedin
 7. Müşteri Profili alanlarını tamamlayın
-8. **Kaydet**'e tıklayın
+8. **Kaydet** düğmesine tıklayın
 
-## Hoş geldiniz E-postaları
+### Karşılama E-postaları
 
-Müşteri hesabı oluşturduktan sonra:
-- Eğer bir şifre ayarladıysanız, müşteri hemen bu şifreyle oturum açabilir
-- Eğer bir şifre ayarlamadıysanız, sistem müşteriye bir şifre sıfırlama e-postası gönderir, müşteri kendi şifresini ayarlayabilir
-- Müşteri ile iletişime geçmek için **Pazarlama > E-posta Kampanyaları** üzerinden manuel bir hoş geldiniz e-postası tetikleyebilirsiniz
+Bir müşteri hesabı oluşturduktan sonra:
+- Şifre belirlediyseniz, müşteri bu şifreyle hemen giriş yapabilir
+- Şifre belirlemediyseniz, sistem müşterinin kendi şifresini belirleyebilmesi için bir şifre sıfırlama e-postası gönderir
+- Karşılama e-postasını **Pazarlama > E-posta Kampanyaları** bölümünden manuel olarak tetikleyebilirsiniz
 
 ## Müşteri Bilgilerini Düzenleme
 
-Müşteri bilgilerini güncellemek için:
+Müşteri detaylarını güncellemek için:
 1. **Müşteriler > Tüm Müşteriler** bölümüne gidin
-2. Müşterinin adını tıklayın
-3. Güncellemek istediğiniz alanları düzenleyin
-4. **Kaydet**'e tıklayın
+2. Müşterinin adına tıklayın
+3. Güncellemek istediğiniz alanları değiştirin
+4. **Kaydet** düğmesine tıklayın
 
-### Düzenlenebilecek Alanlar
+### Düzenleyebileceğiniz Alanlar
 
 **İletişim Bilgileri:**
 - Ad (Kullanıcı hesabı üzerinden)
@@ -134,158 +151,161 @@ Müşteri bilgilerini güncellemek için:
 - Telefon numarası
 - Doğum tarihi
 
+**B2B Bilgileri:**
+- Şirket adı
+- Vergi Kimlik No / KDV numarası
+- İşletme müşterisi işareti
+
 **Tercihler:**
-- Bülten aboneliği durumu
-- Pazarlama e-postası aboneliği
-- Sipariş bildirim tercihleri
-- Dashboard düzeni ve görünürlük ayarları
+- Panel düzeni ve görünürlük ayarları
 
-### Düzenlenemeyen Alanlar
+### Düzenleyemeyeceğiniz Alanlar
 
-Bu alanlar, müşteri davranışlarına göre otomatik olarak hesaplanır:
+Bu alanlar, müşteri davranışına dayalı olarak otomatik olarak hesaplanır:
 - Toplam harcama / Müşteri değeri
 - Sipariş sayısı
-- Müşteri segmenti (Şampiyon, Loyal, Riskli, vb.)
+- Müşteri segmenti (Şampiyon, Sadık, Risk Altında vb.)
 - RFM puanları
-- Ömür değeri tahminleri
+- Yaşam boyu değer tahminleri
 - Son sipariş tarihi
-- Analitik özeti
+- Analitik özetleri
 
-Bu alanlar yanlış görünürse, temel sipariş verilerini kontrol edin veya **Müşteriler > Analitik** → **Ölçüleri Yeniden Hesapla**'dan manuel bir yeniden hesaplama tetikleyin.
+Bu alanlar hatalı görünüyorsa, alttaki sipariş verilerini kontrol edin veya **Müşteriler > Analitik** → **Metrikleri Yeniden Hesapla** bölümünden manuel bir yeniden hesaplama tetikleyin.
 
 ## Müşteri Notları
 
-Müşteri hakkında iç notlar ekleyerek destek sorunlarını, VIP taleplerini veya takip görevlerini izleyebilirsiniz.
+Destek sorunlarını, VIP taleplerini veya takip görevlerini izlemek için müşteriler hakkında dahili notlar ekleyin.
 
 ### Not Ekleme
 
-1. Müşterinin profilini açın
+1. Bir müşterinin profilini açın
 2. **Müşteri Notları** bölümüne kaydırın (ayrı bir sekme olabilir)
-3. **+ Not Ekle**'ye tıklayın
+3. **+ Not Ekle** düğmesine tıklayın
 4. Not detaylarını doldurun:
 
 | Alan | Açıklama |
 |-------|-------------|
-| **Not Türü** | Genel, Destek Sorunu, Şikayet, Yorum, VIP Hizmeti, Takip Gerekiyor, Ödeme Sorunu, Teslimat Sorunu |
+| **Not Türü** | Genel, Destek Sorunu, Şikayet, Övgü, VIP Hizmet, Takip Gerekli, Ödeme Sorunu, Kargo Sorunu |
 | **Başlık** | Notun kısa özeti |
-| **İçerik** | Ayrıntılı not içeriği |
-| **Takip Gerekiyor** | Bu görevin bir eyleme ihtiyaç duyup duymadığını işaretleyin |
-| **Takip Tarihi** | Takip edilecek tarih |
-| **Tamamlandı** | Takip tamamlandıysa işaretleyin |
+| **İçerik** | Detaylı not içeriği |
+| **Takip Gerekli** | Eylem gerektiriyorsa işaretleyin |
+| **Takip Tarihi** | Takip edilmesi gereken tarih |
+| **Tamamlandı** | Takip tamamlandığında işaretleyin |
 
 ### Not Türleri
 
-| Tür | Kullanım Durumu |
+| Tür | Kullanım Alanı |
 |------|----------|
 | **Genel Not** | Müşteri hakkında herhangi bir genel gözlem |
-| **Destek Sorunu** | Destek bileti veya sorunun bir kaydı |
-| **Şikayet** | Müşteri şikayetini izleme ve çözme için |
-| **Yorum** | Müşteri hakkında pozitif geri bildirim veya sizin hakkınızda |
-| **VIP Hizmeti** | VIP müşteriler için özel işlem talepleri |
-| **Takip Gerekiyor** | Belirli bir tarihe kadar eyleme ihtiyaç duyulan görevler |
-| **Ödeme Sorunu** | Ödeme sorunları veya anlaşmazlıklar hakkında notlar |
-| **Teslimat Sorunu** | Teslimat sorunları veya özel teslimat talepleri hakkında notlar |
+| **Destek Sorunu** | Bir destek talebi veya sorunun kaydı |
+| **Şikayet** | Takip ve çözüm için müşteri şikayeti |
+| **Tebrik** | Müşteri hakkında olumlu geri bildirim veya sizin hakkınızdaki geri bildirimleri |
+| **VIP Hizmet** | VIP müşteriler için özel işlem talepleri |
+| **Takip Gerekli** | Belirli bir tarihe kadar işlem gerektiren görevler |
+| **Ödeme Sorunu** | Ödeme sorunları veya anlaşmazlıkları hakkında notlar |
+| **Kargo Sorunu** | Kargo sorunları veya özel teslimat talepleri hakkında notlar |
 
-### Not Tarihi Görüntüleme
+### Not Geçmişini Görüntüleme
 
-Tüm notlar, müşteri profilinde kronolojik sırayla görünür. Her not aşağıdaki bilgileri gösterir:
+Tüm notlar, müşterinin profilinde kronolojik sırayla görünür. Her not şunları gösterir:
 - Oluşturulma tarihi ve saati
 - Oluşturan (personel adı)
-- Not türü badge
+- Not türü rozeti
 - Başlık ve içerik
-- Gerekirse takip durumu
+- Uygulanabilirse takip durumu
 
-### İç Notlar ve Müşteri Görünür Notları
+### Dahili ve Müşteriye Görünür Notlar
 
-Tüm müşteri notları, **iç kullanıma özel** olarak varsayılan olarak ayarlanmıştır — müşteriler bu notları asla göremez. Bu, satıcı ekipleri arasında iletişim için kullanılır.
+Tüm müşteri notları varsayılan olarak **yalnızca dahili**dir — müşteriler bu notları asla görmez. Bunlar yalnızca satıcı ekibi iletişimi içindir.
 
-Müşteri ile iletişim kurmanız gerekiyorsa, **Pazarlama > E-posta Kampanyaları** üzerinden e-posta sistemi kullanın veya ilgili sipariş üzerine bir sipariş yorumu ekleyin.
+Müşteriyle iletişim kurmanız gerekiyorsa, **Pazarlama > E-posta Kampanyaları** adresindeki e-posta sistemini kullanın veya ilgili siparişe bir sipariş yorumu ekleyin.
 
-## Ziyaretçi Müşteriyi Kayıtlı Müşteriye Dönüştürme
+## Misafir Müşteriyi Kayıtlı Müşteriye Dönüştürme
 
-Ziyaretçi müşteriler, bir müşteri hesabı oluşturmadan ödeme tamamladığında otomatik olarak oluşturulur. Kullanıcı adı `guest_10374` gibi bir desen izler, burada sayı bir benzersiz kimliktir.
+Misafir müşteriler, bir kişi hesap oluşturmadan ödeme işlemini tamamladığında otomatik olarak oluşturulur. Kullanıcı adları, numaranın benzersiz bir kimlik olduğu `guest_10374` kalıbını izler.
 
-Ziyaretçiyi kayıtlı müşteriye dönüştürmek için:
+Bir misafiri kayıtlı müşteriye dönüştürmek için:
+
 1. **Müşteriler > Tüm Müşteriler** bölümüne gidin
-2. Müşterinin sipariş e-postasına göre ziyaretçiyi arayın
-3. Ziyaretçi müşteri profilini tıklayın
-4. **Kullanıcı** bağlantısına tıklayarak arka plandaki Kullanıcı hesabını düzenleyin
-5. **Kullanıcı adını** `guest_10374`'den müşterinin gerçek e-posta adresine değiştirin
-6. **E-posta** adresini eşle
+2. Misafiri sipariş e-posta adresiyle arayın
+3. Misafir müşteri profiline tıklayın
+4. Altta yatan Kullanıcı hesabını düzenlemek için **Kullanıcı** bağlantısına tıklayın
+5. **Kullanıcı adını** `guest_10374`'ten müşterinin gerçek e-posta adresine değiştirin
+6. **E-posta** alanını buna uygun şekilde değiştirin
 7. İsteğe bağlı olarak **ad** ve **soyad** ekleyin
-8. Müşterinin bir şifre ayarlayabileceği şekilde **Şifre sıfırlama e-postası gönder** kutusunu işaretleyin
+8. Müşterinin bir şifre ayarlayabilmesi için **Şifre sıfırlama e-postası gönder** seçeneğini işaretleyin
 9. **Kaydet**'e tıklayın
 
-Müşteri artık e-posta adresiyle oturum açabilir ve geçmiş ziyaretçi siparişlerini sipariş geçmişinde görebilir.
+Müşteri artık e-posta adresiyle giriş yapabilir ve sipariş geçmişinde geçmiş misafir siparişlerini görebilir.
 
-### Neden Ziyaretçileri Kayıtlı Müşterilere Dönüştürmek?
+### Neden Misafir Müşterileri Dönüştürmelisiniz?
 
-- Ziyaretçi siparişleri müşteri analitiği veya segmentlerine katılmaz
-- Ziyaretçiler siparişleri izleyemez ve sipariş geçmişine erişemez
-- Ziyaretçileri kayıtlı müşteriye dönüştürmek, kayıtlı müşteri sayısını artırır ve analitik doğruluğunu iyileştirir
-- Kayıtlı müşteriler, tekrar satın alma olasılığı daha yüksektir
+- Misafir siparişleri müşteri analitiği veya segmentlerine dahil edilmez
+- Misafirler siparişlerini takip edemez veya sipariş geçmişine erişemez
+- Misafirleri dönüştürmek kayıtlı müşteri sayısını artırır ve analitik doğruluğunu iyileştirir
+- Kayıtlı müşteriler tekrar satın alma yapma olasılığı daha yüksektir
 
-## Hesap Devre Dışı Bırakma vs Silme
+## Hesapları Devre Dışı Bırakma ve Silme
 
 ### Müşteri Hesabını Devre Dışı Bırakma
 
-Devre dışı bırakma, oturum açmayı engellerken tüm veriyi korur:
+Devre dışı bırakma, tüm verileri korurken giriş yapmayı engeller:
 
 1. Müşterinin profilini açın
-2. **Kullanıcı** bağlantısına tıklayarak Kullanıcı hesabını düzenleyin
-3. **"Aktif"** kutusunu kaldırın
+2. Kullanıcı hesabını düzenlemek için **Kullanıcı** bağlantısına tıklayın
+3. **"Aktif"** seçeneğini işaretlemeyin
 4. **Kaydet**'e tıklayın
 
 **Ne olur:**
-- Müşteri oturum açamaz
+- Müşteri giriş yapamaz
 - Sipariş geçmişi korunur
-- Müşteri daha sonra tekrar aktif hale getirilebilir
-- Analitik ve metrikler korunur
+- Müşteri, "Aktif" seçeneğini tekrar işaretleyerek daha sonra yeniden etkinleştirilebilir
+- Analitik ve metrikler olduğu gibi kalır
 
-**Devre dışı bırakmayı kullanın:**
-- Ödeme anlaşmazlıkları nedeniyle geçici olarak hesapları devre dışı bırakmak için
-- Abusif müşterileri engellemek için
-- Müşteri, erişimi durdurmak istedi ancak verileri silmemek için
+**Devre dışı bırakmayı şunlar için kullanın:**
+- Ödeme anlaşmazlıkları nedeniyle hesapları geçici olarak askıya almak
+- Kötüye kullanan müşterileri engellemek
+- Erişimi durdurmak isteyen ancak verilerini silmek istemeyen müşteriler
 
 ### Müşteri Hesabını Silme
 
-Silme, hesabı kaldırır ve sipariş geçmişini orphant bırakabilir:
+Silme, hesabı kaldırır ve sipariş geçmişini yetim bırakabilir:
 
 1. Müşterinin profilini açın
-2. Aşağı kaydırın ve **Sil**'e tıklayın
+2. En alta kaydırın ve **Sil**'e tıklayın
 3. Silmeyi onaylayın
 
 **Ne olur:**
 - Müşteri hesabı kalıcı olarak kaldırılır
-- Müşteri profili silinir
-- Sipariş geçmişinde orphant olabilir (siparişler var ancak müşteriye bağlanmamış)
+- Müşteri Profili silinir
+- Sipariş geçmişi yetim kalabilir (siparişler var ama bir müşteriye bağlı değil)
 - Geri alınamaz
 
-**Silme için kullanın:**
-- GDPR/CCPA veri silme talepleri (önce veriyi dışa aktarın)
-- Asla olmaması gereken test hesapları için
-- Yanlışlıkla oluşturulan yinelenen hesaplar için
+**Silme işlemini şunlar için kullanın:**
+- GDPR/CCPA veri silme talepleri (önce verileri dışa aktarın)
+- Hiç var olmaması gereken test hesapları
+- Yanlışlıkla oluşturulan yinelenen hesaplar
 
-## GDPR Uygunluğu
+### GDPR Uyumluluğu
 
-Bir GDPR talebi nedeniyle müşteri hesabı silmeden önce:
+Bir GDPR talebine yanıt olarak bir müşteri hesabını silmeden önce:
 
 1. **Müşteriler > Tüm Müşteriler** bölümüne gidin
 2. Müşteriyi seçin
-3. **Veri İhracatı** eylemini kullanarak tam veri ihracatı oluşturun
-4. Müşteri istiyorsa ihracatı müşteriye gönderin
-5. Daha sonra silme işlemini gerçekleştirin
+3. Tam bir veri dışa aktarımı oluşturmak için **Verileri Dışa Aktar** eylemini kullanın
+4. Müşteri talep ettiyse dışa aktarmayı müşteriye gönderin
+5. Ardından silme işlemine devam edin
 
-İhracat, müşteri profilini, sipariş geçmişini, adresleri, notları ve analitik verileri içerir.
+Dışa aktarma şunları içerir: müşteri profili, sipariş geçmişi, adresler, notlar ve analitik verileri.
 
 ## İpuçları
 
-- **Yüksek değerli müşterileri tanımlamak için filtreleri kullanın** — Müşteri Değeri'ne göre filtreleyerek Şampiyon ve VIP'leri bulun
-- **Müşteri notlarını düzenli olarak gözden geçirin** — En az haftada bir kez açık takip görevlerini kontrol edin
-- **Analitikleri el ile düzenlemeyin** — RFM puanlarını ve segmentlerini sistemin otomatik olarak hesaplamasını sağlayın
-- **Ziyaretçileri proaktif olarak dönüştürün** — Ziyaretçi ikinci bir satın alma yaptıktan sonra ulaşın ve uygun bir hesap oluşturmayı teklif edin
-- **Silme yerine devre dışı bırakmayı kullanın** — Devre dışı bırakma, veriyi korur ve gerekirse geri döndürülebilir
-- **Destek görüşmeleri sırasında notlar ekleyin** — Diğer ekip üyeleri için bağlam sağlayarak destek etkileşimlerini belgeleyin
-- **Takip tarihlerini ayarlayın** — Notlardaki takip görevi sisteminin kullanarak hiçbir şeyin kaçırılmamasını sağlayın
-- **İletişim tercihlerine saygı duyun** — Pazarlama e-postalarını istemeyen müşterilere asla göndermeyin
 
+- **Yüksek değerli müşterileri belirlemek için filtreleri kullanın** — Şampiyonlar ve VİPLerini bulmak için Müşteri Değerini by'le filtreleyin
+- **Müşteri notlarını düzenli olarak inceleyin** — En az haftada bir kez açık takip görevlerini kontrol edin
+- **Analizleri elle düzenlemeyin** — Sistemin RFM puanlarını ve segmentlerini otomatik olarak hesalamasını sağlayın
+- **Ziyaretçiyi aktif şekilde dönüştürün** — Bir ziyaretçi ikinci satın alım yaptıktan sonra, bir hesap oluşturmak için teklif edin
+- **Silmek yerine devre dışı bırakın** — Devre dışı bırakma verileri korur ve gerekirse tersine döndürülebilir
+- **Destek görüşmeleri sırasında not ekleyin** — Diğer ekiplerin bağlamı olmasına olanak tanıyarak destek etkileşimlerini belgeleyin
+- **Takip tarihlerini ayarlayın** — Hiçbir şeyin kırılmaması için notlarda takip görevleri sistemini kullanın
+- **İletişim tercihlerini saygılarken** — Kullanıcılar kampanya e-postalarına opt-out ettiyse asla pazarlama e-postası göndermeyin

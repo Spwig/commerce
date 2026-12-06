@@ -260,11 +260,20 @@ class PageView(TemplateView):
         in the path, so it must be added explicitly or one visitor's currency
         variant would be served to another. Market/language are included too for
         an explicit, self-documenting key.
+
+        The membership segment is included for the same reason: a page can render
+        member-aware prices (``product_price_display`` / product widgets), so a
+        member's prices must never be served to another audience. Anonymous and
+        non-member visitors resolve to ``"public"`` — the same key as before, so
+        their cache hit-rate is unchanged; each tier gets its own bucket.
         """
+        from membership.pricing import access_context_for_request
+
         market = getattr(request, "market_slug", None) or "default"
         lang = getattr(request, "LANGUAGE_CODE", "") or ""
         currency = getattr(request, "currency", "") or ""
-        return f"page_{page.id}_{market}_{lang}_{currency}_{request.GET.urlencode()}"
+        segment = access_context_for_request(request).segment_key
+        return f"page_{page.id}_{market}_{lang}_{currency}_{segment}_{request.GET.urlencode()}"
 
     @method_decorator(vary_on_headers("User-Agent"))
     @method_decorator(allow_iframe_sameorigin)
@@ -378,6 +387,11 @@ def category_view(request, category_slug=None):
     products = Product.objects.filter(status="published", hide_from_storefront=False).exclude(
         sales_channel="pos_only"
     )
+
+    # Membership view_blocked gate: hide products the viewer isn't allowed to see.
+    from membership.pricing import access_context_for_request
+
+    products = products.visible_to(access_context_for_request(request))
 
     # Filter by sales region. How region-restricted products (not sold in the
     # shopper's region) are handled is the merchant's choice
@@ -503,6 +517,9 @@ def category_view(request, category_slug=None):
         ship_only and region_display == "show_unavailable"
     )
 
+    from membership.pricing import access_context_for_request
+    from membership.pricing import members_only_ids as _members_only_ids
+
     context = {
         "categories": categories,
         "category": category,
@@ -517,6 +534,7 @@ def category_view(request, category_slug=None):
         "region_restricted": region_restricted,
         "ship_only": ship_only,
         "ship_destination_name": ship_destination_name,
+        "members_only_ids": _members_only_ids(page_obj, access_context_for_request(request)),
     }
 
     # Featured: split products into hero and remaining
@@ -636,6 +654,9 @@ def products_view(request):
         ship_only and region_display == "show_unavailable"
     )
 
+    from membership.pricing import access_context_for_request
+    from membership.pricing import members_only_ids as _members_only_ids
+
     context = {
         "products": page_obj,
         "page_obj": page_obj,
@@ -647,6 +668,7 @@ def products_view(request):
         "region_restricted": region_restricted,
         "ship_only": ship_only,
         "ship_destination_name": ship_destination_name,
+        "members_only_ids": _members_only_ids(page_obj, access_context_for_request(request)),
     }
 
     translate_storefront_context(context, request)
@@ -930,6 +952,24 @@ def product_view(request, product_slug):
         status="published",
     )
 
+    # Members-only "view blocked" gate: a product hidden from this viewer by the
+    # membership view_blocked mode returns 404, as if it doesn't exist. Reuses the
+    # same visible_to logic as the listings; fails open (visible_to can't raise).
+    from membership.pricing import access_context_for_request
+
+    _membership_ctx = access_context_for_request(request)
+    if not Product.objects.filter(pk=product.pk).visible_to(_membership_ctx).exists():
+        from django.http import Http404
+
+        raise Http404()
+
+    # Members-only purchase gate: when this viewer can't buy the product, the buy
+    # box renders a server-side CTA instead of a dead add-to-cart button. Display
+    # only (fails open) — the authoritative block is in the cart/checkout gates.
+    from membership.pricing import purchase_block_context
+
+    membership_cta = purchase_block_context(product, _membership_ctx)
+
     # "Region unavailable" is a *geo* state — the product isn't sold in this
     # region at all — so it is based on region visibility only, using the same
     # allowlist semantics as the storefront listings/API (visible_in_region).
@@ -950,7 +990,7 @@ def product_view(request, product_slug):
 
     # Configurable products get their own template with wizard UI
     if product.product_type == "configurable":
-        return _render_configurator(request, product)
+        return _render_configurator(request, product, membership_cta=membership_cta)
 
     # Get product images ordered by position
     images = product.images.filter(show_in_gallery=True).order_by("position")
@@ -1320,6 +1360,7 @@ def product_view(request, product_slug):
         "currency_symbol": currency_symbol,
         "region_unavailable": region_unavailable,
         "ship_destination_name": ship_destination_name,
+        "membership_cta": membership_cta,
         "has_design_editor": has_design_editor,
         "dep_satisfied": dep_satisfied,
         "blocking_dependencies": blocking_dependencies,
@@ -1337,8 +1378,13 @@ def product_view(request, product_slug):
     return render(request, template_path, context)
 
 
-def _render_configurator(request, product):
-    """Render the configurator wizard for configurable products."""
+def _render_configurator(request, product, membership_cta=None):
+    """Render the configurator wizard for configurable products.
+
+    ``membership_cta`` is the members-only CTA dict (or None) resolved by the
+    caller; it swaps the add-to-cart buttons for the members-only signpost when
+    this viewer can't purchase the product.
+    """
     from catalog.models import CompatibilityRule, ConfigurationPreset
     from catalog.serializers import (
         CompatibilityRuleSerializer,
@@ -1479,6 +1525,7 @@ def _render_configurator(request, product):
         "reviews": reviews,
         "review_stats": review_stats,
         "template_options": template_options,
+        "membership_cta": membership_cta,
     }
     translate_storefront_context(context, request)
     return render(request, template, context)

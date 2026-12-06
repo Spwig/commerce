@@ -107,6 +107,8 @@ class SearchResultsView(TemplateView):
         sort = self.request.GET.get("sort", "relevance")
 
         # Perform search
+        from membership.pricing import access_context_for_request
+
         search_service = SearchService()
         results = search_service.search(
             query=query,
@@ -115,6 +117,7 @@ class SearchResultsView(TemplateView):
             filters=filters,
             page=page,
             sort=sort,
+            ctx=access_context_for_request(self.request),
         )
 
         # Track the query

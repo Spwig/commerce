@@ -1,60 +1,60 @@
 ---
-title: Abonnements
+title: Plans d'abonnement
 ---
 
-Les forfaits d'abonnement vous permettent d'offrir une facturation récurrente pour vos produits : idéal pour des consommables, des services, des colis personnalisés ou tout produit que les clients achètent régulièrement. Ce guide explique comment créer et configurer des forfaits, définir des tranches de prix, ajouter des périodes d'essai et attacher des accessoires optionnels.
+Les plans d'abonnement vous permettent d'offrir une facturation récurrente pour vos produits — idéal pour les consommables, les services, les coffrets sélectionnés ou tout produit que les clients achètent de manière répétée. Ce guide explique comment créer et configurer des plans, définir des paliers de prix, ajouter des périodes d'essai et attacher des options facultatives.
 
-## Premiers pas
+## Démarrage
 
-Accédez à **Abonnements > Forfaits d'abonnement** dans la barre latérale d'administration. La liste des forfaits affiche tous vos forfaits avec leur modèle de tarification, le nombre d'abonnés actifs et leur statut de visibilité.
+Accédez à **Abonnements > Plans d'abonnement** dans la barre latérale d'administration. La liste des plans affiche tous vos plans avec leur modèle de tarification, le nombre d'abonnés actifs et leur statut de visibilité.
 
-![Liste des forfaits d'abonnement](/static/core/admin/img/help/subscription-plans/plan-list.webp)
+![Liste des plans d'abonnement](/static/core/admin/img/help/subscription-plans/plan-list.webp)
 
-Pour créer un nouveau forfait, cliquez sur le bouton **Créer avec le wizard** - cela ouvre le wizard de création de forfait, qui vous guide étape par étape. Le bouton **+ Ajouter un forfait** à côté ouvre un formulaire vide pour les commerçants qui souhaitent configurer tout par eux-mêmes.
+Pour créer un nouveau plan, cliquez sur le bouton **Créer avec l'assistant** — cela ouvre l'assistant de création de plan, qui vous guide à travers la configuration étape par étape. Le bouton **+ Ajouter un plan** à côté ouvre un formulaire vierge pour les marchands qui préfèrent configurer tout manuellement.
 
-Un forfait seul n'est pas achetable - c'est un modèle. Une fois que vous l'avez construit ici, attachez-le à un ou plusieurs produits depuis l'onglet **Abonnements** du produit (seulement les produits simples, variables et numériques), afin que les clients puissent s'abonner. Consultez [Vendre des produits en tant qu'abonnements](/help/selling-products-as-subscriptions) pour cette étape.
+Un plan à lui seul n'est pas achetable — c'est un modèle. Une fois que vous l'avez construit ici, attachez-le à un ou plusieurs produits depuis l'onglet **Abonnements** du produit (uniquement pour les produits Simples, Variables et Numériques) afin que les clients puissent réellement s'abonner. Consultez [Vendre des produits en abonnement](/help/selling-products-as-subscriptions) pour cette étape.
 
-## L'éditeur de forfaits
+## L'éditeur de plan
 
-Ouvrir un forfait existant (cliquez sur son nom, ou l'icône crayon, depuis la liste) vous amène à l'éditeur de forfaits. En haut, l'en-tête affiche le nom du forfait, son modèle de tarification, les badges **Actif**/**Inactif** et **Public**/**Privé**, et la date de création. Les deux boutons en haut à droite de l'en-tête enregistrent vos modifications - l'icône cercle vert enregistre et retourne à la liste, l'icône cercle simple enregistre et vous laisse sur la page afin que vous puissiez continuer à éditer.
+L'ouverture d'un plan existant (cliquez sur son nom, ou sur l'icône de crayon, depuis la liste) vous mène à l'éditeur de plan. L'en-tête affiche le nom du plan, son modèle de tarification, les badges de statut **Actif**/**Inactif** et **Public**/**Privé**, ainsi que la date de création. Les deux boutons dans le coin supérieur droit de l'en-tête enregistrent vos modifications — l'icône de cercle avec une coche enregistre et retourne à la liste, l'icône de coche simple enregistre et vous garde sur la page afin que vous puissiez continuer à éditer.
 
-Sous l'en-tête, une bande d'informations résume le forfait d'un coup d'œil : **Abonnements actifs**, **Tranches de tarification**, **Accessoires**, et **Revenu total**.
+Sous l'en-tête, une bande de statistiques résume le plan d'un coup d'œil : **Abonnements actifs**, **Paliers de prix**, **Options** et **Revenu total**.
 
 Le reste du formulaire est organisé en cinq onglets :
 
-| Onglet | Ce qu'il contient |
-|-----|-------------------|
-| **Général** | Informations sur le forfait (nom, slug, description) et Statut (actif/public) |
-| **Tarification** | Configuration de tarification, Période d'essai et Limites & Restrictions |
-| **Tranches et accessoires** | Les éditeurs de tranches de tarification et d'accessoires |
-| **Cycle de vie** | Politique de désistement et comportement de changement de forfait |
+| Onglet | Contenu |
+|--------|---------|
+| **Général** | Informations du plan (nom, slug, description) et Statut (actif/public) |
+| **Tarification** | Configuration de la tarification, Période d'essai et Limites & Restrictions |
+| **Paliers & Options** | Les éditeurs de Paliers de prix et d'Options |
+| **Cycle de vie** | Politique d'annulation et Comportement de changement de plan |
 | **Avancé** | Intégration du fournisseur et Statistiques |
 
-Les sections suivantes décrivent les paramètres de chaque onglet. Lorsque vous créez un nouveau forfait directement depuis **+ Ajouter un forfait** (plutôt que le wizard), les mêmes champs s'affichent dans un formulaire défilant unique au lieu d'onglets - enregistrez d'abord le forfait, puis rouvrez-le pour obtenir l'éditeur avec les onglets complets.
+Les sections ci-dessous détaillent les paramètres de chaque onglet. Lorsque vous créez un tout nouveau plan directement depuis **+ Ajouter un plan** (plutôt que l'assistant), les mêmes champs apparaissent dans un formulaire unique défilable au lieu d'onglets — enregistrez le plan une fois et rouvrez-le pour obtenir l'éditeur complet avec onglets.
 
-## Informations sur le forfait (onglet Général)
+## Informations du plan (onglet Général)
 
-La carte **Informations sur le forfait** capture l'identité principale de votre forfait.
+La carte **Informations du plan** capture l'identité de base de votre plan.
 
-- **Nom du forfait** - Le nom que les clients voient lors de l'abonnement. Cliquez sur l'icône globe pour ajouter des traductions pour d'autres langues de magasin.
-- **Slug** - Un identifiant convivial pour les URL généré automatiquement à partir du nom (ex. `premium-plan`). Cela est utilisé en interne et dans les intégrations.
-- **Description** - Texte optionnel décrivant ce que comprend le forfait. Prend en charge les traductions.
+- **Nom du plan** — Le nom que les clients voient lors de l'abonnement. Cliquez sur l'icône de globe pour ajouter des traductions pour d'autres langues de la boutique.
+- **Slug** — Un identifiant compatible avec les URL généré automatiquement à partir du nom (par exemple, `premium-plan`). Il est utilisé en interne et dans les intégrations.
+- **Description** — Texte facultatif décrivant ce que le plan inclut. Prend en charge les traductions.
 
-La carte **Statut** sur le même onglet contrôle les bascules **Actif** et **Public** - voir [Visibilité et statut](#visibility-et-statut) ci-dessous.
+La carte **Statut** sur le même onglet contrôle les bascules **Actif** et **Public** — voir [Visibilité et statut](#visibility-and-status) ci-dessous.
 
-![Onglet Général de l'éditeur de forfait](/static/core/admin/img/help/subscription-plans/edit-form-general-tab.webp)
+![Onglet Général de l'éditeur de plan](/static/core/admin/img/help/subscription-plans/edit-form-general-tab.webp)
 
 ## Modèle de tarification (onglet Tarification)
 
-La carte **Configuration de tarification** contrôle comment la tarification est structurée pour ce forfait :
+La carte **Configuration de la tarification** contrôle la structure de la tarification pour ce plan :
 
 | Modèle de tarification | Idéal pour |
-|---------------|----------|
-| **Tarification par tranches** | Offrir des options d'engagement mensuel, trimestriel et annuel avec des remises pour des périodes plus longues |
-| **Tarification par quantité** | Tarification par siège ou utilisateur où le total augmente avec la quantité (ex. licences d'équipe) |
+|------------------------|------------|
+| **Tarification par paliers** | Offrir des options d'engagement mensuelles, trimestrielles et annuelles avec des remises pour les durées plus longues |
+| **Basé sur la quantité** | Tarification par siège ou par utilisateur où le total évolue avec la quantité (par exemple, licences d'équipe) |
 | **Tarif fixe** | Un prix fixe unique sans variations |
 
-Pour les forfaits **Tarification par quantité**, cochez **Autoriser la quantité** et définissez la **Quantité minimale** (nombre minimum de sièges requis) et éventuellement une **Quantité maximale** pour limiter le nombre de sièges qu'un abonné peut acheter.
+Pour les plans **Basés sur la quantité**, cochez **Autoriser la quantité** et définissez la **Quantité minimale** (nombre minimal de sièges requis) et éventuellement une **Quantité maximale** pour limiter le nombre de sièges qu'un abonné peut acheter.
 
 [![](https://www.spwig.com/static/core/admin/img/help/subscription-plans/edit-form-pricing-tab.webp)](/static/core/admin/img/help/subscription-plans/edit-form-pricing-tab.webp)
 
@@ -72,7 +72,7 @@ Chaque tranche comporte les champs suivants :
 
 La remise s'applique dès le tout premier cycle de facturation du client, et non seulement lors des renouvellements — une tranche avec une remise de 20 % facture 20 % de moins dès le premier jour (ou dès la première facture après un essai, si le plan en comporte un).
 
-### Exemple : plan en tranches avec trois options
+### Exemple : plan à tranches avec trois options
 
 Pour un plan d'abonnement "Café Club" : 
 
@@ -106,9 +106,9 @@ Une période d'essai permet aux clients d'essayer votre abonnement avant leur pr
 
 La carte **Limites & Restrictions**, également sur l'onglet Tarifs, contient : 
 
-- **Nombre maximum de cycles de facturation** — Nombre total de cycles de facturation avant la fin automatique de l'abonnement. Laissez vide pour une facturation récurrente illimitée. Utile pour les plans à plusieurs versements ou les abonnements limités dans le temps.
+- **Nombre maximum de cycles de facturation** — Nombre total de cycles de facturation avant la fin automatique de l'abonnement. Laissez vide pour une facturation illimitée. Utile pour les plans à plusieurs versements ou les abonnements à durée limitée.
 
-**Frais de mise en service** et **Ordre de tri** ne font pas partie de cette carte — ils sont définis une fois, lors de la création initiale du plan via le **Processus de création**, et ne peuvent pas être modifiés à partir de l'écran de modification par la suite. Si vous avez besoin d'ajuster l'une de ces valeurs, désactivez le plan et recréez-le avec le processus plutôt que d'éditer le plan existant. Notez que les frais de mise en service ne sont pas encore facturés automatiquement lors de la validation dans cette version — considérez le champ comme réservé à une mise à jour future plutôt qu'en tant que frais fonctionnels.
+**Frais de mise en service** et **Ordre de tri** ne font pas partie de cette carte — ils sont définis une fois, lors de la création initiale du plan via le **Processus de création**, et ne peuvent pas être modifiés à partir de l'écran de modification par la suite. Si vous avez besoin d'ajuster l'une de ces valeurs, désactivez le plan et recréez-le avec le processus plutôt que d'éditer le plan existant. Notez que les frais de mise en service ne sont pas encore facturés automatiquement lors de la validation dans cette version — traitez le champ comme réservé à une mise à jour future plutôt qu'en tant que frais fonctionnels.
 
 ## Politique de désabonnement (onglet Cycle de vie)
 
@@ -124,25 +124,25 @@ Paramètres supplémentaires :
 
 - **Engagement minimum (Cycles)** — Lors de l'utilisation de la politique d'engagement, définissez le nombre de cycles de facturation requis (par exemple, `3` pour un minimum de 3 mois).
 - **Délai de grâce (Jours)** — Nombre de jours d'accès continu après un échec de paiement avant que l'abonnement ne soit suspendu. Définissez sur `0` pour une suspension immédiate.
-- **Période de réactivation (Jours)** — Nombre de jours après l'annulation pendant lesquels un client peut réactiver son abonnement sans avoir à se réabonner depuis le début.
+- **Période de réactivation (Jours)** — Nombre de jours après l'annulation pendant lesquels un client peut réactiver son abonnement sans avoir à s'abonner à nouveau depuis le début.
 
-## Comportement de changement de plan (Onglet Cycle de vie)
+## Comportement lors du changement de plan (Onglet Cycle de vie)
 
-La carte **Comportement de changement de plan**, située sous la Politique d'annulation, contrôle ce qui se passe lorsque les clients passent d'un plan à un autre (mise à niveau ou rétrogradation) :
+La carte **Comportement lors du changement de plan**, située sous la Politique d'annulation, contrôle ce qui se passe lorsque les clients passent d'un plan à un autre (mise à niveau ou rétrogradation) :
 
-- **Comportement de mise à niveau** — Définissez sur **Immédiat** (facturation du montant prorata maintenant) ou **Au renouvellement** (changement à la prochaine date de facturation).
-- **Comportement de rétrogradation** — Définissez sur **Immédiat** (application d'un avoir à la prochaine facture) ou **Au renouvellement** (changement à la prochaine date de facturation).
+- **Comportement lors de la mise à niveau** — Définissez sur **Immédiat** (facturation du montant prorata maintenant) ou **Au renouvellement** (changement à la prochaine date de facturation).
+- **Comportement lors de la rétrogradation** — Définissez sur **Immédiat** (application d'un avoir à la prochaine facture) ou **Au renouvellement** (changement à la prochaine date de facturation).
 
-![Onglet Cycle de vie de l'éditeur de plan](/static/core/admin/img/help/subscription-plans/edit-form-lifecycle-tab.webp)
+![Onglet Cycle de vie de l'éditeur de plans](/static/core/admin/img/help/subscription-plans/edit-form-lifecycle-tab.webp)
 
 ## Onglet Avancé
 
 L'onglet **Avancé** contient des paramètres dont vous aurez rarement besoin au quotidien :
 
-- **Intégration du fournisseur** — Associez ce plan aux identifiants de plan/prix de vos fournisseurs de paiement (par exemple, `{"stripe": "price_xxx", "paypal": "P-xxx"}`), pour les boutiques qui gèrent les abonnements nativement via le fournisseur plutôt que via le moteur de facturation de Spwig.
+- **Intégration du fournisseur** — Associez ce plan aux identifiants de plan/prix de vos fournisseurs de paiement (par exemple, `{"stripe": "price_xxx", "paypal": "P-xxx"}`), pour les magasins qui gèrent les abonnements nativement via le fournisseur plutôt que via le moteur de facturation de Spwig.
 - **Statistiques** — Chiffres en lecture seule : **Abonnements actifs**, **Revenu total** et les horodatages **Créé le** / **Mis à jour le** du plan. Ces éléments reflètent la bande de statistiques en haut de la page.
 
-![Onglet Avancé de l'éditeur de plan](/static/core/admin/img/help/subscription-plans/edit-form-advanced-tab.webp)
+![Onglet Avancé de l'éditeur de plans](/static/core/admin/img/help/subscription-plans/edit-form-advanced-tab.webp)
 
 ## Visibilité et statut (Onglet Général)
 
@@ -151,9 +151,9 @@ L'onglet **Avancé** contient des paramètres dont vous aurez rarement besoin au
 
 ## Conseils
 
-- Utilisez une **période d'essai** pour réduire l'hésitation — même une courte période d'essai gratuite de 7 jours peut considérablement améliorer les taux de conversion sur les produits d'abonnement.
-- Mettez en place **trois niveaux de prix** (mensuel, trimestriel, annuel) avec des remises croissantes pour encourager les engagements annuels et améliorer votre trésorerie.
+- Utilisez une **période d'essai** pour réduire l'hésitation — même une courte période d'essai gratuite de 7 jours peut améliorer considérablement les taux de conversion sur les produits d'abonnement.
+- Mettez en place **trois niveaux de tarification** (mensuel, trimestriel, annuel) avec des remises croissantes pour encourager les engagements annuels et améliorer votre trésorerie.
 - Pour les abonnements basés sur des services, définissez la **Politique d'annulation** sur **Annulation à la fin de la période** afin que les clients conservent l'accès pendant leur période payée — cela semble équitable et réduit les litiges de paiement.
 - Maintenez le **Délai de grâce** à 3–7 jours en cas d'échec de paiement. Cela donne aux clients le temps de mettre à jour leur moyen de paiement avant de perdre l'accès.
-- Utilisez l'indicateur **Requis** sur les options supplémentaires avec parcimonie — ne l'utilisez que pour les éléments véritablement obligatoires (par exemple, un accord de service), et non comme un moyen d'augmenter les prix.
+- Utilisez l'indicateur **Requis** sur les options supplémentaires avec parcimonie — n'utilisez-le que pour les éléments véritablement obligatoires (par exemple, un accord de service), et non comme un moyen d'augmenter les prix.
 - Désactivez les plans sans abonnés plutôt que de les supprimer — cela préserve les données historiques pour les clients qui se sont abonnés précédemment.

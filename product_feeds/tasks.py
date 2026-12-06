@@ -330,11 +330,11 @@ def generate_feed_preview(account_id, format="xml", limit=10):
         account = FeedProviderAccount.objects.get(pk=account_id)
         service = FeedService(account)
 
-        # Get first N product IDs
+        # Get first N product IDs. Product.objects already excludes soft-deleted
+        # rows; there is no is_active column (it's a @property) so filtering on it
+        # FieldErrors.
         product_ids = list(
-            Product.objects.filter(is_active=True, status="published").values_list("id", flat=True)[
-                :limit
-            ]
+            Product.objects.filter(status="published").values_list("id", flat=True)[:limit]
         )
 
         # Generate preview (don't save to DB)

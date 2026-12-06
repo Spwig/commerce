@@ -5,7 +5,6 @@ Category management endpoints for the merchant admin API.
 """
 
 import logging
-import mimetypes
 import secrets
 
 from django.conf import settings
@@ -134,12 +133,18 @@ def category_list(request):
     elif is_active == "false":
         queryset = queryset.filter(is_active=False)
 
-    # Sort
+    # Sort. The serializer's ChoiceField already constrains `sort`, but guard
+    # the order_by() call site against an explicit whitelist so a user-supplied
+    # value can never reach the ORM unless it is one of these known-safe
+    # columns. Defence in depth: a future serializer change or a new caller
+    # must not be able to smuggle an arbitrary field into order_by(). Anything
+    # unrecognised falls back to the safe default ordering.
+    allowed_sorts = {"name", "-name", "created_at", "-created_at"}
     sort = filters.get("sort", "sort_order")
-    if sort == "sort_order":
-        queryset = queryset.order_by("sort_order", "name")
-    else:
+    if sort in allowed_sorts:
         queryset = queryset.order_by(sort)
+    else:
+        queryset = queryset.order_by("sort_order", "name")
 
     # Paginate
     page = filters.get("page", 1)
@@ -457,8 +462,11 @@ def delete_category(request, category_id):
             status=status.HTTP_404_NOT_FOUND,
         )
 
-    # Check for products using this category
-    product_count = Product.objects.filter(category=category).count()
+    # Check for products using this category. Use all_objects (not objects):
+    # soft-deleted products are excluded by the default manager but their
+    # on_delete=PROTECT foreign keys still block category.delete(), which would
+    # otherwise raise an unhandled ProtectedError (500) instead of this 409.
+    product_count = Product.all_objects.filter(category=category).count()
     if product_count > 0:
         return Response(
             {
@@ -643,15 +651,29 @@ def _upload_category_asset(request, category_id, field_name):
         img = Image.open(image_file)
         width, height = img.size
 
-        mime_type, _encoding = mimetypes.guess_type(image_file.name)
+        # Derive the MIME type from the decoded image format (Pillow), never the
+        # client-supplied filename: a valid PNG uploaded as "photo.mp4" must not
+        # be stored as video/mp4. Reject anything we cannot map to a supported
+        # image type.
+        format_to_mime = {
+            "JPEG": "image/jpeg",
+            "PNG": "image/png",
+            "GIF": "image/gif",
+            "WEBP": "image/webp",
+        }
+        mime_type = format_to_mime.get(img.format)
         if not mime_type:
-            format_to_mime = {
-                "JPEG": "image/jpeg",
-                "PNG": "image/png",
-                "GIF": "image/gif",
-                "WEBP": "image/webp",
-            }
-            mime_type = format_to_mime.get(img.format, "image/jpeg")
+            return Response(
+                {
+                    "success": False,
+                    "error": {
+                        "code": 400,
+                        "message": _("Unsupported image format."),
+                        "reference": generate_error_reference(),
+                    },
+                },
+                status=status.HTTP_400_BAD_REQUEST,
+            )
 
         image_file.seek(0)
 
@@ -686,28 +708,41 @@ def _upload_category_asset(request, category_id, field_name):
         )
 
         for size_name, (thumb_width, thumb_height) in thumbnail_sizes.items():
+            thumbnail = None
             try:
                 image_file.seek(0)
                 original_content, webp_content = processor.generate_thumbnail(
                     image_file, thumb_width, thumb_height
                 )
-                if original_content:
-                    thumbnail = MediaThumbnail.objects.create(
-                        media_asset=media_asset,
-                        size_preset=size_name,
-                        width=thumb_width,
-                        height=thumb_height,
+                if not original_content:
+                    continue
+
+                # Build the row in memory and save its files first, then persist
+                # the row atomically. If storage fails we never keep a
+                # MediaThumbnail whose file is empty (get_thumbnail() would raise
+                # ValueError when reading .url on the empty file).
+                thumbnail = MediaThumbnail(
+                    media_asset=media_asset,
+                    size_preset=size_name,
+                    width=thumb_width,
+                    height=thumb_height,
+                )
+                thumbnail.file.save(
+                    f"{media_asset.id}_{size_name}.jpg", original_content, save=False
+                )
+                if webp_content:
+                    thumbnail.webp_file.save(
+                        f"{media_asset.id}_{size_name}.webp", webp_content, save=False
                     )
-                    thumbnail.file.save(
-                        f"{media_asset.id}_{size_name}.jpg", original_content, save=False
-                    )
-                    if webp_content:
-                        thumbnail.webp_file.save(
-                            f"{media_asset.id}_{size_name}.webp", webp_content, save=False
-                        )
+                with transaction.atomic():
                     thumbnail.save()
             except Exception as e:
                 logger.error(f"Error generating thumbnail {size_name}: {e}")
+                # Roll back any partially written files and leave no row behind.
+                if thumbnail is not None:
+                    for partial in (thumbnail.file, thumbnail.webp_file):
+                        if partial:
+                            partial.delete(save=False)
                 continue
 
         # Queue AVIF generation off the request path (WebP was done inline)

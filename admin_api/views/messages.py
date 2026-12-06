@@ -13,6 +13,8 @@ Both sources are unified into a single API for the mobile app.
 import secrets
 
 from django.db.models import Q
+from django.template.defaultfilters import linebreaksbr
+from django.utils.html import format_html
 from django.utils.translation import gettext_lazy as _
 from drf_spectacular.utils import OpenApiParameter, extend_schema
 from rest_framework import status
@@ -986,21 +988,32 @@ def reply_to_message(request, message_id):
 
             email_subject = custom_subject or f"Re: {message.subject}"
 
-            html_body = f"""
+            # Autoescape every customer-controlled value. ``format_html`` escapes
+            # each argument, and ``linebreaksbr`` escapes then converts newlines to
+            # <br>, so no submitted HTML is ever emitted as active markup.
+            html_body = format_html(
+                """
             <div style="font-family: Arial, sans-serif; max-width: 600px;">
-                <p>{reply_text.replace(chr(10), "<br>")}</p>
+                <p>{reply}</p>
                 <hr style="border: none; border-top: 1px solid #e0e0e0; margin: 20px 0;">
                 <p style="color: #666; font-size: 0.9em;">
                     <strong>Original Message:</strong><br>
-                    From: {message.name} &lt;{message.email}&gt;<br>
-                    Subject: {message.subject}<br>
-                    Date: {message.created_at.strftime("%B %d, %Y at %I:%M %p")}
+                    From: {name} &lt;{email}&gt;<br>
+                    Subject: {subject}<br>
+                    Date: {date}
                 </p>
                 <blockquote style="margin: 10px 0; padding: 10px; border-left: 3px solid #e0e0e0; color: #666;">
-                    {message.message.replace(chr(10), "<br>")}
+                    {message}
                 </blockquote>
             </div>
-            """
+            """,
+                reply=linebreaksbr(reply_text),
+                name=message.name,
+                email=message.email,
+                subject=message.subject,
+                date=message.created_at.strftime("%B %d, %Y at %I:%M %p"),
+                message=linebreaksbr(message.message),
+            )
 
             result = EmailSendingService.send_immediate(
                 to_email=message.email,

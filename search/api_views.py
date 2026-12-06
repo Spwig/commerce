@@ -123,12 +123,15 @@ class AutocompleteAPIView(HeadlessAPIMixin, APIView):
             except ValueError:
                 limit = None
 
+        from membership.pricing import access_context_for_request
+
         search_service = SearchService()
         results = search_service.autocomplete(
             query=query,
             language=language,
             engine_slug=engine,
             limit=limit,
+            ctx=access_context_for_request(request),
         )
 
         # Track the query if settings allow. The search service always includes
@@ -261,6 +264,8 @@ class SearchResultsAPIView(HeadlessAPIMixin, APIView):
 
         sort = request.GET.get("sort", "relevance")
 
+        from membership.pricing import access_context_for_request
+
         results = search_service.search(
             query=query,
             language=language,
@@ -269,6 +274,7 @@ class SearchResultsAPIView(HeadlessAPIMixin, APIView):
             page=page,
             per_page=per_page,
             sort=sort,
+            ctx=access_context_for_request(request),
         )
 
         # Track the query and expose the created SearchQuery ID in the response

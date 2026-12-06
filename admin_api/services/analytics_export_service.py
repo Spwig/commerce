@@ -125,6 +125,40 @@ class AnalyticsExportService:
         return f"{float(value):,.2f}"
 
     @staticmethod
+    def _order_total_base(order):
+        """Return an order's base-currency total for reporting.
+
+        Falls back to the order's native ``total_amount`` when
+        ``total_amount_base`` is NULL (e.g. a cross-currency order with no
+        captured exchange rate), mirroring the analytics KPI queries so a paid
+        order with a real total is never reported as 0.00.
+        """
+        base = order.total_amount_base
+        if base is not None:
+            return base
+        total = order.total_amount
+        # total_amount is a MoneyField; _format_decimal expects a Decimal.
+        return getattr(total, "amount", total)
+
+    @staticmethod
+    def _fetch_all_pages(fetch_page, results_key):
+        """Collect every page of a paginated AnalyticsService result.
+
+        ``fetch_page`` is called with a 1-based page number and must return a
+        payload dict containing ``results_key`` (the current page's rows) and a
+        ``pagination`` dict with ``total_pages``. Rows from every page are
+        concatenated into the first page's payload so a full export is never
+        silently truncated to a single page.
+        """
+        payload = fetch_page(1)
+        combined = list(payload.get(results_key) or [])
+        total_pages = (payload.get("pagination") or {}).get("total_pages") or 1
+        for page in range(2, total_pages + 1):
+            combined.extend(fetch_page(page).get(results_key) or [])
+        payload[results_key] = combined
+        return payload
+
+    @staticmethod
     def _build_table(header_row, data_rows, col_widths=None):
         """Build a styled ReportLab Table with standard analytics styling."""
         all_rows = [header_row] + data_rows
@@ -195,7 +229,12 @@ class AnalyticsExportService:
     @classmethod
     def _csv_products(cls, writer, start_date, end_date):
         """Write product analytics CSV rows."""
-        data = AnalyticsService.get_product_analytics(start_date, end_date, page_size=10000)
+        data = cls._fetch_all_pages(
+            lambda page: AnalyticsService.get_product_analytics(
+                start_date, end_date, page=page, page_size=1000
+            ),
+            "results",
+        )
         currency = data["currency"]
 
         writer.writerow([f"Product Analytics Report ({start_date} to {end_date})"])
@@ -243,7 +282,12 @@ class AnalyticsExportService:
     @classmethod
     def _csv_customers(cls, writer, start_date, end_date):
         """Write customer analytics CSV rows."""
-        data = AnalyticsService.get_customer_analytics(start_date, end_date, page_size=10000)
+        data = cls._fetch_all_pages(
+            lambda page: AnalyticsService.get_customer_analytics(
+                start_date, end_date, page=page, page_size=1000
+            ),
+            "top_customers",
+        )
         currency = data["currency"]
         summary = data["summary"]
 
@@ -435,7 +479,7 @@ class AnalyticsExportService:
                     cls._sanitize_csv_cell(customer_name),
                     cls._sanitize_csv_cell(order.email),
                     order.status,
-                    cls._format_decimal(order.total_amount_base),
+                    cls._format_decimal(cls._order_total_base(order)),
                     item_count,
                     cls._sanitize_csv_cell(order.shipping_country),
                 ]
@@ -515,9 +559,9 @@ class AnalyticsExportService:
         story = []
 
         # Header
-        from django.conf import settings as django_settings
+        from core.models import SiteSettings
 
-        site_name = getattr(django_settings, "SITE_NAME", "Shop")
+        site_name = SiteSettings.get_settings().site_name or "Shop"
         story.append(Paragraph(site_name, styles["ReportTitle"]))
         story.append(Paragraph(title, styles["ReportSubtitle"]))
         story.append(
@@ -568,6 +612,15 @@ class AnalyticsExportService:
 
         # Product table
         story.append(Paragraph("Product Performance", styles["SectionHeader"]))
+        total_products = data["pagination"]["total_count"]
+        shown_products = len(data["results"])
+        if total_products > shown_products:
+            story.append(
+                Paragraph(
+                    f"Showing top {shown_products} of {total_products} products",
+                    styles["SmallText"],
+                )
+            )
         header = ["Product", "SKU", "Units", f"Revenue ({currency})", "Orders", "Avg Price"]
         rows = []
         for p in data["results"]:
@@ -625,6 +678,15 @@ class AnalyticsExportService:
 
         # Top customers
         story.append(Paragraph("Top Customers", styles["SectionHeader"]))
+        total_customers = data["pagination"]["total_count"]
+        shown_customers = min(20, len(data["top_customers"]))
+        if total_customers > shown_customers:
+            story.append(
+                Paragraph(
+                    f"Showing top {shown_customers} of {total_customers} customers",
+                    styles["SmallText"],
+                )
+            )
         header = ["Name", "Email", "Segment", f"Total Spent ({currency})", "Orders"]
         rows = []
         for c in data["top_customers"][:20]:
@@ -825,7 +887,7 @@ class AnalyticsExportService:
                     order.created_at.strftime("%Y-%m-%d"),
                     Paragraph(escape(customer_name[:25]), styles["Normal"]),
                     order.status.title(),
-                    cls._format_decimal(order.total_amount_base),
+                    cls._format_decimal(cls._order_total_base(order)),
                 ]
             )
 

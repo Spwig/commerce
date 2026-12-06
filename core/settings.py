@@ -111,6 +111,7 @@ INSTALLED_APPS = [
     "geoip",
     "affiliate",  # Affiliate program management and tracking
     "loyalty",  # Customer loyalty and rewards program
+    "membership",  # Members-only pricing, gating, invites, and approvals
     "social_sharing",  # Social media share tracking and analytics
     "blog",  # Blog system with categories, tags, subscribers, and social auto-sharing
     "announcements",  # Merchant-managed announcements for header/footer widgets
@@ -528,6 +529,7 @@ def get_locale_paths():
         "form_builder",
         "geoip",
         "loyalty",
+        "membership",
         "license_checkout",
         "marketplace",
         "marketplace_checkout",
@@ -1619,6 +1621,13 @@ CELERY_BEAT_SCHEDULE = {
     "calculate-campaign-statistics": {
         "task": "loyalty.calculate_campaign_statistics",
         "schedule": crontab(hour=2, minute=0),  # Daily at 2 AM
+    },
+    # Membership Tasks
+    "membership-expire-lapsed-grants": {
+        "task": "membership.expire_memberships",
+        "schedule": crontab(
+            hour=3, minute=30
+        ),  # Daily at 03:30 — tidy persisted status of lapsed grants
     },
     # Referral Program Tasks
     "send-reward-expiry-reminders": {

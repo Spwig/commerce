@@ -10,7 +10,7 @@ from django.contrib import messages
 from django.contrib.admin.views.decorators import staff_member_required
 from django.contrib.auth.mixins import LoginRequiredMixin, UserPassesTestMixin
 from django.core.exceptions import PermissionDenied
-from django.db.models import Count, F, Q, Sum
+from django.db.models import Count, F, OuterRef, Q, Sum
 from django.http import HttpResponse, HttpResponseRedirect, JsonResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
@@ -1599,23 +1599,36 @@ def filter_program_members(request, program_id):
     search = request.GET.get("search", "").strip()
     status = request.GET.get("status", "")
 
-    # Base queryset with annotations
+    # Base queryset with annotations. Each per-member metric is a separate
+    # correlated subquery so the commissions and clicks relations are not
+    # joined together (which would fan out), mirroring the program change_view.
+    from .admin import _AMOUNT_FIELD, _COUNT_FIELD, _correlated_scalar
+
     members = (
         AffiliateProgramMembership.objects.filter(program=program)
         .select_related("affiliate__user")
         .annotate(
-            member_commissions=Count(
-                "affiliate__commissions", filter=Q(affiliate__commissions__program=program)
+            member_commissions=_correlated_scalar(
+                Commission.objects.filter(affiliate=OuterRef("affiliate"), program=program),
+                "affiliate",
+                Count("pk"),
+                _COUNT_FIELD,
             ),
-            member_earned=Sum(
-                "affiliate__commissions__amount",
-                filter=Q(
-                    affiliate__commissions__program=program,
-                    affiliate__commissions__status__in=["approved", "paid"],
+            member_earned=_correlated_scalar(
+                Commission.objects.filter(
+                    affiliate=OuterRef("affiliate"),
+                    program=program,
+                    status__in=["approved", "paid"],
                 ),
+                "affiliate",
+                Sum("amount"),
+                _AMOUNT_FIELD,
             ),
-            member_clicks=Count(
-                "affiliate__links__clicks", filter=Q(affiliate__links__program=program)
+            member_clicks=_correlated_scalar(
+                Click.objects.filter(link__affiliate=OuterRef("affiliate"), link__program=program),
+                "link__affiliate",
+                Count("pk"),
+                _COUNT_FIELD,
             ),
         )
     )

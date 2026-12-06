@@ -247,8 +247,12 @@ class ProductVariantSerializer(serializers.ModelSerializer):
         ]
 
     def get_effective_price(self, obj) -> dict:
-        """Get the effective price considering pricing strategy"""
-        price = obj.get_effective_price()
+        """Get the member-aware effective price considering pricing strategy.
+
+        Members see the variant's member price (== what the cart charges);
+        non-members see the public sale-aware effective price.
+        """
+        price = obj.get_member_price(_member_ctx(self))
         return {"amount": str(price.amount), "currency": price.currency.code}
 
     def get_stock_quantity(self, obj) -> int:
@@ -390,8 +394,8 @@ class BundleItemSerializer(serializers.ModelSerializer):
         result = []
 
         for variant in variants:
-            # Check stock availability for the variant
-            in_stock = variant.stock_quantity > 0 if hasattr(variant, "stock_quantity") else True
+            # Check stock availability from the variant's StockItem inventory
+            in_stock = variant.available_stock > 0
 
             result.append(
                 {
@@ -573,6 +577,24 @@ class BrandSerializer(serializers.ModelSerializer):
         return obj.products.filter(status="published").count()
 
 
+def _member_ctx(serializer):
+    """Resolve the membership AccessContext for a serializer's request (fail-open).
+
+    Memoized on the request, so serializing a whole product list runs one
+    membership lookup, not one per row.
+    """
+    from membership.pricing import access_context_for_request
+
+    return access_context_for_request(serializer.context.get("request"))
+
+
+def _price_is_hidden(serializer, product):
+    """Whether the membership price_hidden gate hides this product's price from the viewer."""
+    from membership.pricing import resolve_gates
+
+    return not resolve_gates(product, _member_ctx(serializer)).price_visible
+
+
 def _ships_to_region(product, request):
     """
     Whether ``product`` is sold in the request's sales region (True when there's
@@ -601,9 +623,7 @@ class ProductListSerializer(serializers.ModelSerializer):
     brand_name = serializers.CharField(source="brand.name", read_only=True, allow_null=True)
     primary_image = serializers.SerializerMethodField()
     images = serializers.SerializerMethodField()
-    price_amount = serializers.DecimalField(
-        source="price.amount", max_digits=10, decimal_places=2, read_only=True
-    )
+    price_amount = serializers.SerializerMethodField()
     price_currency = serializers.CharField(source="price.currency.code", read_only=True)
     # Sale-aware pricing. `price_amount` is the regular price; `effective_price_amount`
     # is what the customer pays; `compare_at_price_amount` is the struck-through "was"
@@ -619,17 +639,34 @@ class ProductListSerializer(serializers.ModelSerializer):
     average_rating = serializers.SerializerMethodField()
     review_count = serializers.SerializerMethodField()
 
-    @extend_schema_field(serializers.DecimalField(max_digits=10, decimal_places=2))
+    @extend_schema_field(serializers.DecimalField(max_digits=10, decimal_places=2, allow_null=True))
+    def get_price_amount(self, obj):
+        """Regular price. Returns null when the membership price_hidden gate hides the price."""
+        if _price_is_hidden(self, obj):
+            return None
+        return f"{obj.price.amount:.2f}"
+
+    @extend_schema_field(serializers.DecimalField(max_digits=10, decimal_places=2, allow_null=True))
     def get_effective_price_amount(self, obj):
-        """The sale-aware price the customer pays (base currency)."""
+        """The price the customer pays (base currency) — member-aware.
+
+        For an authenticated member this is the member price (== what the cart
+        charges); for everyone else it is the public sale-aware effective price.
+        Returns null when the membership price_hidden gate hides the price.
+        """
+        if _price_is_hidden(self, obj):
+            return None
         # Return a 2-decimal string to match the sibling DecimalField outputs
         # (e.g. "38.00"), not a raw Decimal which JSONRenderer emits as a number.
-        return f"{obj.effective_price.amount:.2f}"
+        return f"{obj.get_member_price(_member_ctx(self)).amount:.2f}"
 
     @extend_schema_field(serializers.DecimalField(max_digits=10, decimal_places=2, allow_null=True))
     def get_compare_at_price_amount(self, obj):
-        """Regular price to strike through — only when on sale, else null."""
-        return f"{obj.price.amount:.2f}" if obj.is_on_sale else None
+        """Regular price to strike through — when the effective/member price is below it."""
+        if _price_is_hidden(self, obj):
+            return None
+        member = obj.get_member_price(_member_ctx(self))
+        return f"{obj.price.amount:.2f}" if member.amount < obj.price.amount else None
 
     class Meta:
         model = Product
@@ -735,9 +772,7 @@ class ProductDetailSerializer(
     variants = ProductVariantSerializer(many=True, read_only=True)
     customization_options = CustomizationOptionSerializer(many=True, read_only=True)
 
-    price_amount = serializers.DecimalField(
-        source="price.amount", max_digits=10, decimal_places=2, read_only=True
-    )
+    price_amount = serializers.SerializerMethodField()
     price_currency = serializers.CharField(source="price.currency.code", read_only=True)
     # Sale-aware pricing derived from the canonical sale_type/sale_value mechanism
     # (there is no compare_at_price field). `price_amount` is the regular price;
@@ -894,17 +929,34 @@ class ProductDetailSerializer(
         """Get effective design settings"""
         return obj.get_effective_design()
 
-    @extend_schema_field(serializers.DecimalField(max_digits=10, decimal_places=2))
+    @extend_schema_field(serializers.DecimalField(max_digits=10, decimal_places=2, allow_null=True))
+    def get_price_amount(self, obj):
+        """Regular price. Returns null when the membership price_hidden gate hides the price."""
+        if _price_is_hidden(self, obj):
+            return None
+        return f"{obj.price.amount:.2f}"
+
+    @extend_schema_field(serializers.DecimalField(max_digits=10, decimal_places=2, allow_null=True))
     def get_effective_price_amount(self, obj):
-        """The sale-aware price the customer pays (base currency)."""
+        """The price the customer pays (base currency) — member-aware.
+
+        For an authenticated member this is the member price (== what the cart
+        charges); for everyone else it is the public sale-aware effective price.
+        Returns null when the membership price_hidden gate hides the price.
+        """
+        if _price_is_hidden(self, obj):
+            return None
         # Return a 2-decimal string to match the sibling DecimalField outputs
         # (e.g. "38.00"), not a raw Decimal which JSONRenderer emits as a number.
-        return f"{obj.effective_price.amount:.2f}"
+        return f"{obj.get_member_price(_member_ctx(self)).amount:.2f}"
 
     @extend_schema_field(serializers.DecimalField(max_digits=10, decimal_places=2, allow_null=True))
     def get_compare_at_price_amount(self, obj):
-        """Regular price to strike through — only when on sale, else null."""
-        return f"{obj.price.amount:.2f}" if obj.is_on_sale else None
+        """Regular price to strike through — when the effective/member price is below it."""
+        if _price_is_hidden(self, obj):
+            return None
+        member = obj.get_member_price(_member_ctx(self))
+        return f"{obj.price.amount:.2f}" if member.amount < obj.price.amount else None
 
     def get_available_attributes(self, obj) -> list:
         """

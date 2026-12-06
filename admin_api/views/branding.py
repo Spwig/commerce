@@ -8,6 +8,7 @@ and logo upload for the merchant mobile app.
 import logging
 import secrets
 
+from django.db import transaction
 from django.utils.translation import gettext_lazy as _
 from drf_spectacular.utils import OpenApiResponse, extend_schema
 from rest_framework import status
@@ -36,11 +37,39 @@ def generate_error_reference():
 
 
 def _get_site_settings():
-    """Get or create the SiteSettings singleton."""
-    site_settings = SiteSettings.objects.first()
-    if not site_settings:
-        site_settings = SiteSettings.objects.create()
-    return site_settings
+    """Get or create the SiteSettings singleton.
+
+    Delegates to the model's canonical singleton accessor rather than
+    re-deriving the lookup, so this view honours whatever invariant the
+    platform enforces for the singleton (``get_or_create(pk=1)``) and can't
+    diverge from it.
+    """
+    return SiteSettings.get_settings()
+
+
+def _get_primary_color():
+    """Return the active store's primary brand colour.
+
+    Resolves the ThemeBranding for the active theme (SiteSettings has no
+    primary_color field) and reads its configured ``color_tokens["primary"]``,
+    falling back to the platform default when no branding is configured.
+    """
+    default = "#3B82F6"
+    try:
+        from design.theme_models import ThemeBranding
+        from design.theme_utils import get_active_theme
+
+        branding = None
+        active_theme = get_active_theme()
+        if active_theme:
+            branding = ThemeBranding.objects.filter(theme=active_theme).first()
+        if branding is None:
+            branding = ThemeBranding.objects.first()
+        if branding and branding.color_tokens:
+            return branding.color_tokens.get("primary") or default
+    except Exception as e:
+        logger.warning(f"Could not resolve primary brand colour: {e}")
+    return default
 
 
 def _get_logo_url(site_settings):
@@ -55,7 +84,11 @@ def _get_logo_url(site_settings):
         if hasattr(logo, "original_file") and logo.original_file:
             return logo.original_file.url
         return None
-    except Exception:
+    except (FileNotFoundError, ValueError) as e:
+        # Only the configured file being missing is an expected, recoverable
+        # condition; let unexpected storage errors surface as an API error
+        # rather than silently reporting the store as having no logo.
+        logger.warning(f"Configured logo file is missing: {e}")
         return None
 
 
@@ -64,7 +97,7 @@ def _build_branding_response(site_settings):
     return {
         "store_name": site_settings.site_name or "",
         "logo_url": _get_logo_url(site_settings),
-        "primary_color": getattr(site_settings, "primary_color", ""),
+        "primary_color": _get_primary_color(),
         "invoice_footer_text": getattr(site_settings, "invoice_footer_text", ""),
         "packing_slip_footer_text": getattr(site_settings, "packing_slip_footer_text", ""),
         "tax_id": getattr(site_settings, "tax_id", ""),
@@ -285,77 +318,108 @@ def branding_logo_upload(request):
     image_file = serializer.validated_data["image"]
 
     try:
-        import mimetypes
-
         from PIL import Image as PILImage
 
-        # Extract image metadata
-        mime_type, _encoding = mimetypes.guess_type(image_file.name)
+        # Derive the MIME type and dimensions from the decoded file content,
+        # never from the client-controlled filename. The serializer has already
+        # validated that this upload is either a Pillow-decodable raster or a
+        # sanitized SVG, so Pillow is the authority on which: a successful decode
+        # means a raster image (whatever its name), and a decode failure means
+        # the sanitized SVG (which Pillow can't parse). Detecting SVG by
+        # extension would mislabel a real PNG/JPEG named "logo.svg" as SVG and
+        # drop its dimensions and WebP rendition.
+        format_to_mime = {
+            "JPEG": "image/jpeg",
+            "PNG": "image/png",
+            "GIF": "image/gif",
+            "WEBP": "image/webp",
+        }
+
+        mime_type = None
         width = None
         height = None
 
-        # Only try to open with PIL for raster images (not SVG)
-        if mime_type and "svg" not in mime_type.lower():
-            try:
-                image_file.seek(0)
-                img = PILImage.open(image_file)
-                width, height = img.size
-                if not mime_type:
-                    format_to_mime = {
-                        "JPEG": "image/jpeg",
-                        "PNG": "image/png",
-                        "GIF": "image/gif",
-                        "WEBP": "image/webp",
-                    }
-                    mime_type = format_to_mime.get(img.format, "image/png")
-                image_file.seek(0)
-            except Exception:
-                image_file.seek(0)
+        try:
+            image_file.seek(0)
+            img = PILImage.open(image_file)
+            width, height = img.size
+            mime_type = format_to_mime.get(img.format, "image/png")
+        except Exception:
+            # Not a raster Pillow can decode: the serializer guarantees the only
+            # other accepted type is a sanitized SVG.
+            mime_type = "image/svg+xml"
+        finally:
+            image_file.seek(0)
 
         if not mime_type:
             mime_type = "image/png"
 
-        # Create MediaAsset
-        media_asset = MediaAsset.objects.create(
-            title="Store Logo",
-            alt_text="Store Logo",
-            original_file=image_file,
-            mime_type=mime_type,
-            file_size=image_file.size,
-            width=width,
-            height=height,
-            uploaded_by=request.user,
-        )
+        # Persist the asset, its WebP rendition, and the SiteSettings link as a
+        # single unit so a later failure can't leave an orphaned MediaAsset or
+        # swap in a logo for a change that otherwise failed. Files written to
+        # storage survive a rollback, so track and delete them on failure.
+        stored_files = []
+        try:
+            with transaction.atomic():
+                media_asset = MediaAsset.objects.create(
+                    title="Store Logo",
+                    alt_text="Store Logo",
+                    original_file=image_file,
+                    mime_type=mime_type,
+                    file_size=image_file.size,
+                    width=width,
+                    height=height,
+                    uploaded_by=request.user,
+                )
+                if media_asset.original_file:
+                    stored_files.append(media_asset.original_file)
 
-        # Generate WebP version for raster images
-        if mime_type and "svg" not in mime_type.lower():
-            try:
-                from media_library.services import ImageProcessor
+                # Generate WebP version for raster images, preserving any alpha
+                # channel so transparent logos aren't flattened onto white.
+                if mime_type != "image/svg+xml":
+                    try:
+                        from media_library.services import ImageProcessor
 
-                processor = ImageProcessor()
-                image_file.seek(0)
-                webp_content = processor.convert_to_webp(image_file)
-                if webp_content:
-                    media_asset.webp_file.save(f"{media_asset.id}.webp", webp_content, save=True)
-            except Exception as e:
-                logger.warning(f"WebP conversion failed for logo: {e}")
+                        processor = ImageProcessor()
+                        image_file.seek(0)
+                        webp_content = processor.convert_to_webp(
+                            image_file, preserve_transparency=True
+                        )
+                        if webp_content:
+                            media_asset.webp_file.save(
+                                f"{media_asset.id}.webp", webp_content, save=True
+                            )
+                            stored_files.append(media_asset.webp_file)
+                    except Exception as e:
+                        logger.warning(f"WebP conversion failed for logo: {e}")
 
-        # Update SiteSettings
-        site_settings = _get_site_settings()
-        old_logo_id = str(site_settings.site_logo_id) if site_settings.site_logo_id else None
+                # Update SiteSettings
+                site_settings = _get_site_settings()
+                old_logo_id = (
+                    str(site_settings.site_logo_id) if site_settings.site_logo_id else None
+                )
 
-        site_settings.site_logo = media_asset
-        site_settings.save(update_fields=["site_logo"])
+                site_settings.site_logo = media_asset
+                site_settings.save(update_fields=["site_logo"])
 
-        AuditService.log(
-            user=request.user,
-            action="branding.logo_upload",
-            resource_type="site_settings",
-            resource_id="1",
-            old_value={"logo_media_asset_id": old_logo_id},
-            new_value={"logo_media_asset_id": str(media_asset.id)},
-            request=request,
-        )
+                AuditService.log(
+                    user=request.user,
+                    action="branding.logo_upload",
+                    resource_type="site_settings",
+                    resource_id="1",
+                    old_value={"logo_media_asset_id": old_logo_id},
+                    new_value={"logo_media_asset_id": str(media_asset.id)},
+                    request=request,
+                )
+        except Exception:
+            # The transaction rolled back the rows; clean up any files it left
+            # behind in storage before surfacing the error.
+            for stored_file in stored_files:
+                try:
+                    stored_file.delete(save=False)
+                except Exception as cleanup_error:
+                    logger.warning(f"Failed to clean up stored logo file: {cleanup_error}")
+            raise
 
         branding_data = _build_branding_response(site_settings)
 

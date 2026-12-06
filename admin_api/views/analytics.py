@@ -5,9 +5,10 @@ Dashboard analytics endpoints for the merchant mobile app
 and advanced analytics for the admin web interface.
 """
 
-from datetime import date, datetime
+from datetime import datetime
 
 from django.http import HttpResponse
+from django.utils import timezone
 from django.utils.translation import gettext_lazy as _
 from drf_spectacular.utils import OpenApiParameter, OpenApiResponse, extend_schema
 from rest_framework import status
@@ -45,6 +46,45 @@ def _parse_date(date_str):
         return datetime.strptime(date_str, "%Y-%m-%d").date()
     except (ValueError, TypeError):
         return None
+
+
+class _DateRangeError(ValueError):
+    """Raised when a start/end date-range query-param pair is invalid."""
+
+
+def _validate_date_range(start_str, end_str, *, start_name="start_date", end_name="end_date"):
+    """
+    Parse and validate a raw start/end date-range query-param pair.
+
+    Returns a ``(start_date, end_date)`` tuple of parsed dates. Both values are
+    ``None`` when neither parameter was supplied (the caller may then fall back
+    to a default range). Raises :class:`_DateRangeError` when only one of the
+    pair is supplied, either value fails to parse, or the start date is after
+    the end date.
+    """
+    if not start_str and not end_str:
+        return None, None
+    if not start_str or not end_str:
+        raise _DateRangeError(
+            _("Both %(start)s and %(end)s are required.") % {"start": start_name, "end": end_name}
+        )
+    start_date = _parse_date(start_str)
+    end_date = _parse_date(end_str)
+    if start_date is None or end_date is None:
+        raise _DateRangeError(_("Invalid date format. Use YYYY-MM-DD."))
+    if start_date > end_date:
+        raise _DateRangeError(
+            _("%(start)s must be on or before %(end)s.") % {"start": start_name, "end": end_name}
+        )
+    return start_date, end_date
+
+
+def _bad_request(message):
+    """Build a standard HTTP 400 JSON error response."""
+    return Response(
+        {"success": False, "error": {"code": 400, "message": message}},
+        status=status.HTTP_400_BAD_REQUEST,
+    )
 
 
 # ================================================================== #
@@ -104,9 +144,14 @@ def dashboard_analytics(request):
     When start_date and end_date are provided, includes a custom_range KPI section.
     """
     try:
-        start_date = _parse_date(request.query_params.get("start_date"))
-        end_date = _parse_date(request.query_params.get("end_date"))
+        start_date, end_date = _validate_date_range(
+            request.query_params.get("start_date"),
+            request.query_params.get("end_date"),
+        )
+    except _DateRangeError as exc:
+        return _bad_request(str(exc))
 
+    try:
         data = AnalyticsService.get_dashboard_analytics(start_date=start_date, end_date=end_date)
         return Response({"success": True, "data": data}, status=status.HTTP_200_OK)
     except Exception as e:
@@ -450,19 +495,10 @@ def hourly_sales(request):
     Get per-hour breakdown for a single date.
     """
     date_str = request.query_params.get("date")
-    target_date = _parse_date(date_str) if date_str else date.today()
+    target_date = _parse_date(date_str) if date_str else timezone.localdate()
 
     if target_date is None:
-        return Response(
-            {
-                "success": False,
-                "error": {
-                    "code": 400,
-                    "message": _("Invalid date format. Use YYYY-MM-DD."),
-                },
-            },
-            status=status.HTTP_400_BAD_REQUEST,
-        )
+        return _bad_request(_("Invalid date format. Use YYYY-MM-DD."))
 
     try:
         data = AnalyticsService.get_hourly_sales(target_date)
@@ -1090,10 +1126,19 @@ def analytics_comparison(request):
     if period not in ["today", "7_days"]:
         period = "today"
 
-    start_date = _parse_date(request.query_params.get("start_date"))
-    end_date = _parse_date(request.query_params.get("end_date"))
-    compare_start_date = _parse_date(request.query_params.get("compare_start_date"))
-    compare_end_date = _parse_date(request.query_params.get("compare_end_date"))
+    try:
+        start_date, end_date = _validate_date_range(
+            request.query_params.get("start_date"),
+            request.query_params.get("end_date"),
+        )
+        compare_start_date, compare_end_date = _validate_date_range(
+            request.query_params.get("compare_start_date"),
+            request.query_params.get("compare_end_date"),
+            start_name="compare_start_date",
+            end_name="compare_end_date",
+        )
+    except _DateRangeError as exc:
+        return _bad_request(str(exc))
 
     try:
         data = AnalyticsService.get_sales_comparison(

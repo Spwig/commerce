@@ -82,7 +82,8 @@ def track_click_api(request):
     - Fake click generation
     - Database spam
     """
-    token = request.data.get("token", "").strip()
+    raw_token = request.data.get("token")
+    token = raw_token.strip() if isinstance(raw_token, str) else ""
 
     if not token:
         return Response(

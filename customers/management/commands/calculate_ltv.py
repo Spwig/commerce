@@ -103,7 +103,7 @@ class Command(BaseCommand):
 
         if use_async:
             # Queue Celery task
-            task = calculate_customer_ltv_task.delay(user_id)
+            task = calculate_customer_ltv_task.delay(user_id, method)
             self.stdout.write(self.style.SUCCESS(f"✓ Task queued: {task.id}"))
         else:
             # Calculate synchronously
@@ -116,9 +116,11 @@ class Command(BaseCommand):
             elif method == "cohort":
                 metrics = CustomerMetrics.calculate_for_user(user)
                 if metrics and metrics.cohort_month:
-                    # Ensure cohort exists
+                    # Ensure this customer's cohort exists, then recalculate and
+                    # update only that customer's cohort-based LTV (never other
+                    # customers').
                     CohortService.build_all_cohorts()
-                    CohortService.update_customer_cohort_ltv()
+                    CohortService.refresh_customer_cohort_ltv(user)
                     self.stdout.write(self.style.SUCCESS("✓ LTV calculated using cohort method"))
                 else:
                     self.stdout.write(
@@ -151,16 +153,20 @@ class Command(BaseCommand):
                         f"  Models fitted on {fit_result['customers_used']} customers"
                     )
 
+                    # Ensure this customer's metrics exist and are current (fresh
+                    # total-spend / average-order values) before predicting.
+                    metrics = CustomerMetrics.calculate_for_user(user)
+
                     # Predict for user
                     prediction = service.predict_customer_ltv(user)
 
                     if prediction["success"]:
                         from djmoney.money import Money
 
-                        metrics = CustomerMetrics.objects.get(user=user)
                         default_currency = ProbabilisticLTVService.get_default_currency()
+                        ltv_money = Money(prediction["ltv"], default_currency)
 
-                        metrics.lifetime_value = Money(prediction["ltv"], default_currency)
+                        metrics.lifetime_value = ltv_money
                         metrics.probability_alive = prediction["probability_alive"]
                         metrics.predicted_purchases_12m = prediction["predicted_purchases"]
                         metrics.ltv_confidence_score = prediction["confidence"]
@@ -170,7 +176,7 @@ class Command(BaseCommand):
 
                         self.stdout.write(
                             self.style.SUCCESS(
-                                f"✓ LTV calculated: ${prediction['ltv']:.2f} "
+                                f"✓ LTV calculated: {ltv_money} "
                                 f"(P(alive): {prediction['probability_alive']:.2%}, "
                                 f"Confidence: {prediction['confidence']:.2f})"
                             )
@@ -200,7 +206,7 @@ class Command(BaseCommand):
 
         if use_async:
             # Queue Celery task
-            task = calculate_all_customer_ltv_task.delay()
+            task = calculate_all_customer_ltv_task.delay(method)
             self.stdout.write(self.style.SUCCESS(f"✓ Task queued: {task.id}"))
             self.stdout.write("Use celery logs to monitor progress")
         else:

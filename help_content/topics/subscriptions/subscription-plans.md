@@ -25,6 +25,7 @@ related:
   - managing-subscriptions
   - subscription-discounts
   - selling-products-as-subscriptions
+  - membership-tiers
 published: true
 ---
 

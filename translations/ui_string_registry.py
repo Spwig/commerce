@@ -173,6 +173,17 @@ UI_STRING_REGISTRY = {
     ),
     # === Product Page ===
     "product.add_to_cart": gettext_noop("Add to Cart"),
+    "product.members_only": gettext_noop("Members only"),
+    "product.members_only_log_in": gettext_noop("Members only — log in to view"),
+    "product.members_available_auth": gettext_noop(
+        "This product is available to members. View your membership options to unlock it."
+    ),
+    "product.members_available_anon": gettext_noop(
+        "This product is available to members. Log in or join to unlock it."
+    ),
+    "product.members_view_options": gettext_noop("View membership options"),
+    "product.members_log_in_to_buy": gettext_noop("Log in to buy"),
+    "product.members_learn_more": gettext_noop("Learn about membership"),
     "product.does_not_ship_to": gettext_noop("Does not ship to"),
     "product.doesnt_ship_here": gettext_noop("This product doesn't ship to"),
     "product.or_checkout_with": gettext_noop("or checkout with"),
@@ -787,6 +798,32 @@ UI_STRING_REGISTRY = {
     "account.subject": gettext_noop("Subject"),
     "account.submitted": gettext_noop("Submitted"),
     "account.optional": gettext_noop("optional"),
+    # === Account: membership self-service page ===
+    "account.membership_my_membership": gettext_noop("My Membership"),
+    "account.membership_your_membership": gettext_noop("Your membership"),
+    "account.membership_active": gettext_noop("Active"),
+    "account.membership_renews_expires": gettext_noop("renews/expires"),
+    "account.membership_not_member_yet": gettext_noop(
+        "You're not a member yet. Choose a tier below to join."
+    ),
+    "account.membership_available_tiers": gettext_noop("Available tiers"),
+    "account.membership_current_plan": gettext_noop("Current plan"),
+    "account.membership_subscribe": gettext_noop("Subscribe"),
+    "account.membership_join_free": gettext_noop("Join free"),
+    "account.membership_none_available": gettext_noop(
+        "No membership tiers are available right now."
+    ),
+    "account.membership_accept_invitation": gettext_noop("Accept Invitation"),
+    "account.membership_youre_invited": gettext_noop("You're invited"),
+    "account.membership_accept_invitation_btn": gettext_noop("Accept invitation"),
+    "account.membership_not_now": gettext_noop("Not now"),
+    "account.membership_request_pending": gettext_noop("Request pending"),
+    "account.membership_request_access": gettext_noop("Request access"),
+    "account.membership_invite_a_friend": gettext_noop("Invite a friend"),
+    "account.membership_send_invitation": gettext_noop("Send invitation"),
+    "account.membership_friend_email": gettext_noop("Friend’s email"),
+    "account.membership_friend_email_placeholder": gettext_noop("friend@example.com"),
+    "account.membership_back_to_membership": gettext_noop("Back to my membership"),
     # === Account: subscription self-service pages ===
     "account.sub_cancel_subscription": gettext_noop("Cancel Subscription"),
     "account.sub_my_subscriptions": gettext_noop("My Subscriptions"),

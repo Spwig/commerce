@@ -1,7 +1,7 @@
 openapi: 3.0.3
 info:
   title: Spwig eCommerce API Documentation
-  version: 1.8.3
+  version: 1.9.0
   description: |-
     ## Spwig API Documentation
 
@@ -42774,6 +42774,7 @@ components:
         safety_stock_multiplier:
           type: number
           format: double
+          maximum: 100.0
           minimum: 0.1
         velocity_calculation_window_days:
           type: integer
@@ -44675,6 +44676,7 @@ components:
           type: string
           format: decimal
           pattern: ^-?\d{0,8}(?:\.\d{0,2})?$
+          nullable: true
           readOnly: true
         price_currency:
           type: string
@@ -44683,6 +44685,7 @@ components:
           type: string
           format: decimal
           pattern: ^-?\d{0,8}(?:\.\d{0,2})?$
+          nullable: true
           readOnly: true
         compare_at_price_amount:
           type: string
@@ -45132,6 +45135,7 @@ components:
           type: string
           format: decimal
           pattern: ^-?\d{0,8}(?:\.\d{0,2})?$
+          nullable: true
           readOnly: true
         price_currency:
           type: string
@@ -45140,6 +45144,7 @@ components:
           type: string
           format: decimal
           pattern: ^-?\d{0,8}(?:\.\d{0,2})?$
+          nullable: true
           readOnly: true
         compare_at_price_amount:
           type: string
@@ -45449,7 +45454,11 @@ components:
         effective_price:
           type: object
           additionalProperties: {}
-          description: Get the effective price considering pricing strategy
+          description: |-
+            Get the member-aware effective price considering pricing strategy.
+
+            Members see the variant's member price (== what the cart charges);
+            non-members see the public sale-aware effective price.
           readOnly: true
         attributes_structured:
           type: array

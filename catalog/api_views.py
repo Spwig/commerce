@@ -449,6 +449,13 @@ class ProductViewSet(HeadlessAPIMixin, viewsets.ReadOnlyModelViewSet):
         if region:
             queryset = self._filter_by_region(queryset, region)
 
+        # Membership view_blocked gate: a product hidden from this viewer must not
+        # be listed or retrievable via the API (retrieve() uses this queryset, so
+        # a crafted id 404s too). Fails open.
+        from membership.pricing import access_context_for_request
+
+        queryset = queryset.visible_to(access_context_for_request(self.request))
+
         # Select related for foreign keys
         queryset = queryset.select_related("category", "brand")
 
@@ -466,6 +473,7 @@ class ProductViewSet(HeadlessAPIMixin, viewsets.ReadOnlyModelViewSet):
             "stock_items__warehouse",  # Prefetch warehouses
             "region_visibility",  # Prefetch region visibility rules
             "customization_options",  # Prefetch customization options
+            "membership_policy",  # Prefetch membership gate policy (price_hidden serializer gate)
         )
 
         return queryset
@@ -1512,6 +1520,12 @@ class CollectionViewSet(HeadlessAPIMixin, viewsets.ReadOnlyModelViewSet):
             # For automatic collections, apply criteria
             # This is a basic implementation - can be enhanced
             products = collection.products.filter(status="published", hide_from_storefront=False)
+
+        # Membership view_blocked gate: hide products this viewer isn't allowed
+        # to see (same gate as the product listings/detail/API); fails open.
+        from membership.pricing import access_context_for_request
+
+        products = products.visible_to(access_context_for_request(request))
 
         products = products.select_related("category", "brand").prefetch_related(
             "images", "reviews"

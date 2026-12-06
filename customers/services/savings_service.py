@@ -409,7 +409,11 @@ class SavingsService:
                         if saving > 0:
                             potential_sale_savings += saving
         except Exception:
-            pass
+            # A wishlist/query/price-calculation failure must not masquerade as
+            # "no items on sale" — surface it rather than silently reporting
+            # zero sale opportunities.
+            logger.exception("Failed to calculate wishlist sale savings for user %s", user.pk)
+            raise
 
         # 3. Check loyalty tier upgrade benefits
         loyalty_tier_upgrade_benefit = None

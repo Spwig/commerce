@@ -538,6 +538,132 @@ class ProductQuerySet(models.QuerySet):
             )
         )
 
+    def with_member_price(self, ctx):
+        """Annotate ``member_price_amount`` — the price a member of ``ctx``'s tier is
+        shown — so list/search/filter match the product-detail member price.
+
+        Builds on ``with_effective_price``. For a ``percentage_off`` tier it
+        annotates ``Least(effective_price_amount, price * (1 - pct/100))``; for a
+        ``price_list`` tier it annotates ``Least(effective_price_amount, COALESCE(
+        product-level member price, effective))`` via a subquery — the same
+        ``min(sale, member)`` the Python resolver computes (base currency). For the
+        public context or a non-pricing tier, the annotation equals
+        ``effective_price_amount``, so anonymous traffic is unchanged and
+        list==detail holds for members and non-members alike. Gated to the
+        cart-member-priced product types.
+        """
+        from decimal import Decimal
+
+        from django.db.models import Case, DecimalField, F, OuterRef, Subquery, Value, When
+        from django.db.models.functions import Coalesce, Least
+
+        from membership.pricing import MEMBER_PRICEABLE_PRODUCT_TYPES
+
+        qs = self.with_effective_price()
+        tier = getattr(ctx, "tier", None)
+        mode = getattr(tier, "pricing_mode", None) if tier is not None else None
+        pct = getattr(tier, "discount_percentage", None) if tier is not None else None
+        money_field = DecimalField(max_digits=12, decimal_places=2)
+
+        if mode == "percentage_off" and pct:
+            factor = Decimal("1") - (Decimal(pct) / Decimal("100"))
+            member_expr = Least(
+                F("effective_price_amount"), F("price") * Value(factor), output_field=money_field
+            )
+        elif mode == "price_list":
+            from membership.models import MemberProductPrice
+
+            member_sub = Subquery(
+                MemberProductPrice.objects.filter(
+                    tier=tier, product=OuterRef("pk"), variant__isnull=True, is_active=True
+                ).values("member_price")[:1],
+                output_field=money_field,
+            )
+            member_expr = Least(
+                F("effective_price_amount"),
+                Coalesce(member_sub, F("effective_price_amount")),
+                output_field=money_field,
+            )
+        else:
+            return qs.annotate(member_price_amount=F("effective_price_amount"))
+
+        # Only member-price the product types the cart member-prices; everything
+        # else keeps the public effective price so list == detail == cart.
+        return qs.annotate(
+            member_price_amount=Case(
+                When(product_type__in=list(MEMBER_PRICEABLE_PRODUCT_TYPES), then=member_expr),
+                default=F("effective_price_amount"),
+                output_field=money_field,
+            )
+        )
+
+    def visible_to(self, ctx, strict=False):
+        """Exclude products that the membership ``view_blocked`` gate hides from ``ctx``.
+
+        A product is hidden from a non-qualifying viewer when its effective
+        members-only mode (per-product policy, else the store-wide default) is
+        ``view_blocked``. A viewer who is an active member of the required tier
+        (or any tier, when none is required) sees everything.
+
+        Fails open by default: on any error the queryset is returned unfiltered,
+        so a membership bug never hides the catalog from a live shopper. Pass
+        ``strict=True`` for batch surfaces with no live viewer (e.g. outbound
+        product feeds consumed by third parties) where silently publishing a
+        hidden product is worse than failing the build — there the error is
+        re-raised so the caller can abort and retry instead of leaking.
+        """
+        try:
+            from core.models import SiteSettings
+            from membership.models import ProductMembershipPolicy
+
+            is_member = bool(ctx is not None and getattr(ctx, "is_member", False))
+            member_tier_id = ctx.tier.id if (is_member and ctx.tier is not None) else None
+
+            def _qualifies(required_tier_id):
+                return is_member and (
+                    required_tier_id is None or required_tier_id == member_tier_id
+                )
+
+            qs = self
+            # Scope every policy lookup to the products actually in this queryset,
+            # so a single-product page doesn't scan the whole policy table.
+            scoped = ProductMembershipPolicy.objects.filter(product__in=self.values("pk"))
+
+            # 1. Per-product view_blocked policies that hide the product from this viewer.
+            hidden_policies = scoped.filter(
+                members_only_mode=ProductMembershipPolicy.MODE_VIEW_BLOCKED
+            )
+            hidden_ids = [
+                pid
+                for pid, req in hidden_policies.values_list("product_id", "required_tier_id")
+                if not _qualifies(req)
+            ]
+            if hidden_ids:
+                qs = qs.exclude(pk__in=hidden_ids)
+
+            # 2. Store-wide view_blocked default: hides every product that does NOT
+            #    carry its own non-"off" policy (those were handled in step 1 / stay
+            #    visible for price_hidden/purchase_blocked), unless the viewer
+            #    qualifies store-wide.
+            settings = SiteSettings.get_settings()
+            if (
+                getattr(settings, "membership_default_mode", "off")
+                == ProductMembershipPolicy.MODE_VIEW_BLOCKED
+            ):
+                if not _qualifies(getattr(settings, "membership_required_tier_id", None)):
+                    overriding_ids = scoped.exclude(
+                        members_only_mode=ProductMembershipPolicy.MODE_OFF
+                    ).values_list("product_id", flat=True)
+                    qs = qs.filter(pk__in=list(overriding_ids))
+            return qs
+        except Exception:  # pragma: no cover - defensive fail-open
+            import logging
+
+            logging.getLogger(__name__).exception("visible_to failed; returning unfiltered")
+            if strict:
+                raise
+            return self
+
     def visible_in_region(self, region):
         """
         Filter to products whose region-visibility rules permit this region.
@@ -2208,6 +2334,53 @@ class Product(CustomFieldsMixin, DesignMixin):
         converted = self._apply_price_charming(converted, currency_code)
         return Money(converted, currency_code)
 
+    def _regular_price_in_currency(self, currency_code: str):
+        """Regular (pre-sale) price in ``currency_code``.
+
+        Mirrors ``get_price_in_currency``'s fixed-vs-dynamic resolution but on the
+        regular price, so member pricing (which discounts the regular price) is
+        computed in the display currency without stacking on a sale.
+        """
+        from core.models import SiteSettings
+
+        settings = SiteSettings.get_settings()
+        if not settings.enable_multi_currency or currency_code == str(self.price.currency):
+            return self.price
+        if self.pricing_strategy == "fixed":
+            try:
+                product_price = self.currency_prices.get(currency=currency_code, is_active=True)
+                return product_price.price
+            except Exception:
+                pass
+        return self._money_in_currency(self.price, currency_code)
+
+    def get_member_price(self, ctx):
+        """Member-aware effective price in base currency.
+
+        Additive wrapper over ``get_effective_price`` that applies the access
+        context's tier pricing. Returns exactly the public effective price when
+        ``ctx`` carries no tier, so anonymous callers are unaffected.
+        """
+        from membership.pricing import member_price
+
+        return member_price(self, self.price, self.get_effective_price(), ctx)
+
+    def get_member_price_in_currency(self, currency_code: str, ctx):
+        """Member-aware price in ``currency_code``.
+
+        For the public context this returns exactly ``get_price_in_currency`` —
+        the same number anonymous shoppers see and are charged — so display and
+        charge can never diverge. For a member it applies the tier discount to the
+        currency-correct regular price and returns ``min(sale, member)``.
+        """
+        from membership.pricing import member_price
+
+        sale_in_currency = self.get_price_in_currency(currency_code)
+        if getattr(ctx, "tier", None) is None:
+            return sale_in_currency
+        regular_in_currency = self._regular_price_in_currency(currency_code)
+        return member_price(self, regular_in_currency, sale_in_currency, ctx)
+
     def get_variant_price_range(self, currency_code: str | None = None):
         """
         Return ``(min, max)`` effective price across this product's active
@@ -2222,6 +2395,27 @@ class Product(CustomFieldsMixin, DesignMixin):
         if self.product_type != "variable":
             return None
         prices = [v.get_effective_price() for v in self.variants.filter(is_active=True)]
+        prices = [p for p in prices if p is not None]
+        if not prices:
+            return None
+        low = min(prices, key=lambda m: m.amount)
+        high = max(prices, key=lambda m: m.amount)
+        if currency_code:
+            low = self._money_in_currency(low, currency_code)
+            high = self._money_in_currency(high, currency_code)
+        return (low, high)
+
+    def get_member_variant_price_range(self, currency_code: str | None, ctx):
+        """Member-aware ``(min, max)`` variant price range.
+
+        Same contract as ``get_variant_price_range`` but each variant resolves
+        through ``get_member_price`` so a member's range matches the member price
+        charged in the cart. For the public context this equals
+        ``get_variant_price_range`` (member_price returns the effective price).
+        """
+        if self.product_type != "variable":
+            return None
+        prices = [v.get_member_price(ctx) for v in self.variants.filter(is_active=True)]
         prices = [p for p in prices if p is not None]
         if not prices:
             return None
@@ -3126,6 +3320,23 @@ class ProductVariant(DesignMixin):
         if self.pricing_strategy == "custom" and self.price:
             return self.price
         return self.product.get_effective_price()
+
+    def get_member_price(self, ctx):
+        """Member-aware variant effective price in base currency.
+
+        Member discount is computed off the variant's regular price
+        (``get_price()``) and returns ``min(sale, member)`` — the public effective
+        price when ``ctx`` carries no tier.
+        """
+        from membership.pricing import member_price
+
+        return member_price(
+            self.product, self.get_price(), self.get_effective_price(), ctx, variant=self
+        )
+
+    def get_member_price_in_currency(self, currency_code: str, ctx):
+        """Member-aware variant price in ``currency_code`` (converted from base)."""
+        return self.product._money_in_currency(self.get_member_price(ctx), currency_code)
 
     def get_effective_weight(self):
         """

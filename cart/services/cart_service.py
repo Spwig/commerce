@@ -946,6 +946,9 @@ class CartService:
         if not cart.items.exclude(unit_price_currency=target).exists():
             return False
 
+        from membership.pricing import resolve_access_context
+
+        access_ctx = resolve_access_context(getattr(cart, "user", None))
         service = ExchangeRateService()
         repriced = False
         with transaction.atomic():
@@ -981,11 +984,15 @@ class CartService:
                         and item.product.product_type not in ("bundle", "configurable")
                     )
                     if simple:
-                        # Canonical recompute from the product/variant price
+                        # Canonical recompute from the product/variant price —
+                        # member-aware, so a currency switch can't silently reset a
+                        # member's line to the public price (display != charge).
                         if item.variant_id is None:
-                            new_price = item.product.get_price_in_currency(target)
+                            new_price = item.product.get_member_price_in_currency(
+                                target, access_ctx
+                            )
                         else:
-                            new_price = item.variant.get_effective_price()
+                            new_price = item.variant.get_member_price(access_ctx)
                         if str(new_price.currency) != target:
                             # Pricing path couldn't produce the target currency
                             # (e.g. multi-currency disabled) — convert.
@@ -1183,6 +1190,19 @@ class CartService:
             ) % {"required": dep.required_product.name}
             return False, msg, None
 
+        # Membership purchase gate (authoritative). A members-only product — by its
+        # own policy or the store-wide default — refuses a non-qualifying shopper
+        # here, the one layer the API and POS both pass through. is_purchasable
+        # fails CLOSED, so a transient resolution error blocks this add rather than
+        # leaking a members-only purchase.
+        from membership.pricing import is_purchasable, resolve_access_context
+
+        access_ctx = resolve_access_context(cart.user)
+        if not is_purchasable(product, access_ctx):
+            if not cart.user or not cart.user.is_authenticated:
+                return False, _("Please log in as a member to purchase this item."), None
+            return False, _("This item is available to members only."), None
+
         variant = None
         if variant_id:
             try:
@@ -1244,17 +1264,21 @@ class CartService:
             cart.save(update_fields=["currency"])
 
         # Get price in the cart's operating currency.
-        # Important: use *effective* price (sale price if a sale is active)
-        # — `product.price` and the legacy `variant.get_price()` both return
-        # the base / pre-sale price, which would charge customers the full
-        # amount in the cart even though the storefront shows the sale price.
+        # Important: use the *member-aware effective* price. The get_member_price*
+        # wrappers return the public effective (sale) price for non-members, so
+        # anonymous carts are unchanged; for an active member they apply the tier
+        # discount. This is the authoritative charged price — it must equal what
+        # the storefront shows, which resolves through the same methods.
+        # access_ctx was resolved for the purchase gate above; reuse it.
         if cart_currency != str(product.price.currency):
-            # get_price_in_currency already calls get_effective_price internally
-            unit_price = product.get_price_in_currency(cart_currency)
+            if variant:
+                unit_price = variant.get_member_price_in_currency(cart_currency, access_ctx)
+            else:
+                unit_price = product.get_member_price_in_currency(cart_currency, access_ctx)
         elif variant:
-            unit_price = variant.get_effective_price()
+            unit_price = variant.get_member_price(access_ctx)
         else:
-            unit_price = product.get_effective_price()
+            unit_price = product.get_member_price(access_ctx)
 
         # Subscription lines carry the plan tier's "Subscribe & Save" discount
         # from the very first cycle, so the checkout order matches every renewal

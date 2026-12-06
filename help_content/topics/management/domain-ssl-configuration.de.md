@@ -1,137 +1,137 @@
 ---
-title: Domain & SSL-Konfiguration
+title: Domain- & SSL-Konfiguration
 ---
 
-Dieser Leitfaden erklärt, wie Sie einen benutzerdefinierten Domain-Namen mit Ihrem Spwig-Shop verbinden und SSL-Zertifikate für sicheren HTTPS-Zugriff einrichten. Sie können eine Domain während der Installation konfigurieren oder sie später hinzufügen.
+Dieser Leitfaden erklärt, wie Sie eine benutzerdefinierte Domain mit Ihrem Spwig-Shop verbinden und SSL-Zertifikate für sicheren HTTPS-Zugriff einrichten. Sie können eine Domain während der Installation konfigurieren oder sie später hinzufügen.
 
-## Domain nach der Installation hinzufügen
+> **Wer dies ändern kann:** Domain & SSL steuert die Webadresse Ihres Shops und dessen Sicherheitszertifikat, daher können nur Superuser-Konten (Shopbesitzer) dies verwalten. Keine Mitarbeiterrolle gewährt Zugriff, und Mitarbeiter sehen den Tab **Domain & SSL** in den Site-Einstellungen nicht.
 
-Wenn Sie Spwig ohne Domain (mithilfe der Server-IP-Adresse) installiert haben, können Sie eine Domain jederzeit hinzufügen.
+## Hinzufügen einer Domain nach der Installation
+
+Wenn Sie Spwig ohne Domain installiert haben (unter Verwendung der IP-Adresse des Servers), können Sie jederzeit eine hinzufügen.
 
 ### Schritt 1: DNS einrichten
 
-Mit Ihrem Domain-Registrierer oder DNS-Anbieter:
+Bei Ihrem Domain-Registrar oder DNS-Anbieter:
 
-1. Erstellen Sie einen **A-Record**, der Ihren Domain-Namen (oder Subdomain) auf die IP-Adresse Ihres Servers verweist
-2. Wenn Sie eine Subdomain wie `shop.example.com` verwenden, erstellen Sie den A-Record für `shop`
-3. Warten Sie auf die DNS-Verbreitung — dies dauert in der Regel 5–60 Minuten
+1. Erstellen Sie einen **A-Eintrag**, der Ihre Domain (oder Subdomain) auf die IP-Adresse Ihres Servers verweist
+2. Wenn Sie eine Subdomain wie `shop.example.com` verwenden, erstellen Sie den A-Eintrag für `shop`
+3. Warten Sie auf die DNS-Propagation — dies dauert in der Regel 5–60 Minuten
 
-Überprüfen Sie, ob der DNS-Record funktioniert:
+Prüfen Sie, ob der DNS-Eintrag funktioniert:
 
 ```bash
- dig +short shop.example.com
+dig +short shop.example.com
 ```
 
 Dies sollte die IP-Adresse Ihres Servers zurückgeben.
 
-### Schritt 2: Domain-Konfigurations-Skript ausführen
+### Schritt 2: Das Domain-Konfigurationsskript ausführen
 
-SSH-Verbindung zu Ihrem Server herstellen und in das Verzeichnis Ihrer Spwig-Installation wechseln:
+Melden Sie sich per SSH auf Ihrem Server an und navigieren Sie zu Ihrem Spwig-Installationsverzeichnis:
 
 ```bash
- ./configure-domain.sh
+./configure-domain.sh
 ```
 
-Das Skript führt Folgendes aus:
+Das Skript wird:
 
-1. Fragt nach Ihrem Domain-Namen
-2. Überprüft, ob der DNS-Record auf Ihren Server verweist
-3. Aktualisiert die Konfiguration des Shops
-4. Holt ein kostenloses SSL-Zertifikat von Let's Encrypt
-5. Konfiguriert den Webserver, um HTTPS zu verwenden
-6. Startet die relevanten Dienste neu
+1. Nach Ihrem Domainnamen fragen
+2. Prüfen, ob der DNS auf Ihren Server verweist
+3. Die Konfiguration des Shops aktualisieren
+4. Ein kostenloses SSL-Zertifikat von Let's Encrypt beantragen
+5. Den Webserver so konfigurieren, dass HTTPS verwendet wird
+6. Die relevanten Dienste neu starten
 
-Ihr Shop ist nun unter `https://yourdomain.com` erreichbar.
+Ihr Shop ist jetzt unter `https://yourdomain.com` erreichbar.
 
 ### Schritt 3: Shop-Einstellungen aktualisieren
 
-Nachdem Sie eine Domain hinzugefügt haben, melden Sie sich in Ihrem Admin-Panel an und navigieren Sie zu **Store Settings**. Stellen Sie sicher, dass der **Store URL** mit Ihrer neuen Domain übereinstimmt. Dies stellt sicher, dass E-Mails, Rechnungen und Links die richtige Adresse verwenden.
+Nach dem Hinzufügen einer Domain melden Sie sich in Ihrem Admin-Panel an und gehen zu **Store Settings**. Stellen Sie sicher, dass die **Store URL** Ihrer neuen Domain entspricht. Dies stellt sicher, dass E-Mails, Rechnungen und Links die korrekte Adresse verwenden.
 
 ## SSL-Zertifikate
 
 ### Automatisches SSL (Let's Encrypt)
 
-In **standalone-Modus** ruft der Installer automatisch ein kostenloses SSL-Zertifikat von Let's Encrypt ab. Diese Zertifikate:
+Im **Standalone-Modus** beantragt der Installer automatisch ein kostenloses SSL-Zertifikat von Let's Encrypt. Diese Zertifikate:
 
-- Werden von allen großen Browsern als vertrauenswürdig angesehen
-- Sind für 90 Tage gültig
-- Werden automatisch erneuert — eine Erneuerungsprüfung wird täglich durchgeführt, und Zertifikate werden erneuert, wenn sie weniger als 30 Tage gültig sind
-- Decken Ihren genauen Domain-Namen ab (z. B. `shop.example.com`)
+- Werden von allen gängigen Browsern vertraut
+- Sind 90 Tage gültig
+- Werden automatisch erneuert — eine Erneuerungsprüfung wird täglich ausgeführt, und Zertifikate werden erneuert, wenn weniger als 30 Tage verbleiben
+- Decken Ihre exakte Domain ab (z. B. `shop.example.com`)
 
-Sie müssen keine Erneuerung manuell verwalten.
+Sie müssen die Erneuerung nicht manuell verwalten.
 
 ### Selbstsignierte Zertifikate
 
-In einigen Situationen verwendet Spwig ein selbstsigniertes Zertifikat stattdessen:
+In einigen Situationen verwendet Spwig stattdessen ein selbstsigniertes Zertifikat:
 
-- **Local-Modus**-Installationen (Entwicklungstest)
-- Wenn Let's Encrypt Ihren Server nicht erreichen kann (Port 80 durch Firewall blockiert, DNS noch nicht verbreitet)
-- Wenn keine Domain konfiguriert ist (nur IP-Zugriff)
+- Installationen im **Lokalmodus** (Entwicklung/Test)
+- Wenn Let's Encrypt Ihren Server nicht erreichen kann (Firewall blockiert Port 80, DNS noch nicht propagiert)
+- Wenn keine Domain konfiguriert ist (Zugriff nur über IP)
 
-Selbstsignierte Zertifikate verschlüsseln den Datenverkehr, werden aber von Browsern nicht als vertrauenswürdig angesehen — Besucher erhalten eine Sicherheitswarnung. Dies ist für Tests akzeptabel, sollte aber nicht in der Produktion verwendet werden.
+Selbstsignierte Zertifikate verschlüsseln den Datenverkehr, werden aber von Browsern nicht vertraut — Besucher sehen eine Sicherheitswarnung. Dies ist für Tests akzeptabel, sollte aber nicht in der Produktion verwendet werden.
 
 ### SSL im Sidecar-Modus
 
-In **Sidecar-Modus** übernimmt Ihr bestehender Webserver (Apache, Nginx, Caddy usw.) die SSL-Verarbeitung. Spwig läuft auf einem HTTP-Port hinter Ihrem Proxy. Konfigurieren Sie SSL auf Ihrem Hauptwebserver wie gewohnt.
+Im **Sidecar-Modus** übernimmt Ihr vorhandener Webserver (Apache, Nginx, Caddy usw.) die SSL-Terminierung. Spwig läuft auf einem HTTP-Port hinter Ihrem Proxy. Konfigurieren Sie SSL auf Ihrem Haupt-Webserver wie üblich.
 
-Der Installer generiert einen Proxy-Konfigurationsblock, den Sie Ihrem Webserver hinzufügen können. Für Nginx sieht das ungefähr so aus:
+Der Installer generiert einen Proxy-Konfigurationsblock, den Sie Ihrem Webserver hinzufügen können. Für Nginx sieht er ähnlich aus wie:
 
 ```nginx
- location / {
-     proxy_pass http://127.0.0.1:8080;
-     proxy_set_header Host $host;
-     proxy_set_header X-Real-IP $remote_addr;
-     proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
-     proxy_set_header X-Forwarded-Proto $scheme;
- }
+location / {
+    proxy_pass http://127.0.0.1:8080;
+    proxy_set_header Host $host;
+    proxy_set_header X-Real-IP $remote_addr;
+    proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+    proxy_set_header X-Forwarded-Proto $scheme;
+}
 ```
 
-## Domain wechseln
+## Ändern Ihrer Domain
 
-Um zu einer anderen Domain zu wechseln:
+Um auf eine andere Domain umzusteigen:
 
-1. Richten Sie die DNS-Einstellungen für die neue Domain ein (A-Record, der auf Ihren Server verweist)
+1. Richten Sie DNS für die neue Domain ein (A-Eintrag, der auf Ihren Server verweist)
 2. Führen Sie `./configure-domain.sh` erneut mit der neuen Domain aus
-3. Das Skript aktualisiert alle Konfigurationen, holt ein neues Zertifikat und startet die Dienste neu
-4. Aktualisieren Sie die **Store Settings** im Admin-Panel mit der neuen URL
+3. Das Skript aktualisiert alle Konfigurationen, beantragt ein neues Zertifikat und startet die Dienste neu
+4. Aktualisieren Sie **Store Settings** im Admin-Panel mit der neuen URL
 
-Ihre alte Domain wird nicht mehr funktionieren, sobald die Konfiguration aktualisiert wurde.
+Ihre alte Domain wird aufhören zu funktionieren, sobald die Konfiguration aktualisiert wurde.
 
-## Problembehandlung
+## Fehlerbehebung
 
-### „DNS-Validierung fehlgeschlagen“
+### "DNS-Validierung fehlgeschlagen"
 
-Das Skript `configure-domain` überprüft, ob Ihre Domain auf Ihren Server verweist, bevor es ein Zertifikat anfordert. Wenn diese Überprüfung fehlschlägt:
+Das configure-domain-Skript prüft, ob Ihre Domain auf Ihren Server verweist, bevor ein Zertifikat beantragt wird. Wenn diese Prüfung fehlschlägt:
 
-- Stellen Sie sicher, dass der A-Record korrekt ist, indem Sie `dig +short yourdomain.com` verwenden
-- Warten Sie noch einige Minuten auf die DNS-Verbreitung
-- Überprüfen Sie, ob Sie den genauen Domain-Namen oder die Subdomain konfigurieren (nicht eine Wildcard)
+- Prüfen Sie mit `dig +short yourdomain.com`, ob der A-Eintrag korrekt ist
+- Warten Sie noch einige Minuten auf die DNS-Propagation
+- Stellen Sie sicher, dass Sie die exakte Domain oder Subdomain konfigurieren (keine Wildcard)
 
-### „Let's Encrypt Rate-Limit erreicht“
+### "Let's Encrypt-Ratenlimit erreicht"
 
-Let's Encrypt begrenzt die Anzahl der Zertifikat-Anfragen auf 5 pro Domain pro Woche. Wenn Sie diese Grenze erreichen:
+Let's Encrypt begrenzt Zertifikatsanfragen auf 5 pro Domain pro Woche. Wenn Sie dieses Limit erreichen:
 
-
-
-- Warte 7 Tage, bevor du es erneut versuchst
-- Verwende in der Zwischenzeit eine andere Unterdomäne
-- Der Store bleibt währenddessen über HTTP oder mit einem selbstsignierten Zertifikat zugänglich
+- Warten Sie 7 Tage, bevor Sie es erneut versuchen
+- Verwenden Sie in der Zwischenzeit eine andere Subdomain
+- Der Shop bleibt während der Wartezeit über HTTP oder mit einem selbstsignierten Zertifikat erreichbar
 
 ### "Port 80 ist nicht erreichbar"
 
-Let's Encrypt muss sich über Port 80 mit deinem Server verbinden, um die Domaineigenschaft zu überprüfen. Stelle sicher:
+Let's Encrypt muss sich über Port 80 mit Ihrem Server verbinden, um den Domainbesitz zu verifizieren. Stellen Sie sicher, dass:
 
-- Dein Firewall erlaubt eingehenden TCP-Verkehr auf Port 80
-- Keine andere Anwendung blockiert Port 80
-- Der Sicherheitsgruppe oder Netzwerkfirewall deines Cloud-Anbieters erlaubt Port 80
+- Ihre Firewall eingehenden TCP-Verkehr auf Port 80 zulässt
+- Keine andere Anwendung Port 80 blockiert
+- Die Sicherheitsgruppe oder das Netzwerk-Firewall Ihres Cloud-Anbieters Port 80 zulässt
 
-### Zertifikatsverlängerung fehlgeschlagen
+### Fehlschläge bei der Zertifikatsverlängerung
 
-Falls die automatische Verlängerung fehlschlägt, läuft das Zertifikat nach 90 Tagen ab. Um es manuell zu verlängern:
+Wenn die automatische Verlängerung fehlschlägt, läuft das Zertifikat nach 90 Tagen ab. Um es manuell zu verlängern:
 
 ```bash
 docker exec spwig_nginx certbot renew
 docker exec spwig_nginx nginx -s reload
 ```
 
-Überprüfe den Verlängerungsprotokoll, falls dies fehlschlägt. Die häufigste Ursache ist, dass Port 80 durch eine Firewalländerung nach der ursprünglichen Installation blockiert wird.
+Prüfen Sie bei einem Fehlschlag das Verlängerungsprotokoll für Details. Die häufigste Ursache ist, dass Port 80 durch eine Firewall-Änderung nach der initialen Installation blockiert wird.

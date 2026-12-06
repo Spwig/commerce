@@ -14,8 +14,16 @@ medium=600/large=1200``), so keying on width yields a stable contract across
 images from either source without a data migration.
 """
 
-# Semantic size name -> intrinsic width in px, ordered smallest first.
-_SIZE_WIDTHS = (
+from django.core.cache import cache
+
+from media_library.models import ImageSizePreset
+
+# Semantic size name -> default intrinsic width in px, ordered smallest first.
+# These defaults double as the legacy-compatibility widths: the historic app
+# upload path generated renditions at these pixel widths under *different*
+# preset names (app upload: small=150/medium=300/large=600), so probing them
+# keeps older images resolvable even after an admin retunes the live presets.
+_DEFAULT_SIZE_WIDTHS = (
     ("thumbnail", 150),
     ("small", 300),
     ("medium", 600),
@@ -25,7 +33,46 @@ _SIZE_WIDTHS = (
 _LIST_SIZES = frozenset({"thumbnail", "small", "medium"})
 # Preferred preset names when several renditions share a width (e.g. a square
 # `large` 1200x1200 vs a wide `banner` 1200x400 — pick the square one).
-_PREFERRED_PRESETS = frozenset({"thumbnail", "small", "medium", "large"})
+_PREFERRED_PRESETS = frozenset(name for name, _ in _DEFAULT_SIZE_WIDTHS)
+
+# Preset widths change rarely — only when an admin retunes a system preset and
+# regenerates — so cache the semantic-name -> candidate-widths map briefly to
+# keep list serialization free of a per-asset preset query (an N+1 the sized
+# sources contract exists to avoid).
+_WIDTHS_CACHE_KEY = "admin_api:image_source_widths"
+_WIDTHS_CACHE_TTL = 300
+
+
+def _size_width_candidates():
+    """Map each semantic size name to the widths to probe, best match first.
+
+    The live ``ImageSizePreset`` width is probed first so a retuned preset is
+    honoured, then the historic default width as a fallback — both for
+    renditions generated before the retune and for legacy app-upload renditions
+    that reused these same pixel widths under other preset names.
+    """
+    candidates = cache.get(_WIDTHS_CACHE_KEY)
+    if candidates is not None:
+        return candidates
+
+    preset_widths = dict(
+        ImageSizePreset.objects.filter(
+            is_active=True,
+            slug__in=[name for name, _ in _DEFAULT_SIZE_WIDTHS],
+        ).values_list("slug", "width")
+    )
+    candidates = {}
+    for name, default_width in _DEFAULT_SIZE_WIDTHS:
+        widths = []
+        configured = preset_widths.get(name)
+        if configured is not None:
+            widths.append(configured)
+        if default_width not in widths:
+            widths.append(default_width)
+        candidates[name] = tuple(widths)
+
+    cache.set(_WIDTHS_CACHE_KEY, candidates, _WIDTHS_CACHE_TTL)
+    return candidates
 
 
 def build_image_sources(asset, *, detail=False):
@@ -55,10 +102,10 @@ def build_image_sources(asset, *, detail=False):
             by_width[thumb.width] = thumb
 
     sources = {}
-    for name, width in _SIZE_WIDTHS:
+    for name, widths in _size_width_candidates().items():
         if not detail and name not in _LIST_SIZES:
             continue
-        thumb = by_width.get(width)
+        thumb = next((by_width[w] for w in widths if w in by_width), None)
         if thumb is None:
             continue
         url = thumb.webp_file.url if thumb.webp_file else (thumb.file.url if thumb.file else None)
@@ -66,7 +113,14 @@ def build_image_sources(asset, *, detail=False):
             sources[name] = url
 
     if detail:
-        full = asset.get_display_url()
+        try:
+            full = asset.get_display_url()
+        except ValueError:
+            # The asset row exists but its display file isn't saved yet —
+            # repository upload flows create the row before writing the file,
+            # so `original_file.url` would raise. Omit "full" and keep the
+            # generated thumbnail sources above.
+            full = None
         if full:
             sources["full"] = full
 

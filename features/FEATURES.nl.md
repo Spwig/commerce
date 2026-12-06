@@ -1,360 +1,361 @@
 # Spwig Features
 
-> 274 functies · 20 categorieën. Elke inschrijving is afgeleid van realistische, geverifieerde functionaliteiten. Automatisch gegenereerd uit de Spwig broncode.
+> 275 functies · 20 categorieën. Elke inschrijving is afgeleid van realistische, geverifieerde functionaliteiten. Automatisch gegenereerd uit de Spwig broncode.
 
 ## Categorieën
 
-- [Productcatalogus](#productcatalogus) (14)
-- [3D Productconfigurator](#3d-productconfigurator) (4)
+- [Productcatalogus](#productcatalogus) (17)
+- [3D Productconfigurator](#3d-productconfigurator) (2)
 - [Winkelwagen & Afrekenen](#winkelwagen-afrekenen) (17)
 - [Betalen](#betalen) (13)
-- [Bestellingen en retourneren](#bestellingen-en-retourneren) (7)
+- [Bestellingen en retourneren](#bestellingen-en-retourneren) (8)
 - [Verzending en uitvoering](#verzending-en-uitvoering) (10)
-- [Punt van Verkoop](#punt-van-verkoop) (26)
-- [Abonnementen & Herhalende](#abonnementen-herhalende) (9)
-- [Klantanalyse](#klantanalyse) (15)
-- [Marketing & Groei](#marketing-groei) (39)
-- [E-mail en communicatie](#e-mail-en-communicatie) (10)
+- [Punt van Verkoop](#punt-van-verkoop) (24)
+- [Abonnementen & Herhalende](#abonnementen-herhalende) (7)
+- [Klantanalyse](#klantanalyse) (13)
+- [Marketing & Groei](#marketing-groei) (43)
+- [E-mail en communicatie](#e-mail-en-communicatie) (12)
 - [Blog & inhoud](#blog-inhoud) (12)
-- [Ontwerp & winkeluitstraling](#ontwerp-winkeluitstraling) (14)
-- [Pagina Bouwer](#pagina-bouwer) (9)
+- [Ontwerp & winkeluitstraling](#ontwerp-winkeluitstraling) (13)
+- [Pagina Bouwer](#pagina-bouwer) (10)
 - [Media Bibliotheek](#media-bibliotheek) (5)
-- [Zoeken en ontdekken](#zoeken-en-ontdekken) (7)
-- [Internationaal](#internationaal) (15)
-- [Agentic Commercie](#agentic-commercie) (6)
-- [Enterprise & Beveiliging](#enterprise-beveiliging) (9)
+- [Zoeken en ontdekken](#zoeken-en-ontdekken) (4)
+- [Internationaal](#internationaal) (17)
+- [Agentic Commercie](#agentic-commercie) (8)
+- [Enterprise & Beveiliging](#enterprise-beveiliging) (7)
 - [Platform & Beheer](#platform-beheer) (33)
 
 ## Productcatalogus
 
-- **Reserveringsproducten** — Handelaars verkopen afspraken, huur en evenementen met beschikbaarheidsregels, dynamische prijsbepaling, aanbetalingen, wachtlijsten, opnieuw plannen, annuleringen en iCal kalenderuitvoer.
-- **Aangepaste veldvalidatie** — Ingevoerde waarden worden gecontroleerd op het type veld, vereiste vlag, bereiken, keuzes en indelingen, met foutmeldingen per veld.
-- **Aangepaste velden** — Voeg zelf getypte velden toe aan producten, categorieën, bestellingen en klanten, georganiseerd in groepen en in de volgorde die je wilt.
-- **Instellingen ontwerpeditor** — Handelaars configureren per product editor-opties, uploadlimieten, tarieven, drukoppervlakken en herbruikbare ontwerpsjablonen.
-- **Veldgegevens invoer & winkelweergave** — Medewerkers voeren aangepaste veldwaarden in op documenten, en gegroepeerde waarden worden weergegeven op de winkel met geselecteerde labels en standaardwaarden toegepast.
-- **Veldafvalbak & Herstel** — Verwijderde velden en groepen gaan naar een afvalbak waaropgeslagen gegevens worden behouden voor herstel, of kunnen permanent worden verwijderd.
-- **Cadeaubonnen** — Handelaars verstrekken gefundeerde cadeaubonnen en accepteren ze als betaling bij de checkout met balansvolg, vastleggen, ophalen en terugbetalingen.
-- **Licentiebeheer** — Handelaars genereren automatisch licentiecodes, handhaaf apparaatactivatiegrenzen, valideren licenties lokaal of via externe leveranciers, en melden integraties van levenscyclusgebeurtenissen.
-- **Multi-winkelwagen inventaris** — Handelaars volgen voorraad over winkelwagens met toewijzing, uitvoering bij verzending, beschikbaarheidscontrole, aanpassingen en een onveranderbare bewegingsaudittrail.
-- **Druklustige afhandeling** — Bij het afrekenen wordt het ontwerp van de klant aan de bestelling gekoppeld en omgezet in drukklaar bestanden op de doel-DPI van het oppervlak.
-- **Productontwerpeditor** — Klanten personaliseren een product op een Fabric.js-canvas met tekst, geüploade afbeeldingen, clipart en aangepaste lettertypes, met live prijsbepaling per ontwerp.
-- **Productaankoopvereisten** — Handelaars bepalen aankoop op vereiste voorafgaande producten die de klant al bezit of in winkelwagen heeft, compatibiliteit en upgrade-wegen afdwingen.
-- **Opgeslagen klantontwerpen** — Ingelogde klanten slaan ontwerpen met een naam op, laden ze later opnieuw in en verwijderen ontwerpen die ze niet meer nodig hebben.
-- **Voorraadreservering** — Tijdelijke winkelwagen voorraad houden voorkomen overselling vanaf winkelwagen tot checkout, en converteren naar bestelallocaties of POS-uitvoering.
+- **Opnieuw op voorraad-meldingen** — Klanten abonneren op uitverkochte artikelen en krijgen één melding zodra het artikel weer op voorraad is.
+- **Boekingsproducten** — Verkoop afspraken, lessen, verhuur en evenementen met beschikbaarheidscontroles, slotreserveringen, rescheduling, annuleringen, statusovergangen en wachtlijsten.
+- **Aangepaste ontwerpen in winkelwagen & afrekenen** — Een gevalideerd ontwerpconcept voert de berekende prijs mee naar de winkelwagen en verloopt automatisch als het niet wordt gekocht.
+- **Aangepast veld API** — Een geauthenticeerde, alleen-lezen API waarmee externe integraties aangepaste velddefinities kunnen ontdekken en lezen.
+- **Prullenbak aangepaste velden** — Verwijderde aangepaste velden en groepen worden bewaard voor herstel, kunnen worden hersteld of definitief worden verwijderd.
+- **Aangepaste velden** — Voeg extra gegevensvelden toe aan producten, categorieën, bestellingen en klantprofielen, met standaardwaarden, validatie, volgorde en weergave in de webwinkel.
+- **Instellingen voor aangepaste producten** — Personeel configureert welke producten aanpasbaar zijn, hun drukoppervlakken, editoropties, starttemplates en tarieven voor ontwerpkosten.
+- **Prijzen voor ontwerkkosten** — Kosten per ontwerp worden automatisch berekend op basis van de gebruikte oppervlakken, geüploade afbeeldingen, clipart en tekstobjecten.
+- **Digitale downloads** — Lever gekochte digitale bestanden uit via tijdelimiteerde, ondertekende downloadlinks.
+- **Cadeaubonnen** — Verkoop, inwisseling en terugbetaling van gefinancierde cadeaubonnen met saldo-opvragen en afrekeningsmogelijkheden.
+- **Licentiesleutelbeheer** — Stel licentiesleutels uit, beheer apparaactiveringen binnen een limiet, activeer licentie-webhooks en synchroniseer licenties met externe aanbieders.
+- **Meerdere magazijnen** — Houd voorraad bij en verplaats deze tussen magazijnen met toewijzing, orderafhandeling, transfers, schrijvings van beschadigde goederen en fysieke voorraddocumentatie.
+- **Druklustige leveringsbestanden** — Bij bestelling wordt elk aangepast ontwerp vergrendeld naar een onwijzigbaar momentopname en samengesteld in druklustige bestanden voor productie.
+- **Productafhankelijkheden** — Vereist dat een klant al een vereist product bezit of koopt voordat een afhankelijk product kan worden gekocht.
+- **Productontwerpeditor** — Klanten personaliseren producten in een canvas-editor met tekst, geüploade afbeeldingen, clipart en lettertypen over meerdere oppervlakken.
+- **Opgeslagen ontwerpen** — Ingelogde klanten kunnen hun eigen productontwerpen opslaan, opnieuw laden, bijwerken en verwijderen, met miniaturen per oppervlak.
+- **Voorraadreservering** — Tijdelijke voorraadreserveringen op wagen-niveau voorkomen oververkoop tussen toevoegen aan de winkelwagen en afrekenen.
 
 ## 3D Productconfigurator
 
-- **3D- en AR-productviewer** — Kopers bekijken en draaien het product in een configureerbare 3D-viewer met camera, verlichting, AR en automatisch gegenereerde miniaturen.
-- **3D-beheer van assets** — Voeg assets toe, toon ze in een lijst en verwijder ze voor de textuur, geometrie en optiemapping van een product, beperkt tot dat product om toegang tussen producten te voorkomen.
-- **Instelling 3D-model** — Upload een GLB-model en Spwig parseert het naar een configureerbare scènegraf, die bijgewerkt blijft naarmate de parser wordt geüpdatet.
-- **Visuele productopties** — Koppel de opties van de configuratie-slots van een product aan live visuele wijzigingen — kleur, textuur, onderdelenwissels en tonen/verbergen van modelonderdelen.
+- **3D-productviewer** — Kopers zien een product als interactief 3D-model met de door de handelaar gekozen camerahoek, verlichting, achtergrond, belichting, automatische rotatie en augmented-reality-weergave.
+- **Live 3D-configurator** — Wanneer een koper configuratieopties kiest, wordt het 3D-model bijgewerkt om de gekozen basiskleuren, materiaalfinish, texturen, verwisselde onderdelen en zichtbare of verborgen componenten te tonen.
 
 ## Winkelwagen & Afrekenen
 
-- **Reserveringsafrekenen** — Reserveringswinkelwagenitems worden omgezet in bevestigde reserveringsopdrachten met hun schema, bron en persoonlijke gegevens bij afrekenen.
-- **Afrekenen & Bestelling plaatsen** — Klanten stellen adressen in, kiezen een geschikte betalingsmethode en plaatsen een gevalideerde bestelling met live-herberekende totale kosten die worden omgezet in een opslagplaats toegewezen bestelling.
-- **Lege winkelwagen aanbevelingen** — Een lege winkelwagen toont gecertificeerde op voorraad productsuggesties van net bekeken, gerelateerde, aanbiedingen, trend en aangebied producten.
-- **Giftkaart & Portemonnee Betaling** — Kopers kunnen betalen met een giftkaartbalans of winkelportemonneecredit via autorisatiehoudingen die kunnen worden vrijgegeven, en bestellingen volledig gedekt door betalingsmiddelen voldoen zonder gatewaykosten.
-- **Gastafrekenen** — Anonieme kopers kunnen een aankoop voltooien zonder account, inclusief digitale winkelwagens die de verzending overslaan.
-- **Gastafrekenen** — Kopers kunnen kopen zonder account, of een account aanmaken tijdens het afrekenen, en elke anonieme browser kan alleen zijn eigen bestelling bevestigen.
-- **Gevolgde Afrekenen** — Kopers lopen door een sessie-gebaseerd afrekenen dat contactgegevens en adressen opslaat, de totale kosten actueel houdt en de bereidheid valideert voordat de bestelling wordt geplaatst.
-- **Betaalmethode Selectie** — Kopers zien alleen actieve en geschikte betaalproviders voor hun land, munt en bedrag, en wordt de geselecteerde provider toegepast op het afrekenen.
-- **Sessie & Gebruikerswinkelwagen** — Kopers houden een blijvende winkelwagen over anonieme en aangemelde sessies, met anonieme winkelwagens die worden gecombineerd met hun account bij aanmelden.
-- **Verzendberekening** — Beschikbare verzendmethoden worden gefilterd op zone en winkelwagen geschiktheid, aangevuld via verzendregels en promoties, en selecteerbaar bij afrekenen.
-- **Verzendselectie** — Kopers zien geschikte verzendmethoden voor hun bestemming met regel aangepaste tarieven en ophaalopties, en de gekozen methode's kosten en leveringsinschatting worden toegepast.
-- **Voorraadreservering** — Het toevoegen van een item houdt zijn voorraad door het afrekenen en geeft het vrij bij verwijdering of opheffing, voorkomend overselling.
-- **Abonnementsafrekenen** — Abonnementswinkelwagenitems worden omgezet in herhalende abonnementen op hun plan en prijsniveau met behulp van opgeslagen betaalgegevens tijdens het aanmaken van een bestelling.
-- **Belastingberekening** — Belastingen worden berekend op geografische adres specificiteit en product geschiktheid, met herbruikbare geneste belastingvoorkeuren.
-- **Bon Toepassing** — Klanten passen en verwijderen kortingscodes bij afrekenen, met valuta, minimumbestelling, per-klant, en combinatie regels aangevuld.
-- **Bon Inlöpen** — Toegewezen kortingscodes zijn vergrendeld en opnieuw gevalideerd tegen plafond en geldigheid bij bestel tijd, met gebruik atomisch gecounteerd en de bestelling teruggegooid als limieten worden overschreden.
-- **Wensenlijst** — Klanten bewaren items in wensenlijsten met opmerkingen, prioriteit, en terugkomst/op aanbieding waarschuwingen, en delen een wensenlijst via een publieke URL.
+- **Boekingsafrekenen** — Zet boekingswagentens om in bevestigde boekingsrecords bij de bestelling wanneer deze wordt geplaatst.
+- **Wagenaanbevelingen** — Een lege of actieve winkelwagen toont gelabelde, gedupliceerde aanbevelingssecties, waaronder recent bekeken, gerelateerde, in de verkoop, trending en uitgelichte producten.
+- **Afrekenen & Order plaatsen** — Klanten geven verzend- en factuuradressen op, kiezen verzending en betaling, en een gevalideerde winkelwagen wordt omgezet in een order met eindtotaal.
+- **Afrekenen & Bestelling plaatsen** — Zet een gevalideerde winkelwagen om in een geplaatste bestelling, registreert verzend- en factureringsadressen, controleert de gereedheid en herrekent het totaalbedrag bij het plaatsen vóór de bestelling wordt vastgelegd.
+- **Cadeaubon- & Splitsbetaling** — Cadeaubon- en portefeujlesaldi worden verrekend met het ordertotaal, zodat alleen het resterende bedrag aan de betaalaanbieder wordt in rekening gebracht.
+- **Cadeaubon & Winkeltegoed betaling** — Kopers kunnen betalen met cadeaubon-saldo of wallettegoed als bewaarde betaalmiddelen, deze combineren met een gateway-betaling voor het resterende bedrag, en bestellingen die volledig gedekt zijn, afrekenen zonder kaartbetaling.
+- **Gast- & Accountafrekenen** — Kopers kunnen afrekenen als gast of een account aanmaken tijdens het afrekenen, en gasten kunnen daarna nog steeds hun eigen bestellingsbevestiging bekijken.
+- **Betalingsmethodekeuze** — Toont de voor het opgeloste land en de valuta van de koper beschikbare betalingsproviders en registreert de geselecteerde provider voor de afrekening.
+- **Sessie- & Gebruikerswagens** — Kopers bouwen een winkelwagen als gast of ingelogde gebruiker, met consistente artikelen, hoeveelheden en valuta; anonieme wagens worden samengevoegd met het account bij inloggen.
+- **Verzending & Ophaling keuze** — Toont de voor de bestemming beschikbare verzendmethoden en in-winkelophalingsmogelijkheden met regel-aangepaste tarieven en levertijdinschattingen, en registreert de keuze van de koper.
+- **Verzendkostenberekening** — De winkelwagen toont de beschikbare verzendmethoden voor de bestemming met regel-aangepaste kosten en geschatte leverdata, klaar om te selecteren bij het afrekenen.
+- **Abonnementafrekenen** — Maakt terugkerende abonnementen aan uit abonnementswagentens bij het plaatsen van de bestelling, gekoppeld aan de oorspronkelijke bestelling.
+- **Belasting & Bestellingstotaal** — Berekent het bestellingssubtotaal, kortingsbonkorting, verzendkosten en adres-afhankelijke jurisdictiebelasting tot een eindtotaal dat op de winkelwagen wordt opgeslagen.
+- **Belastingberekening** — Wagens berekenen bestemmingsgebonden belasting per regel en op verzending, met één-klik regionale presets zoals EU-omzetbelasting.
+- **Kortingsbonnen & Kortingscodes** — Past kortingsbonnen toe op de winkelwagen en valideert elk opnieuw met gebruikstracking bij het plaatsen van de bestelling, waarbij de bestelling wordt afgebroken als een bon niet langer geldig is.
+- **Coupon toepassing** — Klanten passen of verwijderen kortingscodes bij het afrekenen, met handhaving van valuta-, gebruiksbeperking-, combinatie-, verkoopartikel- en minimumorderregels.
+- **Wenslijsten** — Klanten onderhouden meerdere genummerde wenslijsten met notities en prioriteit, delen deze via een openbare link en verplaatsen bewaarde artikelen naar de winkelwagen.
 
 ## Betalen
 
-- **3DS / Sterke Klantverificatie** — Route kaartbetalingen via de provider's 3DS/SCA tweestap en voltooi de afwikkeling zodra de klant is geverifieerd.
-- **Afrekenen Betalingsverwerking** — Maak een betaling tegen een afrekenbestelling voor het netto bedrag, bevestig het, markeer het betaald op succes of gefaald voor opnieuw proberen, en annuleer en geef voorraad vrij als het wordt verlaten.
-- **Klantportemonnee Geschiedenis** — Klanten kunnen hun portemonneebalans en volledige nieuwste-erst-geschiedenis zien, filterbaar per type, bron, en status, van hun accountpagina's en API.
-- **Onveranderbare Portemonnee Ledger & Afrekening** — Elke portemonneebeweging wordt opgeslagen in een onveranderbaar ledger, muntmismatches worden afgewezen, en balansen worden afgezet tegen het ledger om afwijkingen te detecteren.
-- **Betaal met Portemonnee bij Afrekenen** — Klanten kunnen hun portemonneebalans houden en gebruiken tijdens een afrekeningsessie, met houdingen gevangen bij betaling, vrijgegeven bij annulering, en verlopen als ze worden verlaten.
-- **Betaal-analyse** — Bekijk geaggregeerde prestaties van betalingsmethoden en leveranciers, opbrengst in de tijd, transactiestatus, methodeverdeling, dekking, webhook-statistieken en terugbetalingen.
-- **Betaalproviders en verbindingen** — Installeer een betaalprovider met versleutelde referenties, controleer de verbinding, monteer de checkout-SDK op de winkel, en stuur een e-mail als de frontend-SDK niet kan laden.
-- **Betaalmethode per land** — Sync de betaalmethode die een provider in elk land aanbiedt, schakel deze per land of wereldwijd in of uit, en toon alleen geschikte providers tijdens het afrekenen.
-- **Winkel-creditportemonnee** — Elke klant krijgt een enkele portemonnee in de standaardvaluta van de winkel die kan worden gedeponeerd en opgenomen, met het beschikbare saldo dat kan worden besteed.
-- **Transactiecyclus en terugbetalingen** — Volg elke betaling van de afwikkeling tot volledige of gedeeltelijke terugbetaling met idempotente capaciteitscontroles, bestelling annuleren en een aangewezen annuleringsstap vóór de inkoop.
-- **Portemonnee-administratie** — Beheerders kunnen klantportemonnees en transacties zoeken en inspecteren en een portemonnee bevroeden om alle credit-, debet- en houdactiviteiten te blokkeren.
-- **Portemonnee-terugbetalingen en omkeeracties** — Handelsreizigers kunnen een gedeelte van een portemonneebetaling terugbetalen naar het saldo van de klant en omkeerbare kredieten annuleren, met per-opnamegrenzen die worden aangehouden.
-- **Webhook-verification en status synchronisatie** — Ontvang webhooks van leveranciers met handtekeningsverificatie en deduplicatie, herhaal opgeslagen onverwerkte gebeurtenissen en poll leveranciers om de lokale betalingsstatus te synchroniseren bij afwijking.
+- **3DS / Sterke Klantauthenticatie** — Verzamel de 3DS/SCA tweede factor en schakel de betaling over zodra de klant de vereiste actie heeft voltooid.
+- **Klantensaldo-portemonnee** — Elke klant krijgt een portemonnee in één valuta die ze kunnen bijvullen, bekijken en transactie-voor-transactie kunnen bijhouden.
+- **Hosted & Geïntegreerde Afrekening** — Bouw een provider-onafhankelijke afrekening, maak een betaling aan voor het verschuldigde bedrag, bevestig deze en markeer de bestelling als betaald.
+- **Onveranderlijke portemonnee-boekhouding & afrekening** — Elke portemonnee-invoer is onveranderlijk en elk saldo wordt afgerekend tegen de som van de boekhouding om afwijkingen te detecteren en te rapporteren.
+- **Betalen met portemonnee bij afrekening** — Klanten besteden hun portemonneesaldo bij de afrekening, waarbij reserveringen de middelen vastzetten tijdens de sessie en worden afgerekend wanneer de bestelling is betaald.
+- **Betaalanalyse** — Rapporteer met datum gefilterde transactie-, provider-, omzet-, betaalmethode-, webhook- en terugbetalingsmetrieken met vergelijking met de vorige periode.
+- **Betalingsproviders** — Koppel provideraccounts, test inloggegevens, stel een standaard in en bied geschikte providers aan bij de afrekening op basis van verzendland.
+- **Betalingsovereenstemming & Herstel** — Vraag providers af om afwijkende betalingsstatussen af te stemmen, registreer fouten voor later opnieuw proberen, annuleer verouderde intenties en waarschuw beheerders bij SDK-laadfouten.
+- **Betaalmethoden per Land** — Synchroniseer beschikbare betaalmethoden per land van de provider en schakel deze wereldwijd of per land in of uit.
+- **Terugbetaling naar winkelsaldo** — Terugbetalingen kunnen naar de portemonnee van de klant worden teruggestort als een afzonderlijke, omkeerbare kredietpost die gescheiden wordt gehouden van andere saldo-bijvullingen.
+- **Transactielevenscyclus** — Reken betalingen af en voer volledige of gedeeltelijke terugbetalingen, annuleringen en pre-capture annuleringen uit met gekoppelde records.
+- **Portemonneebeheer** — Personeel kan klantportemonnees zoeken en inspecteren, handmatige saldorrecties toepassen en een portemonnee bevriezen om geldbewegingen te blokkeren.
+- **Webhook-verificatie** — Verwerk provider-webhooks met handtekeningverificatie en idempotente verwerking, en probeer mislukte gebeurtenissen opnieuw.
 
 ## Bestellingen en retourneren
 
-- **Multimuntige bestellingen** — Elke bestelling bevat zowel klant-muntbedragen als basis-muntbedragen met de wisselkoers die op het moment van aankoop is vastgelegd.
-- **Eén-klik herbestelling** — Klanten bouwen hun winkelwagen opnieuw op basis van een vorige bestelling, controleren opnieuw de huidige beschikbaarheid en voorraad en slaan items over die niet langer te koop zijn.
-- **Bestellingen-cyclus en volgmodule** — Handelsreizigers verplaatsen bestellingen door geverifieerde statussen, annuleren geschikte bestellingen en geef klanten live volgmodule met volgstappen bij het ophalen.
-- **Bestellingen statistieken en populairste verkopen** — Klanten zien hun bestellingen geschiedenis en uitgaven samenvatting terwijl betaalde bestellingen nauwkeurige verkoopcijfers per product geven.
-- **Terugbetalingen workflow** — Handelsreizigers geven volledige of gedeeltelijke terugbetalingen die terugbetalen via de oorspronkelijke opnames per betaalmethode prioriteit met volledige staat tracking.
-- **Retourneren en RMA** — Klanten vragen retourneren aan op geleverde bestellingen en handelsreizigers goedkeuren, labelen, volgen, inspecteren en afsluiten eind tot eind.
-- **Versie-Adressen** — Klanten beheren herbruikbare verzend- en factuuradressen; bewerkingen vieren een nieuw versie zodat vroegere bestellingen hun oorspronkelijke adres behouden.
+- **Meerdere valuta orders** — Orders en terugbetalingen bewaren basisvaluta-equivalenten berekend uit het vergrendelde wisselkoers van de order voor consistente rapportage.
+- **Eén-klik herbestellen** — Klanten bouwen een winkelwagen opnieuw op uit een eerdere order, waarbij elk product en variant opnieuw wordt gecontroleerd op bestaan en beschikbare of backorderbare voorraad.
+- **Order- & Verkoopinzichten** — Vat het aantal orders, uitgaven in basisvaluta, gemiddelde orderwaarde en statusmix van een klant samen, en houd per-product verkoop aantallen actueel vanuit betaalde orders.
+- **Orderlevenscyclus** — Personeel verplaatst orders door gevalideerde statussen met trackingsnummers en auditnotities, en annuleert geschikte orders binnen het klantvenster terwijl gereserveerde voorraad wordt vrijgegeven.
+- **Ordernotities** — Voeg interne of voor klanten zichtbare notities toe aan een order, toegeschreven aan de auteur.
+- **Terugbetalingsworkflow** — Stel terugbetalingen uit die worden gepland over de oorspronkelijke betaalmiddelen (cadeaubon/portefeuille vóór gateway), uitgevoerd onder vergrendeling per order en geregistreerd in basisvaluta.
+- **Retouren (RMA)** — Klanten vragen retouren aan voor geleverde orders; personeel keurt deze goed of weigert, inspecteert ontvangen artikelen met conditiegraden en restockkosten, en volgt retourzendingen op van label tot magazijnontvangst.
+- **Geverifieerde adressen** — Klanten bewaren herbruikbare verzend- en factuuradressen met één standaard per type; bewerkingen maken nieuwe versies zodat eerdere orders nog steeds verwijzen naar het adres waarheen is verzonden.
 
 ## Verzending en uitvoering
 
-- **Leverancier integraties** — Verbind leveranciersrekeningen om live tariefcitaat te halen, labels te kopen en connectiviteit te testen.
-- **Inworp opslag** — Bied winkelopslag aan met tijdscontrole en voorbereidingsduur en boekbare 30-minuten slots.
-- **Lokale leveringsradius** — Controleer of een bestemming binnen uw eigen vloot leveringsbereik valt vanaf een afvoerlocatie.
-- **Multi-winkelhuis uitvoering** — Los de afzenderwinkelhuis op basis van bestemming land met een prioriteit fallback keten.
-- **Tarief-tabellen** — Zoek de verzendkosten op uit gestage tabellen gebaseerd op winkelwagen gewicht, prijs of item hoeveelheid, gescoord per zone.
-- **Retourlabel (RMA)** — Genereer PDF retourlabels met het RMA-nummer en retour-afleveringsadres voor retourverzoeken.
-- **Verzending volgmodule** — Ontvang leveranciers webhooks en poll leveranciers om de verzendstatus en tracking gebeurtenissen te up-to-date brengen.
-- **Verzenddocumenten** — Genereer verpakkingsslipjes, commerciële facturen en CN22/CN23 douanevormen als PDFs.
-- **Verzendregels & Acties** — Bereken de verzendkosten van de winkelwagen en pas deze aan met voorwaardelijke gratis verzending, kortingen of toeslagen.
-- **Verzendzones** — Bepaal geografische zones op basis van land, staat/provincie of postcodepatroon om te bepalen waar de tarieven van toepassing zijn.
+- **Afhalen in de winkel** — Bied afhalen aan op actieve locaties met 30-minuten tijdvakken binnen de openingstijden, capaciteit en voorbereidingstijd.
+- **Live koerierstarieven & labels** — Haal live tarieven op van gekoppelde koerierrekeningen en koop verzendlabels met trackingsnummers en geregistreerde koerierkosten.
+- **Lokale bezorging** — Bepaal of een bezorgadres binnen de geconfigureerde straal van een locatie valt met behulp van de grootste cirkelafstand.
+- **Verzending vanuit meerdere magazijnen** — Kies het verzendmagazijn per bestemmingsland met behulp van een primaire bron met prioriteitsvolgorde-fallbacks.
+- **Tariefstabellen** — Hef gestageerde verzendkosten aan via opzoektabellen op basis van gewicht van de winkelwagen, subtotaal of aantal artikelen.
+- **Retourlabels** — Genereer een RMA-retourlabel-PDF met een lijst van geretourneerde artikelen en retourinstructies voor de klant.
+- **Verzendingstracking** — Houd verzending- en ordetracking gesynchroniseerd en verhoog de orderstatus naarmate koerier-webhooks en polling mijlpalen rapporteren tot aan bezorging.
+- **Verzenddocumenten** — Genereer pakbonnen plus commerciële facturen en CN22/CN23-douaneformulieren voor internationale verzendingen als PDF's.
+- **Verzendregels & kortingen** — Pas de verzendkosten aan met geprioriteerde regels die gratis verzending, kortingen, overrides of toeslagen toepassen per winkelwagen, adres, methode en klant.
+- **Verzendzones** — Koppel bestemmingen aan geografische zones op basis van land, staat en postcodepatroon, en houd de betaalopties bij de afrekening gesynchroniseerd.
 
 ## Punt van Verkoop
 
-- **Biometrische vergrendeling** — Verrijks terminals met WebAuthn vingerafdruk/face, medewerkerskaarten of PINs, met uitloggen en beheerdersescalatie na falen.
-- **Kaartleesintegratie** — Ontdek, toewijzen, merken en betalen met kaarten op hardwareleesapparatuur met één per terminal.
-- **Klantgerichte weergave** — Dien de huidige configuratie van de terminal, ontvangstpatroon en actieve promotieschermen naar een aangesloten klantweergave.
-- **Klantgerichte weergave** — Koppel een tweede scherm aan een terminal met een eenmalig, tijdelijk nummercode voor koppeling.
-- **Digitale ontvangstbezorging** — Stuur bestellingsontvangst per e-mail, SMS, of WhatsApp en dien een gecodeerde publieke ontvangstpagina aan de klant.
-- **Inwinkelklantprofielen** — Creëer geduplicateerde bezoeker en zoek bestaande profielen met hun bestel- en loyaliteitsgegevens.
-- **Geïntegreerde kaartleesbetalingen** — Neem kaartbetalingen op afstand via aangesloten lezers met aanmaken, vastleggen, annuleren en statuspollen.
-- **Offline-modus & synchronisatie** — Blijf verkopen in offline-modus met delta-catalogussynchronisatie en idempotente upload van opgeschoepte verkoopcijfers en stockaanpassingen.
-- **Geparkeerde winkelwagens** — Sla een middeninvoerwagen op om een andere klant te bedienen, en voeg deze later weer toe, herstel of verwijder deze.
-- **Geparkeerde winkelwagens** — Sla een middeninvoerwagen op voor later ophalen en stel automatisch verlopen van niet-herstelde geparkeerde winkelwagens in.
-- **POS-wagen & kortingsbon toepassing** — Bouw winkelwagens op basis van product of barcode met variant/bundelkeuzes, voorraadlimieten en toegewezen kortingsbonnen.
-- **POS-catalogus & barcode-opzoeking** — Blader en zoek gepubliceerde producten met terminal-warehouse voorraad en lost gescande barcodes of SKU's op.
-- **POS-afrekenen & splitsing betalingen** — Voltooi winkelverkopen met contant, externe kaart, cadeaubon of een mengsel van betalingen, met wisselgeld en voorraadsupdates.
-- **POS-loyaliteitspunten** — Bekijk de klantenschaal en balans, preview punten voor een verkoop en verleend punten bij afrekenen zonder het afrekenen te blokkeren.
-- **Afdrukken & digitale ontvangst** — Genereer thermische printerontvangst vanaf de terminalpatroon en wachtrij e-mail, SMS of WhatsApp digitale ontvangstbezorging.
-- **Terugbetalingen & annuleringen** — Verwerk volledige of gedeeltelijke terugbetalingen en annuleer dezelfde shiftverkoopcijfers, retourneer voorraad en pas shift-totals aan.
-- **Shift & Contantgeldbeheer** — Open en sluit kassierschichten met opening/closing contantgeld, contantgeld-in-uit bewegingen en kassa-reconciliation.
-- **Shiftbeheer & kassa-reconciliation** — Open en sluit kassierschichten met openingssaldo, contantgeldbewegingen en verwachting versus gecntroleerde kassa-reconciliation.
-- **Medewerkerskortingbeheer** — Pas medewerkerskortingen binnen per-medewerker limieten en vereis manager PIN-goedkeuring wanneer limieten worden overschreden.
-- **Medewerkerskortingbeheer** — Handhaaf per-medewerker kortinglimieten, laat toe, weiger of verhoog handmatige kortingen voor manager PIN-goedkeuring.
-- **Medewerkerlogin & toegangsbeheer** — Authenticatie medewerkers met tokens en poort POS-eindpunten achter geldige licentie en geneste toestemmingen.
-- **Stockaanpassingen & Locaties** — Pas opslagstock aan met geverifieerde bewegingen en bekijk een product beschikbaarheid overal locaties per afstand.
-- **Terminalvergrendeling & medewerkerontgrendeling** — Vergrendel terminals en ontgrendel ze via kassier/manager PIN, geregistreerde kaart of biometrie, met uitlogregels, externe ontgrendeling en auditlogboek.
-- **Terminalbeheer** — Koppel en registreer terminals, monitor heartbeat en configuratie, en vergrendel/ontgrendel apparaten met geverifieerde ontgrendelgebeurtenissen.
-- **Terminalbeheer & apparaatkoppeling** — Schakel detailwinkels en koppel registerapparatuur met een unieke code die hun configuratie ophaalt.
-- **Terminal Verkoopcijfers** — Dagelijkse totalen per terminal voor netto/totaalverkopen, terugbetalingen, transactie-aantal, gemiddelde waarde en betalingsmethode verdeling.
+- **Integratie kaartenlezer** — Koppel Stripe Terminal-lezers en stuur correct afgepaste, met merkafbeeldingen voorziene startschermen, gegenereerd uit het winkellogo, naar elk lezertype.
+- **Betalingen met kaartenlezer** — Verwerk betalingen met fysieke kaart via een gekoppelde Stripe Terminal-lezer, inclusief vastlegging en annulering.
+- **Afrekenen & betaalmiddelen** — Voltooi een POS-verkoop met contant, kaart, cadeaubon of meerdere betaalmiddelen verdeeld over één verkoop, met wisselgeld- en te veel betaald-behandeling.
+- **Afrekenen & betalingen met meerdere middelen** — Registreer artikelen via catalogusbladeren of barcode-scannen, pas coupons en cadeaubonnen toe en verwerk betalingen met contant, kaart en cadeaubon in één verkoop.
+- **Klantbeheer aan de kassa** — Zoek klanten op met order- en loyaliteitsgeschiedenis, of maak een walk-in klant aan tijdens een verkoop.
+- **Klantdisplay** — Koppel een secundair scherm aan een terminal met een tijdelijk, eenmalig 6-cijferige code om klanten de transactie te tonen.
+- **Digitale & publieke bonnen** — Verstuur bonnen per e-mail, SMS of WhatsApp en geef klanten een gepersonaliseerd publiek bonnenpagina die ze kunnen bekijken zonder in te loggen.
+- **Loyaliteit aan de kassa** — Toon een voorvertoning van te verdienen punten voor een bedrag en verleen loyaliteitspunten aan het lid bij een voltooide verkoop.
+- **Offline-modus & synchronisatie** — Blijf verkopen en voorraad aanpassen terwijl u offline bent, en synchroniseer opgestapelde verkopen en aanpassingen idempotent terug bij herstel van de verbinding.
+- **Orderopzoeken & digitale bonnen** — Zoek POS-orders en bondata op en verstuur bonnen per e-mail, SMS of WhatsApp.
+- **Geparkeerde winkelwagens** — Sla een lopende winkelwagen op en herstel deze later om een andere klant te bedienen.
+- **Geparkeerde winkelwagens** — Sla een winkelwagen op tijdens een transactie en herstel deze later om een andere klant te bedienen, met automatische vervaldatum voor verlaten geparkeerde wagens.
+- **Teruggaven & annuleringen** — Verwerk volledige of gedeeltelijke teruggaven en annuleer orders, waarbij betalingen worden omgekeerd en shifttotaal wordt bijgewerkt.
+- **Teruggaven & annuleringen** — Verstrek volledige of gedeeltelijke teruggaven voor POS- of weborders en annuleer verkopen binnen dezelfde shift, waarbij shifttotaal en leverancierskosten worden omgekeerd.
+- **Verkooprapportage** — Bundel de dagelijkse verkoop- en teruggaantotaal, transactieaantal, gemiddelde transactiewaarde en opschik per betaalmethode van een terminal.
+- **Shift- en contantbeheer** — Open en sluit shifts op een terminal en registreer contante in- en uitstroombewegingen tegen de open shift.
+- **Shiftbeheer & contante afrekening** — Open en sluit kassashifts met openingskas, contante in- en uitstroombewegingen en afrekening van verwachte versus getelde contanten.
+- **Personeelskortingbeheer** — Kassiers passen artikel- of wagenskortingen toe binnen hun limiet, en kortingen boven de limiet vereisen goedkeuring met een manager-PIN.
+- **Personeelskortingbeheer** — Pas personeelskortingen toe binnen per-gebruiker limieten en vereis een manager-PIN om kortingen te autoriseren die deze limieten overschrijden.
+- **Winkelvoorraad & voorraadaanpassingen** — Bekijk terminal- en cross-locatie voorraadniveaus en registreer ontvangsten, schade, herstellingen en retour-aanpassingen met een audit trail.
+- **Terminalbeheer** — Koppel een apparaat aan een POS-terminal en laad de bijbehorende magazijn- en configuratiegegevens, met heartbeat-tracking.
+- **Terminalbeheer & koppeling** — Registreer en koppel tablets of kassa's aan een winkel, en ontdek en synchroniseer automatisch de gekoppelde kaartenlezers.
+- **Terminalontgrendeling & biometrische beveiliging** — Personeel meldt zich aan en ontgrendelt terminals met PIN, kaartsveep of biometrie, met alleen door managers ontgrendeling na herhaalde mislukkingen.
+- **Terminalontgrendeling & beveiliging** — Ontgrendel terminals met PIN, personeelskaart of biometrie, met manager-escalatie en blokkering na drie mislukte pogingen.
 
 ## Abonnementen & Herhalende
 
-- **Factuurhistoriek** — Klanten kunnen een chronologisch oplopende opslag van succesvolle, mislukte en opnieuw geprobeerde abonnementsfactureringen bekijken.
-- **Annulering & Heractiveren** — Abonnementen direct of aan het einde van de periode annuleren, automatisch verlopen laten en binnen een bepaalde termijn heractiveren.
-- **Herstel van mislukte betalingen** — Mislukte abonnementsfactureringen automatisch opnieuw proberen met terugstelstrategie tijdens een graaceperiode om verloren betalingen te herstellen.
-- **Gratis proeven** — Biedt proeftijden aan die automatisch worden omgezet in betaalde abonnementen en de eerste facturering lopen wanneer de proefperiode eindigt.
-- **Pauzeren & Hervatten** — Klanten kunnen een actief of proefabonnement pauaseren en het later handmatig of op een gespecificeerd automatisch hervat-datum hervatten.
-- **Planwijzigingen & Extra's** — Klanten kunnen planwijzigingen met pro-rata en extra's per cyclus aanpassen, opwaarden, afwaarden of plannen opschorten.
-- **Opgeslagen betalingsmethoden** — Vastleggen, bijwerken en verwijderen van de herbruikbare kaart die wordt gebruikt voor de herhalende factureringen van klanten.
-- **Abonnementsherinneringen** — Verzendt klanten meldingen over einde van proeven, aankomende vernieuwingen en verlopen betalingsmethoden.
-- **Abonnementen** — Verkoopt producten op herhalende plannen met gestructureerde, hoeveelheids- of vaste prijs, en factureert en maakt automatisch vernieuwingsbestellingen per cyclus.
+- **Annulering & Reactivatie** — Abonnees direct of aan het einde van de periode annuleren, laten verlopen wanneer de periode afloopt en geannuleerde abonnementen binnen de toegestane termijn opnieuw activeren.
+- **Incasso & Betalingsherstel** — Herhaalt mislukte debiteringen met backoff, herstelt betalingen tijdens een genadeperiode, annuleert onherstelbare abonnementen en stuurt e-mails naar klanten over proefperiodes, verlengingen en verlopen kaarten.
+- **Gratis Proefperiodes** — Start abonnementen met een proefperiode die automatisch overgaat naar betaalde facturatie wanneer de proefperiode eindigt.
+- **Pauzeren & Hervatten** — Pauzeer een actief of proefabonnement met een optionele datum voor automatisch hervatten, en hervat het handmatig of automatisch.
+- **Planupgrades & -downgrades** — Klanten wisselen van plan met direct toegepaste pro-rata kosten of kredieten, en ingeplande wijzigingen kunnen worden geannuleerd voordat ze in werking treden.
+- **Periodieke Facturatie** — Bepaalt automatisch de prijs en debiteert elke abonnementscyclus, past add-ons en kortingen toe en genereert een betaalde bestelling voor elke afgeronde verlenging.
+- **Opgeslagen Betaalmethoden** — Vangt en bewaart een herbruikbare off-session betaaltoken per klant, en stelt deze bij of verwijdert deze wanneer deze niet in gebruik is.
 
 ## Klantanalyse
 
-- **Herstel van verlaten winkelwagentje** — Vangt verlaten winkelwagentjes op, stuurt op tijd gezette herstel-e-mails en houdt bij welke winkelwagentjes zijn hersteld.
-- **Cohortanalyse** — Groepeert klanten per aankoopmaand, -kanal en -aankoopcategorie en volgt de terughouding, omzet en gemiddelde LTV over tijd.
-- **Aanbevelingen voor communicatiefrequentie** — Elke klant krijgt een betrokkenheidsscore en een aanbevolen berichtfrequentie op basis van bestellinggeschiedenis, uitgaven en geverifieerde opt-in.
-- **Voorkeuren voor communicatie** — Klanten bepalen welke e-mails en SMS ze per kanaal en per app ontvangen, en levering is beperkt om die keuzes en transactiebeveiligingen te respecteren.
-- **Toestemmingstoezicht & Analyse** — Elke voorkeurswijziging wordt gelogd met bron en IP, en opt-in trends en adoptie worden gerapporteerd op een dashboard, met auditlogboeken die op een opslagtermijn worden geschoond.
-- **Klantenpaneel** — Geeft ingelogde klanten een zelfbedieningsoverzicht van hun bestellingsstatistieken, uitgave-insight, besparingen, loyaliteitsstatus en favoriete producten.
-- **Klantenanalysepaneel** — Verzamelt kruis-klantenmetingen zoals omzet per segment, churn-risico-distributie, aankoopfrequentie en cohort-retentie voor personeel.
-- **Klantgegevensprivacy (GDPR)** — Handelaars kunnen de voorkeuren en toestemmingsgegevens van een klant exporteren of de klant onherroepelijk anoniem maken terwijl de financiële gegevens worden behouden, met gecontroleerde auditopslag.
-- **Klantnotities** — Staft medewerkers toe om getypte klantnotities op te slaan met volgdatum en voltooiingsvolgordes.
-- **Klantsegmentatie** — Wijs elke klant toe aan hun belangrijkste overeenkomstige segment op basis van uitgaven, voltooide bestellingen en aankooprecency.
-- **Gastafrekening & Accountaanmaking** — Kopers kunnen als gast kopen en later volledige accounthouders worden, met automatisch samengevoegde records voor dezelfde e-mail.
-- **Lifetimewaarde (LTV)** — Berekent de huidige en voorspelde levenslange waarde per klant met RFM, cohorthistorische en probabilistische modellen, met waarde niveaus en churn-risico niveaus.
-- **Opt-In-verificatie (E-mail & SMS)** — E-mail dubbele opt-in en TCPA-compliant SMS-verificatie bevestigen toestemming voordat marketingberichten worden verzonden naar een klant.
-- **Gepersonaliseerde productaanbevelingen** — Stelt inkoopproducten voor voor elke klant uit hun favoriete categorieën, aankoopgeschiedenis en gerelateerde productsignalen.
-- **RFM-beoordeling** — Beoordeelt klanten op recency, frequentie en geldwaarde van hun geleverde bestellinggeschiedenis.
+- **Herstel Verlaten Winkels** — Verlaten winkels worden vastgelegd, herstel-e-mails worden in de wachtrij geplaatst voor geselecteerde shoppers en herstelde winkels worden gemarkeerd.
+- **Cohortanalyse** — Handelaars groeperen klanten op maand van eerste aankoop, kanaal en categorie en volgen retentie en omzet over tijd.
+- **Communicatievoorkeuren & Opt-outs** — Klanten bepalen welke marketing- en app-e-mails of SMS ze ontvangen, met bescherming voor transactiemeldingen en een klik om af te melden voor alles, waarbij elke verzending wordt geregeld door deze keuzes.
+- **Klantendashboard** — Shoppers zien hun eigen bestelgeschiedenis, uitgavetrends, segment, loyaliteitsstatus en accountmetrieken op één plek.
+- **Klantaccounts & Gastuitchecken** — Shoppers kopen als gast of geregistreerde klant, en gastrecords worden omgezet in volledige accounts en duplicaten worden samengevoegd op e-mailadres.
+- **Klantnotities** — Personeel voert getypte notities in over een klant met optionele opvolgdata en auteurstracking.
+- **Klantbesparingen Tracker** — Shoppers zien hoeveel ze hebben bespaard met coupons, loyaliteit en uitverkoop, plus besparingen die ze nog kunnen realiseren.
+- **Klantsegmentatie** — Klanten worden automatisch ingedeeld in segmenten, met inzicht in omzet en risico per segment en een CSV-export voor personeel.
+- **Levenswaarde & Churn Voorspelling** — Handelaars zien de historische en voorspelde levenswaarde van elke klant met een betrouwbaarheidsniveau en churn-risicoscore.
+- **Opt-in & Engagement Inzichten** — Handelaars zien opt-in totalen, percentages, verificatie- en trendrapportage, plus een aanbevolen contactfrequentie per klant op basis van bestel- en engagementgeschiedenis.
+- **Opt-in Verificatie** — Marketing-e-mail gebruikt dubbele opt-in bevestiging en SMS-nummers worden geverifieerd met een tijdelijke code voordat promotionele berichten worden toegestaan.
+- **Gepersonaliseerde Productaanbevelingen** — Shoppers krijgen productsuggesties op basis van hun aankoophistorie, voorkeurscategorieën, verlanglijst en huidige uitverkoop.
+- **Privacy & GDPR Conformiteit** — Handelaars kunnen een klant onomkeerbaar anoniem maken, de voorkeur- en toestemmingsdata van een klant exporteren en een onwijzigbare audit trail bijhouden met automatische logretentie.
 
 ## Marketing & Groei
 
-- **Prestatie-Emblemen** — Leden verdienen automatisch emblemen wanneer ze bestel-, besteed-, beoordelings-, reeks-, tijds- of verwijzingscriteria voldoen.
-- **Affiliate-notificaties & rapportages** — Affiliates ontvangen taalbewuste e-mails voor account-, commissie- en uitbetalingsevents, plus een maandelijkse prestatie-samenvatting.
-- **Affiliate-uitbetalingen** — Goedgekeurde commissies worden geaggregeerd tot uitbetalingen - aangevraagd door affiliates of gegenereerd in bulk - en uitgebetaald via PayPal of Airwallex met statusvolginken.
-- **Affiliate-uitbetalingen** — Verstuur enkelvoudige of gebatchte affiliate-commisies via PayPal of Airwallex, met schattingen van kosten/aankomstetijden en annulering tijdens het verwerken.
-- **Affiliate-programma's** — Medewerkers creëren affiliate-programma's met vaste of procentuele commissies, cookie-levensduur en uitbetalingsschakels, en kunnen ze pauseren of archiveren.
-- **Affiliate-inschrijving & goedkeuring** — Gebruikers registreren zich als affiliate, sturen programma's aan, en medewerkers goedkeuren, tijdelijk verbannen of afwijzen van affiliates en hun programma-deelnames.
-- **Automatische & Bulk SEO-vul** — Vul ontbrekende SEO-metadata automatisch bij opslaan, of genereer het voor veel items in één batch.
-- **Bulk-achterstevroren generatie & Import/Export** — Genereer maximaal 1.000 unieke codes tegelijk en importeer of exporteer achterstevrorenbatches als CSV/XLSX.
-- **Commissiebeheer** — Commissies worden berekend per bestelling, goedgekeurd/afgeweigerd/uitgebetaald door medewerkers, omgekeerd bij retouren of retourneringen, en opgeteld in het saldo van elke affiliate.
-- **Klant delen geschiedenis** — Laat ingelogde klanten hun totale, per-platform en meest recente delingen bekijken.
-- **Feed Download** — Download de nieuwste gegenereerde feed voor elk account als bestand, met geregistreerde downloadtellingen en tijdstempels.
-- **Feed Preview & Validatie** — Bekijk een voorbeeldfeed voordat je deze publiceert en markeer items die vereiste velden mist, zoals id, titel, prijs of afbeelding.
-- **Fraudedetectie & toewijzingenbeoordeling** — Beoordeelt verwijzingen op fraude, handhaaft geschiktheidsregels en autoriseert, afwijst of verstrekt toewijzingen voordat beloningen worden uitgekeerd.
-- **Geschenkkaarten & Winkelbon** — Verstrekk achterstevroren met voucher, controleer balansen, en inwisselen tegen bestellingen tot het balansbedrag is opgebruikt.
-- **Loyaliteitscampagnes** — Gebeurtenisgebaseerde, meerpuntsreiscampagnes richten zich tot lidsegmenten en -tiers om punten te verlenen, e-mails te sturen, beloningen uit te reiken of emblemen te verlenen, met A/B-splitsingen.
-- **Loyaliteitslidsegmenten** — Dynamische segmenten herschatten leden op basis van niveaus, punten, besteding, bestellingen, AOV, recency, inzet en andere regels voor doelgerichte campagnes.
-- **Loyaliteitspunten & beloningen** — Leden verdienen punten van bestellingen en acties op een onveranderlijke boekhouding en inwisselen voor kortingen, bonnen of portemonnee-credit.
-- **Loyaliteittiers** — Leden worden gepromoveerd of gepromote over niveaus op basis van levenslange punten, besteding en aantal bestellingen, met tier-gebaseerde vermenigvuldigers toegepast.
-- **Marktplein Productfeeds** — Genereer Google Shopping, Facebook/Meta, RSS, XML, CSV/TSV en JSON Lines-feeds vanaf je gepubliceerde catalogus, met per-account categorie, voorraad en prijsfilters.
-- **Marktplein Provider Verbindingen** — Verbind en beheer marktplaatsaccounts met een begeleidende setup-wizard, versleutelde referenties, verbindingstests en een aangewezen primaire account per winkel.
-- **Uitbetalingenproviderrekeningen** — Verbind, test, inschakelen/uitschakelen, verwijder en stel een standaardaccount in voor elke uitbetalingenprovider (PayPal, Airwallex).
-- **Uitbetalingenprovidercomponenten** — Installeer en update uitbetalingenprovidercomponentpakketten vanuit de update-server met versie-switching.
-- **Uitbetalingenstatus & Webhooks** — Verwerk en verifieer provider-webhooks met handtekening, log ze voor audit, en herleid elke uitbetaling naar voltooid, mislukt of geannuleerd.
-- **Bescherming van providerreferenties** — Providerreferenties worden versleuteld op rust en gemaskeerd in logboeken.
-- **Referral-funnelvolginken & analyse** — Volgt kliks, inschrijvingen en eerste-bestellingconversies per verwijzer met funnel-totals, top-verwijzerstatistieken en statusverdelingen.
-- **Verwijzingenlinken & uitnodigingen** — Elke klant krijgt een unieke verwijzinglink en QR-code en kan vrienden uitnodigen per e-mail met een persoonlijk bericht.
-- **Verwijzingenbeloningen** — Verstrekt dubbelzijdige beloningen als portemonnee-credit, coupons of voordelen en e-mails deelnemers over uitgifte, inwisseling, vervaldatum en intrekking.
-- **Geplande Feed Synchronisatie** — Feeds worden automatisch herberekend en naar leveranciers gestuurd op basis van uren, dagen of wekelijks schema, met automatisch opruimen van verlopen feedbestanden.
-- **SEO-inhoudsgenerator** — Genereer meta-titels, -beschrijvingen en -sleutelwoorden voor producten, categorieën, merken, pagina's en blogartikelen.
-- **SEO-dekking en -gaten** — Bekijk de SEO-finish en lijst welke items ontbreken of problemen hebben met lengte.
-- **SEO-provider-integraties** — Verbind, installeer en update SEO-provider, met per site enkelvoudige provider-account verplicht gesteld.
-- **Delen volgen** — Houd elke gast- en ingelogde delingsgebeurtenis bij en houd per-inhoud, per-platform delingstotalen op de hoogte.
-- **Delen om beloningen te verdienen** — Verstrek automatisch loyaliteitsbadges aan leden wanneer ze winkelinhoud delen.
-- **Delingsanalyse** — Geef medewerkers delings KPI's, trends, platform- en inhoudsverdelingen, plus zoekbare delingsaantallen en delingsgebeurtenisrapporten.
-- **Winkelwagen delenknoppen** — Toon aanpasbare sociale delingsknoppen op producten, categorieën, blogberichten en pagina's, met live per-platform delingsaantallen.
-- **Linkvolginken & toewijzingen** — Goedgekeurde affiliates genereren unieke linkvolginken; kliks zetten toewijzingencookies en bestellingen worden gecrediteerd op basis van laatste klik, met automatische klik-opruiming.
-- **Kortingscode toepassen** — Klanten passen en verwijderen kortingscodes bij de kassa met geverifieerde voorwaarden, stapelbaarheid en minimale waarde.
-- **Rapportage van kortingscodegebruik** — Bekijk het aantal keer dat elke kortingscode is gebruikt, het aantal unieke klanten, het totale en het gemiddelde kortingsbedrag, en de meest recente inzendingen.
-- **Kortingen en coupons** — Maak procentuele, vaste waarde- of cadeaukaartkortingen aan met gebruikswaarden en beperkingen.
+- **Prestatiebadges** — Leden verdienen automatisch badges voor gedrag zoals aantal bestellingen, uitgaven, beoordelingen en reeksen, met optionele puntenbeloningen.
+- **Affiliate-uitbetalingen** — Goedgekeurde commissies boven een minimumdrempel worden gebundeld in uitbetalingen die affiliates kunnen aanvragen en die het personeel verwerkt via PayPal of Airwallex, met volledige statusvolging.
+- **Affiliate-uitbetalingen** — Betaal affiliates individueel of in batches via het juiste provideraccount, met annulering van ongeclaimde of niet-gefinancierde uitbetalingen.
+- **Affiliateprogramma's** — Maak en beheer meerdere affiliateprogramma's met percentage- of vaste commissies, en schakel elk programma tussen actieve, gepauzeerde en gearchiveerde statussen.
+- **Affiliate-inschrijving & goedkeuring** — Affiliates registreren zich en solliciteren naar programma's; het personeel keurt ze goed, wijst ze af, schort ze op of activeert ze opnieuw met automatische meldingen.
+- **Toewijzingstoetsing & goedkeuring** — Wachtende referraltoewijzingen worden gevalideerd op basis van geschiktheidsregels en goedgekeurd, afgewezen of automatisch verlopen voordat beloningen worden uitgekeerd.
+- **Geautomatiseerde feed-synchronisatie** — Genereer en lever feeds op een uur-, dag- of weekbasis, stuur updates door naar providers die dit ondersteunen en wis verouderde gecachte feedbestanden.
+- **Automatische inschrijving** — Nieuwe klanten worden bij registratie ingeschreven als loyaliteitsleden en krijgen de geconfigureerde inschrijvingsbonus.
+- **Automatische SEO-vulling** — Vult lege meta-titels en -beschrijvingen automatisch in wanneer ingeschakelde content wordt opgeslagen.
+- **Bulk-SEO-generatie** — Genereert SEO-velden voor veel items tegelijk vanuit de beheeromgeving of een opdracht, gericht op items zonder metadata.
+- **Bulkbeheer van coupons** — Genereer tot 1.000 codes tegelijk en activeer, deactiveer of kloon coupons in bulk vanuit de beheeromgeving.
+- **Commissiebeheer** — Commissies worden berekend op geschikte bestellingen, goedgekeurd of afgewezen door het personeel en automatisch teruggedraaid bij terugbetaling of annulering, waarbij de affiliate op elk moment per e-mail wordt geïnformeerd.
+- **Klantdeelactiviteit** — Een ingelogde klant kan zijn of haar totale aantal delen, de verdeling per platform en de meest recente deelactiviteiten bekijken.
+- **Tweezijdige beloningen** — Beloningen voor verwijzer en verworven (winkeldeductie, coupons of voordelen) worden aangemaakt, uitgegeven, ingewisseld en verlopen, met status-e-mails en automatische teruggaaf bij geannuleerde of terugbetaalde bestellingen.
+- **Feed-provideraccounts** — Koppel meerdere marketplace-feedaccounts per winkel met geteste, versleutelde inloggegevens, een aangewezen primair account en opties om accounts in- of uit te schakelen of te verwijderen.
+- **Cadeaubon-saldo & inwisseling** — Zoek het resterende en oorspronkelijke saldo van een cadeaubon op en wissel het in totdat het saldo nul is.
+- **Installerbare feed-providers** — Installeer en werk componenten van marketplace-feedproviders bij via de Spwig-update server.
+- **Installerbare Uitbetalingsproviders** — Installeer en werk uitbetalingsprovider-integraties bij als verpakte componenten vanaf de Spwig-update server.
+- **Loyaliteitscampagnes** — Door gebeurtenissen geactiveerde, meervoudige loyaliteitscampagnes voeren gerichte acties uit per segment en tier, met koeltijden, stap-takken en A/B-holdout controlegroepen.
+- **Loyaliteitspunten** — Leden verdienen, houden en verliezen punten op een onwijzigbaar register dat verdiensten uit bestellingen en acties, bonussen, beheersaanpassingen, vervaldatum, wachtende vrijgave en teruggaaf omvat.
+- **Loyaliteitstiers** — Leden worden automatisch gepromoveerd of gedemoveerd tussen tiers op basis van hun uitgaven, aantal bestellingen en levenslange punten.
+- **Marketplace-feedgeneratie** — Zet je gepubliceerde catalogus om in gestandaardiseerde productfeeds in XML, CSV of JSON voor Google Shopping, Facebook en andere marketplaces, met voorvertoning en download.
+- **Lidsegmenten** — Leden worden gegroepeerd in dynamische, regelgebaseerde segmenten op basis van tier, punten, bestellingen, uitgaven, recentheid en inwisselingscriteria voor gerichte targeting.
+- **Maandelijkse affiliate-rapporten** — Elke actieve affiliate ontvangt een ingepland maandrapport met de commissies van de voorgaande maand, topbestellingen en het wachtende saldo.
+- **Uitbetalingsprovideraccounts** — Koppel, test, activeer en verwijder meerdere uitbetalingsprovideraccounts met versleutelde inloggegevens en één standaardaccount per providertype.
+- **Uitbetalingsstatusvolging** — Volg elke uitbetaling tot een eindstatus via met handtekening geverifieerde provider-webhooks en geplande statussyncs.
+- **Programmaprestatiedashboard** — Met datums begrenste dashboardmetrieken dekken de referralfunnel, conversieratio's, wachtende werklast, risico, beloningswaarden en topverwijzers, waarbij oude, lage-waarde gebeurtenissen worden opgeschoond volgens een retentieplanning.
+- **Referral-fraudedetectie** — Elke referral wordt op risico gescoord op basis van gedeelde IP's, apparaten, snelheid en geschiktheidscontroles; hoog-risicogegevallen worden opnieuw beoordeeld en automatisch afgewezen.
+- **Referralfunnelvolging** — Kliks, registraties en eerste bestellingen vanuit elke referrallink worden geregistreerd en samengevoegd in aantallen per verwijzer.
+- **Referrallinks & uitnodigingen** — Elke klant krijgt een unieke referrallink die kan worden gedeeld als URL, QR-code of gepersonaliseerde uitnodigings-e-mail.
+- **Beloningen & inwisseling** — Leden besteden punten aan beloningen en kortingen, waarbij de volledige inwisselingscyclus wordt afgehandeld: inwisselen, bevestigen, uitvoeren, annuleren, laten verlopen en terugbetalen.
+- **SEO-dekkingsrapport** — Toont welk aandeel van de content SEO-velden bevat, markeert lengte- en kwaliteitsproblemen en somt items op die nog metadata missen.
+- **SEO-metadata-generatie** — Genereert een meta-titel, meta-beschrijving en trefwoorden voor een product, categorie of ander content-item.
+- **SEO-provider-integraties** — Koppel, installeer en werk externe SEO-providers bij met versleutelde inloggegevens, met als standaard een ingebouwde generator.
+- **Deeltracking & Tellingen** — Elke deelactie door een ingelogde of gastklant wordt gevalideerd en geregistreerd, met het bijhouden van totale aantallen per platform die publiekelijk op de webshop worden weergegeven.
+- **Beloningen voor Delen** — Loyaliteitsleden verdienen automatisch prestatiebadges wanneer ze delen, via de social_share-badgecriteria.
+- **Deelanalyse** — Personeel krijgt een dashboard met totale deelacties, trends, platformverdeling, topcontent en delers, met filterbare rapporten over deelacties en deelgebeurtenissen.
+- **Sociale Deelknoppen** — Klanten kunnen producten, categorieën, blogberichten en pagina's delen naar sociale platforms of e-mail via instelbare knoppen met beheerde plaatsing, die alleen worden weergegeven waar de handelaar ze heeft ingeschakeld.
+- **Trackinglinks & toewijzing** — Affiliates genereren unieke trackinglinks, en kliks worden geregistreerd met een programma-specifieke cookie om voltooide bestellingen terug te koppelen naar de verwijzende affiliate.
+- **Coupon toepassen bij afrekening** — Klanten passen een geldig coupon toe op hun winkelwagen en zien de korting berekend en geregistreerd op de bestelling.
+- **Coupon import & export** — Importeer en exporteer coupons als CSV of XLSX voor bulkbewerking met validatie bij upload.
+- **Coupongebruiksrapportage** — Bekijk het totale aantal keer gebruik, unieke klanten, kortingstotalen, resterende capaciteit en recente inwisselingen per coupon.
+- **Coupons & kortingscodes** — Maak percentage-, vaste-waarde- of cadeaubon-kortingscodes met geldigheidsperiodes, gebruikslimieten en geavanceerde restricties.
 
 ## E-mail en communicatie
 
-- **AI-vertaalding** — Handelaars krijgen e-mailtemplates automatisch vertaald per site-taal met menselijke verificatie van elke vertaling.
-- **Afleverbaarheid & Authenticatie** — Handelaars valideren SPF/DKIM/DMARC, krijgen aanbevolen DNS-instellingen, DKIM-ondersteunen uitgaande e-mails en testen providerverbindingen.
-- **Aflevering & Betrokkenheid Volgen** — Handelaars zien e-mailopeningen en klikken via tracking pixels en omgeschreven links, met providergebeurtenissen voor afwijzingen en klachten.
-- **E-mailcampagne Link Toewijzing** — Marketing-e-mailkoppelingen worden automatisch aangeduid met UTM- en toewijzingsparameters zodat bestellingen die via campagnes worden gemaakt, gevolgd kunnen worden.
-- **E-mail Aflevering Wachtrij** — E-mails worden in de wachtrij gezet, gepland, verzonden via de geconfigureerde provider, opnieuw geprobeerd bij falen, en kunnen worden vastgehouden of vrijgegeven.
-- **E-mail Sjablonen** — Handelaars sturen transactie- en marketing-e-mails van gecustomiseerde, thema-gezinde sjablonen die geactiveerd, gekloond en bewerkt kunnen worden.
-- **SMS-notificaties** — Stuur transactie- en geïdentificeerde SMS naar klanten met variabele vervanging en volgstatus van de levering.
-- **Instellingen van SMS-verstrekkers** — Bladeren, installeren, configureren, testen en bijwerken van SMS/WhatsApp-verstrekkers met versleutelde referenties en een standaardaccount per kanaal.
-- **Sjabloon Versiebeheer** — Handelaars nemen bewerkingswijzigingen in sjablonen op, gaan terug naar eerdere versies en klonen systeemsjablonen om veilig te customiseren.
-- **WhatsApp-berichten** — Stuur vooraf goedgekeurde parametergebaseerde WhatsApp-sjablonen naar klanten en volg de levering in de uitgaande post.
+- **AI-e-mailsjabloonvertaling** — Vertaal e-mailsjablonen naar doeltalen met AI-vertaaltaken die de resultaten terugschrijven naar het sjabloon.
+- **Bezorging- en betrokkenheidstracking** — Volg opens, kliks, bounces en klachten via trackingpixel, klik-redirects, UTM-linktagging en geverifieerde provider-webhooks.
+- **DNS- en e-mailauthenticatie** — Ontvang aanbevolen SPF/DMARC-records, valideer MX/SPF/DKIM/DMARC via resolvers en onderteken uitgaande e-mail met DKIM voor geauthenticeerde bezorging.
+- **E-mailwachtrij en bezorging** — Stel uitgaande e-mails in de wachtrij, verzend, probeer opnieuw, vrijgeef opgehouden en plan ze in, met herstel van vastgelopen berichten en throttling van marketingverzendingen.
+- **Bewerken en versiebeheer van e-mailsjablonen** — Pas transactionele en marketing-e-mailsjablonen aan, kloon ze en beheer versies, met gerenderde MJML-output en terugkeer naar eerdere versies.
+- **Berichtuitzendings- en leveringslog** — Beoordeel recente berichten in een doorzoekbare medewerkersuitzendingsbalk, gefilterd op tekst, status en type, met per-bericht leveringsstatus.
+- **Berichtgegevens & Sandbox** — Hou rekening met de communicatievoorkeuren van klanten en beperk het verzenden naar een witte lijst tijdens het testen in sandbox-modus.
+- **Provideronderdelen & updates** — Installeer SMS- en WhatsApp-provideronderdelen vanaf de updateserver en upgrade ze wanneer nieuwere versies beschikbaar zijn.
+- **Verzendaccounts en routing** — Routeer e-mail naar het juiste verzendaccount op basis van transactioneel of marketingdoel, test de connectiviteit van accounts en voorkom het verwijderen van de laatste transactionele verzender.
+- **SMS- en WhatsApp-provideraccounts** — Verbind gateway-accounts met versleutelde referenties, test de connectiviteit en stel voor elke kanaal één standaardprovider in.
+- **SMS-berichten** — Stuur SMS-berichten naar klanten met herbruikbare sjablonen met variabele vervanging, opvolgen van verzenden tot verzonden of mislukt.
+- **WhatsApp-berichten** — Stuur vooraf goedgekeurde WhatsApp-sjabloonberichten met parameters via een aangesloten WhatsApp-provider.
 
 ## Blog & inhoud
 
-- **Aankondiging popup modalen** — Open een modaal met de volledige aankondigingstekst en een afbeelding die als banner of overlay-achtergrond wordt weergegeven.
-- **Aankondigingsscheduling en gerichte aankondigingen** — Stel een vervaldatum in zodat aankondigingen automatisch stoppen met tonen, met per-aankondiging inschakelen/uitschakelen en opgeslagen zichtbaarheidsregels.
-- **Blogartikels & inhoudsmodi** — Maak, bewerk, publiceer en ontpubliceer blogartikels die zijn geschreven in rijke tekst of zijn opgebouwd met de pagina-builder.
-- **Categorieën & tags** — Organiseer artikelen met hiërarchische categorieën en vlakke tags die lezers kunnen doorzoeken.
-- **Klikbare aankondigingskoppelingen** — Koppel een aankondiging aan een product, categorie, blogbericht, pagina of aangepaste URL, of laat het niet-klikbaar.
-- **E-mailabonnees** — Lezers abonneren met dubbele opt-in en ontvangen nieuwste post-, wekelijkse of maandelijkse samenvattingse-mails op basis van hun voorkeuren.
-- **Meertalige aankondigingen** — Toon aankondigingsnaam, tekst en koppelingstekst in het taal van de bezoeker, met opgeslagen vertalingen per taal.
-- **Leesinteractie** — Toon het geschatte leestijd en gerelateerde artikelen, en houd het aantal keer dat elk artikel is bekeken bij.
-- **RSS-feed** — Publiceer een aanpasbare RSS-feed van recente artikelen met een samenvatting of volledige inhoud en afbeeldingsbijlagen.
-- **Gepland publiceren** — Stel een toekomstige datum en tijd in voor een artikel en laat het automatisch publiceren.
-- **Sociale automatisch delen** — Verbind sociale accounts en deel artikelen automatisch bij publicatie, met vernieuwing van tokens en opnieuw proberen van mislukte delingen.
-- **Winkelwinkel aankondigingsbanners** — Toon ingeschakelde aankondigingen in de winkel, geordend op prioriteit, met rotatie en per-sessie afwijzing.
+- **Klantmeldingslinks** — Koppel een klantmelding aan een product, categorie, blogbericht, pagina of aangepaste URL als klikbaar bestemmingsadres.
+- **Beheer en Planning van Klantmeldingen** — Personeel kan klantmeldingen maken, bewerken, zoeken, prioriteren, inschakelen en vervaldatums instellen, en kan zichtbaarheidsregelgroepen koppelen.
+- **Klantmelding Pop-ups** — Open een modale klantmelding met volledige inhoud en een afbeelding die wordt weergegeven als banner of overlappende achtergrond.
+- **Categorieën & labels** — Organiseer berichten met hiërarchische categorieën en vlakke labels, en toon automatisch gerelateerde berichten.
+- **E-mailabonnees** — Lezers abonneren met dubbele bevestiging en ontvangen directe, wekelijkse of maandelijkse berichtmeldingen die ze zelf kunnen beheren.
+- **Meertalige Klantmeldingen** — Bied vertalingen per taal van de titel, inhoud en linktekst van klantmeldingen aan op basis van de taal van de bezoeker.
+- **Berichtcreatie & dubbele inhoud** — Schrijf berichten in rijke tekst of met de volledige paginabouwer, met automatische schattingen van de leestijd.
+- **RSS-feed** — Publiceer een RSS-feed van recente berichten met instelbaar aantal en modus voor volledige inhoud of alleen samenvatting.
+- **Geplande publicatie** — Publiceer berichten nu, plan ze voor een toekomstige datum of zet ze terug naar concept.
+- **Automatisch delen op sociale media** — Koppel sociale media-accounts en deel nieuwe berichten automatisch met UTM-gecodeerde links, tokenvernieuwing en opnieuw proberen.
+- **Webshopklantmeldingen** — Toon ingeschakelde klantmeldingen in de webshop, gesorteerd op prioriteit, met scroll-, cycli- of fade-rotatie en afsluiting per sessie.
+- **Webwinkelblog & berichtontdekking** — Bezoekers bladeren, filteren en zoeken in gepubliceerde berichten, met weergaantallen en suggesties voor gerelateerde berichten.
 
 ## Ontwerp & winkeluitstraling
 
-- **Automatiseerde formulieracties** — Elke inzending kan automatisch antwoorden per e-mail, notificatie e-mails naar jouw team, en ondertekende webhooks naar externe systemen activeren.
-- **Merkbijpassing** — Vervang kleuren, typografie en ruimte tokens zonder code en zie ze gecompileerd naar een opgeslagen merkstylesheet.
-- **Componentenmarktplein en verpakking** — Verpak, onderteken, valideer, verifieer en teken installabele winkelcomponenten met laaggerichte plaatsingsbevoegdheid.
-- **Voorwaardelijke logica** — Regels tonen, verbergen, vereisen of instellen van velden en stappen op basis van wat de bezoeker invoert.
-- **Design Token Kettingreactie** — Design tokens lossen op via een prioriteitsvolgorde over merk, thema en systeembronnen met atomaire afstemming.
-- **Formulierbouwer** — Medewerkers bouwen en bewerken meerdere stappen formulieren in een visuele bouwer met herordenbare velden en eenklik duplicatie.
-- **Formulier Prullenbak** — Verwijderde formulieren gaan naar een prullenbak waar medewerkers ze kunnen herstellen of permanent verwijderen.
-- **Hoofd, voetnoot en navigatiebouwer** — Installeer hoofd/voetnoot voorgestelde instellingen en preview widgets en gecertificeerde navigatiemenu's voor de huidige bezoeker.
-- **Pagina Beveiligingstarieven** — Per laag regels zuiveren aangepaste HTML/CSS en bepalen welke componenten en tokens toegestaan zijn op elke pagina.
-- **Respons Export** — Download voltooide reacties als CSV met inzending metadata en per-veld waarden.
-- **Spam Bescherming** — Een vangstokveld blokkeert bot inzendingen in de browser; reCAPTCHA instellingen zijn instelbaar maar nog niet verplicht op de server.
-- **Inzendingen & Bestandsupload** — Bezoekers sturen formulieren met geverifieerde verplichte velden en bestandsbijlagen en kunnen tijdelijke concepten opslaan om later af te maken.
-- **Thema en Component SDK** — Medewerkerseigen ontwikkelingssessies laten ontwikkelaars pushen, valideren, compileren en verpakken thema's en componenten in een sandbox.
-- **Thema Systeem** — Installeer, activeer, preview en update versie-thema pakketten die gecompileerd worden naar de live CSS van de winkel.
+- **Gestuurde opvolging** — Voer geordende acties uit na elke inzending — meldings-e-mails, automatische antwoorden aan inzenders en webhook-posts naar externe systemen.
+- **Merkanpassing** — Bewerk kleuren, typografie en afstandsinstellingen zonder code en bekijk ze in een voorvertoning bovenop het actieve thema voordat u publiceert.
+- **Conditionele logica** — Toon, verberg, vereis of stel veldwaarden automatisch in op basis van wat een bezoeker invoert, met door medewerkers gedefinieerde regels.
+- **Donkere modus** — Genereer automatisch CSS voor de donkere modus op basis van thematokens voor bezoekers die op hun apparaat een donker kleurenschema verkiezen.
+- **Kop- en voettekstbouwer** — Stel kop- en voettekstzones samen uit vooraf ingestelde lay-outs en widgets, met een voorvertoning per widget voordat u publiceert.
+- **Navigatiemenu's** — Toon of verberg navigatie-items per bezoeker met behulp van zichtbaarheidsregels en vastpinnen per markt.
+- **Antwoordexport** — Exporteer de ingevulde antwoorden van een formulier naar CSV met metadata en geordende veldwaarden, waarbij spreadsheetformules worden geneutraliseerd.
+- **Spambescherming** — Blokkeer spam-inzendingen server-side met honeypot- en reCAPTCHA-controles, waarbij het reCAPTCHA-secret versleuteld wordt opgeslagen.
+- **Winkelcomponenten & integriteit** — Weergave van winkelcomponenten met niveaubeperkingen uit cryptografisch ondertekende pakketten waarvan de integriteit wordt geverifieerd vóór gebruik.
+- **Inzendingen & validatie** — Verzamel openbare formulierinzendingen met server-side veldvalidatie, bestanduploads en opslag- en hervat-ontwerpen.
+- **Themedeveloperswerkruimte** — Personeel kan themapakketten bouwen en valideren in een geïsoleerde, token-gebonden werkruimte met live CSS en volledige herlaadsynchronisatie.
+- **Themasysteem** — Installeer, wissel en werk versiebeheerde themapakketten bij die de kleuren, typografie, afstanden en kop-/voettekstlay-outs van de webwinkel bepalen.
+- **Visuele formulierbouwer** — Bouw meerstapsformulieren door velden te maken, te herschikken en te configureren in een visuele editor, en dupliceer of herstel ze vanuit een prullenbak.
 
 ## Pagina Bouwer
 
-- **Aangepaste Elementbouwer** — Bouw herbruikbare pagina-elementen visueel vanuit primitieven, rangschik ze in meerdere kolommen layout, en preview het resultaat op een bouwplank.
-- **Aangepaste Elementenbibliotheek** — Creëer, noem, zoek, filter en beheer een bibliotheek van opgeslagen aangepaste elementen voor herbruik in de winkel.
-- **Concept en publicatie versiegeschiedenis** — Elke bewerking wordt opgeslagen als een versie-ontwerp dat handelsreizigers kunnen publiceren, en elke vorige versie kan worden hersteld.
-- **Dynamische Data Binding** — Koppel elementinhoud aan live winkelmodelvelden zodat aangepaste elementen de huidige product- en catalogusgegevens op de winkelweergave tonen.
-- **Multiculturele Pagina's** — Pagina- en elementinhoud wordt aangeboden in de taal van de bezoeker met terugval naar de basis taal wanneer een vertaling ontbreekt.
-- **Pagina- en Elementen sjablonen** — Handelsreizigers creëren nieuwe pagina's vanuit herbruikbare sjablonen, dupliceren hele pagina's of elementen, en beginnen met opgeleverde standaardpagina's.
-- **Pagina-instellingen & SEO** — Handelsreizigers bewerken paginametadata, toegang, presentatie, thema, media en vertalingen, inclusief per-pagina SEO-velden.
-- **Zichtbaarheid & Personalisatie Regels** — Handelsreizigers tonen, verbergen of personaliseren paginabeeldelementen per bezoeker via regels, inclusief tijdgebonden en inlogverplichte toegang.
-- **Visuele Paginabewerker** — Handelsreizigers bouwen en rangschikken pagininhoud door elementen toe te voegen, te bewerken, te herordenen, te dupliceren en te verwijderen, met automatisch gegenereerde paginavoorbeelden.
+- **Aangepaste elementenbouwer** — Maak, werk, organiseer en verwijder herbruikbare paginabouwerelementen vanuit één plek.
+- **Concepten & versiegeschiedenis** — Sla genummerde concepten op, publiceer één actieve versie met een toegeschreven record en keer terug naar een eerdere momentopname.
+- **Sleep-en-zet-paginaredacteur** — Bouw en rangschik pagina's uit nestbare elementen, en voeg ze toe, bewerk, herschik en kopieer ze.
+- **Dynamische databinding** — Koppel elementvelden aan live product-, order- of klantgegevens zodat de inhoud automatisch wordt ingevuld.
+- **Elementzichtbaarheidsregels** — Toon, verberg of stel individuele elementen uit per bezoeker op basis van geografie, taal, valuta, apparaat, status en tijd.
+- **Live voorvertoning & weergave** — Bekijk een element in een voorvertoning tegenover een gekozen record en weergeef het met opgeloste gegevens voordat het live gaat.
+- **Meertalige pagina's** — Stel achtergrondvertaling van paginatextelementen naar meerdere doeltaalen in de wachtrij.
+- **Pagina- en elementtemplates** — Begin nieuwe pagina's met opgeslagen templates en kopieer hele pagina's of individuele elementen voor hergebruik, met automatisch vastgelegde voorvertoningsthumbnails.
+- **Paginasettings & SEO** — Stel de SEO-metadata, het thema, de kop/voettekst, het ontwerp, de authenticatie en het cache-gedrag van elke pagina in.
+- **Visuele elementcompositor** — Bouw de lay-out van een element door onderdelen toe te voegen, te nesten, te herschikken en kolomtemplates toe te passen.
 
 ## Media Bibliotheek
 
-- **Automatische Afbeeldingsoptimalisatie** — Elke geüploade afbeelding wordt omgezet naar WebP/AVIF met aangepaste miniaturen en wordt aangeboden via responsieve afbeeldingsbronnen.
-- **Media Bibliotheek Organisatie** — Organiseer assets in mappen en tags, zoek en bewerk ze, pas bulk in één actie aan en zie waar elk ervan wordt gebruikt.
-- **Prullenbak & Herstel** — Zacht verwijderde assets gaan naar een prullenbak waar ze kunnen worden hersteld of permanent verwijderd worden door medewerkers.
-- **Beveiligde Media Uploads** — Upload afbeeldingen, video en 3D bestanden die veilig worden gecontroleerd en hun afmetingen, formaat en metadata automatisch worden gedetecteerd.
-- **Video's en 3D-media** — Geüploade video's worden gecodeerd naar webformaten met plaatjes en opgesplitst met ondersteuning voor zoeken.
+- **Mediabibliotheek & organisatie** — Upload, zoek, label en organiseer media in geneste mappen, met bulkacties en gebruikstracking over de hele winkel.
+- **Mediaprullenbak** — Verwijder media zacht, bekijk verwijderde items, herstel wat je nodig hebt en verwijder de rest definitief.
+- **Responsieve afbeeldingslevering** — Afbeeldingen in de winkel worden geoptimaliseerd en geleverd als AVIF/WebP responsieve bronnen met gegenereerde miniaturen voor snellere paginainlading.
+- **Beveiligde mediauploads** — Uploads worden gescreend op gevaarlijke bestandstypen en vermomde scripts voordat er een asset wordt opgeslagen.
+- **Video & rijke media** — Upload video's en 3D-assets die worden geconverteerd naar webformaten, posterframes krijgen en worden gestreamd met zoekondersteuning.
 
 ## Zoeken en ontdekken
 
-- **Correcties bij** — Verkeerd gespelde zoektermen krijgen een voorgestelde correctie die afkomstig is uit het catalogusvocabulary en populaire zoekacties van het verleden.
-- **Document- en digitale inhoud zoeken** — Tekst binnen PDF-, DOCX-, XLSX- en tekstbestanden wordt geïndexeerd en zoekbaar gemaakt met overeenkomende fragmenten.
-- **Voorspellende automatisch aanvullen** — Terwijl klanten typen, zien ze snelle gegroepeerde suggesties per inhoudstype met directe omleidingen voor bekende termen.
-- **Zoekanalyse** — Handelaren volgen zoekvolume, kans op geen resultaten, Klik-afhankelijkheid, trendtermen en reactietijd, met CSV-export.
-- **Zoekomleidingen** — Handelaren sturen specifieke zoektermen rechtstreeks naar een gekozen pagina met exacte, bevat, prefix- of regex-regels.
-- **Winkelwagen Product- en inhoudszoeken** — Klanten vinden producten, categorieën, merken en blogberichten met taalbewustzijn, gefilterde, gesorteerde, pagineringresultaten.
-- **Synoniembeheer** — Handelaren definiëren tweerichtings-synoniemen per taal en krijgen aanbevolen toevoegingen van zoektermen zonder resultaten.
+- **Documentzoeken** — Indexeer en doorzoek de tekst van geüploade PDF-, Word-, Excel- en tekstbestanden met gemarkeerde resultaatfragmenten.
+- **Zoekanalyse & inzichten** — Volg zoekvolume, nulresultaattarieven, klikdoorzetting, responstijden, trending zoekopdrachten en exporteer de data naar CSV.
+- **Zoekmerchandising** — Handelaars sturen zoekresultaten aan met doorverwijsregels en door handelaars gedefinieerde synoniemen, plus data-gedreven synoniemsuggesties.
+- **Winkelzoekfunctie** — Kopers zoeken producten, categorieën, merken en blogberichten met taalbewust matching, synoniemuitbreiding en fouttolerante resultaten.
 
 ## Internationaal
 
-- **AI-tekstvertaling** — Vertaal producten, pagina's en andere inhoud naar andere talen met behulp van lokale AI-modellen, uitgevoerd als geregistreerde taken.
-- **Automatische Wisselkoers & Taal** — Detecteert de locatie van bezoekers om de juiste wisselkoers en taal aan te raden, slaat hun gekozen voorkeuren op en laat ze correcte locaties aanpassen.
-- **Campaign Verkeersattributie** — Verzamelt bezoekersaantallen, pagina-afbeeldingen en pagina's per sessie op basis van UTM bron, medium en campagne om verkeer toe te rekenen aan marketingcampagnes.
-- **Externe vertaalverstrekkers** — Verbind en test derde-partij vertaalverstrekkers met versleutelde referenties als alternatief voor lokale modellen.
-- **Geo Zakelijke Regels** — Activeert acties zoals het instellen van wisselkoersen, het tonen van een banner of doorsturen op basis van land, regio, mobiele of VPN-status van bezoekers.
-- **GeoIP Detectie** — Lost elke bezoekerse-ip op naar land, regio en stad via een aanpasbare, testbare leverancierscascade met VPN/proxy detectie.
-- **Taalbeheer** — Activeer, deactiveer, herorden en bulkconfigureer winkelwagen-talen en laat klanten de taal veranderen.
-- **Live-wisselkoersenverstrekkers** — Haal automatisch wisselkoersen op en verfris ze op een schema, met voorkeurstoewijzing van verstrekkers en een enkele primaire bron.
-- **Vastgelegde orderwisselkoersen** — Sla een onveranderlijke weergave van de wisselkoers en haar bron op per bestelling voor nauwkeurige historische en boekhoudkundige opslag.
-- **Handmatige wisselkoersen** — Stel uw eigen wisselkoersen in, beheer ze, activeer of deactiveer ze en zet ze vast zodat synchronisaties van verstrekkers ze niet overschrijven.
-- **Meerwaarmonetaire conversie** — Converteer bedragen tussen munten met gecacheerde, handmatige of live koersen met optionele opslag en correcte afronding van doelwisselkoersen.
-- **Rapportage van vertaalcovers** — Bekijk de totale en per-taal vertaalcovers in de inhoud, e-mail sjablonen en UI-teksten, en het werk dat nodig is om het volledig te maken.
-- **Vertaalsleutels** — Vergrendel specifieke velden of UI-teksten per taal zodat handmatige vertalingen nooit worden overschreven door automatische lopende taken.
-- **UI-tekstvertaling en overschrijvingen** — Vertaal winkel UI-teksten automatisch en overschrijf enige van hen per taal, met import/export van vertaalsets.
-- **Bezoeker Analyse** — Volgt pagina-afbeeldingen en sessies, classificeert robots en apparaten, en rapporteert dagelijks verkeer, KPI's, sessiejourneys en land/apparaatverdelingen met automatische gegevensopslag.
+- **AI-inhoudstraductie** — Traduceert automatisch product-, pagina- en e-mailinhoud naar je actieve talen met AI-vertaalgoederen.
+- **Automatische tariefbijwerkingen** — Tarieven worden op schema bijgewerkt vanaf actieve leveranciers in prioriterende volgorde, met geregistreerde synchronisatiestatus en opschonen van verouderde gecachede tarieven.
+- **Valutaconversie** — Converteer bedragen met een opgelost tarief met optionele procentuele verhuring en afronding per valuta, terugvallend naar handmatig, leveranciers- en gecachte tarieven.
+- **Wisselkoersleveranciers** — Verbind een of meerdere live wisselkoersfeeds, test hun referenties, kies een primaire en activeer, deactiveer of verwijder ze.
+- **Geo-zakelijke regels** — Trigger webshopacties zoals het instellen van de valuta, het tonen van een banner of het doorverwijzen op basis van het land, de regio, het apparaat of de VPN-status van de bezoeker.
+- **GeoIP-detectie & automatische lokalisatie** — Detecteert het land, de regio en de stad van elke bezoeker op basis van hun IP-adres en stelt automatisch hun valuta en taal in, met handmatige override en correcties door de bezoeker.
+- **Beheer van GeoIP-aanbieders** — Configureer, test, prioriteer en schakel meerdere geolocatie-aanbieders in of uit vanuit een beheerconsole voor personeel.
+- **Taalbeheer** — Activeer, deactiveer, herorden en stel de standaardsite-taal in.
+- **Vastgelegde orderwisselkoersen** — Elke bestelling slaat een onveranderlijk overzicht van het gebruikte tarief en de bron op, zodat historische bestellingen altijd het tarief weergeven dat op het moment van aankoop is toegepast.
+- **Handmatige wisselkoersen** — Stel, bewerk, bulkimport, activeer of verwijder je eigen wisselkoersen, inclusief het vastleggen van geselecteerde koersen tegen leveranciersoverschrijvingen.
+- **Configuratie per land** — Beheer land-specifieke standaardinstellingen — standaard- en toegestane valuta's, standaard- en ondersteunde talen en EU-lidmaatschap — die de lokalisatie sturen.
+- **Tariefleveranciersadd-ons** — Installeer nieuwe wisselkoersleveranciersonderdelen vanaf de markt en update ze naar de nieuwste versie.
+- **Winkelwens-tekstoverschrijvingen** — Aanpassen en vertalen van elke winkelwens-UI-tekst per taal, met downloadbare import/export-pakketten en oplossing tijdens het weergeven.
+- **Overschrijdingsrapportage** — Bekijk de aggregatie en per-taal vertaalcouverture over inhoud, e-mail sjablonen en winkelwens-UI-teksten.
+- **Vertaalleveranciers** — Verbind, test en activeer externe vertaalleveranciers met versleutelde referenties.
+- **Vertaalloket & voortgang** — Bewaak de voortgang van vertaalgoederen en herprobeert, annuleert of estimeert de grootte van een vertaal-alle-uitvoering.
+- **Bezoeker- en verkeeranalyse** — Beheerdashboard voor bezoekersverkeer met KPI's, bounce rate, trends en top-/landingpagina's, inclusief campagnetoewijzing, classificatie van bots en apparaten, dagelijkse samenvattingen en dataretentie.
 
 ## Agentic Commercie
 
-- **Agent-identiteit en vertrouwenscontroles** — Alleen cryptografisch ondertekende agents mogen transacties uitvoeren, met per-agentverificatie, uitgabecaps, betaalmiddelenlimieten en blokkeringcontroles.
-- **Agentic Checkout** — AI-agents kunnen een winkelwagen aanmaken, kopers- en verzendgegevens toevoegen en een herschatte, betaalde bestelling plaatsen of annuleren namens een koper.
-- **Agentic Commerce-controles** — Schakel agentic commerce per protocol in of uit met een noodstop, een voorbereidingscontrole en een onveranderbare audittrail van agentgebeurtenissen.
-- **AI-Agent Productontdekking** — AI-winkelagenten kunnen je live-catalogus ontdekken, zoeken en lezen via UCP-, ACP- en MCP-standaarden.
-- **Onderpand van Betaal- en Bestelverplichtingen** — Elke betaalde agentenbestelling en haar betaalde verplichting wordt bevestigd met een ondertekend, verifieerbaar AP2-verplichting.
-- **Winkelondertekeningssleutels** — Genereert, roteert en vervangt de transport- en verplichtingssleutels van de winkel, en publiceert openbare sleutels als een JWKS voor agents om te verifiëren.
+- **Audit Trail van Agentactiviteit** — Registreert elke agentactie in een onwijzigbaar, alleen-toevoegbaar logboek dat de handelaar kan verifiëren.
+- **Agent Checkout & Bestellingen** — AI-agents kunnen checkouts maken, bijwerken, voltooien, annuleren en ophalen, met ondertekende bestellingsmandaten gekoppeld aan betaalde bestellingen.
+- **Ingeschakeld Agent Commerce** — Schakel AI-agent shopping in of uit voor de winkel, met een noodstop en een live statusoordeel over betaling, verzending en basisinstellingen.
+- **Agent Discovery & Protocol Endpoints** — Publiceert het discovery-document, de capaciteitsset en de openbare sleutels van de winkel, zodat AI-agents de winkel en haar protocol endpoints kunnen vinden.
+- **Agent Identiteit & Vertrouwen** — Identificeert roepende agents via ondertekende verzoeken, promoveert vertrouwde agents naar geverifieerd en blokkeert of deblokkeert agents handmatig.
+- **Agent Bestedings- & Permissiecontroles** — Stel per-agent limieten in voor besteding, betaalmiddel, toegestane goederen en verzoekensnelheid.
+- **Voor Agents Zichtbare Catalogus** — Laat AI-agents zoeken, opzoeken en een push-feed ontvangen van de verkoopbare producten van de winkel in een standaardindeling.
+- **Beheer van Ondertekeningssleutels** — Genereert, publiceert vooraf, roteert en retireert de ondertekeningssleutels van de winkel, zodat agentvertrouwen geldig blijft tijdens rotaties.
 
 ## Enterprise & Beveiliging
 
-- **Admin Toegangsbeheer** — Elke admin-omgeving en actie wordt beveiligd door de rol van een medewerker, met weergave-alleen of volledige toegang dieper per toestemmingcategorie.
-- **Automatische Medewerker Aanmaken** — Medewerkersaccounts worden aangemaakt bij de eerste aanmelding en hun namen worden gesynchroniseerd met claims van de identiteitsprovider.
-- **Groep Gebaseerd Toegangsbeheer** — Groepsmemberschappen van de identiteitsprovider bepalen wie toegang krijgt tot medewerkers- en supergebruikers, en blokkeert niet-medewerkers aanmeldingen.
-- **Identiteitsprovider Instelling & Beveiliging** — Verbind elke OIDC-provider via ontdekking, met het clientgeheim versleuteld op rust en ontdekking URLs SSRF-geveild.
-- **Mobiele Admin Aanmelden** — Medewerkers melden zich aan bij de mobiele admin-app via dezelfde identiteitsprovider op geregistreerde apparaten.
-- **POS Medewerker Toestemmingen** — Controleer welke medewerkers toegang hebben tot POS-terminals en welke acties ze kunnen uitvoeren, opgelost over alle toegewezen rollen.
-- **Medewerker Rollen & Toestemmingen** — Bepaal aangepaste medewerkerrollen met gedetailleerde admin- en POS-toestemmingen, inclusief klaar gemaakte voorgestelde rollen zoals Winkelhouder, Manager en Kassamedewerker.
-- **Medewerker Single Sign-On** — Medewerkers melden zich aan bij de admin met uw bedrijfsidentiteitsprovider in plaats van aparte winkelparool.
-- **Team Lid Toewijzing** — Voeg medewerkers toe of verwijder ze uit rollen om te controleren wie toegang heeft tot wat.
+- **Beheerderscontrole** — Bepaal welk personeel toegang heeft tot de beheeromgeving, welke secties ze zien op basis van machtigingscategorie en of ze beperkt zijn tot alleen-lezen.
+- **Audit machtigingsdekking** — Markeert door beheerders beheerde gebieden die niet door een machtigingscategorie worden gedekt, zodat geen deel van de backend onbeheerd blijft.
+- **POS-personeelsmachtigingen** — Beheer welk personeel POS-terminals kan gebruiken en voeg hun effectieve machtigingsbeperkingen samen over rollen voor de kassa bij inloggen.
+- **Single Sign-On (SSO)-inloggen** — Personeel logt in en uit bij de beheeromgeving met de bestaande OIDC-identiteitsprovider van uw bedrijf.
+- **SSO-verbindingbeveiliging** — SSO-clientgeheimen zijn versleuteld opslag en providerverbindingen zijn beperkt tot geverifieerde HTTPS-endpoints om SSRF en DNS-rebinding te voorkomen.
+- **Personeelsprovisionering en roltoewijzing** — Personeelsaccounts worden aangemaakt bij de eerste inlog en krijgen personeels- of beheerders toegang op basis van hun identiteitsprovider-groepsleden, en niet-personeelsinlogs worden geblokkeerd.
+- **Personeelsrollen en teambeheer** — Maak rollen aan uit acht presets of door te klonen, wijs personeelsleden toe en verwijder ze, en laat de machtigingen van elke rol automatisch toepassen.
 
 ## Platform & Beheer
 
-- **Geavanceerde Producttype Import** — Breng bundels, samengestelde/geconfigureerde producten, abonnementen, reservaties, cadeaucheques en productaanspattingen over naar de bronwinkel, waarbij kruisproductkoppelingen in een tweede fase worden opgelost.
-- **API-toegangstokens** — Programmatische toegang wordt beheerd door bereiksgelimiteerde, IP-beperkte API-tokens die per verzoek worden gevalideerd met gebruikstracking.
-- **Automatische HTTPS & SSL-certificaten** — Verstuur en verleng automatisch gratis Let's Encrypt-certificaten via HTTP-01, met HTTPS-omleiding, HSTS en een zelfondertekend fallback.
-- **Automatische Herproeven & Endpoint Gezondheid** — Tijdelijke storingen worden opnieuw geprobeerd met beperkte exponentiële terugval, falende eindpunten schakelen automatisch uit en kunnen worden gereset, en mislukte leveringen kunnen handmatig opnieuw worden geprobeerd.
-- **Breng uw eigen certificaat** — Upload uw eigen PEM-certificaat en sleutel, inclusief Cloudflare Origin-certificaten, met metadata-extractie en waarschuwingen voor domein-mismatch.
-- **Componentenmarkt** — Blader door het Spwig-catalogus en installeer thema's, widgets en leverancierscomponenten, geverifieerd door controlecode en afhankelijkheidscontroles.
-- **Componentenmarkt** — Handelaars bladeren, filteren en bekijken thema's, widgets en leverancierscomponenten uit de Spwig-markt, elk aangegeven met hun lokale installatiestatus.
-- **Componentenbeoordelingen en -beoordelingen** — Handelaars lezen componentenbeoordelingen en sturen hun eigen 1- tot 5-sterrenbeoordelingen toe aan hun winkel.
-- **Componentenupdates en terugval** — Detecteer beschikbare componentenupdates, pas ze toe met post-installatiegezondheidscontroles en zet terug naar een eerdere versie als een controle mislukt.
-- **Inhoudslink & Afbeeldingsmigratie** — Scans gemigreerde product-, blog- en categorie-HTML om interne links te herleiden naar hun nieuwe Spwig-objecten en afbeeldingen die worden verwezen naar de media-bibliotheek te halen.
-- **Cookie-toestemming & GDPR-audit** — Cookiekeuzes van bezoekers worden genormaliseerd, geclassificeerd en opgeslagen als GDPR-auditrecords.
-- **Aangepast domeininstellingen** — Verbind uw eigen domein met de winkel, met DNS-validatie, NGINX-configuratie en bereikbaarheidscontroles die eind tot eind worden afgehandeld.
-- **Leveringsmonitoring & Logopslag** — Per-eindpunt 24-uurs statistieken (aantallen, succespercentage, responsduur, gezondheid) zijn beschikbaar, en voltooide leveringsgegevens worden verwijderd na een configurabele opslagperiode.
-- **Fout- en bugrapportage** — Applicatiefouten worden vastgelegd, gedupliceerd en in batches naar de update-server gestuurd, en medewerkers kunnen gesaniteerde bugrapporten indienen met browsercontext.
-- **Gebeurtenis-geïnspireerde Levering** — Winkelgebeurtenissen worden gestuurd naar abonnees ( expliciet of wildcard) als HTTP POST-payloads, met elke levering en het daaruit voortkomende resultaat opgeslagen.
-- **In-app helpcentrum** — Handelaars en medewerkers vinden antwoorden via trefwoord- en semantische zoekopdrachten over helponderwerpen, met contextuele suggesties op elke pagina en feedback over nuttigheid.
-- **Taalpakketten** — Installeer en verwijder per-taalpakketten die interfacevertalingen, hulpinhoud en e-mail- en sjabloonreeksen implementeren.
-- **Licentiebeheer** — Haal een netjes ondertekende licentie en gerelateerde geheimen op van de update-server en bewaar de wijzigingen.
-- **Licensie- en installatie-integriteit** — De winkel registreert versiebeheerde licentieaanvaarding, verifieert de installatievingerafdruk, vernieuwt platformgeheimen en houdt gratieperiodes voor intrekking bij.
-- **Beheerde aangepaste domeinen (gehost)** — Bij gehost geïnstalleerd, voeg, verifieer en verwijder een aangepast domein via de hostingplatform, met terugkeer naar het myspwig.com-subdomein wanneer losgekoppeld.
-- **Migratie Job Control & Terugval** — Annuleer, herhaal, reset of voer volledig terug naar een vorige staat van een import, herstel taken waarvan de werknemer is gestopt, en probeer individuele mislukte items opnieuw zonder echte bestellingen te verliezen.
-- **Eén-klik-componentinstallatie** — Handelaars installeren gratis of toegewezen componenten direct vanuit de markt via de updatebeheerder.
-- **Betaalde Componentaankoop** — Handelaars controleren hun licentiebevoegdheden en kopen betaalde componenten via een checkout op spwig.com, en installeer wat ze bezitten.
-- **Platform-upgrades en hotfixes** — Voer blauw-groene platformversie-upgrades uit met voorcontroles, pakketverificatie, gezondheidscontroles, terugval en hotfixrapportage.
-- **Verkoopsignalen** — Verkoop-, terugbetalings- en ontwikkelaarsregistratiegebeurtenissen worden gelogd in een feed die uitsluitend voor het hoofdkantoor is, voor realtime inzicht.
-- **Sandbox-veilige Test** — In sandbox-modus worden externe leveringen opgeslagen als geblokkeerd in plaats van verstuurd, terwijl lokale host-doelen nog steeds testgebeurtenissen ontvangen.
-- **Ondertekende & Geverifieerde Payloads** — Elke payload wordt ondertekend met HMAC-SHA256, geheimes kunnen op aanvraag worden gewisseld, en ontvangers kunnen handtekeningen verifiëren met een leeftijdstolerantie-check.
-- **Zacht verwijderen & herstel** — Records kunnen zacht worden verwijderd en hersteld om per ongeluk verloren gegevens te beschermen, met een pad voor definitieve verwijdering.
-- **Spwig-na-Spwig Sync** — Verplaats instellingen of volledige gegevens tussen twee Spwig-instances via geauthentificeerde eindpunten, met versiecompatibiliteitscontrole, media-overdracht en terugval.
-- **SSL-monitoring** — Volg live-certificaat domein, uitgever, vervaldatum en geldigheid, en behoud vernieuwde status voor de winkel.
-- **Spwig-Migratie Wizard** — Importeer categorieën, producten, klanten en bestellingen van WooCommerce, Shopify, Magento of CSV met voorafgaande verbindingstests, veldtoewijzing en media-overdracht.
-- **Tweefactorauthenticatie voor vertrouwde apparaten** — Gebruikers kunnen een apparaat als vertrouwd markeren om 2FA over te slaan bij toekomstige inlogpogingen, met validatie, intrekking en automatische verlopen-cleanup.
-- **Webhook Eindpunten** — Registreer, configureer, update en verwijder webhook-eindpunten met per-eindpunt gebeurtenisabonnementen, opnieuw proberen en time-outinstellingen en een connectiviteits-test.
+- **Geavanceerde producttype-import** — Importeert complexe WooCommerce-producttypes — bundels, composieten, add-ons, cadeaubonnen, boekingen en abonnementen — en lost kruisverwijzingen tussen producten op na de eerste doorloop.
+- **API-toegang en tokens** — Stel bereiksgelimiteerde, verlopen API-tokens uit voor integraties en volg het gebruik van elk token.
+- **Automatisch HTTPS & SSL** — Krijg een gratis Let's Encrypt-certificaat dat wordt geïnstalleerd en automatisch vernieuwd, zodat de webshop via HTTPS wordt aangeboden.
+- **Automatische herhalingen & endpoint-status** — Mislukte leveringen worden opnieuw geprobeerd met exponentiële backoff, endpoints die herhaaldelijk falen worden automatisch uitgeschakeld, en je kunt ze resetten en opnieuw inschakelen vanuit een statusweergave.
+- **Eigen Certificaat Gebruiken** — Upload uw eigen PEM-certificaat en sleutel, of gebruik een extern beheerd certificaat, in plaats van automatisch uitgegeven SSL.
+- **Componentinstallatie** — Handelaars installeren gratis of gelicentieerde componenten rechtstreeks uit de marketplace in een gekozen versie.
+- **Component Marketplace** — Blader door de componentcatalogus en installeer thema's, hulpprogramma's, providers en taalpakketten met checksumverificatie.
+- **Bladeren in Component Marketplace** — Handelaars kunnen bladeren, filteren op type en marketplace-componenten inspecteren met hun lokale installatiestatus weergegeven.
+- **Componentbeoordelingen & Recensies** — Handelaars lezen componentrecensies en plaatsen hun eigen winkel-geattribueerde 1–5 sterrenbeoordelingen.
+- **Componentupdates & Rollback** — Controleer geïnstalleerde componenten op updates, werk ze bij en voer een gezondheidscontrole uit na installatie, en roll back of verwijder een versie.
+- **Consent- en licentie-auditrecords** — Bewaar audittrails voor GDPR-cookie-consent en acceptatie van softwarelicenties met versiebeheer.
+- **Inhouds- en linkherziening** — Downloadt na import ingebedde afbeeldingen en zoekt naar links naar de oude site, zodat deze kunnen worden beoordeeld en omgezet naar de nieuwe winkel.
+- **Aangepast Domein Instellen** — Wijs uw eigen domein toe aan de webshop, met DNS-controles en automatische webserverconfiguratie.
+- **Leveringslogs & monitoring** — Blader en inspecteer elke leveringspoging met payload, status, respons en timing, bekijk 24-uurs endpointstatistieken en laat oude records automatisch opruimen.
+- **Foutrapportage en telemetrie** — Vang gedupliceerde foutrapporten, bugrapporten en anonieme gebruiks telemetrie met opt-out-functie af en verzend ze in batches naar de updateserver.
+- **Helpcentrum en contextuele hulp** — Zoekbare meertalige helponderwerpen met vector- en trefwoordzoeken, suggesties in de pagina, weergavetelling en feedback.
+- **Hotfixbeheer** — Pas genummerde platformhotfixes toe tussen volledige releases en roll ze terug indien nodig.
+- **Import-terugrol & herstel** — Annuleer, herhaal of ongedaan maak een import — tot op individuele mislukte items — en herstel taken die achterbleven door een gestopte worker.
+- **Installatie van Taalpakketten** — Installeer taalpakketten die locale bestanden, UI-tekstoverrides, helpinhoud en e-mailtemplatevertalingen toevoegen.
+- **Licensering & Activering** — Registreer de installatie zelf om inloggegevens te verkrijgen en ondertekende licenties en servicegeheimen bijgewerkt te houden.
+- **Beheerde Domeinen voor Gehoste Webshops** — Op Spwig-gehoste abonnementen kunt u een aangepast domein koppelen, verifiëren en verwijderen via de hostingcontrole-server.
+- **Uitgaande webhooks** — Registreer endpoints die JSON-events ontvangen wanneer bestellingen, producten, voorraad, klanten, verzendingen, abonnementen of betalingen veranderen.
+- **Aankoop & Rechten van Betaalde Componenten** — Handelaars zien welke betaalde componenten door hun licentie worden gedekt en krijgen een aankooplink om de rest te kopen en te installeren.
+- **Platformintegriteit en licenties** — Detecteer installatie-inbreuk via een ondertekende vingerafdruk en houd platformlicentiesecrets bijgewerkt.
+- **Platformupdates** — Upgrade het platform naar een nieuwe release met gestage download, prechecks en blue-green overgang die kan worden teruggeroold.
+- **Verkoopactiviteitenfeed** — Log verkoop-, terugbetalings- en ontwikkelaarsregistratiegebeurtenissen met bedrag, valuta en product in een hoofdkantoor-gebeurtenissenfeed.
+- **Ondertekende en beveiligde levering** — Elk event wordt HMAC-ondertekend met een per-endpoint geheim en uitsluitend geleverd aan geverifieerde HTTPS-doelen, zodat ontvangers de authenticiteit kunnen verifiëren en interne adressen worden geblokkeerd.
+- **Zacht verwijderen en herstellen** — Gevergde records zijn verborgen maar herstelbaar, met een hersteloptie en een expliciete optie voor permanente verwijdering.
+- **Spwig-naar-Spwig migratie & synchronisatie** — Migreer of synchroniseer een volledige winkel tussen twee Spwig-instanties met een diff-voorvertoning vóór wijzigingen en gebatchte mediaverzending.
+- **SSL-monitoring** — Bekijk het huidige domein, de SSL-modus, de vervaldatum van het certificaat, de geldigheid en of vernieuwing nodig is.
+- **Winkelimport-wizard** — Importeer een catalogus, klanten en bestellingen uit WooCommerce, Shopify, Magento of CSV met voorafgaande controles, veldtoewijzing en afbeeldingsoverdracht.
+- **Testen & sandboxmodus** — Stuur een live testevent om te controleren of een endpoint bereikbaar is, en werk in sandboxmodus waarbij externe leveringen worden geregistreerd maar niet worden verzonden.
+- **Gevertrouwde apparaten voor 2FA** — Sta personeel toe een apparaat als vertrouwd te markeren om 2FA gedurende een bepaalde periode over te slaan, met intrekken en automatische vervaldatum.

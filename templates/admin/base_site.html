@@ -65,6 +65,7 @@
             {% has_category user 'users' as can_users %}
             {% has_category user 'translations' as can_translations %}
             {% has_category user 'custom_fields' as can_custom_fields %}
+            {% has_category user 'membership' as can_membership %}
             {% has_category user 'system' as can_system %}
             <!-- Dashboard - Primary -->
             <div class="menu-group">
@@ -557,6 +558,46 @@
                         </a>
                     </div>
                 </div>
+                {% if can_membership %}
+                <div class="menu-item-group">
+                    <div class="menu-item-parent">
+                        <a href="{% url 'membership:dashboard' %}" class="menu-item" data-has-submenu="true" data-submenu-id="membership" data-tooltip="{% trans 'Members-only pricing, gates, and tiers' %}">
+                            <span class="menu-icon"><i class="fas fa-id-card"></i></span>
+                            <span class="menu-text">{% trans "Membership" %}</span>
+                        </a>
+                        <button class="submenu-toggle" aria-label="Toggle membership submenu" aria-expanded="false" aria-controls="submenu-membership">
+                            <i class="fas fa-chevron-right"></i>
+                        </button>
+                    </div>
+                    <div class="submenu-container collapsed" id="submenu-membership">
+                        <a href="{% url 'admin:membership_membership_changelist' %}" class="menu-item menu-subitem" data-tooltip="{% trans 'View and manage members' %}">
+                            <span class="menu-icon"><i class="fas fa-users"></i></span>
+                            <span class="menu-text">{% trans "Members" %}</span>
+                        </a>
+                        <a href="{% url 'admin:membership_membershiptier_changelist' %}" class="menu-item menu-subitem" data-tooltip="{% trans 'Set up membership tiers' %}">
+                            <span class="menu-icon"><i class="fas fa-id-badge"></i></span>
+                            <span class="menu-text">{% trans "Tiers" %}</span>
+                        </a>
+                        <a href="{% url 'admin:membership_memberproductprice_changelist' %}" class="menu-item menu-subitem" data-tooltip="{% trans 'Per-product member prices' %}">
+                            <span class="menu-icon"><i class="fas fa-tags"></i></span>
+                            <span class="menu-text">{% trans "Member Prices" %}</span>
+                        </a>
+                        <a href="{% url 'admin:membership_productmembershippolicy_changelist' %}" class="menu-item menu-subitem" data-tooltip="{% trans 'Per-product members-only gates' %}">
+                            <span class="menu-icon"><i class="fas fa-lock"></i></span>
+                            <span class="menu-text">{% trans "Product Gates" %}</span>
+                        </a>
+                        <a href="{% url 'admin:membership_membershipinvitation_changelist' %}" class="menu-item menu-subitem" data-tooltip="{% trans 'Invite people to join a tier' %}">
+                            <span class="menu-icon"><i class="fas fa-envelope-open-text"></i></span>
+                            <span class="menu-text">{% trans "Invitations" %}</span>
+                        </a>
+                        <a href="{% url 'admin:membership_membershiprequest_changelist' %}" class="menu-item menu-subitem" data-tooltip="{% trans 'Review membership requests' %}" data-badge-key="membership_requests_pending">
+                            <span class="menu-icon"><i class="fas fa-user-clock"></i></span>
+                            <span class="menu-text">{% trans "Requests" %}</span>
+                            {% if menu_badges.membership_requests_pending %}<span class="menu-badge menu-badge-warning">{{ menu_badges.membership_requests_pending }}</span>{% endif %}
+                        </a>
+                    </div>
+                </div>
+                {% endif %}
 
 
                 <div class="menu-item-group">
@@ -1484,7 +1525,7 @@
             </div>
             {% endif %}
         {% endif %}
-        {% if ssl_not_configured and not license_status.is_hosted %}
+        {% if ssl_not_configured and not license_status.is_hosted and perms.domain_ssl.change_domainconfiguration %}
         <div class="license-notice-banner license-banner-warning">
             <div class="license-banner-icon">
                 <i class="fas fa-lock-open"></i>
