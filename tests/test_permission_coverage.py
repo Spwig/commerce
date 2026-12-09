@@ -7,7 +7,11 @@ a staff view with no capability gate is flagged; any recognised gate clears it.
 import importlib.util
 from pathlib import Path
 
+import pytest
+
 _PC_PATH = Path(__file__).resolve().parent.parent / "scripts" / "permission_coverage.py"
+if not _PC_PATH.exists():
+    pytest.skip("this copy of the repository has no scripts/ folder", allow_module_level=True)
 _spec = importlib.util.spec_from_file_location("permission_coverage", _PC_PATH)
 pc = importlib.util.module_from_spec(_spec)
 _spec.loader.exec_module(pc)

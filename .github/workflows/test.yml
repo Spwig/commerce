@@ -118,9 +118,20 @@ jobs:
       - name: Install the PostgreSQL client tools
         # tests/integration/test_backup_restore.py skips without them.
         run: |
+          # Version 16 like the server, even if a newer one is installed: pg_restore from 17 on
+          # uses a setting that a version 16 server refuses.
           SUDO=$(command -v sudo || true)
-          command -v pg_dump || ($SUDO apt-get update && $SUDO apt-get install -y postgresql-client-16)
-          pg_dump --version
+          PG16=/usr/lib/postgresql/16/bin
+          if [ ! -x "$PG16/pg_dump" ]; then
+            $SUDO apt-get update
+            if ! $SUDO apt-get install -y postgresql-client-16; then
+              $SUDO apt-get install -y ca-certificates postgresql-common
+              $SUDO /usr/share/postgresql-common/pgdg/apt.postgresql.org.sh -y
+              $SUDO apt-get install -y postgresql-client-16
+            fi
+          fi
+          echo "$PG16" >> "$GITHUB_PATH"
+          "$PG16/pg_dump" --version
 
       - name: Run tests (scoped on PRs, full audited suite on dev/main)
         # PRs run only the changed app's tests + a smoke baseline
