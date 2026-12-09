@@ -2,25 +2,25 @@
 title: Komisyon Yönetimi
 ---
 
-Komisyon yönetimi, yalnızca geçerli satışların kredilendirilmesini sağlamak amacıyla ortak kazançlarını inceleyip onaylamak için yapılan işlemdir. Bu kılavuz, bekleyen komisyonları incelemenizi, geçerli olanları onaylamayı, dolandırıcı veya iade edilen siparişleri reddetmeyi ve toplu eylemler kullanarak komisyonları verimli şekilde yönetmeyi öğreneceksiniz.
+Komisyon yönetimi, yalnızca meşru satışların kredi olarak eklenmesini sağlamak için ortak kazançlarının incelenmesi ve onaylanması sürecidir. Bu kılavuz, bekleyen komisyonları nasıl inceleyeceğinizi, geçerli olanları nasıl onaylayacağınızı, sahte veya iade edilen siparişleri nasıl reddedeceğinizi ve toplu işlemler kullanarak komisyonları verimli bir şekilde nasıl yöneteceğinizi gösterir.
 
-## Komisyon Panosu
+## Komisyon Paneli
 
-**Pazarlama > Komisyonlar** menüsüne giderek komisyon yönetimi panosuna erişin.
+Komisyon yönetim paneline erişmek için **Pazarlama > Komisyonlar** bölümüne gidin.
 
-Panoda, tüm ortak programlar üzerinden komisyon etkinliği genel bir bakış sunar:
+Panel, tüm ortaklık programlarındaki komisyon faaliyetlerinin genel bir görünümünü sunar:
 
 | İstatistik | Açıklama |
 |-----------|-------------|
-| **Bekleyen Komisyonlar** | Onayınızı bekleyen komisyon sayısı |
-| **Onaylanan Komisyonlar** | Ödeme için hazır olan onaylanan komisyonlar |
-| **Ödenen Komisyonlar** | Ortaklara ödendiği komisyonlar |
-| **Reddedilen Komisyonlar** | Dolandırıcılık, iadeler veya politika ihlalleri nedeniyle reddedilen komisyonlar |
-| **Ödenmemiş Komisyon Toplamı** | Onaylanan ancak henüz ödenmeyen komisyonların toplam değeri |
+| **Bekleyen Komisyonlar** | İncelemenizi bekleyen komisyon sayısı |
+| **Onaylanan Komisyonlar** | Onaylanmış ve ödeme için hazır komisyonlar |
+| **Ödenen Komisyonlar** | Ortaklara ödenmiş komisyonlar |
+| **Reddedilen Komisyonlar** | Dolandırıcılık, iade veya politika ihlalleri nedeniyle reddedilen komisyonlar |
+| **Bekleyen Ödeme Tutarı** | Onaylanmış ancak henüz ödenmemiş komisyonların toplam değeri |
 
-Bu istatistikler, ortak programınızın finansal etkisini izlemenize ve inceleme iş yükünüzü izlemenize yardımcı olur.
+Bu istatistikler, inceleme iş yükünüzü takip etmenize ve ortaklık programınızın mali etkisini izlemenize yardımcı olur.
 
-![Komisyon Panosu](/static/core/admin/img/help/commission-management/commission-dashboard.webp)
+![Komisyon Paneli](/static/core/admin/img/help/commission-management/commission-dashboard.webp)
 
 ## Komisyonları Görüntüleme
 
@@ -30,227 +30,250 @@ Komisyon listesi, tüm komisyon kayıtlarını kronolojik sırayla görüntüler
 
 | Sütun | Açıklama |
 |--------|-------------|
-| **Ortak** | Ortakın adı ve benzersiz kodu |
-| **Program** | Bu komisyonu oluşturan ortak program |
-| **Sipariş** | Sipariş numarası (tam sipariş detaylarını görmek için tıklayın) |
-| **Tutar** | Mağazanızın para birimindeki komisyon değeri |
-| **Durum** | Bekleyen, Onaylanan, Reddedilen veya Ödenen |
-| **Oluşturulma Tarihi** | Komisyonun oluşturulduğu zaman |
+| **Ortak** | Ortak adı ve benzersiz kodu |
+| **Program** | Bu komisyonu üreten ortaklık programı |
+| **Sipariş** | Sipariş numarası (tam sipariş detaylarını görüntülemek için tıklayın) |
+| **Tutar** | Mağazanızın para birimi cinsinden komisyon değeri |
+| **Durum** | Beklemede, Onaylandı, Reddedildi veya Ödendi |
+| **Oluşturulma** | Komisyonun oluşturulma zamanı |
 
 ### Komisyonları Filtreleme
 
-Filtreleme menüsü kullanarak komisyonları daraltabilirsiniz:
+Komisyonları daraltmak için filtre kenar çubuğunu kullanın:
 
-- **Duruma Göre** — Sadece bekleyen, onaylanan, reddedilen veya ödenen komisyonları göster
-- **Ortaklara Göre** — Belirli bir ortak için komisyonları görüntüleyin
-- **Programlara Göre** — Belirli bir ortak programdan gelen komisyonları görün
-- **Tarih Aralığına Göre** — Oluşturma tarihine göre filtreleyin
+- **Duruma Göre** — Yalnızca beklemede, onaylanmış, reddedilmiş veya ödenmiş komisyonları göster
+- **Müşterinin kendi tıklamasına göre** — Siparişi veren müşterinin kayıtlı tıklaması olan veya olmayan komisyonları göster
+- **Ortaka Göre** — Belirli bir ortağa ait komisyonları görüntüle
+- **Programa Göre** — Belirli bir ortaklık programından gelen komisyonları gör
+- **Tarih Aralığına Göre** — Oluşturulma tarihine göre filtrele
 
-### Komisyonları Arama
+### Komisyonlarda Arama
 
-Arama çubuğunu kullanarak belirli komisyonları bulun:
+Belirli komisyonları bulmak için arama çubuğunu kullanın:
 
-- **Bir sipariş numarası** girerek belirli bir satış için komisyonu bulun
-- **Bir ortak kodu** girerek bir ortak için tüm komisyonları görün
+- Belirli bir satışa ait komisyonu bulmak için bir **sipariş numarası** girin
+- Tek bir ortağa ait tüm komisyonları görmek için bir **ortak kodu** girin
 
 ## Komisyon Detayları
 
-Listedeki herhangi bir komisyonu tıklayarak tam detaylarını görüntüleyebilirsiniz.
+Listedeki herhangi bir komisyona tıklayarak tüm detaylarını görüntüleyin.
 
 ### Detay Alanları
 
 Detay görünümü şunları gösterir:
 
-- **Sipariş Bilgisi** — Sipariş numarasını tıklayarak yeni bir sekmede tam siparişi görüntüleyin, ürünleri, kargo adresini, ödeme durumunu ve müşteri detaylarını içerir
-- **Ortak Bilgisi** — Ortakın adı, kodu, ödeme e-postası ve program üyelik durumu
-- **Program Detayları** — Program adı, komisyon türü (oran veya sabit) ve komisyon oranı
-- **Zaman damgaları** — Oluşturulma tarihi, onay/red tarihi ve ödeme tarihi
-- **Notlar Bölümü** — Sadece satıcılar tarafından görünen iç notlar (aşağıda açıklanmıştır)
+- **Sipariş Bilgileri** — Ürünler, kargo adresi, ödeme durumu ve müşteri detayları dahil olmak üzere tam siparişi yeni bir sekmede görüntülemek için sipariş numarasına tıklayın
+- **Ortak Bilgileri** — Ortak adı, kodu, ödeme e-postası ve program üyelik durumu
+- **Program Detayları** — Program adı, komisyon türü (yüzde veya sabit) ve komisyon oranı
+- **Zaman Damgaları** — Oluşturulma tarihi, onaylanma/red tarihleri ve ödeme tarihi
+- **Notlar Bölümü** — Yalnızca satıcılara görünen dahili notlar (aşağıda açıklanmıştır)
 
-Bu bilgiler, komisyonu onaylamadan önce geçerliliğini doğrulamaya yardımcı olur.
+Bu bilgiler, komisyonu onaylamadan önce meşruiyetini doğrulamanıza yardımcı olur.
 
 ## Komisyonları Onaylama
 
-Bir komisyonu onaylamak, onun geçerli olduğunu doğrular ve ortakın kullanıma hazır bakiyesine ekler, bu da ödeme için elverişli hale gelir.
+Bir komisyonu onaylamak, komisyonun geçerli olduğunu onaylar ve onu ortağın kullanılabilir bakiyesine ekleyerek ödeme için uygun hale getirir.
 
-### Ne Zaman Onaylamalısınız
+### Ne Zaman Onaylamalı
 
-Komisyonları şu durumlarda onaylayın:
+Aşağıdaki durumlarda komisyonları onaylayın:
 
-- **Sipariş başarıyla tamamlandı** — Ürün gönderildi veya dijital ürün teslim edildi
-- **İade veya iade talebi yok** — Müşteri bir iade talep etmedi (teslimat sonrası 14-30 gün beklemeyi göz önünde bulundurun)
-- **Kalite standartları karşılandı** — Satış, programınızın koşullarını karşılar (örneğin, kendini referans verme, müşteri gerçek ödeme yöntemi kullandı)
-- **Dolandırıcılık tespit edilmedi** — Sipariş dolandırıcılık ekranını geçer (IP, fatura/kargo adresi uyuşmazlığı, anormal sipariş desenleri kontrol edin)
+- **Sipariş başarıyla yerine getirildi** — Ürün kargolandı veya dijital ürünler teslim edildi
+- **İade veya iade yok** — Müşteri iade talep etmedi (yerine getirilmeden sonra 14-30 gün beklemeyi düşünün)
+- **Kalite standartları karşılandı** — Satış, programınızın koşullarını karşılıyor (ör. kendi kendine yönlendirme değil, müşteri gerçek bir ödeme yöntemi kullandı)
+- **Dolandırıcılık tespit edilmedi** — Sipariş, dolandırıcılık taramasından geçiyor (IP, fatura/kargo adresi uyumsuzluğu, alışılmadık sipariş kalıpları kontrol edin)
 
-### Nasıl Onaylamalısınız
+### Nasıl Onaylanır
 
-**Tek Komisyon Onayı:**
+**Tekil Komisyon Onayı:**
 
-1. **Pazarlama > Komisyonlar** menüsüne gidin
-2. Onaylamak istediğiniz komisyonu tıklayın
-3. Detay sayfasının üst kısmındaki **Onayla** butonuna tıklayın
-4. Seçenek olarak bir not ekleyin (örneğin, "Teslimat sonrası onaylandı")
-5. Durum **Onaylandı** olarak değişir ve komisyon ortakın bakiyesine eklenir
+1.
+
+**Pazarlama > Komisyonlar** bölümüne gidin
+2.
+
+Onaylamak istediğiniz komisyona tıklayın
+3.
+
+Detay sayfasının üstündeki **Onayla** düğmesine tıklayın
+4.
+
+İsteğe bağlı olarak bir not ekleyin (ör. "Başarılı teslimat sonrası onaylandı")
+5.
+
+Durum **Onaylandı** olarak değişir ve komisyon, ortağın bakiyesine eklenir
 
 **Toplu Onaylama:**
 
-1. **Pazarlama > Komisyonlar** menüsüne gidin
+1. **Pazarlama > Komisyonlar** bölümüne gidin
 2. Onaylamak istediğiniz komisyonların yanındaki kutuları işaretleyin
-3. **Eylemler** açılır menüsünden **Seçilenleri Onayla**'yı seçin
-4. **Git**'e tıklayın
-5. Tüm seçilen komisyonların durumu **Onaylandı** olarak değişir
+3. **İşlemler** açılır menüsünden **Seçilenleri Onayla** seçeneğini seçin
+4. **Git** düğmesine tıklayın
+5. Seçilen tüm komisyonlar **Onaylandı** durumuna geçer
 
-Onaylanan komisyonlar, ortakın panosunda kullanıma hazır bakiye olarak görünür ve bir sonraki ödeme partisiyle birlikte dahil edilebilir.
+Onaylanan komisyonlar, ortağın panelinde kullanılabilir bakiye olarak görünür ve bir sonraki ödeme partisine dahil edilebilir.
 
 ## Komisyonları Reddetme
 
-Bir komisyonu reddetmek, onu ortakın bakiyesinden kaldırır ve ödeme için elverişli olmayan olarak işaretler.
+Bir komisyonu reddetmek, onu ortağın bakiyesinden çıkarır ve ödeme için uygun olmadığını belirtir.
 
-### Ne Zaman Reddetmelisiniz
+### Ne Zaman Reddetmeli
 
-Komisyonları şu durumlarda reddetmelisiniz:
+Aşağıdaki durumlarda komisyonları reddedin:
 
-- **Dolandırıcı sipariş** — Sipariş dolandırıcılık belirtileri gösteriyor (hırsızca ödeme yöntemi, IP uyuşmazlığı, ortak kendi bağlantısını kullanıyor)
-- **Müşteri ürün iade etti** — Müşteri tam iade talep etti
-- **Kalite sorunları** — Satış program koşullarını karşılamıyor (örneğin, ortak reklam kılavuzlarını ihlal etti)
-- **Koşullar ihlali** — Ortak yasaklanmış promosyon yöntemlerini kullandı (spamlama, tescil yarışmaları, çerez doldurma)
-- **Sipariş iptal edildi** — Müşteri teslimat öncesi iptal etti
+- **Dolandırıcı sipariş** — Sipariş dolandırıcılık belirtileri gösteriyor (çalınmış ödeme yöntemi, IP uyuşmazlığı, ortağın kendi bağlantısını kullanması)
+- **Müşteri ürünü iade etti** — Müşteri ürünleri tam iade için geri gönderdi
+- **Kalite sorunları** — Satış, program koşullarını karşılamıyor (ör. ortağın reklam yönergelerini ihlal etmesi)
+- **Koşul ihlali** — Ortağın yasaklanmış tanıtım yöntemleri kullandığı (spam, marka tescilli arama, çerez doldurma)
+- **Sipariş iptal edildi** — Müşteri, siparişin işlenmesinden önce iptal etti
 
-### Nasıl Reddetmelisiniz
+### Nasıl Reddedilir
 
-**Tek Komisyon Reddetme:**
+**Tekil Komisyon Reddi:**
 
-1. **Pazarlama > Komisyonlar** menüsüne gidin
-2. Reddetmek istediğiniz komisyonu tıklayın
-3. Detay sayfasının üst kısmındaki **Reddet** butonuna tıklayın
-4. **Bir not ekleyin** ve nedeni açıklayın (dispute çözümü için önerilir)
+1. **Pazarlama > Komisyonlar** bölümüne gidin
+2. Reddetmek istediğiniz komisyonun üzerine tıklayın
+3. Detay sayfasının üst kısmındaki **Reddet** düğmesine tıklayın
+4. Nedeni açıklayan bir **not ekleyin** (itiraz çözümünde son derece önerilir)
 5. Durum **Reddedildi** olarak değişir
 
 **Toplu Reddetme:**
 
-1. **Pazarlama > Komisyonlar** menüsüne gidin
+1. **Pazarlama > Komisyonlar** bölümüne gidin
 2. Reddetmek istediğiniz komisyonların yanındaki kutuları işaretleyin
-3. **Eylemler** açılır menüsünden **Seçilenleri Reddet**'i seçin
-4. **Git**'e tıklayın
-5. Tüm seçilen komisyonların durumu **Reddedildi** olarak değişir
+3. **İşlemler** açılır menüsünden **Seçilenleri Reddet** seçeneğini seçin
+4. **Git** düğmesine tıklayın
+5. Seçilen tüm komisyonlar **Reddedildi** durumuna geçer
 
-Reddedilen komisyonlar, ortakın bakiyesinden kaldırılır ve ödenemez. Kayıt amaçlı olarak komisyon geçmişinde görünürler.
+Reddedilen komisyonlar ortağın bakiyesinden çıkarılır ve ödenemez. Kayıt tutma amacıyla komisyon geçmişinde görünür kalmaya devam ederler.
 
-## Toplu Eylemler
+### Müşterinin Kendi Tıklaması Olmayan Komisyonlar
 
-Toplu eylemler, büyük partileri işlemek için birden fazla komisyonu aynı anda onaylamaya veya reddetmeye olanak tanır.
+1.9.1 sürümünden önce Spwig, bağlantılarını hiç kullanmamış bir müşterinin siparişi için bir ortağa kredi verebilirdi. Bu komisyonları bulmak için:
 
-### Toplu Eylemleri Kullanma
+1. **Pazarlama > Komisyonlar** bölümünü açın
+2. **Durum: Beklemede** ve **Müşterinin kendi tıklaması: Kaydedilmedi** olarak filtreleyin
+3. Emin değilseniz, 1.9.1 sürümünden önceki gerçek yönlendirmelerin de kaydedilmiş bir tıklaması olmadığı için siparişleri ortağınızla kontrol edin
+4. Ortağın hak etmediği komisyonları reddedin
 
-1. **Pazarlama > Komisyonlar** menüsüne gidin
-2. İşlemek istediğiniz komisyonları gösteren listeyi filtreleyin (örneğin, durum **Bekleyen**'e göre filtreleyin)
-3. Her komisyonun yanındaki kutuyu işaretleyin, veya sayfadaki tüm komisyonları seçmek için başlık kutusunu işaretleyin
-4. **Eylemler** açılır menüsünden bir eylem seçin:
-   - **Seçilenleri Onayla** — Tüm seçilen komisyonları onayla
-   - **Seçilenleri Reddet** — Tüm seçilen komisyonları reddet
-5. **Git**'e tıklayın
-6. Güncellenen komisyon sayısı gösteren onay mesajını inceleyin
+Zaten onayladığınız veya ödediğiniz komisyonlar güncelleme tarafından değiştirilmez.
+
+## Toplu İşlemler
+
+Toplu işlemler, büyük partileri işlerken zaman tasarrufu sağlamak için birden fazla komisyonu aynı anda onaylamanıza veya reddetmenize olanak tanır.
+
+### Toplu İşlemleri Kullanma
+
+1. **Pazarlama > Komisyonlar** bölümüne gidin
+2. Listeyi, işlemek istediğiniz komisyonları gösterecek şekilde filtreleyin (ör. **Beklemede** durumuna göre filtreleyin)
+3. Her komisyonun yanındaki kutuyu işaretleyin veya geçerli sayfadaki tümünü seçmek için başlık kutusuna tıklayın
+4. **İşlemler** açılır menüsünden bir işlem seçin:
+   - **Seçilenleri Onayla** — Seçilen tüm komisyonları onaylı olarak işaretleyin
+   - **Seçilenleri Reddet** — Seçilen tüm komisyonları reddedilmiş olarak işaretleyin
+5. **Git** düğmesine tıklayın
+6. Kaç komisyonun güncellendiğini gösteren onay mesajını inceleyin
 
 ### Verimli Toplu İşleme
 
-- **Programla filtrele** — Güvenilir ve yüksek performanslı bir ortakın tüm komisyonlarını tek seferde onaylayın
-- **Tarih aralığına göre filtrele** — 14 gün önceki komisyonları işlemek için (iade pencerenizden çıktı)
-- **Yüksek değerli komisyonları ayrı ayrı inceleyin** — Küçük komisyonlar için toplu eylemleri kullanın, büyükleri manuel olarak inceleyin
+- **Programa göre filtrele** — Güvenilir, yüksek performanslı bir ortağın tüm komisyonlarını bir seferde onaylayın
+- **Tarih aralığına göre filtrele** — 14 günden eski komisyonları (iade pencerenizin ötesinde) işleyin
+- **Yüksek değerli olanları ayrı inceleyin** — Küçük komisyonlar için toplu işlemleri kullanın, büyük olanları manuel olarak inceleyin
 
 ## Komisyon Notları
 
-Not alanı, kararlarınızı belgelemek ve ekibinizle iletişim kurmak için kullanılır.
+Notlar alanı, kararlarınızı belgelemenize ve ekibinizle iletişim kurmanıza olanak tanır.
 
 ### Not Ekleme
 
-Notlar şu şekilde eklenebilir:
+Notlar şu durumlarda eklenebilir:
 
-- **Onaylama sırasında** — Komisyonu tıklayın, Not alanı içine bir not ekleyin, sonra **Onayla**'yı tıklayın
+- **Onaylama sırasında** — Komisyonun üzerine tıklayın, Notlar alanına bir not ekleyin, ardından **Onayla** düğmesine tıklayın
 - **Reddetme sırasında** — Reddetme nedenini açıklayan bir not ekleyin
-- **Herhangi bir zaman** — Komisyonu tıklayın, Not alanı içine not ekleyin veya düzenleyin ve kaydedin
+- **Herhangi bir zamanda** — Komisyonun üzerine tıklayın, Notlar alanına not ekleyin veya düzenleyin ve kaydedin
 
-### Ne Zaman Not Kullanmalısınız
+### Ne Zaman Not Kullanılmalı
 
-- **Reddedilen komisyonlar** — Her zaman nedeni belgeleyin ("Müşteri 2/10/26 tarihinde #12345 siparişini iade etti")
-- **Yüksek değerli komisyonlar** — Doğrulama adımlarını not edin ("Teslimat, takip numarası ABC123 ile doğrulandı")
-- **Dispute edilen komisyonlar** — Ortakla iletişim kurulumu belgeleyin
-- **Dolandırıcılık desenleri** — Gelecekte referans olarak şüpheli aktiviteyi not edin
+Tüm markdown biçimlendirmesini, görsel yollarını, kod bloklarını ve teknik terimleri koruyun.
 
-Notlar **yalnızca iç**dir — ortaklar bunları göremez. Kayıt amaçlı bir araçtır.
+- **Reddedilen komisyonlar** — Her zaman nedeni belgeleyin ("Müşteri #12345 numaralı siparişi 2/10/26 tarihinde iade etti")
+- **Yüksek değerli komisyonlar** — Alınan doğrulama adımlarını not edin ("#ABC123 takip numarası ile teslimat doğrulandı")
+- **Uyuşmazlık içeren komisyonlar** — Ortakla yapılan iletişimi belgeleyin
+- **Dolandırıcılık kalıpları** — Gelecek referanslar için şüpheli faaliyetleri not edin
+
+Notlar **yalnızca iç kullanım içindir** — ortaklar bunları göremez. Bunlar kayıt tutma aracınız olarak hizmet verir.
 
 ## Komisyon Akışı
 
-Tamamı komisyon yönetimi iş akışı aşağıdadır:
+İşte tam komisyon yönetimi iş akışı:
 
 ```
-Sipariş Verildi → Komisyon Oluşturuldu (Bekleyen)
+Order Placed → Commission Created (Pending)
                       ↓
-              Satıcı İnceleme
+              Merchant Reviews
                       ↓
                 ┌─────┴─────┐
                 ↓           ↓
-            Onaylandı     Reddedildi
+            Approved     Rejected
                 ↓           ↓
-        Ödeme Hazırı  Ödenemez
+        Ready for Payout  Not Payable
                 ↓
-        Ödeme İçerisinde
+        Included in Payout
                 ↓
-              Ödenmiş
+              Paid
 ```
 
 **Zaman Çizelgesi Örneği:**
 
-- **Gün 1:** Müşteri, ortak bağlantısı üzerinden $100 sipariş verir → $10 komisyonu oluşturulur (Bekleyen)
-- **Gün 15:** Sipariş tamamlanır ve iade penceresi geçildi → Satıcı komisyonu onaylar
-- **Gün 20:** Satıcı aylık ödeme partisini işler → Komisyon durumu Ödenmiş olarak değişir
-- **Gün 21:** Ortak PayPal üzerinden ödeme alır
+- **1. Gün:** Müşteri ortak bağlantısı üzerinden 100 $'lık sipariş verir → 10 $ komisyon oluşturulur (Beklemede)
+- **15. Gün:** Sipariş tamamlanır ve iade süresi geçer → Satıcı komisyonu onaylar
+- **20. Gün:** Satıcı aylık ödeme partisini işler → Komisyon durumu Ödendi olarak değişir
+- **21. Gün:** Ortak, PayPal üzerinden ödeme alır
 
 ## En İyi Uygulamalar
 
-### İnceleme Penceresi
+### İnceleme Süresi
 
-Konsistanslı bir inceleme zamanlaması kurun:
+Tutarlı bir inceleme programı oluşturun:
 
-- **Günlük incelemeler** — Bekleyen komisyonları her sabah işleyin (yüksek hacimli programlar için önerilir)
-- **Haftalık incelemeler** — Her Pazartesi günü, önceki haftanın komisyonlarını onaylamak için zaman ayırın
-- **İki haftalık incelemeler** — Ödeme zamanlamasıyla hizalayın (ortalarında komisyonları onaylayın, ay sonunda ödemeleri işleyin)
+- **Günlük incelemeler** — Beklemedeki komisyonları her sabah işleyin (yüksek hacimli programlar için önerilir)
+- **Haftalık incelemeler** — Önceki haftanın komisyonlarını onaylamak için her pazartesi zaman ayırın
+- **İki haftada bir incelemeler** — Ödeme programınızla hizalayın (komisyonları ayın ortasında onaylayın, ödemeleri ay sonunda işleyin)
 
 ### Kalite Kontrol Kontrolleri
 
 Komisyonları onaylamadan önce doğrulayın:
 
-1. **Sipariş tamamlandı** — Yönetici panelinde sipariş durumunu kontrol edin
+1. **Sipariş tamamlandı** — Yönetim panelinde sipariş durumunu kontrol edin
 2. **Ödeme onaylandı** — Ödeme yönteminin başarıyla işlendiğini doğrulayın
-3. **İade penceresi geçildi** — Teslimat sonrası 14-30 gün bekleyin, iadeleri hesaba katın
-4. **Dolandırıcılık bayrakları yok** — Siparişte şüpheli desenleri inceleyin (adres uyuşmazlığı, yüksek riskli ülkeler, aynı IP üzerinden aynı affiliate bağlantısıyla birden fazla sipariş)
-5. **Ortak iyi durumda** — Ortakın geçmişini kontrol edin, önceki dolandırıcılık veya ihlalleri için
+3. **İade süresi geçti** — İadeleri hesaba katmak için teslimattan sonra 14-30 gün bekleyin
+4. **Dolandırıcılık işaretleri yok** — Şüpheli kalıplar için siparişi inceleyin (eşleşmeyen adresler, yüksek riskli ülkeler, aynı IP'den birden fazla sipariş)
+5. **Ortak iyi durumda** — Önceki dolandırıcılık veya ihlaller için ortağın geçmişini kontrol edin
 
-### Dolandırıcılık Önleme
+### Dolandırıcılığın Önlenmesi
 
-Aşağıdaki kırmızı bayrakları izleyin:
+Bu kırmızı bayraklara dikkat edin:
 
-- **Kendi referansları** — Ortak, kendi takip bağlantısını kullanarak siparişler veriyor
-- **Çerez doldurma** — Anormal yüksek tıklama-çevrim oranı ve düşük sipariş değerleri
-- **Çift siparişler** — Aynı müşteri/IP üzerinden aynı affiliate bağlantısıyla birden fazla sipariş
-- **Coğrafi konum uyuşmazlığı** — Ortak A Ülkesi'nde, ancak B Ülkesi'nde satışlar yapıyor
-- **İade ücretleri** — Ortak bağlantısı üzerinden verilen siparişlerde yüksek iade oranı
+- **Kendine yönlendirmeler** — Ortağın kendi takip bağlantısını kullanarak sipariş vermesi
+- **Çerez doldurma** — Düşük sipariş değerleriyle anormal derecede yüksek tıklama-dönüşüm oranı
+- **Yinelenen siparişler** — Aynı müşteri/IP'den aynı ortak bağlantısı üzerinden birden fazla sipariş
+- **Coğrafi konum uyuşmazlıkları** — A ülkesindeki ortağın yalnızca B ülkesinde satış yapması
+- **İadeler (Chargeback)** — Ortak yönlendirmeli siparişlerde yüksek iade oranı
 
-Dolandırıcılık tespit edilirse, **komisyonları reddederek** ve ortak program üyeliğini sonlandırarak önlem alın.
+Dolandırıcılık tespit ederseniz, **komisyonları reddedin** ve ortağın program üyeliğini sonlandırmayı düşünün.
 
 ### Ortaklarla İletişim
 
-- **Beklentileri belirleyin** — Program koşullarında komisyon onayı politikasını açıkça belgeleyin
-- **Açıklık sağlayın** — Komisyonları reddediyorsanız, ortaklara nedeni açıklayan bir e-posta gönderin (notları referans olarak kullanın)
-- **Dispute'leri yanıtlayın** — Ortak bir reddi sorguluyorsa, notları ve sipariş detaylarını inceleyin
-- **Kılavuzları yayınlayın** — Ortak portalınızda "Komisyon Onayı Politikası" sayfası oluşturun, karışıklığı önlemek için
+- **Beklentileri belirleyin** — Komisyon onay politikasını program koşullarında açıkça belgeleyin
+- **Şeffaf olun** — Komisyonları reddederseniz, nedenini açıklayan bir e-posta göndermeyi düşünün (referans olarak notları kullanın)
+- **Uyuşmazlıklara yanıt verin** — Bir ortak bir reddi sorguluyorsa, notları ve sipariş detaylarını inceleyin
+- **Kılavuzları yayınlayın** — Kafa karışıklığını önlemek için ortak portalınızda bir "Komisyon Onay Politikası" sayfası oluşturun
 
 ## İpuçları
 
-- **İade penceresi kapanmadan sonra** komisyonları onaylayın (genellikle 14-30 gün) ve müşterilerin daha sonra iade etmesi durumunda komisyonları onaylamaktan kaçının
-- **Filtreleme ile toplu eylemleri** kullanarak güvenilir ortaklardan gelen komisyonları verimli şekilde işleyin, yeni veya yüksek riskli ortakları manuel olarak inceleyin
-- **Reddettiklerinizi not alanına** belgeleyin — bu, bir ortak kararını tartışmaya başlarsa size koruma sağlar ve desenleri tanımlamaya yardımcı olur
-- **Kendi referansları** izleyin — ortaklar kendi bağlantılarını kullanarak kişisel alımlar için komisyon kazanmak isteyenlerin yaygın ihlali
-- **Minimum onay eşik değeri** ayarlayın — örneğin, $10'dan düşük komisyonları otomatik olarak onaylayın, ancak $50'den yüksek olanları manuel olarak inceleyin, verimlilik ile riski dengeler
-- **Dolandırıcılık kontrol listesi** oluşturun — inceleme sürecinizi standartlaştırmak için kırmızı bayrakların listesini kullanın (IP uyuşmazlığı, şüpheli sipariş desenleri, yüksek riskli ödeme yöntemleri)
-- **Ortaklara göre reddetme oranlarını** izleyin — bir ortakta birçok reddetme varsa, dolandırıcılık veya program koşulları üzerine ekstra eğitim ihtiyacı olabilir
-
+- Komisyonları **iade pencerenizin kapanmasının ardından** onaylayın (genellikle 14-30 gün), böylece müşterilerin daha sonra iade ettiği siparişleri onaylamaktan kaçının
+- Güvenilir ortaklardan gelen komisyonları verimli bir şekilde işlemek için **filtrelerle toplu işlemleri** kullanırken, yeni veya yüksek riskli ortakları manuel olarak inceleyin
+- Reddetme nedenlerini **notlar alanına** belgeleyin — bu, bir ortağın kararı itiraz ederse sizi korur ve kalıpları belirlemenize yardımcı olur
+- **Kendine yönlendirmelere** dikkat edin — bu, ortakların kişisel alışverişlerinde komisyon kazanmak için kendi bağlantılarını kullandığı yaygın bir ihlaldir
+- **Asgari onay eşiği** belirleyin — örneğin, verimlilik ile riski dengelemek için 10 $'ın altındaki komisyonları otomatik olarak onaylayın ancak 50 $'ın üzerindeki her şeyi manuel olarak inceleyin
+- **Dolandırıcılık kontrol listesi** oluşturun — incelemelerinizi, kırmızı bayrakların (IP uyuşmazlıkları, şüpheli sipariş kalıpları, yüksek riskli ödeme yöntemleri) listesiyle standartlaştırın
+- **Ortak bazında reddetme oranlarını** izleyin — bir ortağın birçok reddi varsa, bu dolandırıcılığı veya program koşulları hakkında ek eğitime ihtiyaç duyulduğunu gösterebilir

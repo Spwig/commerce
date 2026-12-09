@@ -11,6 +11,8 @@ from django.http import JsonResponse
 from django.shortcuts import render
 from django.views.decorators.http import require_POST
 
+from staff_roles.decorators import requires_category_access
+
 from .models import PageTemplateConfig
 from .template_registry import (
     BLOG_LIST_TEMPLATE_META,
@@ -32,6 +34,7 @@ from .template_registry import (
 
 
 @staff_member_required
+@requires_category_access("design")
 def template_config_view(request):
     """Render the template configuration page."""
     config = PageTemplateConfig.get_config()
@@ -182,6 +185,7 @@ def _validate_template_options(options, schema):
 
 
 @staff_member_required
+@requires_category_access("design")
 @require_POST
 def template_config_save(request):
     """Save template configuration via AJAX."""

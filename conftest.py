@@ -89,6 +89,20 @@ def _test_wants_db(request) -> bool:
 
 
 @pytest.fixture(autouse=True)
+def _language_of_the_next_test():
+    """Switch the language back after each test.
+
+    A request to ``/ar/...`` leaves Arabic active in this thread. Outside tests the next
+    request sets its own language. Here the next test may not make one, and which test that
+    is depends on how the workers share them out.
+    """
+    yield
+    from django.utils import translation
+
+    translation.deactivate()
+
+
+@pytest.fixture(autouse=True)
 def _seed_site_settings(request):
     """
     Guarantee the SiteSettings singleton exists for every DB-using test.

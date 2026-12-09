@@ -22,9 +22,16 @@ category: Core E-commerce
         <mj-text>
           <strong>مبلغ الاسترجاع:</strong> {{ refund_amount }}
         </mj-text>
+        {% if refund_parts %}
+        <mj-text>
+          <strong>تم رد المبلغ إلى:</strong>{% for part in refund_parts %}<br />{{ part.method }}: {{ part.amount }}{% endfor %}
+        </mj-text>
+        {% endif %}
+        {% if refund_days %}
         <mj-text>
           سيظهر الاسترجاع في حسابك خلال {{ refund_days }} أيام عمل.
         </mj-text>
+        {% endif %}
       </mj-column>
     </mj-section>
   </mj-body>
@@ -37,4 +44,7 @@ category: Core E-commerce
 
 مبلغ الاسترجاع: {{ refund_amount }}
 
-سيظهر الاسترجاع في حسابك خلال {{ refund_days }} أيام عمل.
+{% if refund_parts %}تم رد المبلغ إلى:
+{% for part in refund_parts %}- {{ part.method }}: {{ part.amount }}
+{% endfor %}
+{% endif %}{% if refund_days %}سيظهر الاسترجاع في حسابك خلال {{ refund_days }} أيام عمل.{% endif %}

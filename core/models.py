@@ -8,6 +8,8 @@ from django.utils import timezone
 from django.utils.translation import gettext_lazy as _
 from pgvector.django import VectorField
 
+from core.validators import validate_storefront_base_url
+
 
 class SoftDeleteQuerySet(models.QuerySet):
     """Custom QuerySet for soft delete functionality"""
@@ -145,6 +147,18 @@ class SiteSettings(models.Model):
         default="https://example.com",
         validators=[URLValidator()],
         help_text="The main URL of your store (used in emails and links)",
+    )
+
+    headless_storefront_url = models.URLField(
+        _("Headless storefront URL"),
+        blank=True,
+        default="",
+        validators=[validate_storefront_base_url],
+        help_text=_(
+            "Only if your customers shop on a separate (headless) storefront: the address of "
+            "that site, for example https://shop.example.com. Password reset emails requested "
+            "there link to it. Leave empty to use this store's own pages."
+        ),
     )
 
     site_description = models.TextField(
@@ -1326,9 +1340,10 @@ class SiteSettings(models.Model):
         if not self.enable_multi_currency:
             from orders.models import Order
 
-            # Check if any orders were placed in a non-default currency
-            multi_currency_orders = Order.objects.exclude(
-                customer_currency__in=["", None, self.default_currency]
+            # Check if any orders were placed in a non-default currency. Sales at the till and
+            # imported orders have none recorded, which means the default one.
+            multi_currency_orders = Order.objects.filter(customer_currency__isnull=False).exclude(
+                customer_currency__in=["", self.default_currency]
             )
 
             if multi_currency_orders.exists():
@@ -2535,13 +2550,13 @@ class TrustedDevice(models.Model):
     @classmethod
     def create_trusted_device(cls, user, request, duration_days=30):
         """
-        Create a new trusted device entry.
+        Create a new trusted device entry for a web browser.
 
         Returns:
             tuple: (TrustedDevice instance, raw_token for cookie)
         """
         raw_token = cls.generate_token()
-        token_hash = cls.hash_token(raw_token)
+        token_hash = cls.hash_token(cls.WEB_TOKEN_NAMESPACE + raw_token)
         user_agent = request.META.get("HTTP_USER_AGENT", "")[:500]
         ip_address = cls._get_client_ip(request)
         device_name = cls._parse_device_name(user_agent)
@@ -2557,16 +2572,27 @@ class TrustedDevice(models.Model):
 
         return device, raw_token
 
+    # Web cookie tokens are hashed in their own namespace. Mobile trust is keyed
+    # on the app's device id, which is not a secret (sent in X-Device-ID, stored
+    # in logs), so a device id must never validate as a web trust cookie.
+    WEB_TOKEN_NAMESPACE = "web:"
+
+    @classmethod
+    def validate_web_token(cls, user, raw_token):
+        """Validate a browser trust cookie; returns the TrustedDevice or None."""
+        return cls._validate_hash(user, cls.hash_token(cls.WEB_TOKEN_NAMESPACE + raw_token))
+
     @classmethod
     def validate_token(cls, user, raw_token):
         """
-        Validate a raw token and return the trusted device if valid.
+        Validate a mobile device id (see is_device_trusted); returns the TrustedDevice or None.
 
-        Returns:
-            TrustedDevice or None
+        Web trust cookies use validate_web_token instead.
         """
-        token_hash = cls.hash_token(raw_token)
+        return cls._validate_hash(user, cls.hash_token(raw_token))
 
+    @classmethod
+    def _validate_hash(cls, user, token_hash):
         try:
             device = cls.objects.get(user=user, device_token_hash=token_hash, is_revoked=False)
             if device.is_valid:
@@ -2630,11 +2656,12 @@ class TrustedDevice(models.Model):
 
     @classmethod
     def cleanup_expired(cls):
-        """Delete expired trusted devices older than 30 days past expiration."""
+        """Delete trusted devices that expired more than 30 days ago. Returns how many."""
         from datetime import timedelta
 
         cutoff = timezone.now() - timedelta(days=30)
-        return cls.objects.filter(expires_at__lt=cutoff).delete()
+        deleted, _by_model = cls.objects.filter(expires_at__lt=cutoff).delete()
+        return deleted
 
     @classmethod
     def is_device_trusted(cls, user, device_id):

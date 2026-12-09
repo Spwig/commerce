@@ -1,11 +1,14 @@
+from contextlib import nullcontext
 from decimal import Decimal
 
 from django.contrib.auth import get_user_model
 from django.db import models
+from django.db import transaction as db_transaction
 from django.db.models import Q
 from django.utils import timezone
 from django.utils.translation import gettext_lazy as _
 from djmoney.models.fields import MoneyField
+from djmoney.money import Money
 
 from custom_fields.mixins import CustomFieldsMixin
 from design.models import DesignMixin
@@ -143,12 +146,29 @@ class Order(CustomFieldsMixin, DesignMixin):
     # Order totals
     subtotal = MoneyField(max_digits=10, decimal_places=2, default_currency="USD")
     tax_amount = MoneyField(max_digits=10, decimal_places=2, default_currency="USD", default=0)
+    shipping_method_name = models.CharField(
+        max_length=200,
+        blank=True,
+        default="",
+        verbose_name=_("shipping method"),
+        help_text=_("The shipping method the customer chose, as it was called at the time"),
+    )
     shipping_cost = MoneyField(max_digits=10, decimal_places=2, default_currency="USD", default=0)
     discount_amount = MoneyField(max_digits=10, decimal_places=2, default_currency="USD", default=0)
     gift_card_discount = MoneyField(
         max_digits=10, decimal_places=2, default_currency="USD", default=0
     )
     total_amount = MoneyField(max_digits=10, decimal_places=2, default_currency="USD")
+
+    # Money fields that are zero until something sets them (see save)
+    ZERO_BY_DEFAULT = (
+        "tax_amount",
+        "shipping_cost",
+        "discount_amount",
+        "gift_card_discount",
+        "amount_paid",
+        "amount_refunded",
+    )
 
     # Payment tracking
     PAYMENT_STATUS_CHOICES = [
@@ -539,6 +559,17 @@ class Order(CustomFieldsMixin, DesignMixin):
         return f"Order #{self.order_number}"
 
     @property
+    def total_to_send(self):
+        """The total without units that were refunded before shipping, for customs papers"""
+        # The price of a bundle includes its parts. Staff can lower a quantity after a refund.
+        refunded = sum(
+            item.unit_price.amount * (item.quantity - item.units_to_send)
+            for item in self.items.all()
+            if not item.parent_bundle_id
+        )
+        return Money(self.total_amount.amount - refunded, self.total_amount.currency)
+
+    @property
     def top_level_items(self):
         """Return only top-level items (exclude bundle/configurable components)."""
         return self.items.filter(parent_bundle__isnull=True)
@@ -559,7 +590,45 @@ class Order(CustomFieldsMixin, DesignMixin):
             import uuid
 
             self.order_number = str(uuid.uuid4()).replace("-", "").upper()[:12]
+
+        if self._state.adding:
+            # Amounts nobody has set yet start in the order's currency, not in the
+            # fields' default one
+            currency = self.total_amount.currency
+            for name in self.ZERO_BY_DEFAULT:
+                amount = getattr(self, name)
+                if not amount.amount and amount.currency != currency:
+                    setattr(self, name, Money(0, currency))
+
+        # A money field is two columns. Saving the amount without its currency would
+        # leave the new figure under the old label.
+        update_fields = kwargs.get("update_fields")
+        if update_fields:
+            columns = {field.name for field in self._meta.concrete_fields}
+            currencies = {f"{name}_currency" for name in update_fields} & columns
+            kwargs["update_fields"] = set(update_fields) | currencies
         super().save(*args, **kwargs)
+
+
+class OrderPlacement(models.Model):
+    """
+    Records that an order is placed. See ``orders.services.placement``.
+
+    This is a row of its own and not a field of the order: code that saves an order it has
+    read earlier would clear the field again, and the customer would get a second email.
+    """
+
+    order = models.OneToOneField(
+        Order, on_delete=models.CASCADE, primary_key=True, related_name="placement"
+    )
+    placed_at = models.DateTimeField(default=timezone.now)
+
+    class Meta:
+        verbose_name = _("order placement")
+        verbose_name_plural = _("order placements")
+
+    def __str__(self):
+        return f"{self.order_id} placed at {self.placed_at}"
 
 
 class OrderItem(models.Model):
@@ -667,6 +736,22 @@ class OrderItem(models.Model):
     stock_fulfilled = models.BooleanField(
         default=False, help_text="Whether stock has been fulfilled (shipped) for this item"
     )
+    stock_taken = models.PositiveIntegerField(
+        default=0,
+        editable=False,
+        help_text="Units that left the stock for this item and have not come back",
+    )
+    stock_refunded = models.PositiveIntegerField(
+        default=0,
+        editable=False,
+        help_text="Units that were refunded before shipping, so that they are not sent or reserved",
+    )
+    stock_released = models.BooleanField(
+        default=False,
+        editable=False,
+        help_text="Whether the stock of this item was freed because its order was closed. It is "
+        "reserved again if the order is reopened",
+    )
 
     created_at = models.DateTimeField(default=timezone.now)
 
@@ -677,6 +762,11 @@ class OrderItem(models.Model):
             models.Index(fields=["order"]),
             models.Index(fields=["product"]),
         ]
+
+    @property
+    def units_to_send(self) -> int:
+        """How many units the customer gets: those ordered, without any refunded before shipping"""
+        return max(self.quantity - self.stock_refunded, 0)
 
     def __str__(self):
         variant_info = f" - {self.variant_name}" if self.variant_name else ""
@@ -953,6 +1043,11 @@ class Refund(models.Model):
         max_length=100, blank=True, help_text="Human-readable name of the refund method"
     )
 
+    # Empty for refunds from before 1.9.1 and for those that nobody has to be told about
+    customer_told_at = models.DateTimeField(
+        _("customer told at"), null=True, blank=True, editable=False
+    )
+
     # Refund amounts
     total_amount = MoneyField(
         max_digits=10,
@@ -1099,7 +1194,7 @@ class Refund(models.Model):
         self.processed_at = timezone.now()
         self.save()
 
-    def execute(self, reason=""):
+    def execute(self, reason="", locked=False):
         """
         Actually move the money, then mark this refund completed.
 
@@ -1118,34 +1213,103 @@ class Refund(models.Model):
         gateway, capped per capture row. See
         orders.services.tender_refund_allocator.
 
+        Running it again continues an attempt that was interrupted, without paying twice.
+
+        Args:
+            reason: For the customer and the payment provider
+            locked: Whether the caller is already within ``refunding()``
+
         Raises:
+            RefundInProgress: Someone else is doing it.
+            RefundUnclear: The payment provider did not answer. The refund stays "processing".
             RefundAllocationError: the ledger cannot fund it. The refund is
                 marked failed rather than left half-done.
         """
-        from orders.services.tender_refund_allocator import (
-            RefundAllocationError,
-            TenderRefundAllocator,
+        from orders.services.refund_totals import (
+            finish_full_refund,
+            give_up,
+            lock_for_refund,
+            record_refunded,
+            refund_totals,
+            refunding,
+            transactions_of,
         )
+        from orders.services.tender_refund_allocator import RefundUnclear, TenderRefundAllocator
 
-        if self.status == "completed":
-            # Idempotent: re-running a completed refund must not pay twice.
-            return []
+        with nullcontext() if locked else refunding(self.order_id):
+            self.refresh_from_db()
+            if self.status == "completed":
+                # Idempotent: re-running a completed refund must not pay twice.
+                return []
 
-        try:
-            transactions = TenderRefundAllocator.execute(
-                self.order,
-                self.total_amount,
-                reason=reason or self.get_reason_display(),
-                refund=self,
-            )
-        except RefundAllocationError as exc:
-            self.fail(notes=str(exc))
-            raise
+            paid = list(transactions_of(self))
+            till = next((row.metadata["till"] for row in paid if "till" in row.metadata), None)
+            if till:
+                # It also has to go into the shift, and perhaps the goods into the stock
+                from pos_api.views.orders import continue_for_till
 
-        self.status = "completed"
-        self.completed_at = timezone.now()
-        self.save(update_fields=["status", "completed_at"])
-        return transactions
+                continue_for_till(self, till)
+                return list(transactions_of(self).filter(status="completed"))
+
+            try:
+                transactions = TenderRefundAllocator.execute(
+                    self.order,
+                    self.total_amount,
+                    reason=reason or self.get_reason_display(),
+                    refund=self,
+                )
+            except RefundUnclear:
+                if self.status != "processing":
+                    self.start_processing()
+                raise
+            except Exception as exc:
+                give_up(self, exc)
+                raise
+
+            with db_transaction.atomic():
+                order = lock_for_refund(self.order_id)
+                self.status = "completed"
+                self.completed_at = timezone.now()
+                self.save(update_fields=["status", "completed_at"])
+                self.tell_customer(
+                    [
+                        {
+                            "tender_type": paid.tender_type,
+                            "amount": paid.settlement_amount or paid.amount,
+                            "method": paid.parent_transaction.payment_method_type,
+                            "last4": paid.parent_transaction.payment_method_last4,
+                        }
+                        for paid in transactions
+                        if paid.parent_transaction
+                    ]
+                )
+                # If the order could not be updated when the provider had paid
+                record_refunded(order, refund_totals(order).refunded)
+                # After the customer was told, so that the new status does not do it again
+                finish_full_refund(order)
+            return transactions
+
+    def tell_customer(self, parts):
+        """
+        Email the customer, after the commit, that this refund has been paid out.
+
+        Does so once for each refund, also if it is called twice at the same moment.
+
+        Args:
+            parts: Where the money went, if that is known: a list of dicts with
+                ``tender_type``, ``amount`` and, if there is one, the ``name`` or type
+                (``method``) of the payment method and the ``last4`` digits of the card
+        """
+        # Without a customer, the till puts the cashier on the order
+        if self.order.channel == "pos" and self.order.user_id == self.order.cashier_id:
+            return
+        now = timezone.now()
+        # Two callers wait for each other here, and the second finds it done
+        if Refund.objects.filter(pk=self.pk, customer_told_at=None).update(customer_told_at=now):
+            self.customer_told_at = now
+            from email_system.signals import send_refund_email
+
+            db_transaction.on_commit(lambda: send_refund_email(self, parts))
 
     def complete(self):
         """
@@ -1471,8 +1635,6 @@ class ReturnRequest(models.Model):
             self.inspected_by = user
         self.save()
 
-        # Refund notification fires from process_refund() after the Refund object is created
-
     def process_refund(self, refund_data):
         """
         Process refund after inspection and link to this return request.
@@ -1516,15 +1678,10 @@ class ReturnRequest(models.Model):
             ]
         )
 
-        # Link refund to this return request
+        # Link refund to this return request. The customer is told when it is paid out:
+        # see Refund.tell_customer().
         self.refund = refund
         self.save()
-
-        from django.db import transaction
-
-        from orders.emails import send_refund_processed_notification
-
-        transaction.on_commit(lambda: send_refund_processed_notification(self))
 
         return refund
 

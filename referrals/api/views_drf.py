@@ -9,7 +9,7 @@ from django.utils.translation import gettext_lazy as _
 from drf_spectacular.utils import extend_schema, extend_schema_view
 from rest_framework import status, viewsets
 from rest_framework.decorators import action
-from rest_framework.permissions import IsAdminUser, IsAuthenticated
+from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
 
 from core.api.authentication import HeadlessAPIMixin
@@ -32,6 +32,7 @@ from referrals.models import (
     ReferralProgram,
     ReferralReward,
 )
+from staff_roles.permissions import category_access_permission, staff_has_category
 
 
 @extend_schema_view(
@@ -50,7 +51,7 @@ class ReferralProgramViewSet(viewsets.ModelViewSet):
 
     queryset = ReferralProgram.objects.all()
     serializer_class = ReferralProgramSerializer
-    permission_classes = [IsAdminUser]
+    permission_classes = [category_access_permission("marketing")]
     http_method_names = ["get", "put", "patch"]  # No create/delete for singleton
 
     def get_object(self):
@@ -131,7 +132,7 @@ class ReferralIdentityViewSet(HeadlessAPIMixin, viewsets.ModelViewSet):
     def get_permissions(self):
         """Admin-only for create/update/delete"""
         if self.action in ["create", "update", "partial_update", "destroy"]:
-            return [IsAdminUser()]
+            return [category_access_permission("marketing")()]
         return [IsAuthenticated()]
 
     def get_queryset(self):
@@ -139,7 +140,7 @@ class ReferralIdentityViewSet(HeadlessAPIMixin, viewsets.ModelViewSet):
         queryset = ReferralIdentity.objects.select_related("customer")
 
         # Non-admins only see their own identity
-        if not self.request.user.is_staff:
+        if not staff_has_category(self.request.user, "marketing"):
             queryset = queryset.filter(customer=self.request.user)
 
         # Search by customer email or name
@@ -153,7 +154,7 @@ class ReferralIdentityViewSet(HeadlessAPIMixin, viewsets.ModelViewSet):
             )
 
         # Order by conversions for admins
-        if self.request.user.is_staff:
+        if staff_has_category(self.request.user, "marketing"):
             queryset = queryset.order_by("-total_conversions", "-total_clicks")
 
         return queryset
@@ -209,7 +210,7 @@ class ReferralEventViewSet(viewsets.ReadOnlyModelViewSet):
 
     queryset = ReferralEvent.objects.all()
     serializer_class = ReferralEventSerializer
-    permission_classes = [IsAdminUser]
+    permission_classes = [category_access_permission("marketing")]
 
     def get_queryset(self):
         """Filter events"""
@@ -250,7 +251,7 @@ class ReferralAttributionViewSet(viewsets.ModelViewSet):
     """
 
     queryset = ReferralAttribution.objects.all()
-    permission_classes = [IsAdminUser]
+    permission_classes = [category_access_permission("marketing")]
     http_method_names = ["get", "put", "patch"]  # No create/delete
 
     def get_serializer_class(self):
@@ -393,7 +394,7 @@ class ReferralRewardViewSet(HeadlessAPIMixin, viewsets.ModelViewSet):
     def get_permissions(self):
         """Admin-only for update"""
         if self.action in ["update", "partial_update", "revoke"]:
-            return [IsAdminUser()]
+            return [category_access_permission("marketing")()]
         return [IsAuthenticated()]
 
     def get_queryset(self):
@@ -403,7 +404,7 @@ class ReferralRewardViewSet(HeadlessAPIMixin, viewsets.ModelViewSet):
         ).order_by("-created_at")
 
         # Non-admins only see their own rewards
-        if not self.request.user.is_staff:
+        if not staff_has_category(self.request.user, "marketing"):
             queryset = queryset.filter(customer=self.request.user)
 
         # Filter by status

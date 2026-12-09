@@ -1,110 +1,121 @@
 ---
-title: Panoramica del programma degli affiliati
+title: Panoramica del Programma di Affiliazione
 ---
 
-La funzionalità del programma degli affiliati di Spwig ti permette di reclutare partner che promuovono i tuoi prodotti in cambio di commissioni. Questo canale di marketing estende il tuo raggio d'azione attraverso influencer, blogger, creatori di contenuti e ambasciatori di marca che condividono collegamenti di tracciamento unici con il loro pubblico. Quando qualcuno clicca su un collegamento di un affiliato e effettua un acquisto, l'affiliato guadagna una commissione e tu acquisisci un cliente.
+La funzione di programma di affiliazione di Spwig ti consente di reclutare partner che promuovono i tuoi prodotti in cambio di commissioni. Questo canale di marketing amplia la tua portata attraverso influencer, blogger, creator di contenuti e ambasciatori del marchio che condividono link di tracciamento unici con il loro pubblico. Quando qualcuno clicca sul link di un affiliato ed effettua un acquisto, l'affiliato guadagna una commissione e tu acquisisci un cliente.
 
-Questa panoramica spiega cos'è il programma degli affiliati, a chi è rivolto e come i commercianti lo utilizzano per costruire una rete di partner che genera vendite.
+Questa panoramica spiega cos'è il programma di affiliazione, a chi è destinato e come i commercianti lo utilizzano per costruire una rete di partner che genera vendite.
 
-![Pannello di controllo del commerciante](/static/core/admin/img/help/affiliate-program-overview/merchant-dashboard.webp)
+![Dashboard del Commerciante](/static/core/admin/img/help/affiliate-program-overview/merchant-dashboard.webp)
 
-## Concetti chiave
+## Concetti Chiave
 
-Comprendere questi termini fondamentali ti aiuterà a configurare e gestire il tuo programma degli affiliati:
+Comprendere questi termini fondamentali ti aiuterà a configurare e gestire il tuo programma di affiliazione:
 
 | Termine | Definizione |
-|---------|------------|
-| **Affiliato** | Un partner che promuove i tuoi prodotti e guadagna commissioni sulle vendite riferite |
-| **Programma** | Una struttura delle commissioni con tassi, regole e impostazioni (puoi creare più programmi) |
-| **Collegamento di tracciamento** | Un URL unico che contiene il codice dell'affiliato (es. `yourstore.com/?ref=CODE`) |
-| **Commissione** | Il pagamento che un affiliato riceve per una vendita riferita, calcolato in base alle regole del programma |
-| **Durata del cookie** | Quanto tempo (in giorni) il cookie di tracciamento persiste dopo che un cliente clicca su un collegamento affiliato |
-| **Pagamento** | Un pagamento di massa che regola diverse commissioni approvate contemporaneamente |
-| **Pannello del commerciante** | La tua interfaccia amministrativa per gestire programmi, affiliati, commissioni e pagamenti |
-| **Portale degli affiliati** | Il pannello pubblico dove gli affiliati visualizzano i guadagni, ottengono i collegamenti di tracciamento e richiedono i pagamenti |
+|------|------------|
+| **Affiliato** | Un partner che promuove i tuoi prodotti e guadagna commissioni sulle vendite generate |
+| **Programma** | Una struttura di commissioni con tassi, regole e impostazioni (puoi creare più programmi) |
+| **Link di Tracciamento** | Un URL unico contenente il codice dell'affiliato (es. `yourstore.com/?ref=CODE`) |
+| **Commissione** | Il pagamento che un affiliato guadagna per una vendita generata, calcolato in base alle regole del programma |
+| **Durata del Cookie** | Per quanto tempo (in giorni) il cookie di tracciamento persiste dopo che un cliente ha cliccato su un link di affiliazione |
+| **Pagamento** | Un pagamento in blocco che salda più commissioni approvate in una volta sola |
+| **Dashboard del Commerciante** | La tua interfaccia di amministrazione per gestire programmi, affiliati, commissioni e pagamenti |
+| **Portale Affiliati** | La dashboard pubblica in cui gli affiliati visualizzano i guadagni, ottengono i link di tracciamento e richiedono i pagamenti |
 
-## Funzionamento
+## Come Funziona
 
-Il flusso di lavoro degli affiliati segue quattro fasi principali:
+Il flusso di lavoro dell'affiliazione segue quattro fasi principali:
 
-### 1. Applica
-Gli affiliati scoprono il tuo programma e inviano domande attraverso il portale degli affiliati pubblico a `/affiliate/` nel tuo negozio. Puoi abilitare l'**approvazione automatica** per i programmi aperti o la **revisione manuale** per le partnership a invito.
+### 1. Candidatura
+Gli affiliati scoprono il tuo programma e inviano candidature tramite il portale pubblico degli affiliati in `/affiliate/` sul tuo negozio. Puoi abilitare l'**approvazione automatica** per i programmi aperti o la **revisione manuale** per le partnership su invito.
 
-### 2. Approva
-Esamina le domande in sospeso in **Marketing > Affiliati**. Verifica il sito web, la presenza su social media e la corrispondenza con l'audience di ogni candidato prima di approvare. Una volta approvato, l'affiliato riceve le credenziali di accesso e può accedere al proprio pannello.
+### 2. Approvazione
+Rivedi le candidature in sospeso in **Marketing > Affiliati**. Controlla il sito web, la presenza sui social media e l'adeguatezza del pubblico di ciascun candidato prima di approvare. Una volta approvati, gli affiliati ricevono le credenziali di accesso e possono accedere alla loro dashboard.
 
-### 3. Promuovi
-Gli affiliati approvati ricevono collegamenti di riferimento unici dal loro portale. Condividono questi collegamenti in articoli di blog, social media, newsletter email o dove si connettono con il loro pubblico. Spwig imposta un cookie di tracciamento quando qualcuno clicca sul collegamento.
+### 3. Promozione
+Gli affiliati approvati ottengono link di riferimento unici dal loro portale. Condividono questi link in post di blog, social media, newsletter via email o ovunque si connettano con il loro pubblico. Spwig imposta un cookie di tracciamento quando qualcuno clicca sul link.
 
-### 4. Guadagna
-Quando un cliente riferito completa un acquisto entro la durata del cookie, Spwig crea un record di commissione. Esamina e approva le commissioni in **Marketing > Commissioni**, quindi elabora i pagamenti quando gli affiliati raggiungono il limite minimo di pagamento.
+### 4. Guadagno
+Quando un cliente effettua un ordine entro la durata del cookie, nel browser in cui ha cliccato il link, Spwig associa l'affiliato all'ordine. Se hanno cliccato sui link di diversi affiliati, vale l'ultimo. Spwig crea la commissione quando l'ordine viene consegnato. Le vendite allo sportello, i rinnovi degli abbonamenti e gli ordini che crei tu stesso non generano commissioni. Rivedi e approvi le commissioni in **Marketing > Commissioni**, quindi elabori i pagamenti quando gli affiliati raggiungono la soglia minima di pagamento.
 
-## Panoramica del flusso di lavoro del commerciante
+## Panoramica del Flusso di Lavoro del Commerciante
 
-Come commerciante, gestisci l'intero ciclo di vita del programma dal tuo pannello amministrativo:
+In qualità di commerciante, gestisci l'intero ciclo di vita del programma dal tuo pannello di amministrazione:
 
-### Creare Programmi
-Inizia creando uno o più programmi degli affiliati in **Marketing > Programmi degli Affiliati**. Ogni programma ha la propria struttura delle commissioni, durata del cookie e impostazioni di approvazione. Potresti creare programmi separati per influencer (commissioni più elevate) rispetto ai partner generali (commissioni più basse).
+### Creazione dei Programmi
+Inizia creando uno o più programmi di affiliazione in **Marketing > Programmi di Affiliazione**. Ogni programma ha la propria struttura di commissioni, durata del cookie e impostazioni di approvazione. Potresti creare programmi separati per gli influencer (commissione più alta) rispetto ai partner generali (commissione più bassa).
 
-### Verifica le domande
-Le nuove domande degli affiliati appaiono in **Marketing > Affiliati** con lo stato **In attesa**. Verifica ogni domanda per verificare che il partner sia adatto alla tua marca. Approva per attivare il loro account o rifiuta con una ragione.
+### Revisione delle Candidature
+Le nuove candidature degli affiliati appaiono in **Marketing > Affiliati** con lo stato **In Sospeso**. Rivedi ciascuna candidatura per verificare che il partner sia adatto al tuo marchio. Approva per attivare il loro account o rifiuta con una motivazione.
 
-### Approva le commissioni
-Quando gli affiliati generano vendite, le commissioni appaiono in **Marketing > Commissioni** con lo stato **In attesa**. Verifica l'ordine collegato per verificare che sia legittimo (non un'autoriferral, non un ordine restituito), quindi approva o rifiuta di conseguenza.
+### Approvazione delle Commissioni
+Quando gli affiliati generano vendite, le commissioni appaiono in **Marketing > Commissioni** con lo stato **In Sospeso**. Rivedi l'ordine collegato per verificare che sia legittimo (non un auto-riferimento, non un ordine restituito), quindi approvare o rifiutare di conseguenza.
 
-### Elabora i pagamenti
-Una volta che gli affiliati accumulano commissioni approvate superiori al limite minimo di pagamento, elabora i pagamenti di massa in **Marketing > Pagamenti**. Spwig si integra con PayPal e Airwallex per i pagamenti automatici, o puoi registrare trasferimenti bancari manuali.
+### Elaborazione dei pagamenti
+Una volta che gli affiliati accumulano commissioni approvate superiori alla soglia minima di pagamento, elabora i pagamenti in blocco in **Marketing > Payouts**. Spwig si integra con PayPal e Airwallex per i pagamenti automatizzati, oppure puoi registrare bonifici bancari manuali.
 
 ## Panoramica del flusso di lavoro degli affiliati
 
-Comprendere come gli affiliati vivono il tuo programma ti aiuta a progettare un'adeguata onboarding e supporto:
+Comprendere come gli affiliati vivono il tuo programma ti aiuta a progettare un onboarding e un supporto migliori:
 
-### Applica
-Gli affiliati visitano il tuo portale degli affiliati, leggono i dettagli del programma (tasso di commissione, durata del cookie, termini di pagamento) e inviano un'application con le loro informazioni di contatto e canali promozionali.
+### Candidatura
+Gli affiliati visitano il tuo portale affiliati, leggono i dettagli del programma (tasso di commissione, durata del cookie, termini di pagamento) e inviano una candidatura con i loro dati di contatto e i canali promozionali.
 
-### Crea collegamenti
-Dopo l'approvazione, gli affiliati accedono al loro pannello per generare collegamenti di tracciamento. Possono creare collegamenti generici al negozio o collegamenti a prodotti specifici/categorie che desiderano promuovere.
+### Creazione dei link
+Dopo l'approvazione, gli affiliati accedono alla loro dashboard per generare link di tracciamento. Possono creare link generici per lo store o link a prodotti/categorie specifici che desiderano promuovere.
 
-### Promuovi
-Gli affiliati condividono i loro collegamenti di tracciamento ovunque si connettano con potenziali clienti — articoli di blog, video su YouTube, storie su Instagram, newsletter email o siti di confronto.
+### Promozione
+Gli affiliati condividono i loro link di tracciamento ovunque si colleghino con potenziali clienti — post di blog, video YouTube, storie Instagram, newsletter email o siti di confronto.
 
-### Richiedi pagamenti
-Gli affiliati monitorano i loro guadagni in tempo reale attraverso il pannello del portale degli affiliati. Quando il loro saldo approvato raggiunge il limite minimo di pagamento, possono richiedere un pagamento.
+### Richiesta di pagamenti
+Gli affiliati monitorano i loro guadagni in tempo reale tramite la dashboard del portale affiliati. Quando il loro saldo approvato raggiunge la soglia minima di pagamento, possono richiedere un pagamento.
 
-## Dove trovare ciascuna funzionalità
+## Dove trovare ogni funzione
 
-| Funzionalità | Posizione amministrativa | Descrizione |
-|-------------|-------------------------|-------------|
-| **Programmi** | Marketing > Programmi degli Affiliati | Crea e configura le strutture delle commissioni |
-| **Affiliati** | Marketing > Affiliati | Verifica le domande, gestisci gli account degli affiliati |
-| **Commissioni** | Marketing > Commissioni | Verifica e approva le commissioni in sospeso |
-| **Pagamenti** | Marketing > Pagamenti | Elabora pagamenti di massa agli affiliati |
-| **Impostazioni** | Marketing > Impostazioni degli Affiliati | Impostazioni globali, fornitori di pagamento, personalizzazione del portale |
-| **Pannello** | Marketing > Pannello degli Affiliati | Panoramica analitica con clic, ordini e totali delle commissioni |
+| Funzione | Posizione Admin | Descrizione |
+|---------|---------------|-------------|
+| **Programmi** | Marketing > Affiliate Programs | Crea e configura le strutture di commissione |
+| **Affiliati** | Marketing > Affiliates | Rivedi le candidature, gestisci gli account affiliati |
+| **Commissioni** | Marketing > Commissions | Rivedi e approva le commissioni in sospeso |
+| **Payouts** | Marketing > Payouts | Elabori i pagamenti in blocco agli affiliati |
+| **Impostazioni** | Marketing > Affiliate Settings | Impostazioni globali, provider di pagamento, personalizzazione del portale |
+| **Dashboard** | Marketing > Affiliate Dashboard | Panoramica analitica con clic, ordini e totali delle commissioni |
 
-Il portale rivolto agli affiliati è automaticamente disponibile a `/affiliate/` sull'URL pubblico del tuo negozio.
+Il portale rivolto agli affiliati è automaticamente disponibile in `/affiliate/` sull'URL pubblico del tuo store.
 
-## Caso d'uso comune
+## Casi d'uso comuni
 
-Ecco quattro modi provati per utilizzare il programma degli affiliati di Spwig per crescere il tuo business:
+Ecco quattro modi comprovati con cui i commercianti utilizzano il programma affiliati Spwig per far crescere la propria attività:
 
 ### Partnership con influencer
-Collabora con influencer del social media che hanno un pubblico coinvolgente nel tuo settore. Offri tassi di commissione più elevati (15–20%) per attrarre influencer di qualità che possono generare traffico significativo. Utilizza i collegamenti di tracciamento per misurare il ROI per ogni partnership.
+Collabora con influencer social media che hanno un pubblico coinvolto nella tua nicchia. Offri tassi di commissione più elevati (15–20%) per attrarre influencer di qualità in grado di generare traffico significativo. Utilizza i link di tracciamento per misurare il ROI di ogni partnership.
 
-### Ambasciatori di marca
-Costruisci una rete di clienti fedeli che diventano ambasciatori del brand. Offri a questi clienti ripetuti account degli affiliati in modo che possano guadagnare commissioni quando riferiscono amici e familiari. Questo funziona particolarmente bene per prodotti nicchia con comunità appassionate.
+### Ambasciatori del brand
+Crea una rete di clienti fedeli che diventano sostenitori del brand. Offri a questi clienti ricorrenti account affiliati in modo che possano guadagnare commissioni quando raccomandano amici e familiari. Questo funziona particolarmente bene per prodotti di nicchia con comunità appassionate.
 
 ### Creatori di contenuti
-Ricruita blogger, YouTuber e podcaster che creano guide all'acquisto, recensioni o contenuti di confronto. Gli affiliati con contenuti evergreen possono generare riferimenti costanti mese dopo mese.
+Recluta blogger, YouTuber e podcaster che creano guide all'acquisto, recensioni o contenuti di confronto. Gli affiliati con contenuti evergreen possono generare referral costosi mese dopo mese.
 
-### Reti di riferimento
-Consenti ai clienti esistenti di unirsi al tuo programma e guadagnare commissioni condividendo prodotti che amano. Questo crea un loop virale dove i clienti soddisfatti diventano promotori, portando nuovi clienti che potrebbero diventare anche affiliati.
+### Reti di referral
+Consenti ai clienti esistenti di unirsi al tuo programma e guadagnare commissioni condividendo i prodotti che amano. Questo crea un loop virale in cui i clienti soddisfatti diventano promotori, portando nuovi clienti che potrebbero a loro volta diventare affiliati.
 
-## Consigli
+## Suggerimenti
 
-- **Inizia con un programma** — Crea un programma generale per partner con un tasso di commissione del 10% e una durata del cookie di 30 giorni. Puoi aggiungere programmi specializzati in seguito una volta che hai capito quali partner funzionano meglio.
-- **Stabilisci aspettative chiare** — Documenta il tuo processo di approvazione, i tempi di pagamento delle commissioni e la programmazione dei pagamenti nel portale degli affiliati. La trasparenza costruisce fiducia e riduce le richieste di supporto.
-- **Monitora per frodi** — Controlla attentamente le commissioni per segnali di allarme come autoriferral (affiliati che acquistano da loro stessi collegamenti), tassi di resi insolitamente elevati o pattern di clic sospetti. Rifiuta immediatamente le commissioni fraudolente.
-- **Comunica regolarmente** — Invia aggiornamenti mensili ai tuoi affiliati con notizie sul programma, riepiloghi del calendario promozionale e riconoscimenti ai top performer. La comunicazione attiva mantiene gli affiliati impegnati e promotori.
-- **Ottimizza per mobile** — La maggior parte degli affiliati condivide collegamenti su social media dove la maggior parte dei clic proviene da dispositivi mobili. Testa il flusso di checkout sui telefoni per garantire un'esperienza fluida per i clienti riferiti.
-- **Fornisci asset creativi** — Facilita la promozione dei tuoi prodotti da parte degli affiliati fornendo immagini banner, foto dei prodotti e copia pre-redatta che possono utilizzare nel loro contenuto.
+- **Inizia con un programma** — Crea un programma di partnership generale con un tasso di commissione del 10% e una durata del cookie di 30 giorni.
+
+Puoi aggiungere programmi specializzati in seguito, una volta capito quali partner performano meglio.
+- **Definisci aspettative chiare** — Documenta il tuo processo di approvazione, le tempistiche delle commissioni e la pianificazione dei pagamenti nel portale affiliati.
+
+La trasparenza costruisce fiducia e riduce le richieste di supporto.
+- **Monitora le frodi** — Rivedi attentamente le commissioni alla ricerca di segnali di allarme come auto-riferimenti (affiliati che acquistano dai propri link), tassi di reso insolitamente elevati o modelli di clic sospetti.
+
+Rifiuta immediatamente le commissioni fraudolente.
+- **Comunica regolarmente** — Invia aggiornamenti mensili ai tuoi affiliati con le novità del programma, evidenze del calendario promozionale e riconoscimenti per i migliori performer.
+
+
+Una comunicazione attiva mantiene gli affiliati coinvolti e attivi nella promozione.
+- **Ottimizza per mobile** — La maggior parte degli affiliati condivide i link sui social media, dove la maggior parte dei clic proviene da dispositivi mobili.
+
+Testa il flusso di checkout su smartphone per garantire un'esperienza fluida ai clienti referenziati.
+- **Fornisci asset creativi** — Rendi facile per gli affiliati promuovere i tuoi prodotti fornendo immagini banner, foto dei prodotti e testi precompilati che possono utilizzare nei loro contenuti.

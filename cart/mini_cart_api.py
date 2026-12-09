@@ -17,11 +17,17 @@ from drf_spectacular.utils import (
     extend_schema,
 )
 from rest_framework import serializers, status
-from rest_framework.decorators import api_view, authentication_classes, permission_classes
+from rest_framework.decorators import (
+    api_view,
+    authentication_classes,
+    permission_classes,
+    throttle_classes,
+)
 from rest_framework.permissions import AllowAny
 from rest_framework.response import Response
 
 from core.api.authentication import HeadlessAPIMixin
+from core.api.throttling import SHOPPING_THROTTLES
 
 from .models import CartItem
 from .services import CartService
@@ -402,6 +408,7 @@ def format_cart_for_minicart(cart, just_added_item_id=None):
     },
 )
 @api_view(["GET"])
+@throttle_classes(SHOPPING_THROTTLES)
 @authentication_classes(HeadlessAPIMixin.authentication_classes)
 @permission_classes([AllowAny])
 def mini_cart_get(request):
@@ -462,6 +469,7 @@ def mini_cart_get(request):
     },
 )
 @api_view(["POST"])
+@throttle_classes(SHOPPING_THROTTLES)
 @authentication_classes(HeadlessAPIMixin.authentication_classes)
 @permission_classes([AllowAny])
 def mini_cart_update(request):
@@ -537,6 +545,7 @@ def mini_cart_update(request):
     },
 )
 @api_view(["POST"])
+@throttle_classes(SHOPPING_THROTTLES)
 @authentication_classes(HeadlessAPIMixin.authentication_classes)
 @permission_classes([AllowAny])
 def mini_cart_remove(request):
@@ -678,6 +687,7 @@ def mini_cart_remove(request):
     },
 )
 @api_view(["GET"])
+@throttle_classes(SHOPPING_THROTTLES)
 @authentication_classes(HeadlessAPIMixin.authentication_classes)
 @permission_classes([AllowAny])
 def cart_empty_recommendations(request):

@@ -2,14 +2,24 @@ import json
 import os
 from datetime import datetime, timedelta
 
+from asgiref.sync import sync_to_async
 from django.conf import settings
 from django.contrib import admin, messages
-from django.http import FileResponse, HttpResponse, HttpResponseForbidden, JsonResponse
+from django.http import (
+    HttpResponse,
+    HttpResponseForbidden,
+    JsonResponse,
+    StreamingHttpResponse,
+)
 from django.shortcuts import redirect, render
 from django.urls import path, reverse
 from django.utils import timezone
 from django.utils.html import format_html
+from django.utils.http import content_disposition_header
 from django.utils.translation import gettext_lazy as _
+
+from staff_roles.admin_gates import GatedAdminViewMixin
+from staff_roles.decorators import requires_category
 
 from .models import (
     AccessLog,
@@ -27,6 +37,7 @@ from .models import (
     SystemUpgrade,
 )
 from .services import SystemStatusService
+from .services.backup_service import START_WITHIN, find_backup, resume_automation
 from .shop_dashboard import ShopDashboardAdmin
 from .utils import DatabaseManager, DataExporter, FileManager, SystemMonitor
 from .views.oauth import storage_oauth_callback, storage_oauth_initiate
@@ -65,6 +76,50 @@ def _safe_int(value, default, *, minimum=None, maximum=None):
     return result
 
 
+def _last_restore():
+    """How the last restore ended, for a week, so that the owner can't miss it."""
+    last = SystemRestore.objects.select_related("source_backup").order_by("-created_at").first()
+    if last is None or last.status not in ("completed", "failed"):
+        return None
+    return last if last.created_at > timezone.now() - timedelta(days=7) else None
+
+
+def _paused_automation():
+    """The status record if a restore has paused automatic jobs, for the pages to show."""
+    return SystemStatus.objects.filter(automation_paused_at__isnull=False).first()
+
+
+def _send_file(path):
+    """Send a file of any size in small pieces.
+
+    The store runs on ASGI, where Django reads a whole FileResponse into memory first.
+    """
+
+    async def pieces():
+        file = await sync_to_async(path.open)("rb")
+        try:
+            while piece := await sync_to_async(file.read)(1024 * 1024):
+                yield piece
+        finally:
+            await sync_to_async(file.close)()
+
+    return StreamingHttpResponse(
+        pieces(),
+        content_type="application/octet-stream",
+        headers={
+            "Content-Length": str(path.stat().st_size),
+            "Content-Disposition": content_disposition_header(True, path.name),
+        },
+    )
+
+
+NO_PASSPHRASE = _(
+    "Encrypted backups need a passphrase. Set BACKUP_PASSPHRASE in the store's .env file, and "
+    "keep a copy of the passphrase somewhere else. Then run this in the same folder: "
+    "docker compose up -d && docker compose restart nginx"
+)
+
+
 def _require_perm(request, perm):
     """Return an HttpResponseForbidden when the user lacks ``perm``, else None.
 
@@ -84,7 +139,7 @@ def _neutralize_csv_value(value):
 
 
 @admin.register(DatabaseBackup)
-class DatabaseBackupAdmin(admin.ModelAdmin):
+class DatabaseBackupAdmin(GatedAdminViewMixin, admin.ModelAdmin):
     list_display = [
         "name",
         "backup_type",
@@ -132,12 +187,12 @@ class DatabaseBackupAdmin(admin.ModelAdmin):
         custom_urls = [
             path(
                 "create-backup/",
-                self.admin_site.admin_view(self.create_backup_view),
+                self.gated_view(self.create_backup_view, "add"),
                 name="management_backup_create",
             ),
             path(
                 "download/<int:backup_id>/",
-                self.admin_site.admin_view(self.download_backup),
+                self.gated_view(self.download_backup, "change"),
                 name="management_backup_download",
             ),
         ]
@@ -199,13 +254,9 @@ class DatabaseBackupAdmin(admin.ModelAdmin):
     def download_backup(self, request, backup_id):
         try:
             backup = DatabaseBackup.objects.get(id=backup_id)
-            if backup.file_path and os.path.exists(backup.file_path):
-                return FileResponse(
-                    open(backup.file_path, "rb"),
-                    content_type="application/octet-stream",
-                    as_attachment=True,
-                    filename=os.path.basename(backup.file_path),
-                )
+            path = find_backup(backup.file_path)
+            if path:
+                return _send_file(path)
             else:
                 messages.error(request, _("Backup file not found."))
         except DatabaseBackup.DoesNotExist:
@@ -215,7 +266,7 @@ class DatabaseBackupAdmin(admin.ModelAdmin):
 
 
 @admin.register(QueryHistory)
-class QueryHistoryAdmin(admin.ModelAdmin):
+class QueryHistoryAdmin(GatedAdminViewMixin, admin.ModelAdmin):
     list_display = [
         "query_preview",
         "user",
@@ -271,22 +322,22 @@ class QueryHistoryAdmin(admin.ModelAdmin):
         custom_urls = [
             path(
                 "query-runner/",
-                self.admin_site.admin_view(self.query_runner_view),
+                self.gated_view(self.query_runner_view, "add"),
                 name="management_query_runner",
             ),
             path(
                 "database-browser/",
-                self.admin_site.admin_view(self.database_browser_view),
+                self.gated_view(self.database_browser_view, "add"),
                 name="management_database_browser",
             ),
             path(
                 "browse-table/<str:table_name>/",
-                self.admin_site.admin_view(self.browse_table_view),
+                self.gated_view(self.browse_table_view, "add"),
                 name="management_browse_table",
             ),
             path(
                 "execute-query/",
-                self.admin_site.admin_view(self.execute_query),
+                self.gated_view(self.execute_query, "add"),
                 name="management_execute_query",
             ),
         ]
@@ -437,7 +488,7 @@ class QueryHistoryAdmin(admin.ModelAdmin):
 
 
 @admin.register(SystemMetrics)
-class SystemMetricsAdmin(admin.ModelAdmin):
+class SystemMetricsAdmin(GatedAdminViewMixin, admin.ModelAdmin):
     list_display = ["timestamp", "cpu_percent", "memory_percent", "disk_percent", "active_sessions"]
     list_filter = ["timestamp"]
     readonly_fields = [field.name for field in SystemMetrics._meta.fields]
@@ -498,94 +549,110 @@ class SystemMetricsAdmin(admin.ModelAdmin):
             ),
             path(
                 "dashboard/",
-                self.admin_site.admin_view(self.dashboard_view),
+                self.gated_view(self.dashboard_view),
                 name="management_system_dashboard",
             ),
             path(
                 "metrics-api/",
-                self.admin_site.admin_view(self.metrics_api),
+                self.gated_view(self.metrics_api),
                 name="management_metrics_api",
             ),
             path(
                 "collect-metrics/",
-                self.admin_site.admin_view(self.collect_metrics),
+                self.gated_view(self.collect_metrics),
                 name="management_collect_metrics",
             ),
             # Deployment Dashboard URLs
             path(
                 "deployment-status/",
-                self.admin_site.admin_view(self.deployment_status_api),
+                self.gated_view(self.deployment_status_api),
                 name="management_deployment_status",
             ),
             path(
                 "run-diagnostics/",
-                self.admin_site.admin_view(self.run_diagnostics_view),
+                self.gated_view(self.run_diagnostics_view, "change"),
                 name="management_run_diagnostics",
             ),
             path(
                 "toggle-maintenance/",
-                self.admin_site.admin_view(self.toggle_maintenance_view),
+                self.gated_view(self.toggle_maintenance_view),
                 name="management_toggle_maintenance",
             ),
             # Full Backup URLs
             path(
                 "create-full-backup/",
-                self.admin_site.admin_view(self.create_full_backup_view),
+                self.gated_view(self.create_full_backup_view),
                 name="management_create_full_backup",
             ),
             path(
+                "download-full-backup/<int:backup_id>/",
+                self.gated_view(self.download_full_backup_view, "change"),
+                name="management_full_backup_download",
+            ),
+            path(
                 "backup-progress/<int:backup_id>/",
-                self.admin_site.admin_view(self.backup_progress_api),
+                self.gated_view(self.backup_progress_api),
                 name="management_backup_progress",
             ),
             path(
                 "backup-schedule/",
-                self.admin_site.admin_view(self.backup_schedule_view),
+                self.gated_view(self.backup_schedule_view, "change"),
                 name="management_backup_schedule",
             ),
             # Restore URLs
             path(
                 "restore/",
-                self.admin_site.admin_view(self.restore_list_view),
+                self.gated_view(self.restore_list_view),
                 name="management_restore",
             ),
             path(
                 "restore/<int:backup_id>/",
-                self.admin_site.admin_view(self.restore_confirm_view),
+                self.gated_view(self.restore_confirm_view),
                 name="management_restore_confirm",
             ),
             path(
                 "restore/<int:backup_id>/execute/",
-                self.admin_site.admin_view(self.restore_execute_view),
+                self.gated_view(self.restore_execute_view),
                 name="management_restore_execute",
             ),
             path(
+                "resume-automation/",
+                self.gated_view(self.resume_automation_view, "change"),
+                name="management_resume_automation",
+            ),
+            path(
                 "restore-progress/<int:restore_id>/",
-                self.admin_site.admin_view(self.restore_progress_api),
+                self.gated_view(self.restore_progress_api),
                 name="management_restore_progress",
             ),
             # Upgrade URLs
             path(
                 "check-updates/",
-                self.admin_site.admin_view(self.check_updates_view),
+                self.admin_site.admin_view(
+                    requires_category("system", "view")(self.check_updates_view)
+                ),
                 name="management_check_updates",
             ),
             path(
-                "upgrade/", self.admin_site.admin_view(self.upgrade_view), name="management_upgrade"
+                "upgrade/",
+                self.admin_site.admin_view(requires_category("system", "view")(self.upgrade_view)),
+                name="management_upgrade",
             ),
             path(
                 "upgrade/start/",
-                self.admin_site.admin_view(self.upgrade_start_view),
+                self.gated_view(self.upgrade_start_view),
                 name="management_upgrade_start",
             ),
             path(
                 "upgrade/<int:upgrade_id>/execute/",
-                self.admin_site.admin_view(self.upgrade_execute_view),
+                self.gated_view(self.upgrade_execute_view),
                 name="management_upgrade_execute",
             ),
             path(
                 "upgrade-progress/<int:upgrade_id>/",
-                self.admin_site.admin_view(self.upgrade_progress_api),
+                self.admin_site.admin_view(
+                    requires_category("system", "view")(self.upgrade_progress_api)
+                ),
                 name="management_upgrade_progress",
             ),
             # Remote Storage URLs
@@ -691,15 +758,8 @@ class SystemMetricsAdmin(admin.ModelAdmin):
         running_backup = DeploymentBackup.objects.filter(
             status__in=["pending", "running", "compressing", "encrypting", "uploading"]
         ).first()
-        running_restore = SystemRestore.objects.filter(
-            status__in=[
-                "pending",
-                "backup",
-                "downloading",
-                "restoring_db",
-                "restoring_media",
-                "restoring_config",
-            ]
+        running_restore = SystemRestore.objects.exclude(
+            status__in=["confirming", "completed", "failed"]
         ).first()
         running_upgrade = SystemUpgrade.objects.filter(
             status__in=[
@@ -738,6 +798,8 @@ class SystemMetricsAdmin(admin.ModelAdmin):
                 "system_status": system_status,
                 "recent_backups": recent_backups,
                 "last_backup": last_backup,
+                "last_restore": _last_restore(),
+                "automation": _paused_automation(),
                 "backup_schedule": backup_schedule,
                 "running_backup": running_backup,
                 "running_restore": running_restore,
@@ -923,6 +985,16 @@ class SystemMetricsAdmin(admin.ModelAdmin):
 
             backup_type = request.POST.get("backup_type", "full")
             encrypt = request.POST.get("encrypt") == "on"
+            problem = None
+            if backup_type not in dict(DeploymentBackup.BACKUP_TYPES):
+                problem = _("Unknown backup type.")
+            elif encrypt and not settings.BACKUP_PASSPHRASE:
+                problem = NO_PASSPHRASE
+            if problem:
+                if request.headers.get("X-Requested-With") == "XMLHttpRequest":
+                    return JsonResponse({"success": False, "error": str(problem)})
+                messages.error(request, problem)
+                return redirect(reverse("admin:management_create_full_backup"))
 
             # Collect selected remote destination IDs
             destination_ids = request.POST.getlist("destinations")
@@ -965,6 +1037,7 @@ class SystemMetricsAdmin(admin.ModelAdmin):
                 "opts": self.model._meta,
                 "recent_backups": recent_backups,
                 "destinations": destinations,
+                "can_encrypt": bool(settings.BACKUP_PASSPHRASE),
             },
         )
 
@@ -989,6 +1062,18 @@ class SystemMetricsAdmin(admin.ModelAdmin):
             )
         except DeploymentBackup.DoesNotExist:
             return JsonResponse({"success": False, "error": _("Backup not found")})
+
+    def download_full_backup_view(self, request, backup_id):
+        """Download a backup file from this server."""
+        hosted = _check_not_hosted(request)
+        if hosted:
+            return hosted
+        backup = DeploymentBackup.objects.filter(pk=backup_id, status="completed").first()
+        path = find_backup(backup.local_path) if backup else None
+        if path is None:
+            messages.error(request, _("Backup file not found."))
+            return redirect(reverse("admin:management_restore"))
+        return _send_file(path)
 
     def backup_schedule_view(self, request):
         """Configure scheduled backups"""
@@ -1028,6 +1113,9 @@ class SystemMetricsAdmin(admin.ModelAdmin):
 
             # Encryption
             schedule.encrypt = request.POST.get("encrypt") == "on"
+            if schedule.encrypt and not settings.BACKUP_PASSPHRASE:
+                messages.error(request, NO_PASSPHRASE)
+                return redirect(reverse("admin:management_backup_schedule"))
 
             # Calculate next run
             schedule.calculate_next_run()
@@ -1055,6 +1143,7 @@ class SystemMetricsAdmin(admin.ModelAdmin):
                 "opts": self.model._meta,
                 "schedule": schedule,
                 "destinations": destinations,
+                "can_encrypt": bool(settings.BACKUP_PASSPHRASE),
             },
         )
 
@@ -1071,6 +1160,8 @@ class SystemMetricsAdmin(admin.ModelAdmin):
                 "title": _("Restore from Backup"),
                 "opts": self.model._meta,
                 "backups": backups,
+                "last_restore": _last_restore(),
+                "automation": _paused_automation(),
             },
         )
 
@@ -1116,27 +1207,54 @@ class SystemMetricsAdmin(admin.ModelAdmin):
             return redirect(reverse("admin:management_restore"))
 
         # Check confirmation
-        if request.POST.get("confirm") != "RESTORE":
+        if request.POST.get("confirm", "").strip().upper() != "RESTORE":
             messages.error(request, _("Please type RESTORE to confirm"))
             return redirect(reverse("admin:management_restore_confirm", args=[backup_id]))
+
+        if SystemRestore.objects.exclude(status__in=["confirming", "completed", "failed"]).exists():
+            messages.error(request, _("A restore is already waiting or running."))
+            return redirect(reverse("admin:management_restore"))
 
         # Create restore record
         restore = SystemRestore.objects.create(
             source_backup=backup,
             status="pending",
-            skip_database=request.POST.get("skip_database") == "on",
-            skip_media=request.POST.get("skip_media") == "on",
-            skip_config=request.POST.get("skip_config") == "on",
+            skip_database="skip_database" in request.POST,
+            skip_media="skip_media" in request.POST,
+            skip_config=True,  # never applied: see backup_service
             created_by=request.user,
         )
 
         # Queue the restore task
-        task = run_restore.delay(restore.id)
+        # If no worker takes it soon, it must not start later by surprise.
+        task = run_restore.apply_async(args=[restore.id], expires=START_WITHIN.total_seconds())
         restore.task_id = task.id
         restore.save(update_fields=["task_id"])
 
         messages.info(request, _("Restore started. This may take several minutes."))
         return redirect(reverse("admin:management_system_dashboard"))
+
+    def resume_automation_view(self, request):
+        """Let automatic jobs run again, once the owner has checked the restored store.
+
+        Also for hosted stores: support may have restored one with the command.
+        """
+        denied = _require_perm(request, "management.change_systemstatus")
+        if denied:
+            return denied
+        if request.method == "POST":
+            resume_automation()
+            messages.success(request, _("Automatic jobs are running again."))
+            return redirect(reverse("admin:index"))
+        return render(
+            request,
+            "admin/management/resume_automation.html",
+            {
+                "title": _("Automatic Jobs"),
+                "opts": self.model._meta,
+                "automation": _paused_automation(),
+            },
+        )
 
     def restore_progress_api(self, request, restore_id):
         """API endpoint for restore progress polling"""
@@ -1376,7 +1494,7 @@ class AccessLogAdmin(admin.ModelAdmin):
 
 
 @admin.register(FileOperation)
-class FileOperationAdmin(admin.ModelAdmin):
+class FileOperationAdmin(GatedAdminViewMixin, admin.ModelAdmin):
     list_display = [
         "operation_type",
         "file_name",
@@ -1429,17 +1547,17 @@ class FileOperationAdmin(admin.ModelAdmin):
         custom_urls = [
             path(
                 "file-manager/",
-                self.admin_site.admin_view(self.file_manager_view),
+                self.gated_view(self.file_manager_view),
                 name="management_file_manager",
             ),
             path(
                 "upload-file/",
-                self.admin_site.admin_view(self.upload_file),
+                self.gated_view(self.upload_file),
                 name="management_upload_file",
             ),
             path(
                 "delete-file/",
-                self.admin_site.admin_view(self.delete_file),
+                self.gated_view(self.delete_file),
                 name="management_delete_file",
             ),
         ]
@@ -1586,7 +1704,7 @@ class FileOperationAdmin(admin.ModelAdmin):
 
 
 @admin.register(LogEntry)
-class LogEntryAdmin(admin.ModelAdmin):
+class LogEntryAdmin(GatedAdminViewMixin, admin.ModelAdmin):
     """Admin for viewing archived Docker container logs"""
 
     list_display = ["timestamp", "container_name", "level_badge", "message_preview", "source"]
@@ -1645,27 +1763,27 @@ class LogEntryAdmin(admin.ModelAdmin):
         custom_urls = [
             path(
                 "log-viewer/",
-                self.admin_site.admin_view(self.log_viewer_view),
+                self.gated_view(self.log_viewer_view),
                 name="management_logentry_log_viewer",
             ),
             path(
                 "log-viewer/api/logs/",
-                self.admin_site.admin_view(self.logs_api),
+                self.gated_view(self.logs_api),
                 name="management_logentry_logs_api",
             ),
             path(
                 "log-viewer/api/stats/",
-                self.admin_site.admin_view(self.stats_api),
+                self.gated_view(self.stats_api),
                 name="management_logentry_stats_api",
             ),
             path(
                 "log-viewer/api/containers/",
-                self.admin_site.admin_view(self.containers_api),
+                self.gated_view(self.containers_api),
                 name="management_logentry_containers_api",
             ),
             path(
                 "log-viewer/api/export/",
-                self.admin_site.admin_view(self.export_api),
+                self.gated_view(self.export_api),
                 name="management_logentry_export_api",
             ),
         ]
@@ -1944,7 +2062,7 @@ class LogViewerSettingsAdmin(admin.ModelAdmin):
 
     def has_add_permission(self, request):
         # Only allow adding if no instance exists
-        return not LogViewerSettings.objects.exists()
+        return super().has_add_permission(request) and not LogViewerSettings.objects.exists()
 
     def has_delete_permission(self, request, obj=None):
         return False  # Singleton - never delete

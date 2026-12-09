@@ -13,11 +13,14 @@ from django.template.response import TemplateResponse
 from django.utils import timezone
 from django.views.decorators.http import require_GET
 
+from staff_roles.decorators import requires_category_access
+
 from .models import GeoLocation, VisitorLocation
 from .services import analytics_service
 
 
 @staff_member_required
+@requires_category_access("settings")
 @require_GET
 def filter_geolocations(request):
     """
@@ -96,6 +99,7 @@ def filter_geolocations(request):
 
 
 @staff_member_required
+@requires_category_access("settings")
 @require_GET
 def filter_visitor_locations(request):
     """
@@ -161,6 +165,7 @@ def filter_visitor_locations(request):
 
 
 @staff_member_required
+@requires_category_access("analytics", "settings")
 @require_GET
 def visitor_analytics_dashboard(request):
     """
@@ -208,6 +213,7 @@ def visitor_analytics_dashboard(request):
 
 
 @staff_member_required
+@requires_category_access("analytics", "settings")
 @require_GET
 def visitor_analytics_data(request):
     """

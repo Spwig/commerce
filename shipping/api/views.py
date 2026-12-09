@@ -3,13 +3,15 @@ Shipping API Views
 DRF viewsets for shipping endpoints
 """
 
+import logging
+
 from django.utils.translation import gettext_lazy as _
 from django_filters.rest_framework import DjangoFilterBackend
 from drf_spectacular.utils import extend_schema, extend_schema_view
 from rest_framework import filters, status, viewsets
 from rest_framework.decorators import action
 from rest_framework.exceptions import PermissionDenied
-from rest_framework.permissions import IsAdminUser, IsAuthenticated
+from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
 
 from core.api.authentication import HeadlessAPIMixin
@@ -26,6 +28,9 @@ from shipping.api.serializers import (
     TrackingEventSerializer,
 )
 from shipping.models import CarrierPreset, ProviderAccount, Shipment, TrackingEvent
+from staff_roles.permissions import category_access_permission, staff_has_category
+
+logger = logging.getLogger(__name__)
 
 
 @extend_schema_view(
@@ -165,7 +170,7 @@ class ShipmentViewSet(HeadlessAPIMixin, viewsets.ModelViewSet):
         """
         user = self.request.user
 
-        if user.is_staff:
+        if staff_has_category(user, "orders"):
             return (
                 Shipment.objects.select_related(
                     "order",
@@ -197,13 +202,13 @@ class ShipmentViewSet(HeadlessAPIMixin, viewsets.ModelViewSet):
     def get_permissions(self):
         """Restrict shipment mutations to staff; keep owner checks for reads/create."""
         if self.action in ("update", "partial_update", "destroy"):
-            return [IsAdminUser()]
+            return [category_access_permission("orders")()]
         return super().get_permissions()
 
     def perform_create(self, serializer):
         """Authorize the submitted order and provider account against the user."""
         user = self.request.user
-        if not user.is_staff:
+        if not staff_has_category(user, "orders", level="full"):
             order = serializer.validated_data.get("order")
             provider_account = serializer.validated_data.get("provider_account")
             if order is not None and order.user_id != user.id:
@@ -263,9 +268,10 @@ class ShipmentViewSet(HeadlessAPIMixin, viewsets.ModelViewSet):
                 data_uri = DocumentService.generate_packing_slip(shipment)
                 shipment.packing_slip_url = data_uri
                 shipment.save(update_fields=["packing_slip_url"])
-            except Exception as e:
+            except Exception:
+                logger.exception("Could not generate the packing slip of shipment %s", shipment.pk)
                 return Response(
-                    {"error": f"Failed to generate packing slip: {str(e)}"},
+                    {"error": "Failed to generate packing slip"},
                     status=status.HTTP_500_INTERNAL_SERVER_ERROR,
                 )
 
@@ -298,9 +304,12 @@ class ShipmentViewSet(HeadlessAPIMixin, viewsets.ModelViewSet):
                 data_uri = DocumentService.generate_commercial_invoice(shipment)
                 shipment.commercial_invoice_url = data_uri
                 shipment.save(update_fields=["commercial_invoice_url"])
-            except Exception as e:
+            except Exception:
+                logger.exception(
+                    "Could not generate the commercial invoice of shipment %s", shipment.pk
+                )
                 return Response(
-                    {"error": f"Failed to generate commercial invoice: {str(e)}"},
+                    {"error": "Failed to generate commercial invoice"},
                     status=status.HTTP_500_INTERNAL_SERVER_ERROR,
                 )
 
@@ -342,9 +351,10 @@ class ShipmentViewSet(HeadlessAPIMixin, viewsets.ModelViewSet):
             data_uri = DocumentService.generate_customs_form(shipment, form_type=form_type)
             shipment.customs_form_url = data_uri
             shipment.save(update_fields=["customs_form_url"])
-        except Exception as e:
+        except Exception:
+            logger.exception("Could not generate the customs form of shipment %s", shipment.pk)
             return Response(
-                {"error": f"Failed to generate customs form: {str(e)}"},
+                {"error": "Failed to generate customs form"},
                 status=status.HTTP_500_INTERNAL_SERVER_ERROR,
             )
 
@@ -396,7 +406,7 @@ class TrackingEventViewSet(HeadlessAPIMixin, viewsets.ReadOnlyModelViewSet):
         """
         user = self.request.user
 
-        if user.is_staff:
+        if staff_has_category(user, "orders"):
             return TrackingEvent.objects.select_related("shipment").all()
 
         # Regular users only see events for their shipments
@@ -484,7 +494,7 @@ class ProviderAccountViewSet(HeadlessAPIMixin, viewsets.ModelViewSet):
         """
         user = self.request.user
 
-        if user.is_staff:
+        if staff_has_category(user, "orders"):
             return ProviderAccount.objects.select_related("component", "user").all()
 
         # Regular users only see their own provider accounts
@@ -499,7 +509,7 @@ class ProviderAccountViewSet(HeadlessAPIMixin, viewsets.ModelViewSet):
     def get_permissions(self):
         """Restrict provider-account creation to staff only."""
         if self.action == "create":
-            return [IsAdminUser()]
+            return [category_access_permission("orders")()]
         return super().get_permissions()
 
     def perform_create(self, serializer):
@@ -535,10 +545,12 @@ class ProviderAccountViewSet(HeadlessAPIMixin, viewsets.ModelViewSet):
             # Update provider account status
             if result.get("success"):
                 provider_account.connection_status = "connected"
-                provider_account.connection_error = None
+                provider_account.connection_error = ""
             else:
                 provider_account.connection_status = "error"
-                provider_account.connection_error = result.get("error", result.get("message"))
+                provider_account.connection_error = (
+                    result.get("error") or result.get("message") or ""
+                )
 
             provider_account.save()
 

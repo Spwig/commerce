@@ -14,12 +14,14 @@ from django.template.response import TemplateResponse
 from django.utils.translation import gettext_lazy as _
 from django.views.decorators.http import require_http_methods
 
+from staff_roles.decorators import requires_category_access
 from visibility.models import RuleGroup, RuleGroupMember, VisibilityRule
 
 from .models import Page, PageTemplate
 
 
 @staff_member_required
+@requires_category_access("content")
 def filter_pages(request):
     """
     AJAX endpoint for filtering pages in admin
@@ -95,6 +97,7 @@ def filter_pages(request):
 
 
 @staff_member_required
+@requires_category_access("content")
 def filter_page_templates(request):
     """
     AJAX endpoint for filtering page templates in admin
@@ -154,6 +157,7 @@ def filter_page_templates(request):
 
 
 @staff_member_required
+@requires_category_access("content")
 def filter_visibility_rules(request):
     """
     AJAX endpoint for filtering visibility rules in admin
@@ -272,6 +276,7 @@ def _resolve_toggle_state(request, current):
 
 
 @staff_member_required
+@requires_category_access("content")
 @require_http_methods(["POST"])
 def toggle_visibility_rule_status(request, rule_id):
     """
@@ -299,6 +304,7 @@ def toggle_visibility_rule_status(request, rule_id):
 
 
 @staff_member_required
+@requires_category_access("content")
 def filter_rule_groups(request):
     """
     AJAX endpoint for filtering rule groups in admin
@@ -354,6 +360,7 @@ def filter_rule_groups(request):
 
 
 @staff_member_required
+@requires_category_access("content")
 @require_http_methods(["POST"])
 def toggle_rule_group_status(request, group_id):
     """
@@ -381,6 +388,7 @@ def toggle_rule_group_status(request, group_id):
 
 
 @staff_member_required
+@requires_category_access("content")
 def rule_builder_view(request, group_id=None):
     """
     Rule Builder admin view - Visual drag-and-drop rule builder
@@ -595,6 +603,7 @@ def _build_rules_tree(group, visited=None):
 
 
 @staff_member_required
+@requires_category_access("content")
 def rule_builder_popup_view(request, group_id=None):
     """
     Rule Builder popup view for Page Builder integration
@@ -736,6 +745,7 @@ def rule_builder_popup_view(request, group_id=None):
 
 
 @staff_member_required
+@requires_category_access("content")
 def visibility_rule_wizard_view(request, rule_id=None):
     """
     Visibility Rule Wizard - Step-by-step interface for creating/editing rules

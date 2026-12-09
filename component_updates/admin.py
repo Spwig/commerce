@@ -14,6 +14,8 @@ from django.utils.safestring import mark_safe
 from django.utils.translation import gettext_lazy as _
 
 from management.services import SystemStatusService
+from staff_roles.admin_gates import GatedAdminViewMixin, SuperuserOnlyAdminMixin
+from staff_roles.decorators import requires_category
 
 from .models import (
     ComponentDependency,
@@ -65,7 +67,7 @@ class ComponentDependencyInline(admin.TabularInline):
 
 
 @admin.register(ComponentRegistry)
-class ComponentRegistryAdmin(admin.ModelAdmin):
+class ComponentRegistryAdmin(GatedAdminViewMixin, admin.ModelAdmin):
     change_list_template = "admin/component_updates/componentregistry/change_list.html"
 
     class Media:
@@ -139,27 +141,27 @@ class ComponentRegistryAdmin(admin.ModelAdmin):
         custom_urls = [
             path(
                 "filter/",
-                self.admin_site.admin_view(self.filter_components),
+                self.gated_view(self.filter_components),
                 name="component_updates_componentregistry_filter",
             ),
             path(
                 "check-updates/",
-                self.admin_site.admin_view(self.check_all_updates),
+                self.gated_view(self.check_all_updates, "change"),
                 name="component_updates_componentregistry_check_updates",
             ),
             path(
                 "<int:pk>/install-update/",
-                self.admin_site.admin_view(self.install_single_update),
+                self.gated_view(self.install_single_update, "change"),
                 name="component_updates_componentregistry_install_update",
             ),
             path(
                 "<int:pk>/toggle-lock/",
-                self.admin_site.admin_view(self.toggle_lock),
+                self.gated_view(self.toggle_lock, "change"),
                 name="component_updates_componentregistry_toggle_lock",
             ),
             path(
                 "version-history/<slug:slug>/",
-                self.admin_site.admin_view(self.get_version_history),
+                self.gated_view(self.get_version_history),
                 name="component_updates_componentregistry_version_history",
             ),
         ]
@@ -669,7 +671,9 @@ class UpdateLogAdmin(admin.ModelAdmin):
 
 
 @admin.register(UpdateServerConfig)
-class UpdateServerConfigAdmin(admin.ModelAdmin):
+class UpdateServerConfigAdmin(SuperuserOnlyAdminMixin, admin.ModelAdmin):
+    # Components are installed from this server, so whoever sets its address
+    # decides what code the store runs.
     list_display = ["server_url", "api_version", "connection_status", "jwt_status", "last_check"]
     readonly_fields = [
         "installation_uuid",
@@ -764,7 +768,7 @@ class UpdateServerConfigAdmin(admin.ModelAdmin):
 
     def has_add_permission(self, request):
         # Only allow one instance (singleton)
-        return not UpdateServerConfig.objects.exists()
+        return super().has_add_permission(request) and not UpdateServerConfig.objects.exists()
 
     def has_delete_permission(self, request, obj=None):
         # Don't allow deletion of the config
@@ -785,7 +789,7 @@ class ComponentDependencyAdmin(admin.ModelAdmin):
 
 
 @admin.register(PlatformUpdate)
-class PlatformUpdateAdmin(admin.ModelAdmin):
+class PlatformUpdateAdmin(GatedAdminViewMixin, admin.ModelAdmin):
     """
     Admin interface for platform updates.
     Provides visual feedback for update progress and history.
@@ -918,73 +922,87 @@ class PlatformUpdateAdmin(admin.ModelAdmin):
         custom_urls = [
             path(
                 "check/",
-                self.admin_site.admin_view(self.check_for_update),
+                self.gated_view(self.check_for_update),
                 name="component_updates_platformupdate_check",
             ),
             path(
                 "start/",
-                self.admin_site.admin_view(self.start_update),
+                self.admin_site.admin_view(
+                    requires_category("system", "full", ajax=True)(self.start_update)
+                ),
                 name="component_updates_platformupdate_start",
             ),
             path(
                 "<uuid:pk>/status/",
-                self.admin_site.admin_view(self.get_status),
+                self.gated_view(self.get_status),
                 name="component_updates_platformupdate_status",
             ),
             path(
                 "<uuid:pk>/cancel/",
-                self.admin_site.admin_view(self.cancel_update),
+                self.admin_site.admin_view(
+                    requires_category("system", "full", ajax=True)(self.cancel_update)
+                ),
                 name="component_updates_platformupdate_cancel",
             ),
             path(
                 "check-hotfix/",
-                self.admin_site.admin_view(self.check_for_hotfix_api),
+                self.gated_view(self.check_for_hotfix_api),
                 name="component_updates_platformupdate_check_hotfix",
             ),
             path(
                 "apply-hotfix/",
-                self.admin_site.admin_view(self.apply_hotfix_api),
+                self.admin_site.admin_view(
+                    requires_category("system", "full", ajax=True)(self.apply_hotfix_api)
+                ),
                 name="component_updates_platformupdate_apply_hotfix",
             ),
             path(
                 "rollback-hotfix/",
-                self.admin_site.admin_view(self.rollback_hotfix_api),
+                self.admin_site.admin_view(
+                    requires_category("system", "full", ajax=True)(self.rollback_hotfix_api)
+                ),
                 name="component_updates_platformupdate_rollback_hotfix",
             ),
             path(
                 "hotfix-status/",
-                self.admin_site.admin_view(self.hotfix_status_api),
+                self.gated_view(self.hotfix_status_api),
                 name="component_updates_platformupdate_hotfix_status",
             ),
             # Hosted upgrade scheduling
             path(
                 "hosted-upgrade/",
-                self.admin_site.admin_view(self.hosted_upgrade_view),
+                self.gated_view(self.hosted_upgrade_view),
                 name="component_updates_hosted_upgrade",
             ),
             path(
                 "hosted-upgrade/api/check/",
-                self.admin_site.admin_view(self.hosted_upgrade_check_api),
+                self.gated_view(self.hosted_upgrade_check_api),
                 name="component_updates_hosted_upgrade_check",
             ),
             path(
                 "hosted-upgrade/api/schedule/",
-                self.admin_site.admin_view(self.hosted_upgrade_schedule_api),
+                self.admin_site.admin_view(
+                    requires_category("system", "full", ajax=True)(self.hosted_upgrade_schedule_api)
+                ),
                 name="component_updates_hosted_upgrade_schedule",
             ),
             path(
                 "hosted-upgrade/api/status/",
-                self.admin_site.admin_view(self.hosted_upgrade_status_api),
+                self.gated_view(self.hosted_upgrade_status_api),
                 name="component_updates_hosted_upgrade_status",
             ),
             path(
                 "hosted-upgrade/api/snooze/",
-                self.admin_site.admin_view(self.hosted_upgrade_snooze_api),
+                self.admin_site.admin_view(
+                    requires_category("system", "full", ajax=True)(self.hosted_upgrade_snooze_api)
+                ),
                 name="component_updates_hosted_upgrade_snooze",
             ),
             path(
                 "hosted-upgrade/api/cancel/",
-                self.admin_site.admin_view(self.hosted_upgrade_cancel_api),
+                self.admin_site.admin_view(
+                    requires_category("system", "full", ajax=True)(self.hosted_upgrade_cancel_api)
+                ),
                 name="component_updates_hosted_upgrade_cancel",
             ),
         ]

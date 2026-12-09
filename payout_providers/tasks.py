@@ -616,6 +616,10 @@ def handle_webhook_event(webhook_log_id: int):
     if webhook_log.processed:
         return {"success": True, "message": "Already processed"}
 
+    if not webhook_log.signature_valid:
+        logger.warning(f"Webhook event {webhook_log_id} ignored: its signature is not valid")
+        return {"success": False, "error": "Signature is not valid"}
+
     provider_account = webhook_log.provider_account
 
     # Get provider to parse webhook

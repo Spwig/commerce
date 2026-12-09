@@ -14,10 +14,12 @@ import logging
 from django.apps import apps
 from django.utils.translation import gettext_lazy as _
 from drf_spectacular.utils import extend_schema
-from rest_framework import permissions, status
+from rest_framework import status
 from rest_framework.authentication import SessionAuthentication
 from rest_framework.response import Response
 from rest_framework.views import APIView
+
+from staff_roles.permissions import category_access_permission
 
 from .models import RuleGroup
 from .service import create_quick_rule_group, set_visibility_rule_groups
@@ -94,7 +96,7 @@ class RuleGroupOptionsView(APIView):
     """GET: list active, top-level RuleGroups for the editor's picker."""
 
     authentication_classes = _ADMIN_UI_AUTH
-    permission_classes = [permissions.IsAdminUser]
+    permission_classes = [category_access_permission("content", "design")]
 
     def get(self, request):
         groups = (
@@ -123,7 +125,7 @@ class VisibilityAttachView(APIView):
     """
 
     authentication_classes = _ADMIN_UI_AUTH
-    permission_classes = [permissions.IsAdminUser]
+    permission_classes = [category_access_permission("content", "design")]
 
     def get(self, request):
         obj, err = _resolve_target(
@@ -178,7 +180,7 @@ class QuickRuleGroupView(APIView):
     engine evaluates it like any admin-authored group (never a throwaway JSON)."""
 
     authentication_classes = _ADMIN_UI_AUTH
-    permission_classes = [permissions.IsAdminUser]
+    permission_classes = [category_access_permission("content", "design")]
 
     def post(self, request):
         if not (

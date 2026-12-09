@@ -795,6 +795,7 @@ class PageTemplateAdmin(admin.ModelAdmin):
 
     duplicate_templates.short_description = _("Duplicate selected templates")
 
+    @admin.action(permissions=["view"])
     def export_templates(self, request, queryset):
         # This would trigger a download of the template data
         self.message_user(request, _("Export functionality coming soon!"))

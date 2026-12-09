@@ -7,12 +7,15 @@ the nav renderer is separately hardened against pathological trees).
 """
 
 from django.contrib.auth import get_user_model
+from django.contrib.auth.models import Group
 from django.test import TestCase
 from django.urls import reverse
 from rest_framework.test import APIClient
 
 from design.header_footer_models import Menu, MenuItem
 from design.menu_api_views import MenuItemsReorderAPIView
+from staff_roles.models import StaffRole
+from staff_roles.services import invalidate_user_cache
 
 User = get_user_model()
 
@@ -63,6 +66,13 @@ class ReorderEndpointTests(TestCase):
             },
         )
         self.staff = User.objects.create_user("staff", "s@e.com", "pw", is_staff=True)
+        # Menus belong to the "design" category of the staff roles.
+        group = Group.objects.create(name="menu-designers")
+        StaffRole.objects.create(
+            group=group, display_name="Designers", permission_categories={"design": "full"}
+        )
+        self.staff.groups.add(group)
+        invalidate_user_cache(self.staff)
         self.client = APIClient()
         self.client.force_authenticate(self.staff)
         self.menu = Menu.objects.create(name="M", slug="m")

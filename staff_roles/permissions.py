@@ -4,7 +4,7 @@ DRF permission classes for role-based access control.
 
 from rest_framework import permissions
 
-from staff_roles.services import get_pos_permission
+from staff_roles.services import get_pos_permission, has_category_access
 
 
 class HasPOSPermission(permissions.BasePermission):
@@ -44,3 +44,41 @@ def pos_permission(permission_key):
     POSPermission.__name__ = f"POSPermission_{permission_key}"
     POSPermission.__qualname__ = f"POSPermission_{permission_key}"
     return POSPermission
+
+
+def staff_has_category(user, *categories, level="view"):
+    """True if ``user`` is active staff with ``level`` access to any of ``categories``.
+
+    For code that widens a customer-facing endpoint for staff ("staff see every
+    record"). ``is_staff`` alone says nothing about which records.
+    """
+    if not (user and user.is_authenticated and user.is_active and user.is_staff):
+        return False
+    # The owner's API tokens have superuser removed, and an owner normally has no
+    # role, so there is nothing to check a category against. The token's scope has
+    # already been enforced (fail-closed) for this URL and stands in for it, for
+    # reading only and never for staff accounts or the platform itself.
+    if getattr(user, "_is_scoped_token_of_superuser", False) and level == "view":
+        return any(category not in ("users", "system") for category in categories)
+    return any(has_category_access(user, category, level) for category in categories)
+
+
+def category_access_permission(*categories):
+    """
+    DRF permission class: "view" access to read, "full" access to change anything.
+
+    The REST counterpart of ``staff_roles.decorators.requires_category_access``.
+    Use it instead of ``IsAdminUser``, which only proves the caller is staff.
+
+    Usage:
+        permission_classes = [category_access_permission("orders")]
+    """
+
+    class CategoryAccessPermission(permissions.BasePermission):
+        def has_permission(self, request, view):
+            level = "view" if request.method in permissions.SAFE_METHODS else "full"
+            return staff_has_category(request.user, *categories, level=level)
+
+    CategoryAccessPermission.__name__ = f"CategoryAccess_{'_'.join(categories)}"
+    CategoryAccessPermission.__qualname__ = CategoryAccessPermission.__name__
+    return CategoryAccessPermission

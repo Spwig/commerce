@@ -13,6 +13,7 @@ from django.views.decorators.csrf import csrf_exempt
 from django.views.decorators.http import require_http_methods
 from drf_spectacular.utils import OpenApiParameter, OpenApiResponse, extend_schema
 
+from staff_roles.permissions import staff_has_category
 from visibility.models import RuleGroup, RuleGroupMember, VisibilityRule
 
 from .models import Element, Page, PageVersion
@@ -34,18 +35,26 @@ def _parse_limit(request, default, maximum=50):
     return max(0, min(limit, maximum))
 
 
-def staff_required_api(view_func):
-    """Custom decorator for API views that require staff access"""
+# Builders outside the page builder that use its product and link pickers.
+PICKER_CATEGORIES = ("content", "design", "marketing", "email")
 
-    @wraps(view_func)
-    def wrapped_view(request, *args, **kwargs):
-        if not request.user.is_authenticated:
-            return JsonResponse({"error": _("Authentication required")}, status=401)
-        if not request.user.is_staff:
-            return JsonResponse({"error": _("Staff access required")}, status=403)
-        return view_func(request, *args, **kwargs)
 
-    return wrapped_view
+def staff_required_api(view_func=None, *, categories=("content", "design")):
+    """Require a staff role covering ``categories``: "view" to read, "full" to change."""
+
+    def decorator(func):
+        @wraps(func)
+        def wrapped_view(request, *args, **kwargs):
+            if not request.user.is_authenticated:
+                return JsonResponse({"error": _("Authentication required")}, status=401)
+            level = "view" if request.method in ("GET", "HEAD", "OPTIONS") else "full"
+            if not staff_has_category(request.user, *categories, level=level):
+                return JsonResponse({"error": _("Staff access required")}, status=403)
+            return func(request, *args, **kwargs)
+
+        return wrapped_view
+
+    return decorator(view_func) if view_func is not None else decorator
 
 
 @method_decorator(csrf_exempt, name="dispatch")
@@ -2093,7 +2102,7 @@ def get_rule_types_config(request):
     },
 )
 @csrf_exempt
-@staff_required_api
+@staff_required_api(categories=PICKER_CATEGORIES)
 @require_http_methods(["GET"])
 def get_link_sources(request):
     """
@@ -2260,7 +2269,7 @@ def get_link_sources(request):
 
 
 @csrf_exempt
-@staff_required_api
+@staff_required_api(categories=PICKER_CATEGORIES)
 @require_http_methods(["GET"])
 def product_search(request):
     """

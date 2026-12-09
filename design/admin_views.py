@@ -3,13 +3,19 @@ Design Admin Views
 Admin-specific views for AJAX endpoints
 """
 
+from django.contrib.admin.views.decorators import staff_member_required
 from django.db.models import Q
 from django.http import JsonResponse
 from django.template.loader import render_to_string
+from django.views.decorators.http import require_GET
+
+from staff_roles.decorators import requires_category_access
 
 from .models import DesignToken
 
 
+@staff_member_required
+@requires_category_access("design")
 def filter_design_tokens(request):
     """
     AJAX endpoint for filtering design tokens in admin
@@ -73,11 +79,8 @@ def filter_design_tokens(request):
     return JsonResponse({"html": html, "count": tokens.count()})
 
 
-from django.contrib.admin.views.decorators import staff_member_required
-from django.views.decorators.http import require_GET
-
-
 @staff_member_required
+@requires_category_access("design")
 @require_GET
 def filter_widgets(request):
     """AJAX endpoint for filtering widgets."""

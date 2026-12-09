@@ -15,11 +15,17 @@ from drf_spectacular.utils import (
     inline_serializer,
 )
 from rest_framework import serializers, status
-from rest_framework.decorators import api_view, authentication_classes, permission_classes
+from rest_framework.decorators import (
+    api_view,
+    authentication_classes,
+    permission_classes,
+    throttle_classes,
+)
 from rest_framework.permissions import AllowAny
 from rest_framework.response import Response
 
 from core.api.authentication import HeadlessAPIMixin
+from core.api.throttling import BROWSING_THROTTLES
 
 from ..models import BusinessRule, CountryMapping, VisitorLocation
 from ..templatetags.geoip_tags import country_flag as _country_code_to_flag
@@ -57,6 +63,7 @@ def _get_location_cache_key(ip):
     },
 )
 @api_view(["GET"])
+@throttle_classes(BROWSING_THROTTLES)
 @authentication_classes(HeadlessAPIMixin.authentication_classes)
 @permission_classes([AllowAny])
 def resolve_location(request):
@@ -270,6 +277,7 @@ def set_preference(request):
     },
 )
 @api_view(["GET"])
+@throttle_classes(BROWSING_THROTTLES)
 @authentication_classes(HeadlessAPIMixin.authentication_classes)
 @permission_classes([AllowAny])
 def suggest_currency(request):
@@ -347,6 +355,7 @@ def suggest_currency(request):
     },
 )
 @api_view(["GET"])
+@throttle_classes(BROWSING_THROTTLES)
 @authentication_classes(HeadlessAPIMixin.authentication_classes)
 @permission_classes([AllowAny])
 def suggest_language(request):
@@ -405,6 +414,7 @@ def suggest_language(request):
     },
 )
 @api_view(["GET"])
+@throttle_classes(BROWSING_THROTTLES)
 @authentication_classes(HeadlessAPIMixin.authentication_classes)
 @permission_classes([AllowAny])
 def list_countries(request):

@@ -241,10 +241,6 @@ def _mock_auto_reply_action_and_response(
 class TestCustomerPasswordReset:
     """Verify accounts/api_views.py password_reset_request uses EmailSendingService."""
 
-    @pytest.fixture(autouse=True)
-    def _set_frontend_url(self, settings):
-        settings.FRONTEND_URL = "http://localhost:3000"
-
     @patch("email_system.services.email_sender.EmailSendingService.send_template_email")
     def test_calls_send_template_email_with_correct_template_type(
         self, mock_send, site_settings, django_site
@@ -280,6 +276,8 @@ class TestCustomerPasswordReset:
     @patch("email_system.services.email_sender.EmailSendingService.send_template_email")
     def test_reset_url_contains_uid_and_token(self, mock_send, site_settings, django_site):
         """Reset URL must contain uid and token segments."""
+        site_settings.headless_storefront_url = "http://localhost:3000"
+        site_settings.save()
         user = UserFactory(email="url@test.spwig.com")
         from rest_framework.test import APIClient
 

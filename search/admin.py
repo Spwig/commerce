@@ -148,7 +148,7 @@ class SearchSettingsAdmin(admin.ModelAdmin):
 
     def has_add_permission(self, request):
         # Only allow one instance (singleton)
-        return not SearchSettings.objects.exists()
+        return super().has_add_permission(request) and not SearchSettings.objects.exists()
 
     def has_delete_permission(self, request, obj=None):
         return False

@@ -10,10 +10,13 @@ from django.http import JsonResponse
 from django.template.loader import render_to_string
 from django.views.decorators.http import require_GET
 
+from staff_roles.decorators import requires_category_access
+
 from .models import PayoutProviderAccount
 
 
 @staff_member_required
+@requires_category_access("payments")
 @require_GET
 def filter_providers(request):
     """AJAX filter endpoint for payout provider accounts."""

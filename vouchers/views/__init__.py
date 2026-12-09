@@ -10,10 +10,13 @@ from django.db.models import Q
 from django.http import JsonResponse
 from django.template.loader import render_to_string
 
+from staff_roles.decorators import requires_category_access
+
 from ..models import VoucherCode
 
 
 @staff_member_required
+@requires_category_access("marketing")
 def filter_voucher_codes(request):
     """
     AJAX endpoint for filtering voucher codes in admin.

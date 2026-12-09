@@ -126,20 +126,9 @@ def category_permission(category_key, level="view"):
         message = f"You do not have {level} access to {category_key}."
 
         def has_permission(self, request, view):
-            if not (
-                request.user
-                and request.user.is_authenticated
-                and request.user.is_active
-                and request.user.is_staff
-            ):
-                return False
+            from staff_roles.permissions import staff_has_category
 
-            if request.user.is_superuser:
-                return True
-
-            from staff_roles.services import has_category_access
-
-            return has_category_access(request.user, category_key, level)
+            return staff_has_category(request.user, category_key, level=level)
 
     CategoryPermission.__name__ = f"Has_{category_key}_{level}"
     CategoryPermission.__qualname__ = f"Has_{category_key}_{level}"

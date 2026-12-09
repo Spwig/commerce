@@ -14,6 +14,7 @@ from django.utils.translation import gettext_lazy as _
 from django.views.decorators.http import require_POST
 
 from component_updates.models import ComponentRegistry
+from staff_roles.decorators import requires_category_access
 
 from .theme_update_service import ThemeUpdateService
 from .theme_version_manager import ThemeVersionManager
@@ -22,6 +23,7 @@ logger = logging.getLogger(__name__)
 
 
 @staff_member_required
+@requires_category_access("design")
 def unified_theme_management_view(request):
     """
     Unified view showing all theme information:
@@ -203,6 +205,7 @@ def unified_theme_management_view(request):
 
 
 @staff_member_required
+@requires_category_access("design")
 @require_POST
 def activate_theme_ajax(request, slug):
     """
@@ -225,6 +228,7 @@ def activate_theme_ajax(request, slug):
 
 
 @staff_member_required
+@requires_category_access("design")
 @require_POST
 def rollback_theme_ajax(request, slug):
     """
@@ -243,6 +247,7 @@ def rollback_theme_ajax(request, slug):
 
 
 @staff_member_required
+@requires_category_access("design")
 @require_POST
 def install_theme_ajax(request, slug):
     """
@@ -305,6 +310,7 @@ def install_theme_ajax(request, slug):
 
 
 @staff_member_required
+@requires_category_access("design")
 @require_POST
 def uninstall_theme_ajax(request, slug):
     """
@@ -335,6 +341,7 @@ def uninstall_theme_ajax(request, slug):
 
 
 @staff_member_required
+@requires_category_access("design")
 @require_POST
 def check_theme_updates_ajax(request):
     """
@@ -354,6 +361,7 @@ def check_theme_updates_ajax(request):
 
 
 @staff_member_required
+@requires_category_access("design")
 def get_theme_detail_ajax(request, slug):
     """
     AJAX endpoint to get full details for a theme (for the details modal).

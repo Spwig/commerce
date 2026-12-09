@@ -8,10 +8,13 @@ from django.db.models import Count, Q
 from django.shortcuts import render
 from django.utils.translation import gettext_lazy as _
 
+from staff_roles.decorators import requires_category_access
+
 from .header_footer_models import FooterTemplate, HeaderTemplate
 
 
 @staff_member_required
+@requires_category_access("design")
 def unified_header_management_view(request):
     """
     Unified view for header template management with modern interface
@@ -94,6 +97,7 @@ def unified_header_management_view(request):
 
 
 @staff_member_required
+@requires_category_access("design")
 def unified_footer_management_view(request):
     """
     Unified view for footer template management with modern interface

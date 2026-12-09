@@ -9,7 +9,7 @@ from django import forms
 from django.contrib import admin, messages
 from django.core.exceptions import PermissionDenied, ValidationError
 from django.db import transaction
-from django.db.models import Count, Q, Sum
+from django.db.models import Q, Sum
 from django.shortcuts import redirect, render
 from django.urls import path
 from django.utils.html import format_html
@@ -19,6 +19,7 @@ from django.utils.translation import gettext_lazy as _
 from core.admin_mixins import TranslatableAdminMixin
 from core.widgets import TranslatableFieldWidget
 
+from .admin_views import with_plan_card_stats, with_subscription_card_stats
 from .models import (
     BillingCycleLog,
     CustomerSubscription,
@@ -443,6 +444,9 @@ class SubscriptionPlanAdmin(TranslatableAdminMixin, admin.ModelAdmin):
 
     def changelist_view(self, request, extra_context=None):
         """Override to handle AJAX filtering requests"""
+        if not self.has_view_or_change_permission(request):
+            raise PermissionDenied  # Django's own check comes too late for the cards below
+
         extra_context = extra_context or {}
 
         # Store original GET parameters for our custom filters
@@ -537,20 +541,9 @@ class SubscriptionPlanAdmin(TranslatableAdminMixin, admin.ModelAdmin):
         elif trial_period == "no_trial":
             qs = qs.filter(trial_period_days=0)
 
-        # Precompute the active-subscription count shown in list_display so the
-        # changelist does not fire a separate COUNT query for every plan row.
-        # total_revenue_display is not in list_display, so its (more expensive)
-        # billing-logs aggregate is left to the method's own fallback query,
-        # which only runs on the single-object change form.
-        qs = qs.annotate(
-            _active_subscriptions_count=Count(
-                "subscriptions",
-                filter=Q(subscriptions__status__in=["active", "trial"]),
-                distinct=True,
-            ),
-        )
-
-        return qs
+        # total_revenue_display is not in list_display. Its sum stays with the method,
+        # which only runs on the change form.
+        return with_plan_card_stats(qs)
 
     def get_form(self, request, obj=None, **kwargs):
         """Override to filter MoneyField currency choices"""
@@ -565,8 +558,8 @@ class SubscriptionPlanAdmin(TranslatableAdminMixin, admin.ModelAdmin):
         # Use the changelist annotation when present (one query for the whole
         # page); fall back to a live query on the change form, where the object
         # is fetched without annotations.
-        if hasattr(obj, "_active_subscriptions_count"):
-            return obj._active_subscriptions_count
+        if hasattr(obj, "active_subscriptions_count"):
+            return obj.active_subscriptions_count
         return obj.get_active_subscriptions_count()
 
     active_subscriptions_count.short_description = _("Active Subscriptions")
@@ -1277,6 +1270,9 @@ class CustomerSubscriptionAdmin(admin.ModelAdmin):
 
     def changelist_view(self, request, extra_context=None):
         """Override to handle AJAX filtering requests and pass filter options"""
+        if not self.has_view_or_change_permission(request):
+            raise PermissionDenied  # Django's own check comes too late for the cards below
+
         extra_context = extra_context or {}
 
         # Store original GET parameters for our custom filters
@@ -1382,7 +1378,7 @@ class CustomerSubscriptionAdmin(admin.ModelAdmin):
         if payment_provider_id is not None:
             qs = qs.filter(payment_provider_account_id=payment_provider_id)
 
-        return qs
+        return with_subscription_card_stats(qs)
 
 
 @admin.register(BillingCycleLog)

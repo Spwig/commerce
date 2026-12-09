@@ -11,6 +11,7 @@ from django.utils import timezone
 from django.utils.dateparse import parse_date
 
 from catalog.models import Warehouse
+from staff_roles.decorators import requires_category_access
 
 from .license import activate_pos_license, get_pos_license_status
 from .models import (
@@ -25,6 +26,7 @@ from .models import (
 
 
 @staff_member_required
+@requires_category_access("pos_admin")
 def pos_dashboard(request):
     """POS Dashboard — shows status and quick actions if licensed, info page if not."""
     license_status = get_pos_license_status()
@@ -88,6 +90,7 @@ def pos_dashboard(request):
 
 
 @staff_member_required
+@requires_category_access("pos_admin")
 def filter_terminals(request):
     """AJAX endpoint for filtering POS terminals."""
     if request.headers.get("X-Requested-With") != "XMLHttpRequest":
@@ -145,6 +148,7 @@ def filter_terminals(request):
 
 
 @staff_member_required
+@requires_category_access("pos_admin")
 def filter_shifts(request):
     """AJAX endpoint for filtering POS shifts."""
     if request.headers.get("X-Requested-With") != "XMLHttpRequest":
@@ -221,6 +225,7 @@ def filter_shifts(request):
 
 
 @staff_member_required
+@requires_category_access("pos_admin")
 def enable_store_location(request):
     """AJAX endpoint to mark a warehouse as a POS retail store location."""
     if request.method != "POST":
@@ -254,6 +259,7 @@ def enable_store_location(request):
 
 
 @staff_member_required
+@requires_category_access("pos_admin")
 def filter_promo_slides(request):
     """AJAX endpoint for filtering POS promo slides."""
     if request.headers.get("X-Requested-With") != "XMLHttpRequest":
@@ -299,6 +305,7 @@ def filter_promo_slides(request):
 
 
 @staff_member_required
+@requires_category_access("pos_admin")
 def filter_receipt_templates(request):
     """AJAX endpoint for filtering POS receipt templates."""
     if request.headers.get("X-Requested-With") != "XMLHttpRequest":
@@ -350,6 +357,7 @@ def filter_receipt_templates(request):
 
 
 @staff_member_required
+@requires_category_access("pos_admin")
 def filter_terminal_providers(request):
     """AJAX endpoint for filtering POS terminal providers."""
     if request.headers.get("X-Requested-With") != "XMLHttpRequest":
@@ -389,6 +397,7 @@ def filter_terminal_providers(request):
 
 
 @staff_member_required
+@requires_category_access("pos_admin")
 def filter_terminal_readers(request):
     """AJAX endpoint for filtering POS terminal readers."""
     if request.headers.get("X-Requested-With") != "XMLHttpRequest":
@@ -436,6 +445,7 @@ def filter_terminal_readers(request):
 
 
 @staff_member_required
+@requires_category_access("pos_admin")
 def sync_readers(request):
     """AJAX endpoint to sync readers from all active terminal providers."""
     if request.method != "POST":
@@ -487,6 +497,7 @@ def sync_readers(request):
 
 
 @staff_member_required
+@requires_category_access("pos_admin")
 def quick_assign_reader(request):
     """AJAX endpoint to quickly assign/unassign a reader to/from a terminal."""
     if request.method != "POST":
@@ -550,6 +561,7 @@ def quick_assign_reader(request):
 
 
 @staff_member_required
+@requires_category_access("pos_admin")
 def refresh_reader_status(request, reader_id):
     """AJAX endpoint to refresh status for a specific reader from provider."""
     if request.method != "POST":
@@ -629,6 +641,7 @@ def refresh_reader_status(request, reader_id):
 
 
 @staff_member_required
+@requires_category_access("pos_admin")
 def unlock_terminal(request):
     """AJAX endpoint to remotely unlock a POS terminal."""
     if request.method != "POST":
@@ -655,6 +668,7 @@ def unlock_terminal(request):
 
 
 @staff_member_required
+@requires_category_access("pos_admin")
 def activate_license(request):
     """AJAX endpoint to activate a POS license key."""
     if request.method != "POST":

@@ -17,9 +17,11 @@ from drf_spectacular.utils import (
     extend_schema,
     extend_schema_view,
 )
-from rest_framework import generics, permissions, status
+from rest_framework import generics, status
 from rest_framework.response import Response
 from rest_framework.views import APIView
+
+from staff_roles.permissions import category_access_permission
 
 from .header_footer_models import Menu, MenuItem
 from .menu_serializers import (
@@ -81,7 +83,7 @@ class MenuListAPIView(generics.ListCreateAPIView):
         .order_by("location", "name")
     )
     serializer_class = MenuListSerializer
-    permission_classes = [permissions.IsAdminUser]
+    permission_classes = [category_access_permission("design")]
 
     def perform_create(self, serializer):
         serializer.save(created_by=self.request.user)
@@ -164,7 +166,7 @@ class MenuDetailAPIView(generics.RetrieveUpdateDestroyAPIView):
 
     queryset = Menu.objects.all()
     serializer_class = MenuDetailSerializer
-    permission_classes = [permissions.IsAdminUser]
+    permission_classes = [category_access_permission("design")]
 
 
 @extend_schema_view(
@@ -231,7 +233,7 @@ class MenuItemDetailAPIView(generics.RetrieveUpdateDestroyAPIView):
     """Retrieve, update or delete a menu item"""
 
     queryset = MenuItem.objects.all()
-    permission_classes = [permissions.IsAdminUser]
+    permission_classes = [category_access_permission("design")]
 
     def get_serializer_class(self):
         if self.request.method in ["PUT", "PATCH"]:
@@ -268,7 +270,7 @@ class MenuItemCreateAPIView(generics.CreateAPIView):
 
     queryset = MenuItem.objects.all()
     serializer_class = MenuItemCreateUpdateSerializer
-    permission_classes = [permissions.IsAdminUser]
+    permission_classes = [category_access_permission("design")]
 
     def get_serializer_class(self):
         return MenuItemCreateUpdateSerializer
@@ -311,7 +313,7 @@ class MenuItemCreateAPIView(generics.CreateAPIView):
 class MenuItemsReorderAPIView(APIView):
     """Reorder menu items (drag-and-drop support)"""
 
-    permission_classes = [permissions.IsAdminUser]
+    permission_classes = [category_access_permission("design")]
 
     @transaction.atomic
     def post(self, request):
@@ -422,7 +424,7 @@ class MenuItemsReorderAPIView(APIView):
 class QuickAddSourcesAPIView(APIView):
     """Get available pages and categories for quick-add"""
 
-    permission_classes = [permissions.IsAdminUser]
+    permission_classes = [category_access_permission("design")]
 
     # Maximum items to return per request
     RESULT_LIMIT = 50
@@ -543,7 +545,7 @@ class QuickAddSourcesAPIView(APIView):
 class MenuPreviewAPIView(APIView):
     """Generate live preview HTML for menu"""
 
-    permission_classes = [permissions.IsAdminUser]
+    permission_classes = [category_access_permission("design")]
 
     def get(self, request, pk):
         from django.http import HttpResponse
@@ -663,7 +665,7 @@ class MenuPreviewAPIView(APIView):
 class MenuTokensAPIView(APIView):
     """Get or update menu design tokens from ThemeBranding"""
 
-    permission_classes = [permissions.IsAdminUser]
+    permission_classes = [category_access_permission("design")]
 
     def get(self, request):
         """Get current menu tokens"""
@@ -774,7 +776,7 @@ class MenuTokensAPIView(APIView):
 class MenuSaveStructureAPIView(APIView):
     """Save complete menu structure from visual builder"""
 
-    permission_classes = [permissions.IsAdminUser]
+    permission_classes = [category_access_permission("design")]
 
     @transaction.atomic
     def post(self, request, pk):

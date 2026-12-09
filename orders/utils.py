@@ -1,14 +1,18 @@
 import logging
-from decimal import Decimal
+from decimal import ROUND_HALF_UP, Decimal
 
 from django.core.exceptions import ValidationError
 from django.db import transaction
+from django.db.models import F, Q
+from django.db.models.functions import Greatest
 from django.utils.translation import gettext_lazy as _
 from djmoney.money import Money
 
-from .models import Address, OrderItem, OrderNote
+from .models import Address, Order, OrderItem, OrderNote
 
 logger = logging.getLogger(__name__)
+
+ZERO = Decimal("0")
 
 
 def validate_order_editable(order):
@@ -35,99 +39,162 @@ def validate_order_editable(order):
     return False, status_messages.get(order.status, _("This order cannot be edited"))
 
 
+def _tax_by_rates(order):
+    """Calculate the tax of an order like checkout does, with the tax rates of the store."""
+    from cart.services.tax_service import TaxService
+
+    lines = order.items.filter(parent_bundle=None).select_related("product")
+    return TaxService.calculate_tax(
+        items=[(item.product, item.quantity, item.total_price.amount) for item in lines],
+        shipping_cost=order.shipping_cost.amount if order.shipping_cost else ZERO,
+        country=order.shipping_country or "",
+        state=order.shipping_state or "",
+        city=order.shipping_city or "",
+        postal_code=order.shipping_postal_code or "",
+    )[0]
+
+
+def _voucher_discount(order, voucher):
+    """
+    Calculate what a voucher takes off an order, with the same rules as in the cart.
+
+    Returns:
+        tuple: (discount, amount of the goods it is for)
+    """
+    lines = order.items.filter(parent_bundle=None, exclude_from_vouchers=False)
+    # A gift card is money, and not goods that can be reduced
+    lines = lines.exclude(product__product_type="gift_card").select_related("product", "variant")
+    if voucher.application_scope == "products":
+        lines = lines.filter(product__in=voucher.eligible_products.all())
+    elif voucher.application_scope == "categories":
+        lines = lines.filter(product__category__in=voucher.eligible_categories.all())
+    goods = sum(
+        (
+            item.total_price.amount
+            for item in lines
+            if not (voucher.exclude_sale_items and _on_sale(item))
+        ),
+        ZERO,
+    )
+    if voucher.discount_type == "percentage":
+        discount = goods * voucher.discount_value / 100
+        if voucher.max_discount_amount:
+            discount = min(discount, voucher.max_discount_amount.amount)
+    elif voucher.discount_type == "fixed":
+        discount = min(voucher.discount_value, goods)
+    else:
+        discount = ZERO
+    return _cents(discount), goods
+
+
+def _regular_price(product, variant, currency):
+    """Return the price without a sale in a currency, as the shop has it. None if it has none."""
+    try:
+        # A variant without a price of its own has the product's
+        if variant and variant.price is not None:
+            price = product._money_in_currency(variant.price, str(currency))
+        else:
+            price = product._regular_price_in_currency(str(currency))
+    except Exception as error:
+        logger.warning(f"No price in {currency} for product {product.pk}: {error}")
+        return None
+    return price if price is not None and price.currency == currency else None
+
+
+def _on_sale(item):
+    # Checkout doesn't save the regular price
+    regular = item.base_price
+    if regular is None:
+        regular = _regular_price(item.product, item.variant, item.unit_price.currency)
+    return regular is not None and item.unit_price < regular
+
+
+def _cents(amount):
+    return Decimal(amount).quantize(Decimal("0.01"), rounding=ROUND_HALF_UP)
+
+
+def _vouchers_of(order):
+    """Return the records of the vouchers on an order: from checkout, and added by staff."""
+    from vouchers.models import AppliedVoucher, VoucherUsage
+
+    return [
+        *VoucherUsage.objects.filter(order=order)
+        .exclude(voucher__discount_type="gift_card")
+        .select_related("voucher"),
+        *AppliedVoucher.objects.filter(order=order)
+        .exclude(voucher__discount_type="gift_card")
+        .select_related("voucher"),
+    ]
+
+
+def _measure(order):
+    """Return what tax and discounts of an order would be by the rules, and the goods they are for."""
+    return {
+        "tax": (_tax_by_rates(order), _subtotal(order)),
+        **{
+            (type(row), row.pk): _voucher_discount(order, row.voucher)
+            for row in _vouchers_of(order)
+        },
+    }
+
+
+def _subtotal(order):
+    # The price of a bundle includes its parts
+    lines = order.items.filter(parent_bundle=None)
+    return sum((item.total_price.amount for item in lines), ZERO)
+
+
+def _follow(amount, before, after):
+    """
+    Return what an amount of an order is after its lines were edited.
+
+    If the rules of the store explain it, they say so again. Otherwise it was imported, entered by
+    hand, or the rules have changed since. Then it keeps its share, so nothing is made up.
+    """
+    (expected, goods_before), (calculated, goods_after) = before, after
+    if amount == expected:
+        return calculated
+    return _cents(amount * goods_after / goods_before) if goods_before else amount
+
+
 def recalculate_order_totals(order):
     """
-    Recalculate all order totals (subtotal, tax, shipping, discounts, total)
-    This is the main calculation engine for orders
+    Recalculate subtotal, discounts, tax and total of an order
+
+    After the lines were edited, the discounts and the tax follow them (see ``_follow``). For that,
+    ``_lock_for_editing`` has to be called before. Discounts that staff entered by hand stay.
 
     Returns: Updated order instance (not saved - caller must save)
     """
-    # 1. Calculate subtotal from items (with item-level discounts applied)
-    subtotal = Money(0, order.subtotal.currency)
-    voucher_eligible_subtotal = Money(0, order.subtotal.currency)
+    currency = order.subtotal.currency
+    after = _measure(order)
+    # Without an edit, everything stays as it is
+    before = order.__dict__.pop("before_edit", None) or after
+    subtotal = _subtotal(order)
 
-    for item in order.items.all():
-        # Apply item-level discount if present
-        if item.has_discount() and item.base_price:
-            discount_amount = item.get_discount_amount()
-            item.unit_price = item.base_price - discount_amount
+    by_hand, discount = order.discount_amount.amount, ZERO
+    for row in _vouchers_of(order):
+        key, old = (type(row), row.pk), row.discount_amount.amount
+        by_hand -= old
+        new = _follow(old, before[key], after[key]) if key in before else old
+        discount += new
+        if new != old:
+            row.discount_amount = Money(new, row.discount_amount.currency)
+            row.save(update_fields=["discount_amount"])
 
-        # Calculate item total
-        item.total_price = item.unit_price * item.quantity
-        item.save()
-        subtotal += item.total_price
+    new_order = not order.subtotal.amount and not order.tax_amount.amount
+    if new_order:
+        tax = after["tax"][0]
+    elif before is after:
+        tax = order.tax_amount.amount
+    else:
+        tax = _follow(order.tax_amount.amount, before["tax"], after["tax"])
 
-        # Track items eligible for voucher discounts
-        if not item.exclude_from_vouchers:
-            voucher_eligible_subtotal += item.total_price
-
-    order.subtotal = subtotal
-
-    # 2. Calculate discounts from applied vouchers
-    # Only apply vouchers to items that are not excluded
-    discount_amount = Money(0, order.subtotal.currency)
-
-    # Get applied vouchers (from cart or order)
-    try:
-        from vouchers.models import AppliedVoucher
-
-        applied_vouchers = AppliedVoucher.objects.filter(order=order).select_related("voucher")
-
-        # Gift cards accumulate across vouchers, so reset before the loop.
-        # Without this the field keeps a stale value after a gift card is
-        # removed, and overwriting (instead of accumulating) below would drop
-        # every gift card but the last when several are applied.
-        order.gift_card_discount = Money(0, order.subtotal.currency)
-
-        for applied in applied_vouchers:
-            voucher = applied.voucher
-
-            if voucher.discount_type == "percentage":
-                # Calculate percentage discount on voucher-eligible items only
-                discount = (voucher_eligible_subtotal * Decimal(voucher.discount_value)) / Decimal(
-                    100
-                )
-
-                # Apply max discount limit if set
-                if voucher.max_discount_amount:
-                    discount = min(
-                        discount, Money(voucher.max_discount_amount.amount, order.subtotal.currency)
-                    )
-
-                discount_amount += discount
-
-            elif voucher.discount_type == "fixed":
-                # Fixed amount discount (applied to eligible items only)
-                # If fixed amount exceeds eligible subtotal, cap it
-                fixed_discount = Money(voucher.discount_value, order.subtotal.currency)
-                if fixed_discount.amount > voucher_eligible_subtotal.amount:
-                    fixed_discount = voucher_eligible_subtotal
-                discount_amount += fixed_discount
-
-            elif voucher.discount_type == "gift_card":
-                # Gift card value
-                order.gift_card_discount += Money(voucher.discount_value, order.subtotal.currency)
-
-    except Exception as e:
-        logger.warning(f"Error calculating voucher discounts for order {order.order_number}: {e}")
-
-    order.discount_amount = discount_amount
-
-    # 3. Calculate tax
-    # Note: Tax calculation would typically call a tax service here
-    # For now, we'll preserve existing tax or calculate basic rate
-    if not order.tax_amount or order.tax_amount.amount == 0:
-        # Simple tax calculation - 10% default (should be replaced with proper tax service)
-        taxable_amount = subtotal - discount_amount
-        order.tax_amount = taxable_amount * Decimal("0.10")
-
-    # 4. Calculate shipping cost
-    # Shipping cost is typically set by shipping method selection
-    # We preserve existing shipping cost unless it needs recalculation
+    order.subtotal = Money(subtotal, currency)
+    order.discount_amount = Money(min(discount + max(by_hand, ZERO), subtotal), currency)
+    order.tax_amount = Money(tax, currency)
     if not order.shipping_cost:
-        order.shipping_cost = Money(0, order.subtotal.currency)
-
-    # 5. Calculate final total
+        order.shipping_cost = Money(0, currency)
     order.total_amount = (
         order.subtotal
         + order.tax_amount
@@ -138,9 +205,18 @@ def recalculate_order_totals(order):
 
     # Ensure total is never negative
     if order.total_amount.amount < 0:
-        order.total_amount = Money(0, order.subtotal.currency)
+        order.total_amount = Money(0, currency)
 
     return order
+
+
+def set_manual_discount(order, discount):
+    """Give an order a discount besides its vouchers, instead of an earlier one. Saves the order."""
+    with transaction.atomic():
+        _lock_for_editing(order)
+        vouchers = sum((row.discount_amount.amount for row in _vouchers_of(order)), ZERO)
+        order.discount_amount = Money(vouchers, discount.currency) + discount
+        recalculate_order_totals(order).save()
 
 
 def apply_voucher_to_order(order, voucher_code_str):
@@ -170,11 +246,11 @@ def apply_voucher_to_order(order, voucher_code_str):
     except VoucherCode.DoesNotExist:
         raise ValidationError(_("Invalid voucher code"))
 
-    # Check if already applied
-    if hasattr(AppliedVoucher, "objects"):
-        existing = AppliedVoucher.objects.filter(order=order, voucher=voucher).exists()
-        if existing:
-            raise ValidationError(_("This voucher is already applied to this order"))
+    # Check if already applied, by staff or by the customer at checkout
+    if AppliedVoucher.objects.filter(order=order, voucher=voucher).exists() or any(
+        row.voucher_id == voucher.pk for row in _vouchers_of(order)
+    ):
+        raise ValidationError(_("This voucher is already applied to this order"))
 
     # Specific messages for the common timing failures. These are for the
     # merchant's benefit only — enforcement is the delegated call below, which
@@ -233,9 +309,15 @@ def apply_voucher_to_order(order, voucher_code_str):
     # All validations passed - apply the voucher
     try:
         with transaction.atomic():
-            # Create AppliedVoucher record if model exists
-            if hasattr(AppliedVoucher, "objects"):
-                AppliedVoucher.objects.create(order=order, voucher=voucher)
+            _lock_for_editing(order)
+            currency = order.subtotal.currency
+            if voucher.discount_type == "gift_card":
+                amount = Money(voucher.discount_value, currency)
+                order.gift_card_discount += amount
+            else:
+                amount = Money(_voucher_discount(order, voucher)[0], currency)
+                order.discount_amount += amount
+            AppliedVoucher.objects.create(order=order, voucher=voucher, discount_amount=amount)
 
             # Recalculate totals
             order = recalculate_order_totals(order)
@@ -263,9 +345,13 @@ def remove_voucher_from_order(order, voucher):
 
     try:
         with transaction.atomic():
-            # Remove AppliedVoucher record
-            if hasattr(AppliedVoucher, "objects"):
-                AppliedVoucher.objects.filter(order=order, voucher=voucher).delete()
+            _lock_for_editing(order)
+            for applied in AppliedVoucher.objects.filter(order=order, voucher=voucher):
+                if voucher.discount_type == "gift_card":
+                    order.gift_card_discount -= applied.discount_amount
+                else:
+                    order.discount_amount -= applied.discount_amount
+                applied.delete()
 
             # Recalculate totals
             order = recalculate_order_totals(order)
@@ -383,17 +469,14 @@ def validate_order_item_stock(product, variant=None, quantity=1):
     Returns:
         tuple: (available, stock_count, message)
     """
-    # Determine which item to check stock for
-    stock_item = variant if variant else product
+    from catalog.services import fulfillment_service
 
-    # Check if stock tracking is enabled
-    if not hasattr(stock_item, "track_inventory") or not stock_item.track_inventory:
+    if not product.track_inventory:
         return True, None, _("Stock tracking disabled")
 
-    # Get available stock
-    available_stock = stock_item.stock_quantity or 0 if hasattr(stock_item, "stock_quantity") else 0
-
-    if quantity > available_stock:
+    stock = fulfillment_service.check_stock_availability(product, quantity, variant=variant)
+    available_stock = max(stock["quantity_available"], 0)
+    if not stock["available"] and not product.can_sell_without_stock():
         return (
             False,
             available_stock,
@@ -401,6 +484,76 @@ def validate_order_item_stock(product, variant=None, quantity=1):
         )
 
     return True, available_stock, _("Stock available")
+
+
+def _lock_for_editing(order):
+    """Read an order again and lock it, so that nobody ships or cancels it during the edit."""
+    order.refresh_from_db(from_queryset=Order.objects.select_for_update())
+    is_editable, reason = validate_order_editable(order)
+    if not is_editable:
+        raise ValidationError(reason)
+    order.before_edit = _measure(order)
+
+
+def _reserve_new_item(item):
+    """Reserve the goods of a line that was added to an order, as checkout does."""
+    from catalog.services import fulfillment_service
+    from catalog.services.fulfillment import InsufficientStockError
+
+    # The stock of till sales and imported orders doesn't follow their status
+    if item.order.channel == "pos" or item.order.migration_job_id:
+        return
+    if not item.product.track_inventory:
+        return
+    line = {"product": item.product, "variant": item.variant, "quantity": item.quantity}
+    try:
+        item.warehouse = fulfillment_service.select_warehouse_for_order(item.order, [line])[0]
+        with transaction.atomic():
+            fulfillment_service.allocate_stock(order_item=item, warehouse=item.warehouse)
+        item.stock_allocated = True
+    except InsufficientStockError as error:
+        # On backorder, or no single warehouse has enough
+        logger.warning(f"Could not reserve {item.sku} for order {item.order_id}: {error}")
+    item.save(update_fields=["warehouse", "stock_allocated"])
+
+
+def _change_reserved(items, quantity):
+    """
+    Change how many units order lines reserve.
+
+    Args:
+        items: Queryset of the lines
+        quantity: Their new quantity
+    """
+    from catalog.models import StockItem
+    from catalog.services import fulfillment_service
+
+    items = list(
+        items.select_for_update(of=("self",))
+        .filter(
+            stock_allocated=True,
+            stock_fulfilled=False,
+            warehouse__isnull=False,
+            product__track_inventory=True,
+        )
+        .select_related("product")
+        .order_by("pk")
+    )
+    if not items:
+        return
+    fulfillment_service.lock_stock((i.product_id, i.variant_id, i.warehouse_id) for i in items)
+    for item in items:
+        more = max(quantity - item.stock_refunded, 0) - item.units_to_send
+        stock = StockItem.objects.filter(
+            product=item.product_id, variant=item.variant_id, warehouse=item.warehouse_id
+        )
+        free = max(sum(s.available for s in stock), 0)
+        if more > free and not item.product.can_sell_without_stock():
+            raise ValidationError(
+                _("Insufficient stock. Only %(available)d available.")
+                % {"available": item.quantity + free}
+            )
+        stock.update(allocated=Greatest(F("allocated") + more, 0))
 
 
 def add_order_item(order, product, variant=None, quantity=1, unit_price=None, customizations=None):
@@ -425,12 +578,13 @@ def add_order_item(order, product, variant=None, quantity=1, unit_price=None, cu
 
     # Determine price (captures promotional prices if active)
     if unit_price is None:
-        if variant and hasattr(variant, "price"):
-            unit_price = variant.price
-        elif hasattr(product, "price"):
-            unit_price = product.price
-        else:
-            raise ValidationError(_("Unable to determine product price"))
+        currency = order.subtotal.currency
+        unit_price = _regular_price(product, variant, currency)
+        if unit_price is None:
+            raise ValidationError(
+                _("Enter the price in the currency of the order, %(currency)s.")
+                % {"currency": currency}
+            )
 
     # Capture base price from product (for discount tracking)
     # This will be the same as unit_price for new items unless a discount is applied
@@ -438,6 +592,8 @@ def add_order_item(order, product, variant=None, quantity=1, unit_price=None, cu
 
     # Create order item
     with transaction.atomic():
+        _lock_for_editing(order)
+
         # Snapshot product details
         product_name = product.name
         variant_name = variant.name if variant else ""
@@ -464,6 +620,7 @@ def add_order_item(order, product, variant=None, quantity=1, unit_price=None, cu
             exclude_from_vouchers=False,
             customizations=customizations or {},
         )
+        _reserve_new_item(item)
 
         # Recalculate order totals
         order = recalculate_order_totals(order)
@@ -506,16 +663,30 @@ def update_order_item(
     from decimal import Decimal
 
     with transaction.atomic():
+        order = item.order
+        _lock_for_editing(order)
+        item.refresh_from_db()
+        item.order = order  # reading the item again has dropped it, with what was measured
         changed = False
+        # What the customer's choices cost per unit, on top of the price
+        extra = ZERO
+        if item.quantity:
+            # Less than a cent per unit comes from rounding
+            extra = _cents(item.total_price.amount / item.quantity - item.unit_price.amount)
 
+        if quantity is not None and quantity < 1:
+            raise ValidationError(_("Invalid quantity"))
         if quantity is not None and quantity != item.quantity:
-            # Validate stock for new quantity
-            stock_available, stock_count, message = validate_order_item_stock(
-                item.product, item.variant, quantity
-            )
-            if not stock_available:
-                raise ValidationError(message)
+            # A line that reserves its goods is checked in its warehouse by the next step. Any
+            # other has none yet, so all of its units have to be there.
+            if quantity > item.quantity and not item.stock_allocated:
+                stock_available, stock_count, message = validate_order_item_stock(
+                    item.product, item.variant, max(quantity - item.stock_refunded, 0)
+                )
+                if not stock_available:
+                    raise ValidationError(message)
 
+            _change_reserved(OrderItem.objects.filter(pk=item.pk), quantity)
             item.quantity = quantity
             changed = True
 
@@ -533,11 +704,15 @@ def update_order_item(
                 changed = True
 
             # Recalculate unit_price based on discount
-            if item.discount_type != "none" and item.discount_value > 0 and item.base_price:
+            if item.discount_type != "none" and item.discount_value > 0:
+                item.base_price = item.base_price or item.unit_price
                 discount_amount = item.get_discount_amount()
-                item.unit_price = item.base_price - discount_amount
+                item.unit_price = max(
+                    item.base_price - discount_amount, Money(0, item.base_price.currency)
+                )
                 changed = True
-            elif item.discount_type == "none":
+                unit_price = None  # The form also sends the price from before the discount
+            else:
                 # Remove discount - restore base price
                 if item.base_price:
                     item.unit_price = item.base_price
@@ -548,12 +723,8 @@ def update_order_item(
             # Ensure base_price is set
             if not item.base_price:
                 # Set base_price to the current product price
-                if item.variant and hasattr(item.variant, "price"):
-                    item.base_price = item.variant.price
-                elif hasattr(item.product, "price"):
-                    item.base_price = item.product.price
-                else:
-                    item.base_price = item.unit_price
+                regular = _regular_price(item.product, item.variant, item.unit_price.currency)
+                item.base_price = regular or item.unit_price
 
             # Auto-detect discount if price is lower than base price
             if unit_price.amount < item.base_price.amount and discount_type is None:
@@ -578,7 +749,9 @@ def update_order_item(
             changed = True
 
         if changed:
-            item.total_price = item.unit_price * item.quantity
+            price, currency = _cents(item.unit_price.amount), item.unit_price.currency
+            item.unit_price = Money(price, currency)
+            item.total_price = Money((price + extra) * item.quantity, currency)
             item.save()
 
             # Recalculate order totals
@@ -619,6 +792,9 @@ def remove_order_item(item):
     quantity = item.quantity
 
     with transaction.atomic():
+        _lock_for_editing(order)
+        # The parts of a bundle are deleted with it
+        _change_reserved(order.items.filter(Q(pk=item.pk) | Q(parent_bundle=item.pk)), 0)
         item.delete()
 
         # Recalculate order totals

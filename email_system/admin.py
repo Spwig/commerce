@@ -751,6 +751,23 @@ class EmailTemplateAdmin(admin.ModelAdmin):
     deactivate_template.short_description = _("Deactivate selected templates")
 
 
+# Messages whose body lets the reader sign in as, or collect value meant for, the
+# recipient.
+CREDENTIAL_TEMPLATE_TYPES = frozenset(
+    {
+        "password_reset",
+        "email_verification",
+        "verification_code",
+        "staff_invitation",
+        "account_invitation",
+        "account_welcome",
+        "membership_invitation",
+        "gift_card_delivery",
+        "digital_product_license_key",
+    }
+)
+
+
 @admin.register(EmailOutbox)
 class EmailOutboxAdmin(admin.ModelAdmin):
     """Admin for email outbox (queue and history)"""
@@ -814,6 +831,31 @@ class EmailOutboxAdmin(admin.ModelAdmin):
     )
 
     actions = ["release_held_emails_action"]
+
+    def get_fieldsets(self, request, obj=None):
+        """Hide the body of messages that carry a sign-in link or a code.
+
+        Anyone who can read a password reset or an invitation can use it, so
+        viewing the outbox must not be enough to take over an account. A message
+        with no type is treated as one of them.
+        """
+        fieldsets = super().get_fieldsets(request, obj)
+        if request.user.is_superuser or obj is None:
+            return fieldsets
+        if obj.template_type and obj.template_type not in CREDENTIAL_TEMPLATE_TYPES:
+            return fieldsets
+        hidden = {"html_body", "text_body", "headers", "attachments"}
+        return [
+            (name, {**options, "fields": [f for f in options["fields"] if f not in hidden]})
+            for name, options in fieldsets
+        ]
+
+    def has_change_permission(self, request, obj=None):
+        # Changing the recipient of a queued message would redirect it.
+        if obj is not None and not request.user.is_superuser:
+            if not obj.template_type or obj.template_type in CREDENTIAL_TEMPLATE_TYPES:
+                return False
+        return super().has_change_permission(request, obj)
 
     def status_badge(self, obj):
         """Display status with color coding"""

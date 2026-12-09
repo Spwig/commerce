@@ -169,8 +169,25 @@ This is useful when you need a role that's similar to an existing one with minor
 - **Page access** — Attempting to visit a restricted page shows a permission error
 - **Action restrictions** — With "View" access, edit and delete buttons are hidden and save actions are blocked
 - **Superuser bypass** — Superuser accounts always have full access regardless of role assignments
-- **Owner-only settings** — Domain & SSL (your store's web address and security certificate) can only be managed by superuser accounts. No role grants it, whatever its permission levels.
+- **Owner-only settings** — Only superuser accounts can use these, whatever a role allows:
+  - Domain & SSL (your store's web address and security certificate)
+  - Database browser, query runner, backups and backup destinations
+  - File manager and system logs
+  - Data migration and store sync
+  - The update server address
+- **Owner accounts are protected** — Staff with "Full" access to Users & Roles can manage other staff and assign roles, but they can't edit a superuser account or make anyone a superuser
+- **Media library** — Any staff member can browse images. Uploading needs "Full" access to an area that uses images, such as Catalog or Content. Editing or deleting images needs "Full" access to Media.
 - **Setup Wizard** — Needs "Full" access to Settings. Staff without it don't see the wizard banner or menu link.
+
+### Roles to give only to people you trust completely
+
+Some categories are powerful at "Full", because of what they let someone do:
+
+- **Users & Roles** — Can create roles and assign them to anyone, including themselves, so it can reach every other category
+- **Content** and **Design** — Can add custom HTML and JavaScript to your storefront, which runs for everyone who visits, including you
+- **System & Updates** — Can install components and platform updates
+
+For everyone else, give the lowest level that lets them do their job.
 
 ### POS Terminal
 

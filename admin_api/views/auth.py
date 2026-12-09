@@ -43,6 +43,7 @@ from core.api.api_descriptions import (
     RATE_LIMIT_EXCEEDED,
 )
 from core.models import TrustedDevice
+from core.services.mfa_session import mfa_code_attempts_exhausted
 
 logger = logging.getLogger(__name__)
 
@@ -214,11 +215,7 @@ def staff_login(request):
         trusted_device = TrustedDevice.is_device_trusted(user, device_id)
         if trusted_device:
             # Device is trusted - update last used and skip 2FA
-            trusted_device.update_last_used(
-                ip_address=request.META.get(
-                    "HTTP_X_FORWARDED_FOR", request.META.get("REMOTE_ADDR", "")
-                )
-            )
+            trusted_device.update_last_used(ip_address=request.META.get("REMOTE_ADDR"))
 
             # Log the trusted device bypass
             AuditService.log(
@@ -845,6 +842,32 @@ def verify_2fa(request):
                 },
                 status=status.HTTP_403_FORBIDDEN,
             )
+
+    # Guess limit per account. The throttle on this view is per client and trusts
+    # X-Forwarded-For, so on its own it does not stop someone guessing codes.
+    if mfa_code_attempts_exhausted(request._request, user):
+        AuditService.log(
+            user=user,
+            action="auth.2fa_verify_failed",
+            resource_type="user",
+            resource_id=str(user.id),
+            old_value={},
+            new_value={"reason": "too_many_attempts", "device_id": device_id},
+            request=request,
+            success=False,
+            error_message="Too many 2FA attempts",
+        )
+        return Response(
+            {
+                "success": False,
+                "error": {
+                    "code": 429,
+                    "message": _("Too many attempts. Please wait a few minutes and try again."),
+                    "reference": generate_error_reference(),
+                },
+            },
+            status=status.HTTP_429_TOO_MANY_REQUESTS,
+        )
 
     # Verify the 2FA code
     success, method, error = _verify_totp_or_recovery(user, code)

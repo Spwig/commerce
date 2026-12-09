@@ -23,6 +23,7 @@ from catalog.services.webhook_dispatcher import LicenseWebhookDispatcher, Licens
 from email_system.services.email_sender import EmailSendingService
 from email_system.services.template_renderer import TemplateRenderer
 from orders.models import Order, OrderItem
+from orders.services.placement import order_placed
 
 User = get_user_model()
 logger = logging.getLogger(__name__)
@@ -53,6 +54,8 @@ def process_licenses_on_payment_confirmed(sender, instance, created, **kwargs):
 
     This signal handler processes products configured with:
     - requires_license=True AND license_generation_trigger='on_payment'
+    - the same with 'on_order', if the customer pays online: see
+      process_licenses_on_order_placed
     - Legacy: digital assets with requires_license=True
 
     Args:
@@ -79,7 +82,10 @@ def process_licenses_on_payment_confirmed(sender, instance, created, **kwargs):
 
     items_needing_license = (
         instance.items.filter(
-            Q(product__requires_license=True, product__license_generation_trigger="on_payment")
+            Q(
+                product__requires_license=True,
+                product__license_generation_trigger__in=["on_payment", "on_order"],
+            )
             | Q(
                 product__digital_assets__requires_license=True,
                 product__digital_assets__is_active=True,
@@ -97,43 +103,48 @@ def process_licenses_on_payment_confirmed(sender, instance, created, **kwargs):
     _process_order_licenses(instance, items_needing_license)
 
 
-@receiver(post_save, sender=Order)
-def process_licenses_on_order_created(sender, instance, created, **kwargs):
+@receiver(order_placed, dispatch_uid="catalog_licenses_on_order")
+def process_licenses_on_order_placed(sender, order, **kwargs):
     """
-    Trigger license generation when order is created.
+    Generate the licenses of products with license_generation_trigger='on_order'.
 
-    This signal handler processes products configured with:
-    - requires_license=True AND license_generation_trigger='on_order'
-
-    Args:
-        sender: Order model class
-        instance: Order instance
-        created: Boolean indicating if this is a new order
-        **kwargs: Additional keyword arguments
+    For orders without an online payment, this is before the money has arrived. An online
+    payment has to be complete: one that covers only a part of the order, or that is only
+    authorized, also places the order, but the customer could get the rest back and keep
+    the keys. process_licenses_on_payment_confirmed sends them when all of it is paid.
     """
-    # Only process newly created orders
-    if not created:
+    from payment_providers.services.checkout_attempts import is_offline
+
+    if order.payment_status != "paid" and not all(
+        is_offline(payment) for payment in order.payment_intents.all()
+    ):
         return
 
-    # Checkout and POS create the Order first and its OrderItem rows afterward,
-    # all inside one transaction. At post_save time instance.items is still
-    # empty, so the work is deferred to on_commit — by then the items are
-    # committed and visible, and a rolled-back order never generates a key.
-    def _process():
-        items_needing_license = instance.items.filter(
+    # The payment has usually generated them already. Processing them again would send the
+    # same email again.
+    items_needing_license = (
+        order.items.filter(
             product__requires_license=True, product__license_generation_trigger="on_order"
-        ).distinct()
+        )
+        .exclude(license_keys__isnull=False)
+        .distinct()
+    )
 
-        if not items_needing_license.exists():
-            logger.debug(
-                f"Order {instance.order_number} has no items requiring license on order creation"
-            )
-            return
+    if not items_needing_license.exists():
+        logger.debug(f"Order {order.order_number} has no items requiring license on order")
+        return
 
-        logger.info(f"Processing licenses (on_order trigger) for order {instance.order_number}")
-        _process_order_licenses(instance, items_needing_license)
+    logger.info(f"Processing licenses (on_order trigger) for order {order.order_number}")
+    _process_order_licenses(order, items_needing_license)
 
-    transaction.on_commit(_process)
+
+@receiver(order_placed, dispatch_uid="catalog_announce_bookings")
+def announce_bookings_on_order_placed(sender, order, **kwargs):
+    """Send the emails about the booked times of an order."""
+    from catalog.services.booking_service import BookingLifecycleService
+
+    for booking in order.bookings.filter(status__in=["pending_confirmation", "confirmed"]):
+        BookingLifecycleService.announce_new_booking(booking)
 
 
 def _process_order_licenses(instance, items_needing_license):
@@ -688,6 +699,7 @@ def issue_gift_cards_on_payment_confirmed(sender, instance, created, **kwargs):
     update_fields = kwargs.get("update_fields")
     if update_fields and set(update_fields) <= {
         "amount_paid",
+        "amount_paid_currency",
         "amount_paid_base",
         "updated_at",
         "paid_at",
@@ -762,7 +774,12 @@ def settle_tenders_on_payment_confirmed(sender, instance, created, **kwargs):
     # amount_paid, which re-fires this receiver; without this the capture pass
     # would run again on every credit.
     update_fields = kwargs.get("update_fields")
-    if update_fields and set(update_fields) <= {"amount_paid", "amount_paid_base", "updated_at"}:
+    if update_fields and set(update_fields) <= {
+        "amount_paid",
+        "amount_paid_currency",
+        "amount_paid_base",
+        "updated_at",
+    }:
         return
 
     def _capture():

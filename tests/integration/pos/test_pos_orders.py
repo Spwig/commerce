@@ -5,10 +5,13 @@ Tests for order listing, detail, receipt, refund, and void endpoints
 served at /api/pos/orders/.
 """
 
+from datetime import timedelta
 from decimal import Decimal
+from unittest.mock import patch
 
 import pytest
 from django.utils import timezone
+from djmoney.money import Money
 
 from tests.factories import (
     OrderFactory,
@@ -39,6 +42,11 @@ def _refund_url(order_id):
 
 def _void_url(order_id):
     return f"/api/pos/orders/{order_id}/void/"
+
+
+def _a_minute_passes(order):
+    """Otherwise the same refund again would be the till that repeats its request."""
+    order.refunds.update(processed_at=timezone.now() - timedelta(minutes=1))
 
 
 def _create_pos_order(pos_terminal, cashier, site_settings, **kwargs):
@@ -528,6 +536,76 @@ class TestRefundOrder:
         assert Decimal(data["refund_amount"]) == Decimal("25.00")
         assert data["order"]["payment_status"] == "partially_refunded"
 
+    @pytest.mark.parametrize("quantity", [-1, 0, 1.5, "2", True, None])
+    def test_refund_quantity_must_be_a_whole_number_of_at_least_one(
+        self,
+        pos_manager_client,
+        pos_terminal,
+        pos_manager_user,
+        manager_open_shift,
+        site_settings,
+        quantity,
+    ):
+        order, item = self._make_refundable_order(
+            pos_terminal, pos_manager_user, manager_open_shift, site_settings
+        )
+        before = manager_open_shift.total_refunds
+
+        resp = pos_manager_client.post(
+            _refund_url(order.id),
+            {
+                "refund_type": "partial",
+                "refund_method": "cash",
+                "items": [{"order_item_id": item.id, "quantity": quantity}],
+            },
+            format="json",
+        )
+
+        assert_pos_error(resp, "INVALID_QUANTITY", http_status=400)
+        order.refresh_from_db()
+        manager_open_shift.refresh_from_db()
+        assert order.payment_status == "paid"
+        assert not order.refunds.exists()
+        assert manager_open_shift.total_refunds == before
+
+    def test_an_item_is_not_refunded_more_often_than_it_was_sold(
+        self,
+        pos_manager_client,
+        pos_terminal,
+        pos_manager_user,
+        manager_open_shift,
+        site_settings,
+    ):
+        """Two units were sold: one is refunded, then the last one, then nothing is left."""
+        order, item = self._make_refundable_order(
+            pos_terminal, pos_manager_user, manager_open_shift, site_settings
+        )
+
+        def refund(*quantities):
+            return pos_manager_client.post(
+                _refund_url(order.id),
+                {
+                    "refund_type": "partial",
+                    "refund_method": "cash",
+                    "items": [{"order_item_id": item.id, "quantity": q} for q in quantities],
+                },
+                format="json",
+            )
+
+        assert Decimal(assert_pos_success(refund(1))["refund_amount"]) == Decimal("25.00")
+        _a_minute_passes(order)
+        # Too many is refused, not lowered: the till has already shown the amount.
+        assert_pos_error(refund(2), "INVALID_QUANTITY", http_status=400)
+        # Listing the item twice in one request doesn't help either.
+        assert_pos_error(refund(1, 1), "INVALID_QUANTITY", http_status=400)
+        assert Decimal(assert_pos_success(refund(1))["refund_amount"]) == Decimal("25.00")
+        _a_minute_passes(order)
+        assert_pos_error(refund(1), "ALREADY_REFUNDED", http_status=400)
+
+        order.refresh_from_db()
+        assert order.amount_refunded.amount == Decimal("50.00")
+        assert (order.status, order.payment_status) == ("refunded", "refunded")
+
     def test_return_to_stock(
         self,
         pos_manager_client,
@@ -700,7 +778,7 @@ class TestVoidOrder:
         manager_open_shift,
         site_settings,
     ):
-        """Shift total_sales decreases and total_refunds increases after void."""
+        """The shift looks as if the sale had never happened. It is not a refund as well."""
         order_total = Decimal("40.00")
         # Pre-set shift totals as if a sale was recorded
         manager_open_shift.total_sales = order_total
@@ -723,7 +801,7 @@ class TestVoidOrder:
         manager_open_shift.refresh_from_db()
         assert manager_open_shift.total_sales == Decimal("0.00")
         assert manager_open_shift.total_transactions == 0
-        assert manager_open_shift.total_refunds == order_total
+        assert manager_open_shift.total_refunds == 0
 
     def test_returns_stock(
         self,
@@ -843,3 +921,137 @@ class TestVoidOrder:
 
         resp = pos_manager_client.post(_void_url(order.id), format="json")
         assert_pos_error(resp, "NOT_CURRENT_SHIFT", http_status=400)
+
+
+class TestMoneyAndGoodsAreReturnedOnce:
+    """A sale of two units for $25 each, which are refunded or voided more than once."""
+
+    @pytest.fixture
+    def sale(self, pos_terminal, pos_manager_user, manager_open_shift, site_settings):
+        order, item = TestRefundOrder()._make_refundable_order(
+            pos_terminal, pos_manager_user, manager_open_shift, site_settings
+        )
+        item.product.track_inventory = True
+        item.product.save()
+        self.stock = StockItemFactory(
+            product=item.product, warehouse=pos_terminal.warehouse, on_hand=10
+        )
+        manager_open_shift.total_sales = Decimal("50.00")
+        manager_open_shift.save()
+        return order
+
+    @pytest.fixture
+    def refund(self, pos_manager_client, sale):
+        def refund(units=0, **data):
+            data = {"refund_type": "full", "refund_method": "cash", "return_to_stock": True} | data
+            if units:
+                items = [{"order_item_id": sale.items.get().pk, "quantity": units}]
+                data |= {"refund_type": "partial", "items": items}
+            return pos_manager_client.post(_refund_url(sale.pk), data, format="json")
+
+        return refund
+
+    @pytest.fixture
+    def void(self, pos_manager_client, sale):
+        return lambda: pos_manager_client.post(_void_url(sale.pk), format="json")
+
+    def _check(self, sale, shift, *, refunded, on_hand, status):
+        sale.refresh_from_db()
+        shift.refresh_from_db()
+        self.stock.refresh_from_db()
+        recorded = sum(refund.total_amount.amount for refund in sale.refunds.all())
+        assert sale.amount_refunded.amount == shift.total_refunds == recorded == refunded
+        assert (self.stock.on_hand, sale.status) == (on_hand, status)
+
+    def _confirm(self, refund, left):
+        """Ask until the till refunds what is left. The cashier is told the amount first."""
+        with patch("pos_api.views.orders.time.time") as clock:
+            for clock.return_value in (1000, 1001):  # the second is an accidental double tap
+                answer = refund()
+                assert_pos_error(answer, "ONLY_A_PART_IS_LEFT", http_status=400)
+                assert f"USD {left}" in answer.json()["error"]["message"]
+            clock.return_value = 1004
+            assert Decimal(assert_pos_success(refund())["refund_amount"]) == Decimal(left)
+
+    def test_full_refund_after_a_partial_one_pays_back_the_rest(
+        self, sale, refund, void, manager_open_shift
+    ):
+        """The whole total was paid back again, on top of the first refund."""
+        assert_pos_success(refund(units=1))
+        assert_pos_error(void(), "PARTLY_REFUNDED", http_status=400)
+        self._confirm(refund, "25.00")
+        self._check(sale, manager_open_shift, refunded=50, on_hand=12, status="refunded")
+
+    def test_nothing_is_left_after_two_partial_refunds(
+        self, sale, refund, void, manager_open_shift
+    ):
+        assert_pos_success(refund(units=1))
+        _a_minute_passes(sale)
+        assert_pos_success(refund(units=1))
+        for again in (refund, void):
+            assert_pos_error(again(), "ALREADY_REFUNDED", http_status=400)
+        self._check(sale, manager_open_shift, refunded=50, on_hand=12, status="refunded")
+
+    def test_refunded_sale_cannot_be_voided(self, sale, refund, void, manager_open_shift):
+        assert_pos_success(refund())
+        assert_pos_error(void(), "ALREADY_REFUNDED", http_status=400)
+        self._check(sale, manager_open_shift, refunded=50, on_hand=12, status="refunded")
+
+    def test_amount_that_was_refunded_in_the_admin_counts(self, sale, refund, void):
+        """Such a refund has an amount, but no items."""
+        sale.amount_refunded = Money(30, "USD")
+        sale.save()
+        assert_pos_error(void(), "PARTLY_REFUNDED", http_status=400)
+        self._confirm(refund, "20.00")
+        sale.refresh_from_db()
+        assert (sale.amount_refunded.amount, sale.status) == (Decimal("50.00"), "refunded")
+
+    def test_discounted_sale_that_comes_back_in_two_parts(self, sale, refund, manager_open_shift):
+        """The prices of the items are those before the discount, so $50 was paid back of $40."""
+        sale.total_amount = Money(40, "USD")
+        sale.save()
+        assert_pos_success(refund(units=1))
+        _a_minute_passes(sale)
+        self._confirm(lambda: refund(units=1), "15.00")
+        for recorded in sale.refunds.all():
+            assert recorded.calculate_items_total() == recorded.total_amount.amount
+        self._check(sale, manager_open_shift, refunded=40, on_hand=12, status="refunded")
+
+    def test_confirmation_is_for_the_amount_and_the_cashier_that_saw_it(self, sale, refund):
+        assert_pos_success(refund(units=1))
+        with patch("pos_api.views.orders.time.time", return_value=1000):
+            assert_pos_error(refund(), "ONLY_A_PART_IS_LEFT", http_status=400)
+        sale.refresh_from_db()
+        sale.amount_refunded = Money(40, "USD")  # someone else refunds $15 in the meantime
+        sale.save()
+        with patch("pos_api.views.orders.time.time", return_value=1010):
+            answer = refund()
+        assert_pos_error(answer, "ONLY_A_PART_IS_LEFT", http_status=400)
+        assert "USD 10.00" in answer.json()["error"]["message"]
+
+    def test_free_sale_can_be_voided(self, sale, void, manager_open_shift):
+        sale.total_amount = Money(0, "USD")
+        sale.save()
+        assert_pos_success(void())
+        self._check(sale, manager_open_shift, refunded=0, on_hand=12, status="cancelled")
+
+    def test_second_tap_is_refused_while_the_first_is_at_work(
+        self, sale, refund, void, manager_open_shift
+    ):
+        answers = []
+
+        def tap_again(*args):
+            answers.extend([refund(), void()])
+
+        with patch("pos_api.views.orders._process_provider_refund_pos", side_effect=tap_again):
+            assert_pos_success(refund(refund_method="terminal_card"))
+        for answer in answers:
+            assert_pos_error(answer, "REFUND_IN_PROGRESS", http_status=409)
+        assert len(answers) == 2
+        self._check(sale, manager_open_shift, refunded=50, on_hand=12, status="refunded")
+
+    def test_refund_that_the_provider_refused_can_be_tried_again(self, sale, refund):
+        with patch("pos_api.views.orders._process_provider_refund_pos", return_value="Declined"):
+            answer = refund(refund_method="terminal_card")
+        assert_pos_error(answer, "PROVIDER_REFUND_FAILED", http_status=400)
+        assert_pos_success(refund())

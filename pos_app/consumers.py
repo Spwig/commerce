@@ -174,8 +174,10 @@ class DisplayConsumer(AsyncJsonWebsocketConsumer):
         if auth_token is None or not auth_token.is_valid:
             return False
 
+        from staff_roles.services import can_access_pos
+
         user = auth_token.user
-        return bool(user.is_active and user.is_staff)
+        return bool(user.is_active and user.is_staff and can_access_pos(user))
 
     @database_sync_to_async
     def _validate_pairing_code(self, code):

@@ -1,0 +1,15 @@
+{% load i18n %}
+{% if last_restore %}
+<ul class="messagelist">
+    <li class="{% if last_restore.status == 'completed' %}success{% else %}error{% endif %}">
+        {% if last_restore.status == 'completed' %}
+        {% blocktrans with name=last_restore.source_backup.name date=last_restore.completed_at %}The backup "{{ name }}" was restored on {{ date }}.{% endblocktrans %}
+        {{ last_restore.current_step }}
+        {% else %}
+        {% blocktrans with name=last_restore.source_backup.name date=last_restore.created_at %}Restoring the backup "{{ name }}" on {{ date }} failed.{% endblocktrans %}
+        {{ last_restore.error_message }}
+        {% endif %}
+    </li>
+</ul>
+{% endif %}
+{% include "admin/management/includes/paused_automation.html" %}

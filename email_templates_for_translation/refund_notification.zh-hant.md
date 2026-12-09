@@ -22,9 +22,16 @@ category: Core E-commerce
         <mj-text>
           <strong>退款金額：</strong>{{ refund_amount }}
         </mj-text>
+        {% if refund_parts %}
+        <mj-text>
+          <strong>退款至：</strong>{% for part in refund_parts %}<br />{{ part.method }}: {{ part.amount }}{% endfor %}
+        </mj-text>
+        {% endif %}
+        {% if refund_days %}
         <mj-text>
           退款將在 {{ refund_days }} 個營業日內顯示在您的帳戶中。
         </mj-text>
+        {% endif %}
       </mj-column>
     </mj-section>
   </mj-body>
@@ -37,4 +44,7 @@ category: Core E-commerce
 
 退款金額：{{ refund_amount }}
 
-退款將在 {{ refund_days }} 個營業日內顯示在您的帳戶中。
+{% if refund_parts %}退款至：
+{% for part in refund_parts %}- {{ part.method }}: {{ part.amount }}
+{% endfor %}
+{% endif %}{% if refund_days %}退款將在 {{ refund_days }} 個營業日內顯示在您的帳戶中。{% endif %}

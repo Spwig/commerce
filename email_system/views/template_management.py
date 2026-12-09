@@ -13,6 +13,8 @@ from django.shortcuts import get_object_or_404, redirect, render
 from django.utils.translation import gettext as _
 
 from email_system.models import EmailTemplate, EmailTemplateTranslation
+from email_system.views.access import marketing_only_newsletters, translations_home
+from staff_roles.decorators import requires_category_access
 
 logger = logging.getLogger(__name__)
 
@@ -48,6 +50,8 @@ def _inject_spwig_footer(html_body: str, context: dict = None) -> str:
 
 
 @staff_member_required
+@requires_category_access("email", "marketing")
+@marketing_only_newsletters
 def template_edit(request, template_id):
     """
     Edit template MJML, plain text, and subject with live preview
@@ -220,6 +224,7 @@ def template_edit(request, template_id):
 
 
 @staff_member_required
+@requires_category_access("email")
 def template_list(request):
     """
     List all email templates with filters and actions
@@ -317,6 +322,7 @@ def template_list(request):
 
 
 @staff_member_required
+@requires_category_access("email")
 def clone_template(request, template_id):
     """
     Clone a template for customization
@@ -495,6 +501,7 @@ def validate_template_deletion(template):
 
 
 @staff_member_required
+@requires_category_access("email")
 def delete_template(request, template_id):
     """
     Delete a custom template with validation and warnings
@@ -534,6 +541,7 @@ def delete_template(request, template_id):
 
 
 @staff_member_required
+@requires_category_access("email")
 def restore_template(request, template_id):
     """
     Restore a deleted template from recycle bin
@@ -557,6 +565,7 @@ def restore_template(request, template_id):
 
 
 @staff_member_required
+@requires_category_access("email")
 def toggle_template_active(request, template_id):
     """
     Activate or deactivate a template
@@ -589,6 +598,7 @@ def toggle_template_active(request, template_id):
 
 
 @staff_member_required
+@requires_category_access("email")
 def translation_manager(request):
     """
     Translation management interface for email templates
@@ -714,6 +724,8 @@ def translation_manager(request):
 
 
 @staff_member_required
+@requires_category_access("email", "marketing")
+@marketing_only_newsletters
 def translate_template(request, template_id):
     """
     Translate a template into multiple languages using AI
@@ -730,7 +742,7 @@ def translate_template(request, template_id):
 
         if not languages:
             messages.error(request, _("Please select at least one language"))
-            return redirect("email_system:translation_manager")
+            return redirect(translations_home(request))
 
         try:
             service = EmailTemplateTranslationService()
@@ -761,10 +773,11 @@ def translate_template(request, template_id):
                 request, _("Error creating translation jobs: %(error)s") % {"error": str(e)}
             )
 
-    return redirect("email_system:translation_manager")
+    return redirect(translations_home(request))
 
 
 @staff_member_required
+@requires_category_access("email")
 def bulk_translate_all(request):
     """
     Create translation jobs for all templates in all missing languages
@@ -815,6 +828,7 @@ def bulk_translate_all(request):
 
 
 @staff_member_required
+@requires_category_access("email", "marketing")
 def preview_render(request):
     """
     Render MJML to HTML for live preview in editor

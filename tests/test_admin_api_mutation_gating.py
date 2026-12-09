@@ -6,7 +6,8 @@ IsStaffWithWritePermission — i.e. any staffer with "Full" on *any* one categor
 could drive them. A1 swapped each write to category_permission(cat, "full"),
 which DRF exposes as a permission class named ``Has_<cat>_full``. This test
 fails if a gate is dropped or points at the wrong category — and guards that the
-GET reads in the same files were left on the coarse gate (not over-restricted).
+GET reads in the same files do not ask for "full" (they need "view", which is
+covered by tests/rbac/test_admin_api_reads.py).
 """
 
 import importlib
@@ -70,7 +71,7 @@ GATED = (
 )
 
 # GET endpoints in the same files — must NOT have been tightened to category-full.
-READS_STAY_COARSE = [
+READS = [
     ("admin_api.views.orders", "order_list"),
     ("admin_api.views.orders", "order_detail"),
     ("admin_api.views.products", "product_list"),
@@ -93,11 +94,9 @@ def test_mutation_endpoint_requires_category_full(module, func, category):
     )
 
 
-@pytest.mark.parametrize(
-    "module, func", READS_STAY_COARSE, ids=[f"{m.split('.')[-1]}:{f}" for m, f in READS_STAY_COARSE]
-)
+@pytest.mark.parametrize("module, func", READS, ids=[f"{m.split('.')[-1]}:{f}" for m, f in READS])
 def test_read_endpoint_not_over_restricted(module, func):
     names = _permission_names(module, func)
     assert not any(n.endswith("_full") for n in names), (
-        f"{module}.{func} is a GET read and must stay on the coarse gate, not category-full; got {names}"
+        f"{module}.{func} is a GET read and must not need category-full; got {names}"
     )

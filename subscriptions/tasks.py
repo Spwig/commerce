@@ -274,7 +274,7 @@ def retry_billing_cycle(billing_log_id: int):
                 if grace_days > 0 and not subscription.grace_period_end_date:
                     # Enter grace period — customer keeps access
                     subscription.grace_period_end_date = timezone.now() + timedelta(days=grace_days)
-                    subscription.save(update_fields=["grace_period_end_date"])
+                    subscription.save(update_fields=["grace_period_end_date", "updated_at"])
 
                     logger.info(
                         f"Subscription {subscription.subscription_id} entering "
@@ -1054,7 +1054,7 @@ def process_scheduled_plan_changes():
                 )
                 # Clear the stale scheduled change
                 subscription.scheduled_plan_change = {}
-                subscription.save(update_fields=["scheduled_plan_change"])
+                subscription.save(update_fields=["scheduled_plan_change", "updated_at"])
                 failed_count += 1
                 continue
 
@@ -1129,7 +1129,7 @@ def process_scheduled_plan_changes():
             )
             # Clear invalid scheduled change
             subscription.scheduled_plan_change = {}
-            subscription.save(update_fields=["scheduled_plan_change"])
+            subscription.save(update_fields=["scheduled_plan_change", "updated_at"])
             failed_count += 1
 
         except Exception as e:

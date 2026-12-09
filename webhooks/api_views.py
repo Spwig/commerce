@@ -18,9 +18,10 @@ from drf_spectacular.utils import (
 from rest_framework import serializers as drf_serializers
 from rest_framework import status
 from rest_framework.decorators import api_view, permission_classes
-from rest_framework.permissions import IsAdminUser
 from rest_framework.response import Response
 from rest_framework.views import APIView
+
+from staff_roles.permissions import category_access_permission
 
 from .models import WebhookDelivery, WebhookEndpoint
 from .serializers import (
@@ -42,7 +43,7 @@ class WebhookEndpointList(APIView):
     List and create webhook endpoints.
     """
 
-    permission_classes = [IsAdminUser]
+    permission_classes = [category_access_permission("settings")]
 
     @extend_schema(
         tags=["Webhooks"],
@@ -114,7 +115,7 @@ class WebhookEndpointDetail(APIView):
     Retrieve, update, or delete a webhook endpoint.
     """
 
-    permission_classes = [IsAdminUser]
+    permission_classes = [category_access_permission("settings")]
 
     @extend_schema(
         tags=["Webhooks"],
@@ -221,7 +222,7 @@ class WebhookEndpointDetail(APIView):
     },
 )
 @api_view(["POST"])
-@permission_classes([IsAdminUser])
+@permission_classes([category_access_permission("settings")])
 def test_webhook_endpoint(request, pk):
     """Send a test webhook to verify endpoint configuration."""
     endpoint = get_object_or_404(WebhookEndpoint, pk=pk)
@@ -254,7 +255,7 @@ def test_webhook_endpoint(request, pk):
     },
 )
 @api_view(["POST"])
-@permission_classes([IsAdminUser])
+@permission_classes([category_access_permission("settings")])
 def rotate_webhook_secret(request, pk):
     """Generate a new secret for a webhook endpoint."""
     endpoint = get_object_or_404(WebhookEndpoint, pk=pk)
@@ -290,7 +291,7 @@ def rotate_webhook_secret(request, pk):
     },
 )
 @api_view(["POST"])
-@permission_classes([IsAdminUser])
+@permission_classes([category_access_permission("settings")])
 def reset_endpoint_failures(request, pk):
     """Reset failure count for a webhook endpoint."""
     endpoint = get_object_or_404(WebhookEndpoint, pk=pk)
@@ -320,7 +321,7 @@ class WebhookDeliveryList(APIView):
     List webhook deliveries.
     """
 
-    permission_classes = [IsAdminUser]
+    permission_classes = [category_access_permission("settings")]
 
     @extend_schema(
         tags=["Webhooks"],
@@ -395,7 +396,7 @@ class WebhookDeliveryDetail(APIView):
     Retrieve a webhook delivery.
     """
 
-    permission_classes = [IsAdminUser]
+    permission_classes = [category_access_permission("settings")]
 
     @extend_schema(
         tags=["Webhooks"],
@@ -438,7 +439,7 @@ class WebhookDeliveryDetail(APIView):
     },
 )
 @api_view(["POST"])
-@permission_classes([IsAdminUser])
+@permission_classes([category_access_permission("settings")])
 def retry_webhook_delivery(request, pk):
     """Manually retry a webhook delivery."""
     delivery = get_object_or_404(WebhookDelivery, pk=pk)
@@ -487,7 +488,7 @@ def retry_webhook_delivery(request, pk):
     },
 )
 @api_view(["GET"])
-@permission_classes([IsAdminUser])
+@permission_classes([category_access_permission("settings")])
 def list_webhook_events(request):
     """Get all available webhook event types."""
     events = list_available_events()
@@ -740,7 +741,7 @@ def _serializer_to_schema(serializer):
     },
 )
 @api_view(["GET"])
-@permission_classes([IsAdminUser])
+@permission_classes([category_access_permission("settings")])
 def get_webhook_stats(request, pk):
     """Get delivery statistics for a webhook endpoint."""
     get_object_or_404(WebhookEndpoint, pk=pk)

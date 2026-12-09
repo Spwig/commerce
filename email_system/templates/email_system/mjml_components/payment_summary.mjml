@@ -13,6 +13,16 @@
           {{ subtotal }}
         </td>
       </tr>
+      {% if discount %}
+      <tr style="border-bottom: 1px solid {{ theme.color.border|default:'#e5e7eb' }};">
+        <td style="padding: 10px 0; font-size: 14px; color: {{ theme.color.text_muted|default:'#6b7280' }};">
+          Discount
+        </td>
+        <td align="right" style="padding: 10px 0; font-size: 14px; color: {{ theme.color.text|default:'#1f2937' }};">
+          -{{ discount }}
+        </td>
+      </tr>
+      {% endif %}
       <tr style="border-bottom: 1px solid {{ theme.color.border|default:'#e5e7eb' }};">
         <td style="padding: 10px 0; font-size: 14px; color: {{ theme.color.text_muted|default:'#6b7280' }};">
           Shipping

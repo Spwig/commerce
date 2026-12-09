@@ -10,6 +10,7 @@ from django.utils.html import format_html, format_html_join
 from django.utils.safestring import mark_safe
 from django.utils.translation import gettext_lazy as _
 
+from staff_roles.admin_gates import GatedAdminViewMixin
 from staff_roles.categories import PERMISSION_CATEGORIES
 from staff_roles.models import StaffRole
 from staff_roles.pos_permissions import POS_PERMISSION_FLAGS, POS_PERMISSION_GROUPS
@@ -52,7 +53,7 @@ class StaffRoleAdminForm(forms.ModelForm):
 
 
 @admin.register(StaffRole)
-class StaffRoleAdmin(admin.ModelAdmin):
+class StaffRoleAdmin(GatedAdminViewMixin, admin.ModelAdmin):
     form = StaffRoleAdminForm
     list_display = [
         "display_name_with_icon",
@@ -86,7 +87,7 @@ class StaffRoleAdmin(admin.ModelAdmin):
             ),
             path(
                 "<int:pk>/members/",
-                self.admin_site.admin_view(self.members_api_view),
+                self.gated_view(self.members_api_view),
                 name="staff_roles_staffrole_members",
             ),
             path(

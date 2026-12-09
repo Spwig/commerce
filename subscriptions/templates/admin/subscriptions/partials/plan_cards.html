@@ -68,16 +68,16 @@
                 <div class="list-row-card-stat">
                     <span class="list-row-card-stat-label">{% trans "Active Subscriptions" %}</span>
                     <span class="list-row-card-stat-value">
-                        {{ plan.get_active_subscriptions_count }}
+                        {{ plan.active_subscriptions_count }}
                     </span>
                 </div>
                 <div class="list-row-card-stat">
                     <span class="list-row-card-stat-label">{% trans "Pricing Tiers" %}</span>
-                    <span class="list-row-card-stat-value">{{ plan.pricing_tiers.count }}</span>
+                    <span class="list-row-card-stat-value">{{ plan.pricing_tiers_count }}</span>
                 </div>
                 <div class="list-row-card-stat">
                     <span class="list-row-card-stat-label">{% trans "Add-ons" %}</span>
-                    <span class="list-row-card-stat-value">{{ plan.addons.count }}</span>
+                    <span class="list-row-card-stat-value">{{ plan.addons_count }}</span>
                 </div>
                 {% if plan.allow_quantity %}
                 <div class="list-row-card-stat">
@@ -131,14 +131,14 @@
                title="{% trans 'View subscriptions' %}">
                 <i class="fas fa-users"></i>
             </a>
-            {% if plan.pricing_tiers.exists %}
+            {% if plan.pricing_tiers_count %}
             <a href="{% url 'admin:subscriptions_planpricingtier_changelist' %}?plan__id__exact={{ plan.pk }}"
                class="list-row-card-action"
                title="{% trans 'View pricing tiers' %}">
                 <i class="fas fa-layer-group"></i>
             </a>
             {% endif %}
-            {% if plan.addons.exists %}
+            {% if plan.addons_count %}
             <a href="{% url 'admin:subscriptions_planaddon_changelist' %}?plan__id__exact={{ plan.pk }}"
                class="list-row-card-action"
                title="{% trans 'View add-ons' %}">

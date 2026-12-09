@@ -8,10 +8,13 @@ from django.http import JsonResponse
 from django.template.loader import render_to_string
 from django.views.decorators.http import require_GET
 
+from staff_roles.decorators import requires_category_access
+
 from .models import SMSOutbox
 
 
 @staff_member_required
+@requires_category_access("email")
 @require_GET
 def filter_sms_outbox(request):
     """
@@ -24,13 +27,11 @@ def filter_sms_outbox(request):
 
     queryset = SMSOutbox.objects.select_related("account", "template").all()
 
-    # Search filter (phone, message, provider_message_id)
+    # Search filter (phone, provider_message_id)
     search = request.GET.get("search", "").strip()
     if search:
         queryset = queryset.filter(
-            Q(phone__icontains=search)
-            | Q(message__icontains=search)
-            | Q(provider_message_id__icontains=search)
+            Q(phone__icontains=search) | Q(provider_message_id__icontains=search)
         )
 
     # Status filter

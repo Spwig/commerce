@@ -12,13 +12,16 @@ from datetime import datetime
 
 from django.apps import apps
 from django.contrib.admin.views.decorators import staff_member_required
+from django.contrib.auth import get_permission_codename
 from django.core.cache import cache
+from django.core.exceptions import FieldDoesNotExist
+from django.db import models
 from django.http import JsonResponse
-from django.views.decorators.csrf import csrf_exempt
 from django.views.decorators.http import require_http_methods
 from django_ckeditor_5.fields import CKEditor5Field
 
 from design.content_sanitizer import ContentSanitizer
+from staff_roles.decorators import any_staff
 
 logger = logging.getLogger(__name__)
 
@@ -68,9 +71,12 @@ def _sanitize_if_html(content: str, is_html_field: bool) -> str:
         return content  # Return original on error
 
 
-def _get_model_instance(model_type: str, object_id: int):
+def _get_model_instance(request, model_type: str, object_id: int, action: str = "change"):
     """
-    Get a model instance by model type and ID.
+    Get a model instance by model type and ID, if the user may act on that model.
+
+    These endpoints take the model from the URL, so a category gate can't cover
+    them: the user needs the ``action`` permission on the model itself.
 
     Args:
         model_type: Model identifier in format 'app_label.model_name' (e.g., 'core.sitesettings')
@@ -90,6 +96,10 @@ def _get_model_instance(model_type: str, object_id: int):
             return None, JsonResponse(
                 {"error": f"Model {model_type} does not have a translations field"}, status=400
             )
+
+        opts = model_class._meta
+        if not request.user.has_perm(f"{opts.app_label}.{get_permission_codename(action, opts)}"):
+            return None, JsonResponse({"error": "forbidden"}, status=403)
 
         # Get the instance
         try:
@@ -151,7 +161,7 @@ def generic_translation_status(request, model_type, object_id, field_key):
         - coverage: Translation coverage statistics
     """
     # Get the model instance
-    instance, error = _get_model_instance(model_type, object_id)
+    instance, error = _get_model_instance(request, model_type, object_id, "view")
     if error:
         return error
 
@@ -211,7 +221,6 @@ def generic_translation_status(request, model_type, object_id, field_key):
 
 @staff_member_required
 @require_http_methods(["POST"])
-@csrf_exempt
 def translate_generic_field(request, model_type, object_id, field_key):
     """
     Translate a specific field to target languages using AI translation.
@@ -257,7 +266,7 @@ def translate_generic_field(request, model_type, object_id, field_key):
             return JsonResponse({"error": "Target languages are required"}, status=400)
 
         # Get the model instance
-        instance, error = _get_model_instance(model_type, object_id)
+        instance, error = _get_model_instance(request, model_type, object_id)
         if error:
             return error
 
@@ -470,7 +479,6 @@ def translate_generic_field(request, model_type, object_id, field_key):
 
 @staff_member_required
 @require_http_methods(["POST"])
-@csrf_exempt
 def save_generic_translations(request, model_type, object_id, field_key):
     """
     Save manually edited translations for a specific field.
@@ -498,7 +506,7 @@ def save_generic_translations(request, model_type, object_id, field_key):
             return JsonResponse({"error": "Translations are required"}, status=400)
 
         # Get the model instance
-        instance, error = _get_model_instance(model_type, object_id)
+        instance, error = _get_model_instance(request, model_type, object_id)
         if error:
             return error
 
@@ -567,6 +575,7 @@ def save_generic_translations(request, model_type, object_id, field_key):
 
 
 @staff_member_required
+@any_staff
 @require_http_methods(["GET"])
 def get_available_languages_api(request):
     """
@@ -597,7 +606,6 @@ def get_available_languages_api(request):
 
 @staff_member_required
 @require_http_methods(["POST"])
-@csrf_exempt
 def save_field_value(request, model_type, object_id, field_key):
     """
     Save the source field value before translation (prevents data loss).
@@ -621,14 +629,23 @@ def save_field_value(request, model_type, object_id, field_key):
             return JsonResponse({"error": "Value is required"}, status=400)
 
         # Get the model instance
-        instance, error = _get_model_instance(model_type, object_id)
+        instance, error = _get_model_instance(request, model_type, object_id)
         if error:
             return error
 
-        # Check if the model has this field
-        if not hasattr(instance, field_key):
+        # Only editable text fields: this saves source text before translating it,
+        # and must not become a way to set prices, flags or relations.
+        try:
+            field = instance._meta.get_field(field_key)
+        except FieldDoesNotExist:
+            field = None
+        if (
+            not isinstance(field, (models.CharField, models.TextField))
+            or not field.editable
+            or field.choices
+        ):
             return JsonResponse(
-                {"error": f"Field {field_key} does not exist on {model_type}"}, status=400
+                {"error": f"Field {field_key} is not a text field on {model_type}"}, status=400
             )
 
         # Check if field is rich text (HTML) field and sanitize if needed
@@ -653,6 +670,7 @@ def save_field_value(request, model_type, object_id, field_key):
 
 
 @staff_member_required
+@any_staff
 @require_http_methods(["GET"])
 def translation_health(request):
     """

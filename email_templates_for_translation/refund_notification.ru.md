@@ -22,9 +22,16 @@ category: Core E-commerce
         <mj-text>
           <strong>Сумма возврата:</strong> {{ refund_amount }}
         </mj-text>
+        {% if refund_parts %}
+        <mj-text>
+          <strong>Возвращено на:</strong>{% for part in refund_parts %}<br />{{ part.method }}: {{ part.amount }}{% endfor %}
+        </mj-text>
+        {% endif %}
+        {% if refund_days %}
         <mj-text>
           Возврат появится на вашем счете в течение {{ refund_days }} рабочих дней.
         </mj-text>
+        {% endif %}
       </mj-column>
     </mj-section>
   </mj-body>
@@ -37,4 +44,7 @@ category: Core E-commerce
 
 Сумма возврата: {{ refund_amount }}
 
-Возврат появится на вашем счете в течение {{ refund_days }} рабочих дней.
+{% if refund_parts %}Возвращено на:
+{% for part in refund_parts %}- {{ part.method }}: {{ part.amount }}
+{% endfor %}
+{% endif %}{% if refund_days %}Возврат появится на вашем счете в течение {{ refund_days }} рабочих дней.{% endif %}

@@ -20,6 +20,7 @@ from cart.models import ShippingMethod
 from catalog.models import Category, Product
 from core.utils import get_default_currency
 from shipping.models import ShippingPromotion, ShippingZone
+from staff_roles.decorators import requires_category
 
 
 def parse_wizard_datetime(value):
@@ -39,6 +40,7 @@ def parse_wizard_datetime(value):
 
 
 @method_decorator(staff_member_required, name="dispatch")
+@method_decorator(requires_category("orders", "full"), name="dispatch")
 class RuleWizardStep1View(TemplateView):
     """
     Step 1: Rule Basics
@@ -77,6 +79,7 @@ class RuleWizardStep1View(TemplateView):
 
 
 @method_decorator(staff_member_required, name="dispatch")
+@method_decorator(requires_category("orders", "full"), name="dispatch")
 class RuleWizardStep2View(TemplateView):
     """
     Step 2: Cart Conditions
@@ -133,6 +136,7 @@ class RuleWizardStep2View(TemplateView):
 
 
 @method_decorator(staff_member_required, name="dispatch")
+@method_decorator(requires_category("orders", "full"), name="dispatch")
 class RuleWizardStep3View(TemplateView):
     """
     Step 3: Geographic & Method Restrictions
@@ -187,6 +191,7 @@ class RuleWizardStep3View(TemplateView):
 
 
 @method_decorator(staff_member_required, name="dispatch")
+@method_decorator(requires_category("orders", "full"), name="dispatch")
 class RuleWizardStep4View(TemplateView):
     """
     Step 4: Product & Customer Restrictions
@@ -256,6 +261,7 @@ class RuleWizardStep4View(TemplateView):
 
 
 @method_decorator(staff_member_required, name="dispatch")
+@method_decorator(requires_category("orders", "full"), name="dispatch")
 class RuleWizardStep5View(TemplateView):
     """
     Step 5: Advanced Settings & Review

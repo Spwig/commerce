@@ -198,8 +198,18 @@ def _set_payment_status(order, payment_status):
 
 
 def _stub_provider():
-    """Provider double for create_payment_intent; a distinct id per call."""
+    """
+    Provider double for create_payment_intent; a distinct id per call.
+
+    It cannot cancel payments. They stay payable until the customer pays.
+    """
     provider = mock.MagicMock()
+    provider.capabilities = {}
+    provider.cancel_payment_intent.return_value = {"success": False, "status": "unsupported"}
+    provider.retrieve_payment_intent.return_value = {
+        "success": True,
+        "status": "requires_payment_method",
+    }
     provider.create_payment_intent_for_checkout.side_effect = lambda **kwargs: {
         "success": True,
         "provider_intent_id": f"pi_stub_{uuid.uuid4().hex[:12]}",
@@ -518,8 +528,15 @@ class TestGuestCheckoutsCountedPerEmail:
 class TestEarlierAttemptsCountTowardLimit:
     """Payment orchestration records usage when it raises the unpaid order,
     before the customer pays. That usage counts from then on, whether the
-    attempt is still payable, abandoned, paid, or from another cart. Fail
-    closed: a locally canceled intent may still be payable at the provider."""
+    attempt is still payable, abandoned, paid, or from another cart, unless the
+    provider confirms that it can no longer be paid. Fail closed: a locally
+    canceled intent may still be payable at the provider, and this provider
+    cannot close it."""
+
+    @pytest.fixture(autouse=True)
+    def provider_that_cannot_cancel(self):
+        with mock.patch(GET_PROVIDER, return_value=_stub_provider()):
+            yield
 
     @pytest.mark.parametrize(
         "intent_status,payment_status",
@@ -551,7 +568,9 @@ class TestEarlierAttemptsCountTowardLimit:
         assert list(Order.objects.filter(user=customer_user)) == [order_a]
         assert _usages(voucher, customer_user).count() == 1
 
-    @pytest.mark.parametrize("live_status", LIVE_INTENT_STATUSES)
+    @pytest.mark.parametrize(
+        "live_status", [status for status in LIVE_INTENT_STATUSES if status != "succeeded"]
+    )
     def test_same_cart_retry_refused_while_earlier_attempt_can_still_be_paid(
         self, checkout_ready, customer_user, live_status
     ):
@@ -674,8 +693,8 @@ class TestPerCustomerLimitThroughPaymentOrchestration:
     @staticmethod
     def _open_payment_then_edit_cart(customer, product, provider_account, category, code):
         """Open the payment page (order A + usage recorded), go back and add an
-        item, then pay again: the total changed, so orchestration marks A's
-        intent canceled locally and tries to raise a fresh order. Returns
+        item, then pay again: the cart changed, so orchestration gives up order A
+        and tries to raise a fresh one. Returns
         ``(intent_a, (ok_b, intent_b, message_b))``.
         """
         cart, session = _cart_with_code(customer, product, provider_account, code)
@@ -723,11 +742,11 @@ class TestPerCustomerLimitThroughPaymentOrchestration:
     def test_stale_payment_tab_cannot_redeem_the_code_a_second_time(
         self, checkout_ready, customer_user, category
     ):
-        """The bypass that ruled out excluding abandoned attempts. The cart-edit
-        path only ever cancels the old intent locally (never at the provider),
-        and handle_payment_success settles even a canceled intent, so the old
-        payment tab stays payable. With order B refused at checkout, settling
-        the old intent leaves exactly one discounted paid order, not two."""
+        """The bypass that ruled out excluding abandoned attempts. This provider
+        cannot close the old payment, and handle_payment_success settles even a
+        canceled intent, so the old payment tab stays payable. With order B refused
+        at checkout, settling the old intent leaves exactly one discounted paid
+        order, not two."""
         provider_account, product = checkout_ready
         voucher = VoucherFactory(code="STALE-TAB", max_uses_per_customer=1)
         provider = _stub_provider()
@@ -757,9 +776,9 @@ class TestPerCustomerLimitThroughPaymentOrchestration:
     def test_refused_cart_edit_leaves_earlier_payment_attempt_live(
         self, checkout_ready, customer_user, category
     ):
-        """The stale-intent cancel runs before placement. When placement is
-        then refused, the cancel must be rolled back with it, leaving the
-        earlier attempt payable rather than marked canceled."""
+        """The earlier order is given up before placement. When placement is
+        then refused, that must be rolled back with it, leaving the earlier
+        attempt payable, as it is at the provider."""
         provider_account, product = checkout_ready
         voucher = VoucherFactory(code="EDIT-KEEPS-LIVE", max_uses_per_customer=1)
 
@@ -859,12 +878,36 @@ class TestPerCustomerLimitThroughPaymentOrchestration:
         stock.refresh_from_db()
         assert stock.allocated == 1
 
-    @pytest.mark.skip(
-        reason="not yet implemented: needs provider-confirmed cancel before usage can be released"
-    )
-    def test_abandoned_attempt_releases_its_voucher_usage(self):
-        """Planned: once an attempt's intent is cancelled at the provider, its
-        usage is released and the customer can redeem the code on a new order."""
+    def test_abandoned_attempt_releases_its_voucher_usage(
+        self, checkout_ready, customer_user, category
+    ):
+        """Once the attempt is cancelled at the provider, its usage is released
+        and the customer can redeem the code on a new order. Paying for the old
+        one is refused."""
+        provider_account, product = checkout_ready
+        voucher = VoucherFactory(code="CLOSED-ATTEMPT", max_uses_per_customer=1, max_uses_total=1)
+        provider = _stub_provider()
+        provider.cancel_payment_intent.return_value = {"success": True, "status": "canceled"}
+
+        with (
+            mock.patch(REGISTRY, return_value=mock.MagicMock()),
+            mock.patch(GET_PROVIDER, return_value=provider),
+        ):
+            intent_a, (ok_b, intent_b, message_b) = self._open_payment_then_edit_cart(
+                customer_user, product, provider_account, category, voucher.code
+            )
+            intent_a.refresh_from_db()
+            confirmed, _message = PaymentOrchestrationService.confirm_payment_intent(intent_a)
+
+        assert ok_b, message_b
+        assert not confirmed
+        provider.confirm_payment_intent.assert_not_called()
+        assert Order.objects.get(pk=intent_a.order_id).status == "cancelled"
+        assert list(_usages(voucher, customer_user).values_list("order_id", flat=True)) == [
+            intent_b.order_id
+        ]
+        voucher.refresh_from_db()
+        assert voucher.current_uses == 1
 
 
 # ============================================================

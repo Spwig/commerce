@@ -1,21 +1,36 @@
 import logging
 
+from django import forms
 from django.contrib import admin, messages
 from django.core.exceptions import PermissionDenied
 from django.db import transaction
-from django.db.models import Count, Q, Sum
+from django.db.models import Count, Exists, IntegerField, OuterRef, Q, Subquery, Sum, Value
+from django.db.models.functions import Coalesce
 from django.http import HttpResponseRedirect
 from django.shortcuts import redirect
 from django.urls import path, reverse
 from django.utils.html import format_html
 from django.utils.safestring import mark_safe
 from django.utils.translation import gettext_lazy as _
+from djmoney.money import Money
 
 from core.utils import get_default_currency, get_shipping_origin_country
 from core.utils.currency_helpers import format_money
 from custom_fields.mixins import CustomFieldsAdminMixin
 
 from .models import Address, Order, OrderItem, OrderNote, Refund, ReturnRequest
+from .services.order_service import OrderService
+from .services.order_shipping import choose_status
+from .services.placement import set_accepted_status
+from .services.refund_totals import (
+    RefundInProgress,
+    is_refunding,
+    record_paid_elsewhere,
+    set_payment_status,
+    settle_refund,
+    transactions_of,
+    why_not_record,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -54,6 +69,35 @@ class OrderItemInline(admin.TabularInline):
     ]
     can_delete = False
 
+    def get_formset(self, request, obj=None, **kwargs):
+        # Inline instances are created per request, so stashing the cache on
+        # self is request-scoped. Preload every customization option name in
+        # one query to avoid an N+1 in customization_summary.
+        self._option_name_cache = self._build_option_name_cache(obj)
+        return super().get_formset(request, obj, **kwargs)
+
+    def _build_option_name_cache(self, obj):
+        """Fetch the names of all referenced customization options in one query."""
+        if obj is None:
+            return {}
+
+        option_ids = set()
+        for item in obj.items.all():
+            if not isinstance(item.customizations, dict):
+                continue
+            for option_id in item.customizations:
+                try:
+                    option_ids.add(int(option_id))
+                except (TypeError, ValueError):
+                    continue
+
+        if not option_ids:
+            return {}
+
+        from catalog.models import CustomizationOption
+
+        return {opt.id: opt.name for opt in CustomizationOption.objects.filter(id__in=option_ids)}
+
     def customization_summary(self, obj):
         """Display customizations in a readable format"""
         from django.utils.html import escape
@@ -77,13 +121,17 @@ class OrderItemInline(admin.TabularInline):
             except (TypeError, ValueError):
                 price_val = 0
 
-            # Try to get the option name
+            # Option names are preloaded in a single query by get_formset
+            # (see _build_option_name_cache); fall back to the raw id when the
+            # option is missing or the key is not a valid id.
+            option_cache = getattr(self, "_option_name_cache", {})
             try:
-                from catalog.models import CustomizationOption
-
-                option = CustomizationOption.objects.get(id=int(option_id))
-                option_name = escape(option.name)
-            except Exception:
+                cached_name = option_cache.get(int(option_id))
+            except (TypeError, ValueError):
+                cached_name = None
+            if cached_name is not None:
+                option_name = escape(cached_name)
+            else:
                 option_name = f"Option #{escape(str(option_id))}"
 
             # Format the value based on length
@@ -563,10 +611,25 @@ class OrderAdmin(CustomFieldsAdminMixin, admin.ModelAdmin):
         }
         return render(request, "admin/orders/order/confirm_bulk_action.html", context)
 
+    def _set_payment_status(self, request, orders, status, **fields):
+        """Change the payment status of orders without refunds, and return how many that were."""
+        changed = 0
+        for order in orders:
+            if set_payment_status(order, status, **fields):
+                changed += 1
+            else:
+                self.message_user(
+                    request,
+                    _("Order %(order)s has refunds, so its payment status was not changed.")
+                    % {"order": order.order_number},
+                    level=messages.ERROR,
+                )
+        return changed
+
     @admin.action(description=_("Mark selected orders as Processing"))
     def mark_as_processing(self, request, queryset):
         def apply(qs):
-            n = qs.update(status="processing")
+            n = set_accepted_status(qs, "processing", request.user)
             self.message_user(request, _("%(n)d orders marked as processing") % {"n": n})
 
         return self._confirm_bulk(
@@ -581,7 +644,7 @@ class OrderAdmin(CustomFieldsAdminMixin, admin.ModelAdmin):
     @admin.action(description=_("Mark selected orders as Shipped"))
     def mark_as_shipped(self, request, queryset):
         def apply(qs):
-            n = qs.update(status="shipped")
+            n = set_accepted_status(qs, "shipped", request.user)
             self.message_user(request, _("%(n)d orders marked as shipped") % {"n": n})
 
         return self._confirm_bulk(
@@ -596,7 +659,7 @@ class OrderAdmin(CustomFieldsAdminMixin, admin.ModelAdmin):
     @admin.action(description=_("Mark selected orders as Delivered"))
     def mark_as_delivered(self, request, queryset):
         def apply(qs):
-            n = qs.update(status="delivered")
+            n = set_accepted_status(qs, "delivered", request.user)
             self.message_user(request, _("%(n)d orders marked as delivered") % {"n": n})
 
         return self._confirm_bulk(
@@ -611,7 +674,17 @@ class OrderAdmin(CustomFieldsAdminMixin, admin.ModelAdmin):
     @admin.action(description=_("Mark selected orders as Cancelled"))
     def mark_as_cancelled(self, request, queryset):
         def apply(qs):
-            n = qs.update(status="cancelled")
+            n = 0
+            for order in qs.exclude(status="cancelled"):
+                if OrderService.cancel_by_staff(order):
+                    n += 1
+                else:
+                    self.message_user(
+                        request,
+                        _("Order %(order)s has just been paid, so it was not cancelled.")
+                        % {"order": order.order_number},
+                        messages.WARNING,
+                    )
             self.message_user(request, _("%(n)d orders cancelled") % {"n": n})
 
         return self._confirm_bulk(
@@ -626,22 +699,12 @@ class OrderAdmin(CustomFieldsAdminMixin, admin.ModelAdmin):
     # Payment Status Actions
     @admin.action(description=_("Mark selected orders as Paid"))
     def mark_as_paid(self, request, queryset):
-        from django.utils import timezone
-
         def apply(qs):
             # Saved one at a time, NOT via queryset.update(): update() writes
             # straight to SQL and fires no post_save signals, so everything that
             # keys off "payment is confirmed" (digital licences, gift-card
             # settlement) would be skipped.
-            now = timezone.now()
-            n = 0
-            for order in qs:
-                order.payment_status = "paid"
-                order.paid_at = now
-                if order.amount_paid != order.total_amount:
-                    order.amount_paid = order.total_amount
-                order.save()
-                n += 1
+            n = self._set_payment_status(request, qs, "paid")
             self.message_user(request, _("%(n)d orders marked as paid") % {"n": n})
 
         return self._confirm_bulk(
@@ -656,7 +719,7 @@ class OrderAdmin(CustomFieldsAdminMixin, admin.ModelAdmin):
     @admin.action(description=_("Mark selected orders as Unpaid"))
     def mark_as_unpaid(self, request, queryset):
         def apply(qs):
-            n = qs.update(payment_status="unpaid", paid_at=None)
+            n = self._set_payment_status(request, qs, "unpaid")
             self.message_user(request, _("%(n)d orders marked as unpaid") % {"n": n})
 
         return self._confirm_bulk(
@@ -671,7 +734,7 @@ class OrderAdmin(CustomFieldsAdminMixin, admin.ModelAdmin):
     @admin.action(description=_("Mark selected orders as Payment Pending"))
     def mark_payment_pending(self, request, queryset):
         def apply(qs):
-            n = qs.update(payment_status="pending")
+            n = self._set_payment_status(request, qs, "pending")
             self.message_user(request, _("%(n)d orders marked as payment pending") % {"n": n})
 
         return self._confirm_bulk(
@@ -1018,11 +1081,15 @@ class OrderAdmin(CustomFieldsAdminMixin, admin.ModelAdmin):
                 if not self.has_change_permission(request, order):
                     raise PermissionDenied
                 action = request.POST.get("action")
+                new_status = request.POST.get("new_status", "").strip()
+                if action == "change_status" and new_status == "cancelled":
+                    action = "mark_as_cancelled" if order.status != "cancelled" else ""
 
                 if action == "mark_as_processing":
                     old_status = order.get_status_display()
-                    order.status = "processing"
-                    order.save()
+                    with transaction.atomic():
+                        choose_status(order, "processing")
+                        order.save()
                     OrderNote.objects.create(
                         order=order,
                         author=request.user,
@@ -1032,8 +1099,9 @@ class OrderAdmin(CustomFieldsAdminMixin, admin.ModelAdmin):
                     messages.success(request, _("Order marked as processing"))
                 elif action == "mark_as_shipped":
                     old_status = order.get_status_display()
-                    order.status = "shipped"
-                    order.save()
+                    with transaction.atomic():
+                        choose_status(order, "shipped")
+                        order.save()
                     OrderNote.objects.create(
                         order=order,
                         author=request.user,
@@ -1043,8 +1111,9 @@ class OrderAdmin(CustomFieldsAdminMixin, admin.ModelAdmin):
                     messages.success(request, _("Order marked as shipped"))
                 elif action == "mark_as_delivered":
                     old_status = order.get_status_display()
-                    order.status = "delivered"
-                    order.save()
+                    with transaction.atomic():
+                        choose_status(order, "delivered")
+                        order.save()
                     OrderNote.objects.create(
                         order=order,
                         author=request.user,
@@ -1054,18 +1123,20 @@ class OrderAdmin(CustomFieldsAdminMixin, admin.ModelAdmin):
                     messages.success(request, _("Order marked as delivered"))
                 elif action == "mark_as_cancelled":
                     old_status = order.get_status_display()
-                    order.status = "cancelled"
-                    order.save()
-                    OrderNote.objects.create(
-                        order=order,
-                        author=request.user,
-                        note=f'Order status changed from "{old_status}" to "Cancelled"',
-                        is_customer_note=False,
-                    )
-                    messages.warning(request, _("Order has been cancelled"))
+                    if OrderService.cancel_by_staff(order):
+                        OrderNote.objects.create(
+                            order=order,
+                            author=request.user,
+                            note=f'Order status changed from "{old_status}" to "Cancelled"',
+                            is_customer_note=False,
+                        )
+                        messages.warning(request, _("Order has been cancelled"))
+                    else:
+                        messages.error(
+                            request, _("This order has just been paid, so it was not cancelled.")
+                        )
                 elif action == "change_status":
                     # Direct status change from dropdown
-                    new_status = request.POST.get("new_status", "").strip()
                     valid_statuses = [
                         "pending",
                         "processing",
@@ -1083,7 +1154,7 @@ class OrderAdmin(CustomFieldsAdminMixin, admin.ModelAdmin):
                             # unit: if the refund fails, the order must not remain
                             # marked as refunded with balances left unrestored.
                             with transaction.atomic():
-                                order.status = new_status
+                                choose_status(order, new_status)
                                 order.save()
 
                                 # Process gift card refunds when order is refunded
@@ -1125,28 +1196,17 @@ class OrderAdmin(CustomFieldsAdminMixin, admin.ModelAdmin):
                     else:
                         messages.error(request, _("Please select a valid status"))
                 elif action == "mark_as_paid":
-                    from django.utils import timezone
-
-                    from orders.models import OrderNote
-
                     old_status = order.get_payment_status_display()
-                    order.payment_status = "paid"
-                    order.paid_at = timezone.now()
-                    order.amount_paid = order.total_amount
-
                     # Record payment method if provided
                     payment_method = request.POST.get("payment_method", "").strip()
                     payment_reference = request.POST.get("payment_reference", "").strip()
+                    fields = {}
                     if payment_method:
-                        order.payment_method_type = payment_method
+                        fields["payment_method_type"] = payment_method
                     if payment_reference:
-                        order.payment_method_last4 = (
-                            payment_reference[-4:]
-                            if len(payment_reference) > 4
-                            else payment_reference
-                        )
-
-                    order.save()
+                        fields["payment_method_last4"] = payment_reference[-4:]
+                    if not self._set_payment_status(request, [order], "paid", **fields):
+                        return HttpResponseRedirect(request.path)
 
                     # Create system note for audit trail
                     note_parts = [f'Payment status changed from "{old_status}" to "Paid"']
@@ -1165,12 +1225,9 @@ class OrderAdmin(CustomFieldsAdminMixin, admin.ModelAdmin):
 
                     messages.success(request, _("Order marked as paid"))
                 elif action == "mark_as_unpaid":
-                    from orders.models import OrderNote
-
                     old_status = order.get_payment_status_display()
-                    order.payment_status = "unpaid"
-                    order.paid_at = None
-                    order.save()
+                    if not self._set_payment_status(request, [order], "unpaid"):
+                        return HttpResponseRedirect(request.path)
 
                     # Create system note for audit trail
                     OrderNote.objects.create(
@@ -1182,11 +1239,9 @@ class OrderAdmin(CustomFieldsAdminMixin, admin.ModelAdmin):
 
                     messages.warning(request, _("Order marked as unpaid"))
                 elif action == "mark_payment_pending":
-                    from orders.models import OrderNote
-
                     old_status = order.get_payment_status_display()
-                    order.payment_status = "pending"
-                    order.save()
+                    if not self._set_payment_status(request, [order], "pending"):
+                        return HttpResponseRedirect(request.path)
 
                     # Create system note for audit trail
                     OrderNote.objects.create(
@@ -1201,19 +1256,55 @@ class OrderAdmin(CustomFieldsAdminMixin, admin.ModelAdmin):
                     # Assign affiliate to order
                     from decimal import Decimal
 
-                    from affiliate.models import Affiliate, Commission, Program
+                    from affiliate.models import Affiliate, AffiliateProgramMembership, Commission
 
                     affiliate_id = request.POST.get("affiliate_id")
-                    if affiliate_id:
+                    if not affiliate_id:
+                        messages.error(request, _("No affiliate selected"))
+                    else:
+                        # A non-numeric id raises ValueError/TypeError from the
+                        # integer PK lookup, so treat it the same as a missing
+                        # affiliate rather than 500-ing the change view.
                         try:
                             affiliate = Affiliate.objects.get(pk=affiliate_id, status="active")
+                        except (Affiliate.DoesNotExist, ValueError, TypeError):
+                            affiliate = None
+                            messages.error(request, _("Invalid affiliate selected"))
 
-                            # Get default program
-                            program = Program.objects.filter(status="active").first()
-                            if not program:
-                                messages.error(request, _("No active affiliate program found"))
+                        if affiliate is None:
+                            pass
+                        elif order.affiliate_commissions.exists():
+                            # Commission has no uniqueness constraint; assigning
+                            # twice would create duplicate payable commissions.
+                            messages.error(
+                                request,
+                                _(
+                                    "This order already has an affiliate attribution. "
+                                    "Remove it before assigning a different affiliate."
+                                ),
+                            )
+                        else:
+                            # Record the commission under a program the affiliate
+                            # actually belongs to, not an arbitrary active program.
+                            membership = (
+                                AffiliateProgramMembership.objects.filter(
+                                    affiliate=affiliate,
+                                    status="approved",
+                                    program__status="active",
+                                )
+                                .select_related("program")
+                                .order_by("-approved_at", "-applied_at")
+                                .first()
+                            )
+                            if membership is None:
+                                messages.error(
+                                    request,
+                                    _("No active affiliate program found for this affiliate"),
+                                )
                             else:
-                                # Calculate commission amount
+                                program = membership.program
+
+                                # Commission amount from the program's settings.
                                 if program.commission_type == "percentage":
                                     commission_amount = (
                                         order.total_amount.amount
@@ -1221,24 +1312,40 @@ class OrderAdmin(CustomFieldsAdminMixin, admin.ModelAdmin):
                                     ) / Decimal(100)
                                 else:
                                     commission_amount = Decimal(program.commission_value)
+                                commission_amount = commission_amount.quantize(Decimal("0.01"))
 
-                                # Create commission
+                                # Populate currency/base-currency metadata the same
+                                # way the attribution service does, so manual and
+                                # automatic commissions are consistent.
+                                base_currency = get_default_currency()
+                                order_currency = order.customer_currency or str(
+                                    order.total_amount.currency
+                                )
+                                rate = order.exchange_rate_used
+                                if order_currency and order_currency != base_currency and rate:
+                                    amount_base = (commission_amount / rate).quantize(
+                                        Decimal("0.01")
+                                    )
+                                else:
+                                    amount_base = commission_amount
+
                                 Commission.objects.create(
                                     affiliate=affiliate,
                                     program=program,
                                     order=order,
                                     amount=commission_amount,
+                                    currency=order_currency or base_currency,
+                                    amount_base=amount_base,
+                                    base_currency=base_currency,
+                                    exchange_rate_used=rate,
                                     status="pending",
                                 )
 
                                 messages.success(
                                     request,
-                                    _(f"Order attributed to {affiliate.user.get_full_name()}"),
+                                    _("Order attributed to %(name)s")
+                                    % {"name": affiliate.user.get_full_name()},
                                 )
-                        except Affiliate.DoesNotExist:
-                            messages.error(request, _("Invalid affiliate selected"))
-                    else:
-                        messages.error(request, _("No affiliate selected"))
                 elif action == "remove_affiliate":
                     # Remove affiliate attribution
                     from affiliate.models import Commission
@@ -1276,28 +1383,46 @@ class OrderAdmin(CustomFieldsAdminMixin, admin.ModelAdmin):
         return super().change_view(request, object_id, form_url, extra_context)
 
     def add_view(self, request, form_url="", extra_context=None):
-        """Create a draft order and redirect to the modern editing interface"""
+        """Create a draft order and redirect to the modern editing interface.
+
+        Creating the draft is a database mutation, so it must be gated on the
+        model's add permission and must never run on a GET request (a prefetch
+        or page refresh would otherwise silently create orders, bypassing
+        CSRF). On GET we render a small confirmation page whose button POSTs
+        back here; only that CSRF-protected POST creates the draft.
+        """
+        if not self.has_add_permission(request):
+            raise PermissionDenied
+
+        if request.method != "POST":
+            from django.template.response import TemplateResponse
+
+            context = {
+                **self.admin_site.each_context(request),
+                "title": _("Create draft order"),
+                "opts": self.model._meta,
+                **(extra_context or {}),
+            }
+            return TemplateResponse(request, "admin/orders/order/confirm_add.html", context)
+
         from django.contrib.auth import get_user_model
-        from djmoney.money import Money
+        from django.utils.translation import get_language
 
         User = get_user_model()
 
-        # Create a draft order with minimal required fields
-        # Get a default user (admin or first user)
+        # Get a default user (the acting admin, or the first user as fallback).
         default_user = request.user if request.user.is_authenticated else User.objects.first()
 
         if not default_user:
             messages.error(request, _("No users available. Please create a user first."))
             return redirect("admin:orders_order_changelist")
 
-        # Create draft order
-        from django.utils.translation import get_language
-
+        # Create the draft using valid model choices (status/source fall back to
+        # the model defaults of "pending"/"unknown"); "draft"/"admin" are not in
+        # STATUS_CHOICES/SOURCE_CHOICES and would render as raw, unlabelled values.
         order = Order.objects.create(
             user=default_user,
             email=default_user.email,
-            status="draft",
-            source="admin",
             subtotal=Money("0.00", get_default_currency()),
             total_amount=Money("0.00", get_default_currency()),
             language=get_language() or "en",
@@ -1314,7 +1439,7 @@ class OrderAdmin(CustomFieldsAdminMixin, admin.ModelAdmin):
 
     # Triage groupings shared by the stat tiles and their "queue" filters.
     UNFULFILLED_STATUSES = ["pending", "processing"]
-    AWAITING_PAYMENT_STATUSES = ["unpaid", "pending", "failed"]
+    AWAITING_PAYMENT_STATUSES = ["unpaid", "partially_paid", "pending", "failed"]
     REFUND_PAYMENT_STATUSES = ["refunded", "partially_refunded"]
 
     def changelist_view(self, request, extra_context=None):
@@ -1440,7 +1565,14 @@ class OrderAdmin(CustomFieldsAdminMixin, admin.ModelAdmin):
             orders_qs = orders_qs.filter(created_at__date__gte=today - timedelta(days=days))
 
         if search_query:
-            orders_qs = orders_qs.filter(
+            # Match the product name through an Exists subquery rather than a
+            # join on items: a join would constrain the top_qty aggregate above
+            # to only the matching item rows (and require .distinct()), making
+            # the displayed quantity wrong for multi-item orders.
+            item_name_match = OrderItem.objects.filter(
+                order_id=OuterRef("pk"), product__name__icontains=search_query
+            )
+            orders_qs = orders_qs.annotate(_name_match=Exists(item_name_match)).filter(
                 Q(order_number__icontains=search_query)
                 | Q(user__first_name__icontains=search_query)
                 | Q(user__last_name__icontains=search_query)
@@ -1448,8 +1580,8 @@ class OrderAdmin(CustomFieldsAdminMixin, admin.ModelAdmin):
                 | Q(email__icontains=search_query)
                 | Q(phone__icontains=search_query)
                 | Q(shipping_name__icontains=search_query)
-                | Q(items__product__name__icontains=search_query)
-            ).distinct()
+                | Q(_name_match=True)
+            )
 
         orders_qs = orders_qs.order_by("-created_at")
         total = orders_qs.count()
@@ -1471,12 +1603,17 @@ class OrderAdmin(CustomFieldsAdminMixin, admin.ModelAdmin):
             }
         )
 
-        # These are our own filter params (already applied to recent_orders
-        # above). Strip them so Django's ChangeList doesn't reject them as
-        # unknown lookups and redirect (?e=1).
-        if any(p in request.GET for p in ("queue", "payment", "date")):
+        # These are our own params (already applied to recent_orders above).
+        # Strip them so Django's ChangeList doesn't reject them as unknown
+        # lookups and redirect (?e=1). "page" must be included: Django's
+        # ChangeList uses "p" for paging, so a leftover "page" is treated as an
+        # unknown field lookup and breaks every page beyond the first. ("status"
+        # and "q" are left in place — Django recognises them as a list_filter
+        # field and the search term respectively.)
+        custom_params = ("queue", "payment", "date", "page")
+        if any(p in request.GET for p in custom_params):
             mutable = request.GET.copy()
-            for p in ("queue", "payment", "date"):
+            for p in custom_params:
                 mutable.pop(p, None)
             request.GET = mutable
 
@@ -1508,7 +1645,7 @@ class CustomizationValueInline(admin.TabularInline):
 @admin.register(OrderItem)
 class OrderItemAdmin(admin.ModelAdmin):
     list_display = ["order", "product_name", "quantity", "unit_price", "total_price"]
-    list_select_related = ["order"]
+    list_select_related = ["order", "product", "variant"]
     list_filter = ["order__status", "created_at"]
     search_fields = ["order__order_number", "product_name", "sku"]
     inlines = [CustomizationValueInline]
@@ -1628,13 +1765,26 @@ class AddressAdmin(admin.ModelAdmin):
 
     def get_queryset(self, request):
         """Optimize queryset with select_related and annotate order usage."""
+        # Count the DISTINCT orders that reference this address as shipping OR
+        # billing. Summing two separate reverse-relation counts double-counts an
+        # order that uses the same address for both, disagreeing with
+        # Address.get_order_count(). A correlated subquery over Order (each order
+        # is a single row) using the same OR predicate avoids that.
+        order_usage = (
+            Order.objects.filter(
+                Q(shipping_address_ref=OuterRef("pk")) | Q(billing_address_ref=OuterRef("pk"))
+            )
+            .order_by()
+            .values(_group=Value(1))
+            .annotate(total=Count("pk"))
+            .values("total")
+        )
         return (
             super()
             .get_queryset(request)
             .select_related("user", "original_address")
             .annotate(
-                order_usage_count=Count("orders_as_shipping", distinct=True)
-                + Count("orders_as_billing", distinct=True)
+                order_usage_count=Coalesce(Subquery(order_usage, output_field=IntegerField()), 0)
             )
         )
 
@@ -1642,6 +1792,7 @@ class AddressAdmin(admin.ModelAdmin):
 @admin.register(OrderNote)
 class OrderNoteAdmin(admin.ModelAdmin):
     list_display = ["order", "author", "is_customer_note", "created_at"]
+    list_select_related = ["order", "author"]
     list_filter = ["is_customer_note", "created_at"]
     search_fields = ["order__order_number", "author__username", "note"]
     readonly_fields = ["created_at", "updated_at"]
@@ -1650,6 +1801,33 @@ class OrderNoteAdmin(admin.ModelAdmin):
         (None, {"fields": ("order", "author", "note", "is_customer_note")}),
         (_("Timestamps"), {"fields": ("created_at", "updated_at"), "classes": ("collapse",)}),
     )
+
+
+class RefundAdminForm(forms.ModelForm):
+    """Completing a refund here records one that staff have paid themselves."""
+
+    def clean(self):
+        data = super().clean()
+        saved = Refund.objects.filter(pk=self.instance.pk).first()
+        if saved and saved.status == "completed":
+            if {"status", "total_amount", "order"} & set(self.changed_data):
+                raise forms.ValidationError(_("This refund is paid, so it can't be changed."))
+        elif (
+            saved
+            and {"status", "total_amount", "order"} & set(self.changed_data)
+            and (transactions_of(saved).filter(status__in=("pending", "completed")).exists())
+        ):
+            raise forms.ValidationError(
+                _("The payment provider was asked to pay this. Finish it in the list of refunds.")
+            )
+        elif data.get("status") == "completed" and {"order", "total_amount"} <= data.keys():
+            refund = Refund(pk=self.instance.pk, total_amount=data["total_amount"])
+            problem = why_not_record(refund, data["order"])
+            if is_refunding(data["order"].pk):
+                problem = str(RefundInProgress())
+            if problem:
+                raise forms.ValidationError(problem)
+        return data
 
 
 @admin.register(Refund)
@@ -1665,6 +1843,7 @@ class RefundAdmin(admin.ModelAdmin):
         "processed_by",
         "created_at",
     ]
+    list_select_related = ["order", "order__user", "processed_by"]
     list_filter = ["status", "refund_type", "reason", "created_at", "approved_at", "completed_at"]
     search_fields = [
         "order__order_number",
@@ -1681,7 +1860,14 @@ class RefundAdmin(admin.ModelAdmin):
         "calculated_items_total",
     ]
 
-    actions = ["approve_refunds", "mark_as_processing", "mark_as_completed"]
+    form = RefundAdminForm
+    actions = [
+        "approve_refunds",
+        "mark_as_processing",
+        "mark_as_completed",
+        "provider_has_paid",
+        "provider_has_not_paid",
+    ]
 
     fieldsets = (
         (
@@ -1779,6 +1965,12 @@ class RefundAdmin(admin.ModelAdmin):
             try:
                 refund.execute()
                 completed += 1
+                OrderNote.objects.create(
+                    order=refund.order,
+                    author=request.user,
+                    note=_("Refund of %(amount)s completed") % {"amount": refund.total_amount},
+                    is_customer_note=False,
+                )
             except RefundAllocationError as exc:
                 failed.append(f"{refund.order.order_number}: {exc}")
             except Exception as exc:  # provider errors, etc.
@@ -1791,12 +1983,72 @@ class RefundAdmin(admin.ModelAdmin):
         for problem in failed:
             self.message_user(request, problem, level=messages.ERROR)
 
+    def _settle(self, request, queryset, *, action_name, title, paid):
+        """Record what staff saw in the dashboard of a payment provider, after a confirmation."""
+        waiting = []
+        for refund in queryset.select_related("order"):
+            rows = transactions_of(refund).exclude(status="failed")
+            refund.waiting = [row.amount for row in rows if row.status == "pending"]
+            # Nothing was sent for the others, so nothing was paid
+            if refund.waiting or (refund.status == "processing" and not paid and not rows):
+                waiting.append(refund)
+        if not waiting:
+            message = _("None of these refunds waits for a payment provider.")
+            self.message_user(request, message, level=messages.WARNING)
+            return None
+        if not request.POST.get("_confirmed"):
+            from django.contrib.admin import helpers
+            from django.shortcuts import render
+
+            context = {
+                **self.admin_site.each_context(request),
+                "title": title,
+                "action_name": action_name,
+                "refunds": waiting,
+                "opts": self.model._meta,
+                "action_checkbox_name": helpers.ACTION_CHECKBOX_NAME,
+            }
+            return render(request, "admin/orders/refund/confirm_settle.html", context)
+
+        for refund in waiting:
+            try:
+                settle_refund(refund, paid, request.user)
+                self.message_user(request, _("%(refund)s was settled.") % {"refund": refund})
+            except Exception as exc:
+                self.message_user(
+                    request, f"{refund.order.order_number}: {exc}", level=messages.ERROR
+                )
+        return None
+
+    @admin.action(description=_("The payment provider has paid the selected refunds"))
+    def provider_has_paid(self, request, queryset):
+        return self._settle(
+            request,
+            queryset,
+            action_name="provider_has_paid",
+            title=_("The payment provider has paid"),
+            paid=True,
+        )
+
+    @admin.action(description=_("The payment provider has NOT paid the selected refunds"))
+    def provider_has_not_paid(self, request, queryset):
+        return self._settle(
+            request,
+            queryset,
+            action_name="provider_has_not_paid",
+            title=_("The payment provider has not paid"),
+            paid=False,
+        )
+
     def save_model(self, request, obj, form, change):
-        """Auto-set processed_by if approving"""
-        if not change:  # New refund
-            if obj.status == "approved" and not obj.processed_by:
-                obj.processed_by = request.user
-        super().save_model(request, obj, form, change)
+        """Auto-set processed_by, and record refunds that staff have paid themselves"""
+        completing = obj.status == "completed" and "status" in form.changed_data
+        if completing or (not obj.processed_by and obj.status == "approved"):
+            obj.processed_by = request.user
+        if completing:
+            record_paid_elsewhere(obj)
+        else:
+            super().save_model(request, obj, form, change)
 
 
 @admin.register(ReturnRequest)
@@ -1819,6 +2071,7 @@ class ReturnRequestAdmin(admin.ModelAdmin):
         "requested_at",
         "has_refund",
     ]
+    list_select_related = ["order", "user", "refund", "return_shipment"]
     list_filter = [
         "status",
         "reason",

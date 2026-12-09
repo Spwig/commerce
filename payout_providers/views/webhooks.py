@@ -55,8 +55,8 @@ def _handle_webhook(request, provider_type: str) -> HttpResponse:
     Generic webhook handler for all payout providers.
 
     1. Logs the webhook
-    2. Verifies signature (if provider account found)
-    3. Queues for async processing
+    2. Verifies signature
+    3. Queues for async processing, if the signature is valid
 
     Args:
         request: Django HTTP request
@@ -105,29 +105,14 @@ def _handle_webhook(request, provider_type: str) -> HttpResponse:
 
     logger.info(f"Received {provider_type} webhook: {event_type} (ID: {event_id})")
 
-    # Verify signature if we have a provider account
-    signature_valid = None
-    if provider_account:
-        provider_class = get_provider_class(provider_type, provider_account.component)
-
-        if provider_class:
-            config = provider_account.credentials
-            config.update(provider_account.settings)
-            provider = provider_class(config)
-
-            try:
-                signature_valid = provider.verify_webhook_signature(payload, headers)
-            except Exception as e:
-                logger.error(f"Webhook signature verification failed: {e}")
-                signature_valid = False
-
-            webhook_log.signature_valid = signature_valid
-            webhook_log.save()
-
-            if signature_valid is False:
-                logger.warning(f"Invalid signature for {provider_type} webhook {event_id}")
-                # Still return 200 to prevent retries, but don't process
-                return HttpResponse("Invalid signature", status=200)
+    # Anyone can send a request to this address. Without a valid signature the event is only
+    # logged; the hourly status check asks the provider for the payouts themselves.
+    webhook_log.signature_valid = _is_signed_by_provider(provider_account, payload, headers)
+    webhook_log.save(update_fields=["signature_valid"])
+    if not webhook_log.signature_valid:
+        logger.warning(f"Invalid signature for {provider_type} webhook {event_id}")
+        # Still return 200 to prevent retries, but don't process
+        return HttpResponse("Invalid signature", status=200)
 
     # Queue for async processing
     try:
@@ -139,6 +124,24 @@ def _handle_webhook(request, provider_type: str) -> HttpResponse:
         # Still return success - webhook is logged
 
     return HttpResponse("OK", status=200)
+
+
+def _is_signed_by_provider(provider_account, payload: bytes, headers: dict[str, str]) -> bool:
+    """Whether the provider of this account confirms that it sent the event."""
+    if not provider_account:
+        return False
+    provider_class = get_provider_class(provider_account.provider_type, provider_account.component)
+    if not provider_class:
+        return False
+
+    provider = provider_class({**provider_account.credentials, **provider_account.settings})
+    # Providers look the headers up by their names in lower case.
+    headers = {name.lower(): value for name, value in headers.items()}
+    try:
+        return provider.verify_webhook_signature(payload, headers) is True
+    except Exception as e:
+        logger.error(f"Webhook signature verification failed: {e}")
+        return False
 
 
 def _extract_event_type(payload: dict, provider_type: str) -> str:

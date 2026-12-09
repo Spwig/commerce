@@ -193,7 +193,7 @@
                 <div class="admin-tab-content active" id="tab-general">
                     <fieldset class="module aligned">
                         {% for fieldset in adminform %}
-                            {% if fieldset.name == "Basic Information" %}
+                            {% trans "Basic Information" as wanted %}{% if fieldset.name == wanted %}
                                 {% for line in fieldset %}
                                     {% for field in line %}
                                         <div class="form-row field-{{ field.field.name }}">
@@ -271,7 +271,7 @@
                 <div class="admin-tab-content" id="tab-organization">
                     <fieldset class="module aligned">
                         {% for fieldset in adminform %}
-                            {% if fieldset.name == "Organization" %}
+                            {% trans "Organization" as wanted %}{% if fieldset.name == wanted %}
                                 {% for line in fieldset %}
                                     {% for field in line %}
                                         <div class="form-row field-{{ field.field.name }}">
@@ -288,7 +288,7 @@
                         {% endfor %}
 
                         {% for fieldset in adminform %}
-                            {% if fieldset.name == "Permissions" %}
+                            {% trans "Permissions" as wanted %}{% if fieldset.name == wanted %}
                                 {% for line in fieldset %}
                                     {% for field in line %}
                                         {% if field.field.name == 'is_public' %}
@@ -313,7 +313,7 @@
                 <div class="admin-tab-content" id="tab-advanced">
                     <fieldset class="module aligned">
                         {% for fieldset in adminform %}
-                            {% if fieldset.name == "Focal Point" %}
+                            {% trans "Focal Point" as wanted %}{% if fieldset.name == wanted %}
                                 {% for line in fieldset %}
                                     {% for field in line %}
                                         <div class="form-row field-{{ field.field.name }}">

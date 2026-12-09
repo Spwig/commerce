@@ -9,6 +9,7 @@ from django.contrib.auth import get_user_model
 from django.core.validators import MaxValueValidator, MinValueValidator
 from django.db import models
 from django.utils import timezone
+from django.utils.text import slugify
 from django.utils.translation import gettext_lazy as _
 
 User = get_user_model()
@@ -102,6 +103,19 @@ class Program(models.Model):
             models.Index(fields=["merchant", "status"]),
             models.Index(fields=["slug"]),
         ]
+
+    def save(self, *args, **kwargs):
+        if not self.slug:
+            self.slug = self._unique_slug()
+        super().save(*args, **kwargs)
+
+    def _unique_slug(self):
+        """A slug from the name that no other program uses."""
+        base = slugify(self.name)[:190] or "program"
+        slug, number = base, 2
+        while Program.objects.filter(slug=slug).exclude(pk=self.pk).exists():
+            slug, number = f"{base}-{number}", number + 1
+        return slug
 
     def __str__(self):
         return self.name
@@ -456,6 +470,43 @@ class Click(models.Model):
 
     def __str__(self):
         return f"Click on {self.link.link_code} at {self.clicked_at}"
+
+
+class OrderReferral(models.Model):
+    """
+    The affiliate link that brought the customer who placed an order.
+
+    Recorded from the customer's own browser when they order: see
+    ``affiliate.attribution.record_referral``. Orders without one earn no commission.
+    """
+
+    order = models.OneToOneField(
+        "orders.Order",
+        on_delete=models.CASCADE,
+        primary_key=True,
+        related_name="affiliate_referral",
+        verbose_name=_("order"),
+    )
+    link = models.ForeignKey(
+        Link, on_delete=models.CASCADE, related_name="referrals", verbose_name=_("link")
+    )
+    click = models.ForeignKey(
+        Click,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="referrals",
+        verbose_name=_("click"),
+        help_text=_("Empty if the click has been deleted since"),
+    )
+    recorded_at = models.DateTimeField(default=timezone.now, verbose_name=_("recorded at"))
+
+    class Meta:
+        verbose_name = _("order referral")
+        verbose_name_plural = _("order referrals")
+
+    def __str__(self):
+        return f"Order {self.order_id} through {self.link_id}"
 
 
 class Commission(models.Model):

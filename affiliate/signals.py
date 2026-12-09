@@ -55,13 +55,6 @@ def process_order_for_affiliate_commission(sender, instance, created, **kwargs):
         logger.debug(f"Order {instance.id} already has commission attribution")
         return
 
-    # Get user from order (adjust based on your Order model structure)
-    user = getattr(instance, "user", None) or getattr(instance, "customer", None)
-
-    if not user:
-        logger.debug(f"Order {instance.id} has no associated user, skipping affiliate attribution")
-        return
-
     try:
         # Process order through attribution engine
         logger.info(f"Processing order {instance.id} for affiliate commission attribution")

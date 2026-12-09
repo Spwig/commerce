@@ -181,6 +181,18 @@
                     {% endfor %}
                 </select>
             </div>
+
+            {# Own click filter #}
+            <div class="filter-field">
+                <label for="filter-own-click">
+                    <i class="fas fa-mouse-pointer"></i> {% trans "Customer's own click" %}
+                </label>
+                <select id="filter-own-click">
+                    <option value="">{% trans "All" %}</option>
+                    <option value="yes"{% if request.GET.own_click == 'yes' %} selected{% endif %}>{% trans "Recorded" %}</option>
+                    <option value="no"{% if request.GET.own_click == 'no' %} selected{% endif %}>{% trans "Not recorded" %}</option>
+                </select>
+            </div>
         </div>
 
         <div class="filters-panel-footer">

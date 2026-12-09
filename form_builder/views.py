@@ -13,13 +13,15 @@ from django.conf import settings
 from django.contrib import messages
 from django.contrib.admin.views.decorators import staff_member_required
 from django.core.exceptions import ValidationError
-from django.db import IntegrityError
+from django.db import IntegrityError, transaction
 from django.db.models import Max
 from django.http import HttpResponse, JsonResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.template.loader import render_to_string
 from django.utils.translation import gettext as _
 from django.views.decorators.http import require_GET, require_POST
+
+from staff_roles.decorators import requires_category, requires_category_access
 
 from .models import Form, FormAction, FormConditionalRule, FormField, FormStep
 
@@ -56,6 +58,7 @@ def _unique_form_slug(base):
 
 
 @staff_member_required
+@requires_category_access("content")
 @require_GET
 def preview_form(request, pk):
     """Preview a form"""
@@ -72,6 +75,7 @@ def preview_form(request, pk):
 
 
 @staff_member_required
+@requires_category_access("content")
 @require_POST
 def duplicate_form(request, pk):
     """Duplicate a form with all its fields"""
@@ -173,6 +177,7 @@ def duplicate_form(request, pk):
 
 
 @staff_member_required
+@requires_category_access("content")
 @require_POST
 def reorder_fields(request, pk):
     """AJAX endpoint for reordering form fields"""
@@ -205,6 +210,7 @@ def csv_safe_cell(value):
 
 
 @staff_member_required
+@requires_category_access("content")
 @require_GET
 def export_responses(request, form_pk):
     """Export form responses to CSV"""
@@ -253,6 +259,7 @@ def export_responses(request, form_pk):
 
 
 @staff_member_required
+@requires_category("content", "full")
 @require_GET
 def create_form(request):
     """Create a new blank form and redirect to the visual builder"""
@@ -279,6 +286,7 @@ def create_form(request):
 
 
 @staff_member_required
+@requires_category_access("content")
 @require_GET
 def visual_builder(request, pk):
     """Visual drag-and-drop form builder interface"""
@@ -418,12 +426,11 @@ def visual_builder(request, pk):
 
     context = {
         "form": form,
-        "form_data_json": json.dumps(form_data),
-        "steps_data_json": json.dumps(steps_data),
-        "fields_data_json": json.dumps(fields_data),
-        "rules_data_json": json.dumps(rules_data),
+        "form_data": form_data,
+        "steps_data": steps_data,
+        "fields_data": fields_data,
+        "rules_data": rules_data,
         "languages": languages,
-        "languages_json": json.dumps(languages),
         "primary_language": primary_language,
         "primary_language_name": primary_lang_name,
         "title": str(_("Edit Form Design: %(name)s") % {"name": form.name}),
@@ -435,6 +442,7 @@ def visual_builder(request, pk):
 
 
 @staff_member_required
+@requires_category_access("content")
 @require_POST
 def save_form_builder(request, pk):
     """AJAX endpoint to save form from visual builder"""
@@ -445,131 +453,182 @@ def save_form_builder(request, pk):
 
     try:
         data = json.loads(request.body)
-        logger.info(f"[SAVE_FORM_BUILDER] Form pk={pk}, keys in request: {list(data.keys())}")
-        logger.info(
-            f"[SAVE_FORM_BUILDER] 'steps' in data: {'steps' in data}, 'fields' in data: {'fields' in data}"
-        )
-
-        # Update form settings
-        form_data = data.get("form", {})
-        form.name = form_data.get("name", form.name)
-        form.title = form_data.get("title", form.title)
-        form.description = form_data.get("description", form.description)
-        form.submit_button_text = form_data.get("submit_button_text", form.submit_button_text)
-        form.success_message = form_data.get("success_message", form.success_message)
-        form.error_message = form_data.get("error_message", form.error_message)
-        form.is_active = form_data.get("is_active", form.is_active)
-        form.is_multi_step = form_data.get("is_multi_step", form.is_multi_step)
-        form.require_login = form_data.get("require_login", form.require_login)
-        form.save_partial_responses = form_data.get(
-            "save_partial_responses", form.save_partial_responses
-        )
-        form.spam_protection = form_data.get("spam_protection", form.spam_protection)
-        form.translations = form_data.get("translations", form.translations)
-        form.save()
-
-        # Update steps - only process if 'steps' key is explicitly provided in request
-        # This prevents accidental deletion when only saving form settings
-        if "steps" in data:
-            steps_data = data.get("steps", [])
-            existing_step_ids = set(form.steps.values_list("id", flat=True))
-            updated_step_ids = set()
-
-            for step_data in steps_data:
-                step_id = step_data.get("id")
-                if step_id and step_id in existing_step_ids:
-                    # Update existing step
-                    step = form.steps.get(pk=step_id)
-                    updated_step_ids.add(step_id)
-                else:
-                    # Create new step
-                    step = FormStep(form=form)
-
-                step.title = step_data.get("title", "Step")
-                step.description = step_data.get("description", "")
-                step.order = step_data.get("order", 0)
-                step.is_skippable = step_data.get("is_skippable", False)
-                step.next_button_text = step_data.get("next_button_text", "Next")
-                step.back_button_text = step_data.get("back_button_text", "Back")
-                step.translations = step_data.get("translations", step.translations)
-                step.save()
-
-                if not step_id:
-                    # Update the step_data with new ID for field references
-                    step_data["id"] = step.pk
-
-            # Delete removed steps
-            steps_to_delete = existing_step_ids - updated_step_ids
-            form.steps.filter(pk__in=steps_to_delete).delete()
-
-        # Update fields - only process if 'fields' key is explicitly provided in request
-        # This prevents accidental deletion when only saving form settings
-        if "fields" in data:
-            fields_data = data.get("fields", [])
-            existing_field_ids = set(form.fields.values_list("id", flat=True))
-            updated_field_ids = set()
-
-            for field_data in fields_data:
-                field_id = field_data.get("id")
-                if field_id and field_id in existing_field_ids:
-                    # Update existing field
-                    field = form.fields.get(pk=field_id)
-                    updated_field_ids.add(field_id)
-                else:
-                    # Create new field
-                    field = FormField(form=form)
-
-                # Get step reference
-                step_id = field_data.get("step_id")
-                if step_id:
-                    try:
-                        field.step = form.steps.get(pk=step_id)
-                    except FormStep.DoesNotExist:
-                        field.step = None
-                else:
-                    field.step = None
-
-                field.field_name = field_data.get("field_name", "field")
-                field.field_type = field_data.get("field_type", "text")
-                field.label = field_data.get("label", "Field")
-                field.placeholder = field_data.get("placeholder", "")
-                field.help_text = field_data.get("help_text", "")
-                field.is_required = field_data.get("is_required", False)
-                field.min_length = field_data.get("min_length")
-                field.max_length = field_data.get("max_length")
-
-                # Handle decimal values (0 is a valid bound, so guard on None/"")
-                field.min_value = _parse_optional_decimal(field_data.get("min_value"))
-                field.max_value = _parse_optional_decimal(field_data.get("max_value"))
-
-                field.validation_regex = field_data.get("validation_regex", "")
-                field.validation_message = field_data.get("validation_message", "")
-                field.options = field_data.get("options", [])
-                field.rating_config = field_data.get("rating_config", {})
-                field.file_config = field_data.get("file_config", {})
-                field.product_config = field_data.get("product_config", {})
-                field.default_value = field_data.get("default_value", "")
-                field.order = field_data.get("order", 0)
-                field.width = field_data.get("width", "full")
-                field.css_class = field_data.get("css_class", "")
-                field.translations = field_data.get("translations", field.translations)
-                field.save()
-
-            # Delete removed fields
-            fields_to_delete = existing_field_ids - updated_field_ids
-            form.fields.filter(pk__in=fields_to_delete).delete()
-
-        return JsonResponse(
-            {"success": True, "message": str(_("Form saved successfully.")), "form_id": form.pk}
-        )
-
-    except json.JSONDecodeError:
+    except ValueError:  # not JSON, or not even text
         return JsonResponse({"error": "Invalid JSON data"}, status=400)
+    if not isinstance(data, dict):
+        return JsonResponse({"error": "Invalid JSON data"}, status=400)
+
+    logger.info(f"[SAVE_FORM_BUILDER] Form pk={pk}, keys in request: {list(data.keys())}")
+    logger.info(
+        f"[SAVE_FORM_BUILDER] 'steps' in data: {'steps' in data}, 'fields' in data: {'fields' in data}"
+    )
+
+    try:
+        # The whole form/step/field mutation runs inside a single transaction so
+        # that an error partway through (a step-order collision, an invalid
+        # numeric bound, etc.) rolls back everything instead of leaving the form
+        # half-saved.
+        with transaction.atomic():
+            # Update form settings
+            form_data = data.get("form", {})
+            form.name = form_data.get("name", form.name)
+            form.title = form_data.get("title", form.title)
+            form.description = form_data.get("description", form.description)
+            form.submit_button_text = form_data.get("submit_button_text", form.submit_button_text)
+            form.success_message = form_data.get("success_message", form.success_message)
+            form.error_message = form_data.get("error_message", form.error_message)
+            form.is_active = form_data.get("is_active", form.is_active)
+            form.is_multi_step = form_data.get("is_multi_step", form.is_multi_step)
+            form.require_login = form_data.get("require_login", form.require_login)
+            form.save_partial_responses = form_data.get(
+                "save_partial_responses", form.save_partial_responses
+            )
+            form.spam_protection = form_data.get("spam_protection", form.spam_protection)
+            form.translations = form_data.get("translations", form.translations)
+            form.save()
+
+            # Maps a submitted (possibly stale) step id to the real pk of the
+            # step that ends up representing it, so field.step references can be
+            # remapped when a step is recreated under a new id.
+            step_id_remap = {}
+
+            # Update steps - only process if 'steps' key is explicitly provided
+            # in the request. This prevents accidental deletion when only saving
+            # form settings.
+            if "steps" in data:
+                steps_data = data.get("steps", [])
+                existing_step_ids = set(form.steps.values_list("id", flat=True))
+                updated_step_ids = set()
+
+                # Move every existing step to a temporary, collision-free order
+                # first. (form, order) is unique, so reassigning final orders one
+                # at a time would otherwise raise IntegrityError whenever two
+                # steps swap positions.
+                temp_base = (form.steps.aggregate(Max("order"))["order__max"] or 0) + 1000
+                for offset, existing in enumerate(form.steps.all()):
+                    FormStep.objects.filter(pk=existing.pk).update(order=temp_base + offset)
+
+                for step_data in steps_data:
+                    step_id = step_data.get("id")
+                    if step_id and step_id in existing_step_ids:
+                        # Update existing step
+                        step = form.steps.get(pk=step_id)
+                        updated_step_ids.add(step_id)
+                        recreated = False
+                    else:
+                        # Create new step (any submitted id is stale, e.g. from
+                        # an undo that restored a deleted step)
+                        step = FormStep(form=form)
+                        recreated = True
+
+                    step.title = step_data.get("title", "Step")
+                    step.description = step_data.get("description", "")
+                    step.order = step_data.get("order", 0)
+                    step.is_skippable = step_data.get("is_skippable", False)
+                    step.next_button_text = step_data.get("next_button_text", "Next")
+                    step.back_button_text = step_data.get("back_button_text", "Back")
+                    step.translations = step_data.get("translations", step.translations)
+                    step.save()
+
+                    if recreated:
+                        # Write the real pk back so field references resolve to
+                        # the new row instead of creating a duplicate step.
+                        if step_id is not None:
+                            step_id_remap[step_id] = step.pk
+                        step_data["id"] = step.pk
+
+                # Delete removed steps
+                steps_to_delete = existing_step_ids - updated_step_ids
+                form.steps.filter(pk__in=steps_to_delete).delete()
+
+            # Update fields - only process if 'fields' key is explicitly provided
+            # in the request. This prevents accidental deletion when only saving
+            # form settings.
+            if "fields" in data:
+                fields_data = data.get("fields", [])
+                existing_field_ids = set(form.fields.values_list("id", flat=True))
+                updated_field_ids = set()
+
+                for field_data in fields_data:
+                    field_id = field_data.get("id")
+                    if field_id and field_id in existing_field_ids:
+                        # Update existing field
+                        field = form.fields.get(pk=field_id)
+                        updated_field_ids.add(field_id)
+                    else:
+                        # Create new field
+                        field = FormField(form=form)
+
+                    # Get step reference, remapping any stale id to the step's
+                    # new pk if it was recreated above.
+                    step_id = field_data.get("step_id")
+                    step_id = step_id_remap.get(step_id, step_id)
+                    if step_id:
+                        try:
+                            field.step = form.steps.get(pk=step_id)
+                        except FormStep.DoesNotExist:
+                            field.step = None
+                    else:
+                        field.step = None
+
+                    field.field_name = field_data.get("field_name", "field")
+                    field.field_type = field_data.get("field_type", "text")
+                    field.label = field_data.get("label", "Field")
+                    field.placeholder = field_data.get("placeholder", "")
+                    field.help_text = field_data.get("help_text", "")
+                    field.is_required = field_data.get("is_required", False)
+                    field.min_length = field_data.get("min_length")
+                    field.max_length = field_data.get("max_length")
+
+                    # Handle decimal values (0 is a valid bound, so guard on None/"")
+                    field.min_value = _parse_optional_decimal(field_data.get("min_value"))
+                    field.max_value = _parse_optional_decimal(field_data.get("max_value"))
+
+                    field.validation_regex = field_data.get("validation_regex", "")
+                    field.validation_message = field_data.get("validation_message", "")
+                    field.options = field_data.get("options", [])
+                    field.rating_config = field_data.get("rating_config", {})
+                    field.file_config = field_data.get("file_config", {})
+                    field.product_config = field_data.get("product_config", {})
+                    field.default_value = field_data.get("default_value", "")
+                    field.order = field_data.get("order", 0)
+                    field.width = field_data.get("width", "full")
+                    field.css_class = field_data.get("css_class", "")
+                    field.translations = field_data.get("translations", field.translations)
+                    field.save()
+
+                    # Echo what was stored, so the client replaces temporary field ids
+                    # and the ids of steps that were recreated.
+                    field_data["id"] = field.pk
+                    field_data["step_id"] = field.step_id
+
+                # Delete removed fields
+                fields_to_delete = existing_field_ids - updated_field_ids
+                form.fields.filter(pk__in=fields_to_delete).delete()
+
+        response = {
+            "success": True,
+            "message": str(_("Form saved successfully.")),
+            "form_id": form.pk,
+        }
+        # Return the (re)assigned ids so the client can reconcile its state.
+        if "steps" in data:
+            response["steps"] = data["steps"]
+        if "fields" in data:
+            response["fields"] = data["fields"]
+        return JsonResponse(response)
+
+    except (ValueError, ValidationError, IntegrityError) as e:
+        # Invalid numeric bounds (float() -> ValueError), model validation, or a
+        # genuine unique-constraint clash from bad data: the transaction has
+        # rolled back, so report a 400 rather than a partial save.
+        return JsonResponse({"error": str(e)}, status=400)
     except Exception as e:
         return JsonResponse({"error": str(e)}, status=500)
 
 
 @staff_member_required
+@requires_category_access("content")
 @require_POST
 def add_field(request, pk):
     """AJAX endpoint to add a new field"""
@@ -597,10 +656,17 @@ def add_field(request, pk):
             except FormStep.DoesNotExist:
                 pass
 
-        # Generate unique field name
+        # Generate a unique field name. Counting existing fields is unsafe after
+        # deletions (text_field_2 removed leaves text_field_1 and text_field_3,
+        # so count+1 would collide with text_field_3); probe for the first
+        # unused suffix instead so submitted data never collides.
         base_name = f"{field_type}_field"
-        count = form.fields.filter(field_name__startswith=base_name).count()
-        field_name = f"{base_name}_{count + 1}"
+        existing_names = set(form.fields.values_list("field_name", flat=True))
+        suffix = 1
+        field_name = f"{base_name}_{suffix}"
+        while field_name in existing_names:
+            suffix += 1
+            field_name = f"{base_name}_{suffix}"
 
         # Default labels based on field type (use str() to avoid lazy translation proxy)
         default_labels = {
@@ -709,6 +775,7 @@ def add_field(request, pk):
 
 
 @staff_member_required
+@requires_category_access("content")
 @require_POST
 def delete_field(request, pk, field_id):
     """AJAX endpoint to delete a field"""
@@ -726,6 +793,7 @@ def delete_field(request, pk, field_id):
 
 
 @staff_member_required
+@requires_category_access("content")
 @require_POST
 def update_field(request, pk, field_id):
     """AJAX endpoint to update a single field"""
@@ -821,6 +889,7 @@ def update_field(request, pk, field_id):
 
 
 @staff_member_required
+@requires_category_access("content")
 @require_POST
 def add_step(request, pk):
     """AJAX endpoint to add a new step to a form"""
@@ -889,6 +958,7 @@ def add_step(request, pk):
 
 
 @staff_member_required
+@requires_category_access("content")
 @require_POST
 def update_step(request, pk, step_id):
     """AJAX endpoint to update a step"""
@@ -944,6 +1014,7 @@ def update_step(request, pk, step_id):
 
 
 @staff_member_required
+@requires_category_access("content")
 @require_POST
 def delete_step(request, pk, step_id):
     """AJAX endpoint to delete a step"""
@@ -981,6 +1052,7 @@ def delete_step(request, pk, step_id):
 
 
 @staff_member_required
+@requires_category_access("content")
 @require_GET
 def list_rules(request, pk):
     """AJAX endpoint to list all conditional rules for a form"""
@@ -1019,6 +1091,7 @@ def list_rules(request, pk):
 
 
 @staff_member_required
+@requires_category_access("content")
 @require_POST
 def add_rule(request, pk):
     """AJAX endpoint to add a new conditional rule"""
@@ -1119,6 +1192,7 @@ def add_rule(request, pk):
 
 
 @staff_member_required
+@requires_category_access("content")
 @require_POST
 def update_rule(request, pk, rule_id):
     """AJAX endpoint to update a conditional rule"""
@@ -1178,6 +1252,17 @@ def update_rule(request, pk, rule_id):
             else:
                 rule.target_step = None
 
+        # Validate before persisting. save() skips clean(), so without this an
+        # update could switch a rule to a step-action (or clear a required
+        # target) and store a rule whose target is NULL, breaking evaluation.
+        # Mirrors add_rule. A rule that is already broken can still be switched off.
+        if rule.is_active or set(data) != {"is_active"}:
+            try:
+                rule.full_clean()
+            except ValidationError as e:
+                return JsonResponse(
+                    {"error": "Validation failed", "details": e.message_dict}, status=400
+                )
         rule.save()
 
         return JsonResponse(
@@ -1215,6 +1300,7 @@ def update_rule(request, pk, rule_id):
 
 
 @staff_member_required
+@requires_category_access("content")
 @require_POST
 def delete_rule(request, pk, rule_id):
     """AJAX endpoint to delete a conditional rule"""
@@ -1252,6 +1338,7 @@ def _serialize_action(action):
 
 
 @staff_member_required
+@requires_category_access("content")
 @require_GET
 def list_actions(request, pk):
     """AJAX endpoint to list all actions for a form."""
@@ -1270,6 +1357,7 @@ def list_actions(request, pk):
 
 
 @staff_member_required
+@requires_category_access("content")
 @require_POST
 def add_action(request, pk):
     """AJAX endpoint to add a new form action."""
@@ -1312,6 +1400,7 @@ def add_action(request, pk):
 
 
 @staff_member_required
+@requires_category_access("content")
 @require_POST
 def update_action(request, pk, action_id):
     """AJAX endpoint to update a form action."""
@@ -1332,7 +1421,11 @@ def update_action(request, pk, action_id):
             action.config = data["config"]
         if "order" in data:
             action.order = data["order"]
-        if "action_type" in data and data["action_type"] in dict(FormAction.ACTION_TYPES):
+        if "action_type" in data:
+            # Reject an unknown type instead of silently keeping the old one
+            # while reporting success.
+            if data["action_type"] not in dict(FormAction.ACTION_TYPES):
+                return JsonResponse({"error": "Invalid action type"}, status=400)
             action.action_type = data["action_type"]
 
         action.save()
@@ -1354,6 +1447,7 @@ def update_action(request, pk, action_id):
 
 
 @staff_member_required
+@requires_category_access("content")
 @require_POST
 def delete_action(request, pk, action_id):
     """AJAX endpoint to delete a form action."""

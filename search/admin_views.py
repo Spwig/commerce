@@ -11,11 +11,14 @@ from django.template.loader import render_to_string
 from django.utils import timezone
 from django.views.decorators.http import require_GET
 
+from staff_roles.decorators import requires_category_access
+
 from .models import SearchClick, SearchEngine, SearchQuery, SearchRedirect, Synonym
 from .services import AnalyticsService
 
 
 @staff_member_required
+@requires_category_access("search")
 @require_GET
 def filter_search_queries(request):
     """
@@ -133,6 +136,7 @@ def filter_search_queries(request):
 
 
 @staff_member_required
+@requires_category_access("search")
 @require_GET
 def dashboard_data(request):
     """
@@ -173,6 +177,7 @@ def dashboard_data(request):
 
 
 @staff_member_required
+@requires_category_access("search")
 @require_GET
 def filter_synonyms(request):
     """
@@ -227,6 +232,7 @@ def filter_synonyms(request):
 
 
 @staff_member_required
+@requires_category_access("search")
 @require_GET
 def filter_redirects(request):
     """
@@ -279,6 +285,7 @@ def filter_redirects(request):
 
 
 @staff_member_required
+@requires_category_access("search")
 @require_GET
 def filter_engines(request):
     """
@@ -323,6 +330,7 @@ def filter_engines(request):
 
 
 @staff_member_required
+@requires_category_access("search")
 @require_GET
 def export_analytics(request):
     """

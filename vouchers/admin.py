@@ -16,6 +16,7 @@ from django.utils.html import format_html
 from django.utils.translation import gettext_lazy as _
 
 from core.utils.currency_helpers import format_money
+from staff_roles.decorators import requires_category_access
 
 from .models import AppliedVoucher, GiftCard, VoucherCode, VoucherRestriction, VoucherUsage
 from .services.voucher_importer import export_queryset
@@ -41,6 +42,9 @@ class VoucherUsageInline(admin.TabularInline):
 
     def has_add_permission(self, request, obj=None):
         return False
+
+    def get_queryset(self, request):
+        return super().get_queryset(request).select_related("user", "order")
 
 
 @admin.register(VoucherCode)
@@ -290,17 +294,23 @@ class VoucherCodeAdmin(admin.ModelAdmin):
         custom = [
             path(
                 "import/",
-                self.admin_site.admin_view(VoucherImportUploadView.as_view()),
+                self.admin_site.admin_view(
+                    requires_category_access("marketing")(VoucherImportUploadView.as_view())
+                ),
                 name="vouchers_vouchercode_import",
             ),
             path(
                 "import/preview/",
-                self.admin_site.admin_view(VoucherImportPreviewView.as_view()),
+                self.admin_site.admin_view(
+                    requires_category_access("marketing")(VoucherImportPreviewView.as_view())
+                ),
                 name="vouchers_vouchercode_import_preview",
             ),
             path(
                 "import/result/<uuid:job_id>/",
-                self.admin_site.admin_view(VoucherImportResultView.as_view()),
+                self.admin_site.admin_view(
+                    requires_category_access("marketing")(VoucherImportResultView.as_view())
+                ),
                 name="vouchers_vouchercode_import_result",
             ),
         ]
@@ -321,6 +331,7 @@ class VoucherCodeAdmin(admin.ModelAdmin):
 
     deactivate_vouchers.short_description = _("Deactivate selected vouchers")
 
+    @admin.action(permissions=["view"])
     def export_vouchers(self, request, queryset):
         """Export selected vouchers to CSV (round-trip-compatible with the import wizard)."""
         return export_queryset(queryset, fmt="csv", filename="vouchers_export")
@@ -330,21 +341,26 @@ class VoucherCodeAdmin(admin.ModelAdmin):
     def clone_vouchers(self, request, queryset):
         cloned = 0
         for original in queryset:
-            # Capture M2M before clearing pk
-            product_ids = list(original.eligible_products.values_list("pk", flat=True))
-            category_ids = list(original.eligible_categories.values_list("pk", flat=True))
+            # Capture M2M before clearing pk. Read from the prefetched object
+            # cache (see get_queryset) rather than re-querying each relation.
+            product_ids = [product.pk for product in original.eligible_products.all()]
+            category_ids = [category.pk for category in original.eligible_categories.all()]
 
             original.pk = None
             original.code = original.generate_unique_code()
             original.name = f"Copy of {original.name}"
             original.current_uses = 0
+            # created_at uses default=timezone.now (not auto_now_add), so it
+            # survives the pk reset; stamp the clone as newly created so a
+            # days_valid window is measured from now, not the source's creation.
+            original.created_at = timezone.now()
             original.save()
 
-            # Restore M2M relationships
-            if product_ids:
-                original.eligible_products.set(product_ids)
-            if category_ids:
-                original.eligible_categories.set(category_ids)
+            # add(), not set(): the prefetched relations above still belong to the
+            # source, so set() would find nothing missing and the copy would be
+            # valid for every product.
+            original.eligible_products.add(*product_ids)
+            original.eligible_categories.add(*category_ids)
 
             cloned += 1
         self.message_user(request, _("Cloned {} vouchers.").format(cloned))
@@ -357,22 +373,28 @@ class VoucherCodeAdmin(admin.ModelAdmin):
 
         now = timezone.now()
 
-        # Mirror VoucherCode.is_valid so these counts match the status column:
-        # active means is_active, started, before end_date, before
-        # created_at + days_valid, and not usage-exhausted. days_valid overrides
-        # end_date, so both expiry conditions must be checked.
+        # Mirror VoucherCode.is_valid so these counts match the status column.
+        # is_valid gates expiry on BOTH end_date and days_valid independently
+        # (it is an AND, not an override: a passed end_date invalidates the
+        # voucher even while the days_valid window is open, and vice versa).
+        # The model treats optional limits by truthiness, so days_valid /
+        # max_uses_total of 0 (or NULL) mean "unset" -- a 0 is not a
+        # zero-length window or a zero cap.
         days_valid_expiry = ExpressionWrapper(
             F("created_at")
             + ExpressionWrapper(F("days_valid") * timedelta(days=1), output_field=DurationField()),
             output_field=DateTimeField(),
         )
-        valid_filter = (
-            Q(is_active=True)
-            & Q(start_date__lte=now)
-            & (Q(end_date__isnull=True) | Q(end_date__gte=now))
-            & (Q(days_valid__isnull=True) | Q(_days_valid_expiry__gte=now))
-            & (Q(max_uses_total__isnull=True) | Q(current_uses__lt=F("max_uses_total")))
+        no_days_valid = Q(days_valid__isnull=True) | Q(days_valid=0)
+        end_date_ok = Q(end_date__isnull=True) | Q(end_date__gte=now)
+        days_valid_ok = no_days_valid | Q(_days_valid_expiry__gte=now)
+        expiry_ok = end_date_ok & days_valid_ok
+        usage_ok = (
+            Q(max_uses_total__isnull=True)
+            | Q(max_uses_total=0)
+            | Q(current_uses__lt=F("max_uses_total"))
         )
+        valid_filter = Q(is_active=True) & Q(start_date__lte=now) & expiry_ok & usage_ok
         base_qs = VoucherCode.objects.annotate(_days_valid_expiry=days_valid_expiry)
         extra_context["active_count"] = base_qs.filter(valid_filter).count()
         extra_context["inactive_count"] = base_qs.exclude(valid_filter).count()
@@ -394,19 +416,17 @@ class VoucherCodeAdmin(admin.ModelAdmin):
                 now = timezone.now()
 
                 # Determine status, mirroring VoucherCode.is_valid: a future
-                # start_date or a passed created_at + days_valid must not read as
-                # active. days_valid overrides end_date for expiry.
+                # start_date reads as inactive, and a passed end_date OR a passed
+                # created_at + days_valid reads as expired. is_valid gates on both
+                # expiry conditions independently (an AND, not an override), so
+                # either one lapsing marks the voucher expired.
                 if not voucher.is_active or voucher.start_date and now < voucher.start_date:
                     extra_context["voucher_status"] = "inactive"
                 elif (
-                    (
-                        voucher.days_valid
-                        and voucher.created_at
-                        and now > voucher.created_at + timedelta(days=voucher.days_valid)
-                    )
-                    or voucher.end_date
-                    and now > voucher.end_date
-                ):
+                    voucher.days_valid
+                    and voucher.created_at
+                    and now > voucher.created_at + timedelta(days=voucher.days_valid)
+                ) or (voucher.end_date and now > voucher.end_date):
                     extra_context["voucher_status"] = "expired"
                 elif voucher.max_uses_total and voucher.current_uses >= voucher.max_uses_total:
                     extra_context["voucher_status"] = "exhausted"
@@ -541,10 +561,12 @@ class GiftCardAdmin(admin.ModelAdmin):
 
 @admin.register(AppliedVoucher)
 class AppliedVoucherAdmin(admin.ModelAdmin):
-    list_display = ["cart", "voucher", "discount_amount", "applied_at"]
+    list_display = ["cart", "order", "voucher", "discount_amount", "applied_at"]
     list_filter = ["applied_at", "voucher__discount_type"]
     search_fields = ["voucher__code", "cart__user__username"]
     readonly_fields = ["applied_at"]
 
     def get_queryset(self, request):
-        return super().get_queryset(request).select_related("cart", "voucher", "cart__user")
+        return (
+            super().get_queryset(request).select_related("cart", "order", "voucher", "cart__user")
+        )

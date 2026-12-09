@@ -1,10 +1,10 @@
 # Spwig Features
 
-> 275 özellikler · 20 kategoriler. Her giriş, doğrulanmış, kodla doğrulanmış yeteneklerden elde edilir. Spwig kaynak kodundan otomatik olarak üretilir.
+> 280 özellikler · 20 kategoriler. Her giriş, doğrulanmış, kodla doğrulanmış yeteneklerden elde edilir. Spwig kaynak kodundan otomatik olarak üretilir.
 
 ## Kategoriler
 
-- [Ürün Kataloğu](#ürün-kataloğu) (17)
+- [Ürün Kataloğu](#ürün-kataloğu) (18)
 - [3D Ürün Yapılandırıcısı](#3d-ürün-yapılandırıcısı) (2)
 - [Sepet ve Ödeme](#sepet-ve-ödeme) (17)
 - [Ödemeler](#ödemeler) (13)
@@ -13,13 +13,13 @@
 - [Satın Alma Noktası](#satın-alma-noktası) (24)
 - [Abonelikler ve Devam Eden](#abonelikler-ve-devam-eden) (7)
 - [Müşteri Analizleri](#müşteri-analizleri) (13)
-- [Pazarlama ve Kalkınma](#pazarlama-ve-kalkınma) (43)
+- [Pazarlama ve Kalkınma](#pazarlama-ve-kalkınma) (42)
 - [E-posta & İletişim](#e-posta-iletişim) (12)
 - [Blog & İçerik](#blog-içerik) (12)
-- [Tasarım & Mağaza Dışı](#tasarım-mağaza-dışı) (13)
+- [Tasarım & Mağaza Dışı](#tasarım-mağaza-dışı) (16)
 - [Sayfa Oluşturucu](#sayfa-oluşturucu) (10)
 - [Medya Kütüphanesi](#medya-kütüphanesi) (5)
-- [Arama & Farkındalık](#arama-farkındalık) (4)
+- [Arama & Farkındalık](#arama-farkındalık) (6)
 - [Uluslararasılaştırma](#uluslararasılaştırma) (17)
 - [Agresif Ticaret](#agresif-ticaret) (8)
 - [Enterprise ve Güvenlik](#enterprise-ve-güvenlik) (7)
@@ -30,9 +30,7 @@
 - **Stokta Var Bildirimleri** — Müşteriler stokta olmayan ürünlere abone olur ve ürün yeniden stoklandığında bir kez bilgilendirilir.
 - **Randevu Ürünleri** — Randevular, sınıflar, kiralama ve etkinlikleri uygunluk kontrolleri, slot rezervasyonları, yeniden planlama, iptaller, durum geçişleri ve bekleme listeleri ile satın.
 - **Sepette ve Ödeme Ekranında Özel Tasarımlar** — Doğrulanmış bir tasarım taslağı, hesaplanan fiyatıyla sepete aktarılır ve satın alınmazsa otomatik olarak süresi dolmuş sayılır.
-- **Özel Alan API'si** — Kimlik doğrulamalı salt okunur API, dış entegrasyonların özel alan tanımlarını keşfetmesine ve okumasına olanak tanır.
-- **Özel Alan Geri Dönüşüm Kutusu** — Silinen özel alanlar ve gruplar, kurtarılabilmesi için saklanır; geri yüklenebilir veya kalıcı olarak kaldırılabilir.
-- **Özel Alanlar** — Ürünlere, kategorilere, siparişlere ve müşteri profillerine varsayılanlar, doğrulama, sıralama ve vitrin görüntüleme seçenekleriyle ek veri alanları ekleyin.
+- **Özel Alanlar** — Ürünlerde, kategorilerde, siparişlerde ve müşteri profillerinde, kayıt türüne göre gruplandırılmış ek veri alanlarını tanımlayın ve düzenleyin.
 - **Özel Ürün Yapılandırması** — Personel, hangi ürünlerin özelleştirilebilir olduğunu, baskı yüzeylerini, editör seçeneklerini, başlangıç şablonlarını ve tasarım ücreti oranlarını yapılandırır.
 - **Tasarım Ücreti Fiyatlandırması** — Tasarım başına ücretler, kullanılan yüzeylerden, yüklenen görsellerden, klipten ve metin nesnelerinden otomatik olarak hesaplanır.
 - **Dijital İndirmeler** — Satın alınan dijital dosyaları, süre sınırlı imzalı indirme bağlantıları üzerinden teslim edin.
@@ -42,8 +40,11 @@
 - **Baskıya Hazır Teslim Dosyaları** — Sipariş verildiğinde, her özel tasarım değiştirilemez bir anlık görüntüye sabitlenir ve üretim için baskıya hazır dosyalara dönüştürülür.
 - **Ürün Bağımlılıkları** — Bağımlı bir ürünün satın alınabilmesi için müşterinin önceden bir ön koşul ürününe sahip olması veya onu satın alması gerekir.
 - **Ürün Tasarım Editörü** — Müşteriler, metin, yüklenen görseller, klipler ve yazı tiplerini kullanarak çoklu yüzeylerde tuval editöründe ürünleri kişiselleştirir.
+- **Geri Dönüşüm Kutusu ve Geri Yükleme** — Silinen alanlar ve gruplar, geri yüklenebilecekleri veya artık ihtiyaç duyulmadığında kalıcı olarak kaldırılacakları bir geri dönüşüm kutusuna taşınır.
 - **Kaydedilen Tasarımlar** — Giriş yapmış müşteriler, yüzey başına küçük resimlerle kendi ürün tasarımlarını kaydedebilir, yeniden yükleyebilir, güncelleyebilir ve silebilir.
 - **Stok Rezervasyonu** — Geçici sepet düzeyindeki stok tutmaları, sepete ekleme ile ödeme arasında aşırı satışı önler.
+- **Vitrin Alan Görünümü** — Seçilen özel alanları, gruplandırılmış ve görüntüleme biçimlendirilmiş olarak alıcılara gösterin; grup ve alan bazlı vitrin görünürlük kontrolü sağlayın.
+- **Doğrulanmış Alan Girişi** — Girilen değerler, her alanın türüne ve kurallarına göre zorlanır ve kontrol edilir; değer ayarlanmadığında tanımın varsayılanı uygulanır.
 
 ## 3D Ürün Yapılandırıcısı
 
@@ -172,9 +173,8 @@
 - **Ortak Kaydı ve Onayı** — Ortaklar kayıt olur ve programlara başvurur; personel onaylar, reddeder, askıya alır veya yeniden etkinleştirir ve otomatik bildirimler gönderilir.
 - **Atıf İncelemesi ve Onayı** — Bekleyen yönlendirme atıfları, ödüllerin verilmesinden önce uygunluk kurallarına göre doğrulanır ve onaylanır, reddedilir veya otomatik olarak süresi dolmuş sayılır.
 - **Otomatik Besleme Senkronizasyonu** — Beslemeleri saatlik, günlük veya haftalık zamanlamayla yeniden oluşturup iletin, destekleyen sağlayıcılara güncellemeleri gönderin ve eski önbelleğe alınmış besleme dosyalarını temizleyin.
+- **Otomatik ve Toplu SEO Doldurma** — Mevcut değerlerin üzerine yazmadan, kaydetme sırasında veya seçilen içerik türlerinde toplu olarak eksik meta başlıkları ve açıklamaları otomatik olarak doldurur.
 - **Otomatik Kayıt** — Yeni müşteriler kayıt sırasında sadakat üyesi olarak kaydedilir ve yapılandırılan kayıt bonusu verilir.
-- **Otomatik SEO Doldurma** — Onaylı içerik kaydedildiğinde boş meta başlık ve açıklamaları otomatik olarak doldurur.
-- **Toplu SEO Oluşturma** — Yönetim panelinden veya bir komutla, eksik meta verisi olan birçok öğe için SEO alanlarını toplu olarak oluşturur.
 - **Toplu Kupon Yönetimi** — Yönetim panelinden tek seferde en fazla 1.000 kod oluşturur ve kuponları toplu olarak etkinleştirir, devre dışı bırakır veya klonlar.
 - **Komisyon Yönetimi** — Komisyonlar uygun siparişler üzerinden hesaplanır, personel tarafından onaylanır veya reddedilir; iade veya iptal durumunda otomatik olarak geri alınır ve her adımda ortağa e-posta gönderilir.
 - **Müşteri Paylaşım Etkinliği** — Giriş yapmış bir müşteri, kendi toplam paylaşım sayısını, platform bazlı dağılımını ve en son paylaşım olaylarını görüntüleyebilir.
@@ -196,9 +196,9 @@
 - **Yönlendirme Hunisi Takibi** — Her yönlendirme bağlantısından gelen tıklamalar, kayıtlar ve ilk siparişler kaydedilir ve yönlendiren başına sayılara dönüştürülür.
 - **Yönlendirme Bağlantıları ve Davetler** — Her müşteriye, URL, QR kodu veya kişiselleştirilmiş davet e-postası olarak paylaşabileceği benzersiz bir yönlendirme bağlantısı verilir.
 - **Ödüller ve Kullanım** — Üyeler, ödüller ve indirimler için puan harcar; tam kullanım yaşam döngüsü yönetilir: kullan, onayla, yerine getir, iptal et, süresi doldur ve iade et.
-- **SEO Kapsam Raporu** — İçeriklerin ne kadarının SEO alanlarının doldurulduğunu gösterir, uzunluk ve kalite sorunlarını işaretler ve hâlâ meta verisi eksik olan öğeleri listeler.
-- **SEO Meta Veri Oluşturma** — Bir ürün, kategori veya diğer içerik öğesi için meta başlık, meta açıklama ve anahtar kelimeler oluşturur.
-- **SEO Sağlayıcı Entegrasyonları** — Dış SEO sağlayıcılarını şifreli kimlik bilgileriyle bağlar, kurar ve günceller; varsayılan olarak yerleşik bir oluşturucu kullanır.
+- **SEO İçerik Oluşturucu** — Bir ürün, kategori veya diğer içerik nesnesi için mevcut alanlarından meta başlıkları, meta açıklamaları ve anahtar kelimeler üretir.
+- **SEO Kapsam Paneli** — Site genelindeki SEO tamamlanma durumunu, nesne bazlı durum bayraklarını ve hâlâ meta verisi eksik olan nesneleri düzenleme bağlantılarıyla birlikte gösterir.
+- **SEO Sağlayıcı Kurulumu** — Şifreli kimlik bilgileriyle SEO üretim sağlayıcılarını bağlar, test eder, kurar ve günceller; gerekirse yerleşik sağlayıcıya geri döner.
 - **Paylaşım Takibi ve Sayıları** — Giriş yapmış veya misafir bir alışverişçinin yaptığı her paylaşım doğrulanır ve kaydedilir; platform bazlı toplamlar güncel tutulur ve vitrinde herkese açık olarak sunulur.
 - **Paylaşarak Kazan Ödülleri** — Sadakat üyeleri, paylaşım yaptıklarında social_share rozet kriterleri aracılığıyla otomatik olarak başarı rozetleri kazanır.
 - **Paylaşım Analitiği** — Personel, paylaşım toplamlarını, trendleri, platform dağılımını, en popüler içerikleri ve paylaşanları içeren bir panel görür; filtrelenebilir paylaşım sayısı ve paylaşım olayı raporlarına erişir.
@@ -229,59 +229,64 @@
 - **Duyuru Bağlantıları** — Bir duyuruyu, tıklanabilir bir hedef olarak bir ürüne, kategoriye, blog yazısına, sayfaya veya özel bir URL'ye bağlayın.
 - **Duyuru Yönetimi ve Zamanlama** — Personel, duyuruları oluşturur, düzenler, arar, önceliklendirir, etkinleştirir ve son kullanma tarihi belirler; ayrıca görünürlük kuralı grupları ekleyebilir.
 - **Duyuru Açılır Pencereleri** — Tam gövde içeriği ve bir banner veya üst üste bindirilmiş arka plan olarak gösterilen bir görsel içeren bir açılır pencere duyurusu açın.
-- **Kategoriler ve Etiketler** — Gönderileri hiyerarşik kategoriler ve düz etiketlerle düzenleyin ve ilgili gönderileri otomatik olarak gösterin.
-- **E-posta Aboneleri** — Okuyucular çift onayla abone olur ve yönetebilecekleri anlık, haftalık veya aylık gönderi bildirimleri alır.
+- **Blog Keşif ve Arama** — Okuyucular, yayınlanmış gönderileri kategori, etiket ve öne çıkan seçimlerine göre göz atabilir, sayfalandırabilir, metin araması yapabilir ve filtreleyebilir.
+- **E-posta Aboneleri** — Okuyucular çift onayla abone olur ve kategoriye göre filtrelenmiş anlık, haftalık veya aylık yeni gönderi e-postalarını alır; tercih ve abonelik iptali yönetimi kendileri tarafından yapılır.
 - **Çok Dilli Duyurular** — Ziyaretçinin diline göre duyuru başlığının, gövdesinin ve bağlantı metninin dil bazlı çevirilerini sunun.
-- **Gönderi Yazımı ve Çift İçerik** — Gönderileri zengin metin veya tam sayfa oluşturucu ile yazın; otomatik okuma süresi tahminleri ile.
-- **RSS Beslemesi** — Yakın tarihli gönderilerin RSS beslemesini, yapılandırılabilir sayı ve tam içerik veya yalnızca özet moduyla yayınlayın.
-- **Zamanlanmış Yayın** — Gönderileri şimdi yayınlayın, gelecekteki bir tarih için zamanlayın veya taslağa geri döndürün.
-- **Sosyal Medya Otomatik Paylaşımı** — Sosyal hesapları bağlayın ve yeni gönderileri UTM etiketli bağlantılar, jeton yenileme ve yeniden denemelerle otomatik olarak paylaşın.
+- **Gönderi Oluşturma ve Yayın** — Personel, gönderileri oluşturabilir, düzenleyebilir, kalıcı olarak silebilir, yayınlayabilir ve taslağa geri döndürebilir; genel okuyucular yalnızca yayınlanmış içeriği görür.
+- **Okuyucu Etkileşim Metrikleri** — Her gönderi, oturum bazlı çakışma giderilmiş bir görüntülenme sayısı kaydeder ve tahmini bir okuma süresi gösterir.
+- **RSS Beslemesi** — Yapılandırılabilir bir RSS beslemesi, son gönderileri yazar ve taksonomi meta verileriyle birlikte tam içerik veya özet olarak yayınlar.
+- **Zamanlanmış Yayın** — Bir gönderiye doğrulanmış gelecekte bir yayın zamanı atanabilir ve vadesi geldiğinde otomatik olarak yayınlanır.
+- **Sosyal Medya Otomatik Paylaşımı** — Bağlı sosyal medya hesapları, her yeni gönderiyi kampanya etiketli bağlantılarla otomatik olarak yayınlar; paylaşımlar, başarısızlık durumunda jeton yenileme ve yeniden deneme ile işlenir.
 - **Mağaza Duyuruları** — Etkin duyuruları vitrinde, önceliğe göre sıralanmış, kaydırma/döngü/solma dönüşümü ve oturum bazlı kapatma özelliğiyle gösterin.
-- **Vitrin Blogu ve Gönderi Keşfi** — Ziyaretçiler yayınlanan gönderileri görüntüler, filtreler ve arar; görüntülenme sayıları ve ilgili gönderi önerileri ile.
 
 ## Tasarım & Mağaza Dışı
 
-- **Otomatik Takip İşlemleri** — Her gönderimden sonra sıralı işlemleri çalıştırır: bildirim e-postaları, gönderenlere otomatik yanıtlar ve dış sistemlere webhook gönderimleri.
-- **Marka Özelleştirme** — Renkleri, tipografiyi ve boşluk belirteçlerini kod yazmadan düzenleyin ve yayınlamadan önce aktif tema üzerinde katmanlı olarak önizleyin.
-- **Koşullu Mantık** — Ziyaretçinin girdiğine göre, personel tarafından tanımlanan kuralları kullanarak alanları otomatik olarak gösterir, gizler, zorunlu kılar veya değerlerini ayarlar.
-- **Karanlık Mod** — Koyu renk şeması tercih eden ziyaretçiler için tema belirteçlerinden otomatik olarak karanlık mod CSS'i oluşturun.
-- **Üst ve Alt Bilgi Oluşturucu** — Üst ve alt bilgi alanlarını hazır yerleşimler ve widget'lar ile oluşturun; yayınlamadan önce widget başına önizleme yapın.
-- **Gezinme Menüleri** — Görünürlük kuralları ve pazar bazlı sabitleme kullanarak gezinme öğelerini ziyaretçiye göre gösterin veya gizleyin.
-- **Yanıt Dışa Aktarma** — Bir formun tamamlanmış yanıtlarını, meta veriler ve sıralı alan değerleriyle birlikte CSV olarak dışa aktarır; elektronik tablo formülü hücrelerini etkisiz hale getirir.
-- **Spam Koruması** — Arı tuzağı ve reCAPTCHA kontrolleriyle spam gönderimlerini sunucu tarafında engeller; reCAPTCHA gizli anahtarını dinlenme sırasında şifreli tutar.
-- **Mağaza Bileşenleri ve Bütünlük** — Kullanımdan önce bütünlüğü doğrulanan, kriptografik olarak imzalı paketlerden kademeli mağaza bileşenlerini oluşturun.
-- **Gönderimler ve Doğrulama** — Sunucu tarafında alan doğrulaması, dosya yükleme ve taslak kaydetme/devam etme özellikleriyle herkese açık form girdilerini toplar.
-- **Tema Geliştirici Çalışma Alanı** — Personel, canlı CSS ve tam yeniden yükleme senkronizasyonuna sahip, izole ve belirteç kapsamlı bir çalışma alanında tema paketleri oluşturabilir ve doğrulayabilir.
-- **Tema Sistemi** — Vitrinin renklerini, tipografisini, boşluklarını ve üst/alt bilgi yerleşimlerini belirleyen sürümlü tema paketlerini yükleyin, değiştirin ve güncelleyin.
-- **Görsel Form Oluşturucu** — Görsel bir editörde alanları oluşturarak, yeniden sıralayarak ve yapılandırarak çok adımlı formlar oluşturur; ardından bunları çöp kutusundan kopyalar veya geri yükler.
+- **Marka Özelleştirme** — Kod yazmadan renk, yazı tipi, aralık ve diğer tasarım token'larını değiştirin ve canlı mağaza stil sayfasına derlenenleri önizleme.
+- **Koşullu Mantık** — Ziyaretçinin girdilerine göre alan zorunluluğunu, görünürlüğünü, zorunlu değerleri ve adım atlamayı değiştiren kurallar.
+- **Karanlık Mod** — Tema, karanlık mod token'larını bildirebilir ve tercih edilen renk deseni ayarları için eşleşen CSS üretebilir.
+- **Tasarım Token'ı Dalgası** — Bir marka, tema ve bileşen seviyelerinde tanımlanmış bir优先lık sırasına göre tasarım değerlerini geçersiz kılın, her iki marka oluşturucudan veya tema yanından da düzenlenebilir.
+- **Sürükle-Bırak Form Oluşturucu** — Personel, tipli alanlar, çok adımlı bölümler ve tek tıkla çoğaltma ile formları oluşturur ve yeniden sıralar, ardından bunları mağaza vitrinine yansıtır.
+- **Başlık & Alt Bilgi Oluşturucusu** — Önceden tanımlanmış düzenler ve eklentilerden başlık ve alt bilgi bölgelerini bir araya getirin, yayına girmeden önce her eklentinin canlı önizlemesini alın.
+- **İstihkak Menüleri** — Kullanıcıya göre cihaz ve oturum görünürlük kurallarına göre öğeleri gösterip/gizleyen başlık ve alt bilgi istihkak menüleri oluşturun.
+- **Sayfa Güvenlik Katmanları** — Bir sayfada hangi bileşenlerin ve özelleştirmelerin izin verildiğini, bileşen türü, katman ve yerleştirme izinlerini doğrulayarak yönetin.
+- **Sayfa Şablonları & Bileşenler** — Sürümü olan, kayıtlı bileşen şablonlarından sayfaları render edin ve görüntüleme için örnek ve sayfa bağlamı birleştirin.
+- **Yanıt Yönetimi ve Dışa Aktarma** — Personel, tamamlanan yanıtları CSV olarak dışa aktarabilir ve silinen formları geri dönüşüm kutusundan kurtarabilir veya kalıcı olarak silebilir.
+- **Spam Koruması** — Honeypot ve reCAPTCHA kontrolleri, spam gönderimlerinin depolanmadan önce sessizce düşürülmesini veya reddedilmesini sağlar.
+- **Gönderim Eylemleri ve Bildirimler** — Her gönderim, personel bildirim e-postalarını, şablonlu otomatik yanıtları ve dış sistemlere imzalı webhooks tetikleyebilir.
+- **Gönderim Yakalama ve Doğrulama** — Ziyaretçiler, sunucu tarafında doğrulanmış alanlar, güvenli dosya yüklemeleri ve kısmi tamamlama için kaydedilen taslaklarla formları gönderir.
+- **Tema Geliştirici Araçları** — Geliştiriciler, bir SDK veya ZIP'den tema dosyalarını senkronize eden, token CSS'yi derleyen ve temayı serbest bırakmadan önce doğrulayan token'lı bir geliştirme ortamına sahip olur.
+- **Tema Sistemi** — Güncelleme sunucusu kataloğundan mağaza temalarını tarayın, yükleyin ve güncelleyin, kurulum sırasında paketlenmiş başlık/alt bilgi önceden ayarlı şablonları uygulayın.
+- **Eklenti Türleri** — Logo, arama, küçük sepet, hesap menüsü ve dil/döviz seçici gibi mağaza eklentilerini yerleştirin ve önizleme yapın.
 
 ## Sayfa Oluşturucu
 
-- **Özel Öğe Oluşturucu** — Tekrar kullanılabilir sayfa oluşturucu öğelerini tek bir yerden oluşturun, güncelleyin, düzenleyin ve silin.
-- **Taslak ve Sürüm Geçmişi** — Numaralandırılmış taslakları kaydedin, atıf kaydıyla tek bir canlı sürümü yayınlayın ve herhangi bir önceki anlık görüntüye geri dönün.
-- **Sürükle-Bırak Sayfa Editörü** — Sayfaları iç içe geçirilebilir öğelerden oluşturun ve düzenleyin; öğeleri ekleyin, düzenleyin, yeniden sıralayın ve kopyalayın.
-- **Dinamik Veri Bağlama** — İçeriğin otomatik olarak dolması için öğe alanlarını canlı ürün, sipariş veya müşteri verilerine eşleyin.
-- **Öğe Görünürlük Kuralları** — Bireysel öğeleri coğrafya, dil, para birimi, cihaz, durum ve zamana göre ziyaretçiye göre gösterin, gizleyin veya erteleyin.
-- **Canlı Önizleme ve Oluşturma** — Bir öğeyi seçilen bir kayda karşı önizleyin ve canlıya geçmeden önce çözümlenmiş verilerle oluşturun.
-- **Çok Dilli Sayfalar** — Sayfa metin öğelerini birden fazla hedef dile arka planda çeviri için kuyruğa alın.
-- **Sayfa ve Öğe Şablonları** — Yeni sayfalara kayıtlı şablonlardan başlayın; yeniden kullanım için tüm sayfaları veya bireysel öğeleri, otomatik yakalanan önizleme küçük resimleriyle birlikte çoğaltın.
-- **Sayfa Bazlı Ayarlar ve SEO** — Her sayfanın SEO meta verilerini, temasını, üst/alt bilgisini, tasarımını, kimlik doğrulamasını ve önbellek davranışını ayarlayın.
-- **Görsel Öğe Bileştirici** — Bir öğenin yerleşimini, alt parçalara sütun ön ayarlarını uygulayarak, iç içe geçirerek, yeniden sıralayarak ve ekleyerek oluşturun.
+- **Özel Eleman Oluşturucusu** — Sütun düzeni önceden ayarlarından yararlanarak, ağaç düzenleyicisinden temel elemanlardan yeniden kullanılabilir sayfa elemanları oluşturun.
+- **Taslak, Yayın & Sürüm Geçmişi** — Taslakta düzenleme, tek bir canlı sürümü yayınlama, kaydedilmiş bir anlık kopyayı önizleme ve sayfayı daha önceki bir versiyona geri alma.
+- **Canlı Model Veri Bağlaması** — Bir elemanın alanlarını, gerçek kayıt verilerini, hesaplanan değerleri, medya küçük resimlerini, fiyatları ve tarihleri içeren bir modelin alanlarına haritalama.
+- **Gerçek Kayıt ile Canlı Önizleme** — Mağazaya yayından önce bir gerçek kayıttan özel elemanı önizleme ve render etme.
+- **Çoklu Dil Sayfaları** — Sayfa ve eleman içeriğini birden fazla dile çevirin, hemen veya planlanmış arka plan işleriyle, tam bir çeviri mevcut değilse temel dile geri dönün.
+- **Sayfa & Eleman Şablonları** — Bir şablondan başlayarak sayfaları ve mevcut sayfaları veya elemanları kopyalayarak yapılarını yeniden kullanın.
+- **Sayfa Ayarları & SEO** — Bir sayfanın SEO'sunu, temasını, başlık/alt bilgi, tasarım, kimlik doğrulama, cache ve çeviri seçeneklerini ayarlayın, ek olarak bir önizleme küçük resmi alın.
+- **Yeniden Kullanılabilir Eleman Kütüphanesi** — İsim, hedef model ve aktif duruma göre özel elemanların bir kütüphanesini kaydedin, inceleyin, arayın ve filtreleyin.
+- **Görünürlük & Hedefleme Kuralları** — Coğrafi, dil, para birimi, zaman ve planlama kuralları kullanarak ziyaretçilere göre elemanları gösterin/gizleyin, her bir ziyaretçi için sadece kural zinciri geçerliyken içerik render edilir.
+- **Görsel Sayfa Düzenleyicisi** — Yığılmış elemanlardan sayfalar oluşturun, ardından sayfa taslağı senkronize edilirken bunları kaydedin, sıralayın, çoğaltın veya silin.
 
 ## Medya Kütüphanesi
 
-- **Medya Kütüphanesi ve Düzenleme** — Medya dosyalarını yükleyin, arayın, etiketleyin ve iç içe geçmiş klasörlere düzenleyin; toplu işlemler ve mağaza genelinde kullanım takibi ile.
-- **Medya Geri Dönüşüm Kutusu** — Medya dosyalarını yumuşak silin, silinen öğeleri inceleyin, ihtiyacınız olanları geri yükleyin ve kalanları kalıcı olarak temizleyin.
-- **Duyarlı Görsel Dağıtımı** — Mağaza görselleri, daha hızlı sayfa yüklemeleri için oluşturulan küçük resimlerle birlikte AVIF/WebP duyarlı kaynakları olarak optimize edilir ve sunulur.
-- **Güvenli Medya Yükleme** — Herhangi bir varlık kaydedilmeden önce yüklemeler, tehlikeli dosya türleri ve gizlenmiş betikler açısından taranır.
-- **Video ve Zengin Medya** — Web formatlarına dönüştürülen, poster kareleri eklenen ve arama desteğiyle akışlanan videolar ve 3D varlıkları yükleyin.
+- **Medya Kitaplığı** — Görsel veya videoları yükleyin, klasörlere düzenleyin, etiketleyin, toplu düzenleyin ve mağazanın her yerinde nerede kullanıldıklarını izleyin.
+- **Medya Çevirisi** — Alt metin ve açıklamalar gibi varlık metin alanları birden fazla dile çevrilebilir ve doğrulanmış olarak işaretlenebilir.
+- **Geri Dönüşüm Kutusu ve Varlık Kurtarma** — Silinen varlıklar, kazara kayıp yaşanmaması için geri yüklenebilecekleri veya kalıcı olarak temizlenebilecekleri bir geri dönüşüm kutusuna gider.
+- **Duyarlı Görsel Optimizasyonu** — Görseller AVIF/WebP'ye dönüştürülür, birden fazla küçük boyut (thumbnail) ile birlikte her cihaza göre boyutlandırılmış duyarlı resim kaynakları olarak sunulur.
+- **Video Barındırma ve Akış** — Yüklenen videolar WebM/MP4'e dönüştürülür (transcode), ürün ve içerik sayfaları için arama desteği ve poster karesi ile sunulur.
 
 ## Arama & Farkındalık
 
-- **Belge Arama** — Yüklenen PDF, Word, Excel ve metin dosyalarının metnini, vurgulanmış sonuç parçacıklarıyla birlikte indeksler ve arar.
-- **Arama Analitiği ve İçgörüleri** — Arama hacmini, sıfır sonuç oranlarını, tıklama oranlarını, yanıt sürelerini ve trend olan sorguları izler; verileri CSV olarak dışa aktarır.
-- **Arama Satış Yönetimi** — Satıcılar, yönlendirme kuralları ve satıcı tarafından tanımlanan eş anlamlılarla arama sonuçlarını yönlendirir; ayrıca veriye dayalı eş anlamlı önerileri sunar.
-- **Mağaza Sitesi Araması** — Alıcılar, dil duyarlı eşleştirme, eş anlamlı genişletme ve yazım hatasına toleranslı sonuçlarla ürünleri, kategorileri, markaları ve blog yazılarını arar.
+- **Belge Arama** — Yüklenen PDF, Word, Excel ve düz metin dosyalarının içindeki metni indeksler ve arar.
+- **Arama Analitiği** — Trend ve sıfır sonuçlu sorguları, tıklanma oranlarını ve panel istatistiklerini CSV dışa aktarma ile birlikte görüntüler.
+- **Arama Otomatik Tamamlama** — Alıcı yazarken tahmini eşleşmeleri ürünler, kategoriler, markalar ve blog gönderileri olarak gruplandırılmış şekilde gösterir.
+- **Arama Yönlendirmeleri** — Belirli arama terimlerini tam eşleşme, içerir, önek veya regex kuralları kullanarak seçilen bir URL'ye yönlendirir.
+- **Site Araması** — Müşteriler, ürünleri, kategorileri, markaları ve blog gönderilerini tür, fiyat ve stok filtreleri, sıralama, sayfalama ve yerelleştirilmiş sonuçlarla arar.
+- **Yazım Hatası Toleransı ve Eş Anlamlılar** — Yakın eşleşme ve yazım hatası içeren sorgular, yazım düzeltme, bulanık eşleştirme ve eş anlamlı genişletme yoluyla sonuç döndürmeye devam eder.
 
 ## Uluslararasılaştırma
 

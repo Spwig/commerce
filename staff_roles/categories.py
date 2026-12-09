@@ -974,13 +974,11 @@ PERMISSION_CATEGORIES = {
                 "component_updates.view_componentversion",
                 "component_updates.view_componentdependency",
                 "component_updates.view_updatelog",
-                "component_updates.view_updateserverconfig",
                 "component_updates.view_platformupdate",
             ],
             "full": [
                 "component_updates.change_updatechannel",
                 "component_updates.change_componentregistry",
-                "component_updates.change_updateserverconfig",
             ],
         },
     },

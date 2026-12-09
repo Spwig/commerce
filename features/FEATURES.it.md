@@ -1,10 +1,10 @@
 # Spwig Features
 
-> 275 caratteristiche · 20 categorie. Ogni voce è derivato da capacità verificate dal codice. Generato automaticamente dal codice sorgente di Spwig.
+> 280 caratteristiche · 20 categorie. Ogni voce è derivato da capacità verificate dal codice. Generato automaticamente dal codice sorgente di Spwig.
 
 ## Categorie
 
-- [Catalogo Prodotto](#catalogo-prodotto) (17)
+- [Catalogo Prodotto](#catalogo-prodotto) (18)
 - [Configuratore prodotto 3D](#configuratore-prodotto-3d) (2)
 - [Carrello e checkout](#carrello-e-checkout) (17)
 - [Pagamenti](#pagamenti) (13)
@@ -13,13 +13,13 @@
 - [Punto vendita](#punto-vendita) (24)
 - [Abbonamenti e ricorrenti](#abbonamenti-e-ricorrenti) (7)
 - [Analisi clienti](#analisi-clienti) (13)
-- [Marketing e crescita](#marketing-e-crescita) (43)
+- [Marketing e crescita](#marketing-e-crescita) (42)
 - [Email e comunicazioni](#email-e-comunicazioni) (12)
 - [Blog & Contenuti](#blog-contenuti) (12)
-- [Progettazione & Negozio](#progettazione-negozio) (13)
+- [Progettazione & Negozio](#progettazione-negozio) (16)
 - [Costruttore di Pagine](#costruttore-di-pagine) (10)
 - [Libreria Media](#libreria-media) (5)
-- [Cerca e Scopri](#cerca-e-scopri) (4)
+- [Cerca e Scopri](#cerca-e-scopri) (6)
 - [Internazionalizzazione](#internazionalizzazione) (17)
 - [Commercio Agente](#commercio-agente) (8)
 - [Azienda e Sicurezza](#azienda-e-sicurezza) (7)
@@ -30,9 +30,7 @@
 - **Avvisi di Rientro in Magazzino** — I clienti si iscrivono a prodotti esauriti e vengono notificati una volta quando il prodotto torna disponibile.
 - **Prodotti Prenotabili** — Vendi appuntamenti, corsi, noleggi ed eventi con verifiche di disponibilità, prenotazioni di slot, riprogrammazioni, cancellazioni, transizioni di stato e liste d'attesa.
 - **Design personalizzati nel carrello e al checkout** — Una bozza di design validata trasferisce il prezzo calcolato nel carrello e scade automaticamente se non viene acquistata.
-- **API Campi Personalizzati** — L'API di sola lettura autenticata consente alle integrazioni esterne di individuare e leggere le definizioni dei campi personalizzati.
-- **Cestino Campi Personalizzati** — I campi e i gruppi personalizzati eliminati vengono conservati per il recupero, possono essere ripristinati o rimossi definitivamente.
-- **Campi Personalizzati** — Aggiungi campi dati extra a prodotti, categorie, ordini e profili clienti, con valori predefiniti, convalida, ordinamento e visualizzazione nel negozio online.
+- **Campi personalizzati** — Definisci e organizza campi dati aggiuntivi, raggruppati per tipo di record, su prodotti, categorie, ordini e profili clienti.
 - **Configurazione prodotti personalizzati** — Il personale configura quali prodotti sono personalizzabili, le superfici di stampa, le opzioni dell'editor, i modelli iniziali e le tariffe per i costi di design.
 - **Tariffe per i costi di design** — Le tariffe per ogni design vengono calcolate automaticamente in base alle superfici utilizzate, alle immagini caricate, al clipart e agli oggetti di testo.
 - **Download Digitali** — Fornisci file digitali acquistati tramite link di download firmati con scadenza temporale.
@@ -42,8 +40,11 @@
 - **File di produzione pronti per la stampa** — All'ordine, ogni design personalizzato viene bloccato in uno snapshot immutabile e composito in file pronti per la stampa per la produzione.
 - **Dipendenze tra Prodotti** — Richiede che il cliente possieda già o stia acquistando un prodotto prerequisito prima che un prodotto dipendente possa essere acquistato.
 - **Editor di design prodotto** — I clienti personalizzano i prodotti in un editor a canvas utilizzando testo, immagini caricate, clipart e font su più superfici.
+- **Cestino e ripristino** — I campi e i gruppi eliminati vengono spostati in un cestino dove possono essere ripristinati o rimossi definitivamente quando non sono più necessari.
 - **Design salvati** — I clienti con accesso salvano, ricaricano, aggiornano ed eliminano i propri design di prodotto con miniature per superficie.
 - **Riserva di Scorte** — Le riserve temporanee di scorte a livello di carrello impediscono la vendita eccessiva tra l'aggiunta al carrello e il checkout.
+- **Visualizzazione campi in vetrina** — Mostra i campi personalizzati selezionati agli acquirenti, raggruppati e formattati per la visualizzazione, con controllo della visibilità in vetrina per gruppo e per campo.
+- **Inserimento campi con validazione** — I valori inseriti vengono convertiti e verificati in base al tipo e alle regole di ciascun campo, applicando il valore predefinito della definizione quando non è impostato alcun valore.
 
 ## Configuratore prodotto 3D
 
@@ -172,9 +173,8 @@
 - **Iscrizione e Approvazione Affiliati** — Gli affiliati si registrano e fanno domanda ai programmi, e il personale li approva, rifiuta, sospende o riattiva con notifiche automatiche.
 - **Revisione e Approvazione dell'Attribuzione** — Le attribuzioni di referral in attesa vengono validate rispetto alle regole di idoneità e approvate, rifiutate o scadute automaticamente prima del rilascio delle ricompense.
 - **Sincronizzazione feed automatizzata** — Rigenera e distribuisce i feed con pianificazione oraria, giornaliera o settimanale, invia aggiornamenti ai provider che lo supportano ed elimina i file feed in cache obsoleti.
+- **Compilazione SEO Automatica e in Blocco** — Compila automaticamente i meta titoli e le descrizioni mancanti al salvataggio o in blocco per i tipi di contenuto selezionati, senza sovrascrivere i valori esistenti.
 - **Iscrizione Automatica** — I nuovi clienti vengono iscritti come membri fedeltà al momento della registrazione e ricevono il bonus di iscrizione configurato.
-- **Compilazione SEO automatica** — Compila automaticamente il meta title e la meta description vuoti quando viene salvato un contenuto per cui è stata attivata l'opzione.
-- **Generazione SEO in blocco** — Genera i campi SEO per più elementi alla volta dall'area di amministrazione o da un comando, targeting gli elementi privi di metadati.
 - **Gestione voucher in blocco** — Genera fino a 1.000 codici alla volta e attiva, disattiva o duplica voucher in blocco dall'area di amministrazione.
 - **Gestione Commissioni** — Le commissioni vengono calcolate sugli ordini idonei, approvate o rifiutate dal personale e annullate automaticamente in caso di rimborso o cancellazione, con email inviata all'affiliato a ogni passaggio.
 - **Attività di condivisione del cliente** — Un cliente autenticato può visualizzare il proprio totale di condivisioni, il dettaglio per piattaforma e gli eventi di condivisione più recenti.
@@ -196,9 +196,9 @@
 - **Tracciamento Funnel di Referral** — I clic, le registrazioni e i primi ordini da ciascun link di referral vengono registrati e aggregati in conteggi per singolo referente.
 - **Link e Inviti di Referral** — Ogni cliente ottiene un link di referral unico che può condividere come URL, codice QR o email di invito personalizzata.
 - **Ricompense e Riscatto** — I membri spendono punti per ricompense e sconti, con il ciclo di vita completo del riscatto gestito: riscatta, conferma, esegui, annulla, scade e rimborsa.
-- **Report di copertura SEO** — Mostra la quota di contenuti con campi SEO compilati, segnala problemi di lunghezza e qualità ed elenca gli elementi ancora privi di metadati.
-- **Generazione metadati SEO** — Genera un meta title, una meta description e parole chiave per un prodotto, una categoria o un altro elemento di contenuto.
-- **Integrazioni provider SEO** — Collega, installa e aggiorna provider SEO esterni con credenziali crittografate, impostando di default un generatore integrato.
+- **Generatore di Contenuti SEO** — Genera meta titoli, meta descrizioni e parole chiave per un prodotto, una categoria o altro oggetto di contenuto a partire dai suoi campi esistenti.
+- **Dashboard di Copertura SEO** — Mostra la completezza SEO di tutto il sito, le bandelle di stato per elemento e gli oggetti che mancano ancora di metadati, con link per modificarli.
+- **Configurazione Provider SEO** — Collega, testa, installa e aggiorna i provider di generazione SEO con credenziali crittografate, con fallback a un provider integrato.
 - **Tracciamento e conteggio condivisioni** — Ogni condivisione da parte di un acquirente autenticato o ospite viene validata e registrata, con i totali per piattaforma mantenuti ed esposti pubblicamente nel negozio.
 - **Ricompense per la condivisione** — I membri fedeltà guadagnano automaticamente badge di raggiungimento quando condividono, tramite i criteri del badge social_share.
 - **Analisi delle condivisioni** — Il personale dispone di una dashboard con totali di condivisione, tendenze, distribuzione per piattaforma, contenuti e condivisori principali, con report filtrabili su conteggi ed eventi di condivisione.
@@ -229,59 +229,64 @@
 - **Link degli annunci** — Collega un annuncio a un prodotto, categoria, post del blog, pagina o URL personalizzato come destinazione cliccabile.
 - **Gestione e pianificazione annunci** — Il personale crea, modifica, cerca, priorizza, abilita e imposta la scadenza degli annunci, e può allegare gruppi di regole di visibilità.
 - **Pop-up degli annunci** — Apri un annuncio modale con contenuto completo e un'immagine mostrata come banner o sfondo sovrapposto.
-- **Categorie ed Etichette** — Organizza gli articoli con categorie gerarchiche ed etichette piatte, e mostra automaticamente gli articoli correlati.
-- **Iscritti Email** — I lettori si iscrivono con doppia conferma e ricevono notifiche immediate, settimanali o mensili sugli articoli, che possono gestire.
+- **Scoperta e ricerca nel blog** — I lettori possono sfogliare, paginare, cercare per testo e filtrare gli articoli pubblicati per categoria, tag e selezione in evidenza.
+- **Abbonati via email** — I lettori si abbonano con doppia conferma e ricevono email immediate, settimanali o mensili sui nuovi articoli filtrati per categoria, con gestione autonoma delle preferenze e della disiscrizione.
 - **Annunci multilingua** — Fornisce traduzioni per lingua di titolo, corpo e testo del link degli annunci in base alla lingua del visitatore.
-- **Creazione Articoli e Contenuto Doppio** — Scrivi articoli in testo ricco o con il page builder completo, con stime automatiche del tempo di lettura.
-- **Feed RSS** — Pubblica un feed RSS degli articoli recenti con numero di elementi configurabile e modalità a contenuto completo o solo estratto.
-- **Pubblicazione Programmata** — Pubblica articoli ora, programmali per una data futura o riportali in bozza.
-- **Condivisione Automatica Social** — Collega i social account e condividi automaticamente i nuovi articoli con link contrassegnati UTM, aggiornamento dei token e riprovazioni.
+- **Creazione e pubblicazione articoli** — Il personale può creare, modificare, eliminare definitivamente, pubblicare e riportare in bozza gli articoli, mentre i lettori pubblici vedono solo i contenuti pubblicati.
+- **Metriche di coinvolgimento lettori** — Ogni articolo registra un conteggio delle visualizzazioni deduplicato per sessione e mostra un tempo di lettura stimato.
+- **Feed RSS** — Un feed RSS configurabile pubblica gli articoli recenti come contenuto completo o estratti, con metadati di autore e tassonomia.
+- **Pubblicazione programmata** — A un articolo può essere assegnato un orario di pubblicazione futuro validato e viene pubblicato automaticamente alla scadenza.
+- **Condivisione automatica sui social** — Gli account social collegati pubblicano automaticamente ogni nuovo articolo con link contrassegnati per la campagna, e le condivisioni vengono aggiornate con token e ritentate in caso di errore.
 - **Annunci del negozio** — Mostra gli annunci abilitati nel negozio, ordinati per priorità, con rotazione a scorrimento/ciclo/fade e dismissione per sessione.
-- **Blog e Scoperta Articoli nel Negozio** — I visitatori sfogliano, filtrano e cercano articoli pubblicati, con conteggio visualizzazioni e suggerimenti di articoli correlati.
 
 ## Progettazione & Negozio
 
-- **Follow-up automatizzati** — Esegue azioni in sequenza dopo ogni invio: email di notifica, risposte automatiche ai mittenti e invii webhook a sistemi esterni.
-- **Personalizzazione del Brand** — Modifica colori, tipografia e spaziatura senza codice e visualizzali in anteprima sovrapposti al tema attivo prima della pubblicazione.
-- **Logica condizionale** — Mostra, nasconde, rende obbligatori o imposta i valori dei campi automaticamente in base a ciò che inserisce il visitatore, utilizzando regole definite dal personale.
-- **Modalità Scura** — Genera automaticamente il CSS per la modalità scura dai token del tema per i visitatori il cui dispositivo preferisce uno schema di colori scuro.
-- **Costruttore di Intestazione e Piè di Pagina** — Componi le zone di intestazione e piè di pagina da layout e widget preimpostati, con anteprime per widget prima della pubblicazione.
-- **Menu di Navigazione** — Mostra o nascondi gli elementi di navigazione per visitatore utilizzando regole di visibilità e fissazione per mercato.
-- **Esportazione risposte** — Esporta le risposte completate di un modulo in CSV con metadati e valori dei campi ordinati, neutralizzando le celle con formule di foglio di calcolo.
-- **Protezione dallo spam** — Blocca gli invii di spam lato server con controlli honeypot e reCAPTCHA, mantenendo la chiave segreta di reCAPTCHA crittografata a riposo.
-- **Componenti del Negozio e Integrità** — Rende componenti del negozio con accesso a livelli da pacchetti firmati crittograficamente la cui integrità viene verificata prima dell'uso.
-- **Invii e validazione** — Raccoglie le voci pubbliche dei moduli con validazione dei campi lato server, caricamento file e bozze con salvataggio e ripresa.
-- **Area di Lavoro per Sviluppatori di Temi** — Il personale può creare e validare pacchetti di temi in un'area di lavoro isolata e con ambito di token, con sincronizzazione CSS in tempo reale e ricarica completa.
-- **Sistema di Temi** — Installa, cambia e aggiorna pacchetti di temi con versione che definiscono colori, tipografia, spaziatura e layout di intestazione/piè di pagina del negozio online.
-- **Costruttore di moduli visivo** — Crea moduli multistep creando, riordinando e configurando i campi in un editor visivo, quindi duplicali o ripristinali da un cestino.
+- **Personalizzazione del marchio** — Cambia colori, caratteri, spaziatura e altri token di progettazione senza bisogno di codice e vedili compilati nel foglio di stile del negozio in tempo reale con un anteprima.
+- **Logica Condizionale** — Le regole modificano l'obbligatorietà, la visibilità, i valori forzati e il salto di passaggio in base a ciò che inserisce il visitatore.
+- **Modalità scura** — I temi possono dichiarare token in modalità scura e ottenere CSS corrispondente generato per l'impostazione prefers-color-scheme.
+- **Cascata dei token di progettazione** — Sovrascrivi i valori della progettazione a livello di marchio, tema e componente con un ordine di priorità definito, modificabile dal costruttore del marchio o dal lato tema.
+- **Costruttore di Moduli Drag-and-Drop** — Il personale crea e riordina moduli con campi tipizzati, sezioni multipasso e duplicazione con un clic, per poi renderizzarli nel negozio online.
+- **Costruttore di intestazione e piè di pagina** — Assembla le aree di intestazione e piè di pagina da layout e widget preimpostati, con un'anteprima in tempo reale di ciascun widget prima della pubblicazione.
+- **Menu di navigazione** — Costruisci la navigazione di intestazione e piè di pagina che mostra o nasconde gli elementi in base al visitatore, in base alle regole di visibilità del dispositivo e della sessione.
+- **Livelli di sicurezza della pagina** — Controlla quali componenti e personalizzazioni sono consentiti su una pagina validando i permessi di tipo componente, livello e posizione.
+- **Modelli di pagina e componenti** — Visualizza le pagine da modelli di componente registrati e versionati, con contesto dell'istanza e della pagina uniti per la visualizzazione.
+- **Gestione ed Esportazione Risposte** — Il personale esporta le risposte completate in CSV e recupera o elimina definitivamente i moduli eliminati dal cestino.
+- **Protezione dallo Spam** — I controlli Honeypot e reCAPTCHA scartano o rifiutano silenziosamente i messaggi spam prima che vengano salvati.
+- **Azioni e Notifiche di Invio** — Ogni invio può attivare email di notifica al personale, risposte automatiche con template e webhook firmati verso sistemi esterni.
+- **Acquisizione e Validazione Invii** — I visitatori inviano moduli con campi validati lato server, upload di file sicuri e bozze salvate per il completamento parziale.
+- **Toolkit per sviluppatori di temi** — Gli sviluppatori ottengono un ambiente di lavoro tokenizzato che sincronizza i file del tema da un SDK o ZIP, compila CSS token e verifica il tema prima del rilascio.
+- **Sistema del tema** — Sfoglia, installa e mantieni aggiornati i temi del negozio dal catalogo del server di aggiornamento, con preset di intestazione/piè di pagina inclusi nell'installazione.
+- **Tipi di widget** — Posiziona e visualizza in anteprima widget del negozio come logo, ricerca, carrello ridotto, menu account e selettori di lingua/euro.
 
 ## Costruttore di Pagine
 
-- **Costruttore di Elementi Personalizzati** — Crea, aggiorna, organizza ed elimina elementi riutilizzabili del page builder da un'unica posizione.
-- **Bozze e Cronologia Versioni** — Salva bozze numerate, pubblica una singola versione attiva con un record attribuito e ripristina qualsiasi snapshot precedente.
-- **Editor di Pagine Trascina e Rilascia** — Crea e disponi pagine da elementi nidificabili, aggiungendoli, modificandoli, riordinandoli e copiandoli.
-- **Binding Dinamico dei Dati** — Mappa i campi degli elementi a dati live di prodotti, ordini o clienti in modo che il contenuto venga compilato automaticamente.
-- **Regole di Visibilità degli Elementi** — Mostra, nascondi o ritarda elementi individuali per visitatore in base a geografia, lingua, valuta, dispositivo, stato e orario.
-- **Anteprima e Rendering in Tempo Reale** — Visualizza in anteprima un elemento rispetto a un record scelto e rendilo con dati risolti prima che diventi attivo.
-- **Pagine Multilingue** — Mette in coda la traduzione in background degli elementi di testo delle pagine in più lingue di destinazione.
-- **Modelli di Pagine ed Elementi** — Avvia nuove pagine da modelli salvati e duplica pagine intere o elementi individuali per il riutilizzo, con miniature di anteprima catturate automaticamente.
-- **Impostazioni e SEO per Pagina** — Imposta i metadati SEO, il tema, l'intestazione/piè di pagina, il design, l'autenticazione e il comportamento della cache di ogni pagina.
-- **Compositore Visivo di Elementi** — Crea il layout di un elemento aggiungendo, nidificando, riordinando e applicando preimpostazioni di colonna alle parti figlie.
+- **Costruttore di elementi personalizzati** — Componi elementi di pagina riusabili da elementi base in un editor ad albero, utilizzando gli schemi di layout a colonne per disporre i contenitori figli.
+- **Bozza, Pubblicazione e Cronologia delle versioni** — Modifica in bozza, pubblica una singola versione live, visualizza anteprime salvate e ripristina la pagina in una versione precedente.
+- **Collegamento dati in tempo reale** — Mappa i campi del contenuto dell'elemento ai campi di un modello, in modo che gli elementi visualizzino dati record reali, inclusi valori calcolati, anteprime multimediali, prezzi e date.
+- **Anteprima in tempo reale con record reali** — Anteprima e visualizza un elemento personalizzato rispetto a un record reale selezionato prima della sua pubblicazione nel negozio.
+- **Pagine multilingua** — Traduci il contenuto di pagine e elementi in più lingue, immediatamente o tramite compiti in background pianificati, ricorrendo alla lingua base quando non esiste una traduzione esatta.
+- **Modelli di pagina e elemento** — Inizia una pagina da un modello memorizzato e riutilizza pagine o elementi esistenti clonandone l'intera struttura.
+- **Impostazioni e SEO per pagina** — Imposta SEO, tema, intestazione/piè di pagina, progettazione, autenticazione, cache e opzioni di traduzione di una pagina, oltre a un'anteprima catturata.
+- **Libreria di elementi riusabili** — Salva, sfoglia, cerca e filtra una libreria di elementi personalizzati per nome, modello obiettivo e stato attivo.
+- **Regole di visibilità e targeting** — Mostra o nascondi elementi in base al visitatore utilizzando regole geo, lingua, valuta, orario e programma, con contenuti per visitatore visualizzati solo quando la catena di regole viene superata.
+- **Editor visivo della pagina** — Costruisci e organizza le pagine da elementi nidificati, quindi salva, riordina, duplica o elimina i loro, mantenendo sincronizzata la bozza della pagina.
 
 ## Libreria Media
 
-- **Libreria Media e Organizzazione** — Carica, cerca, etichetta e organizza i media in cartelle annidate, con azioni di massa e tracciamento dell'utilizzo in tutto il negozio.
-- **Cestino Media** — Elimina i media in modo soft, rivedi gli elementi eliminati, ripristina ciò che ti serve e rimuovi definitivamente il resto.
-- **Consegna Immagini Responsive** — Le immagini del negozio vengono ottimizzate e servite come sorgenti responsive AVIF/WebP con miniature generate per caricamenti più rapidi.
-- **Caricamenti Media Sicuri** — I caricamenti vengono controllati per tipi di file pericolosi e script mascherati prima che qualsiasi risorsa venga salvata.
-- **Video e Media Ricchi** — Carica video e asset 3D che vengono trascodificati in formati web, dotati di fotogrammi poster e trasmessi in streaming con supporto alla ricerca.
+- **Libreria multimediale** — Carica, organizza in cartelle, tagga, modifica in blocco e traccia dove ogni immagine o video viene utilizzato nel negozio.
+- **Traduzione multimediale** — I campi di testo delle risorse, come testo alternativo e didascalie, possono essere tradotti in più lingue e contrassegnati come verificati.
+- **Cestino e recupero risorse** — Le risorse eliminate vanno in un cestino dove possono essere ripristinate o eliminate definitivamente, in modo che nulla venga perso per errore.
+- **Ottimizzazione immagini responsive** — Le immagini vengono convertite in AVIF/WebP con più dimensioni di miniature e servite come sorgenti picture responsive dimensionate per ciascun dispositivo.
+- **Hosting e streaming video** — I video caricati vengono trascodificati in WebM/MP4, serviti con supporto alla ricerca e un fotogramma poster per le pagine di prodotto e contenuti.
 
 ## Cerca e Scopri
 
-- **Ricerca nei documenti** — Indicizza e cerca il testo di file PDF, Word, Excel e di testo caricati, con frammenti dei risultati evidenziati.
-- **Analisi e insight di ricerca** — Traccia il volume di ricerca, i tassi di risultati zero, il click-through, i tempi di risposta, le query in tendenza ed esporta i dati in CSV.
-- **Merchandising di ricerca** — I merchant guidano i risultati di ricerca con regole di reindirizzamento e sinonimi definiti dal merchant, oltre a suggerimenti di sinonimi basati sui dati.
-- **Ricerca nel sito storefront** — Gli acquirenti cercano prodotti, categorie, marchi e post del blog con corrispondenza sensibile alla lingua, espansione dei sinonimi e risultati tolleranti agli errori di battitura.
+- **Ricerca nei Documenti** — Indicizza e cerca il testo all'interno di file PDF, Word, Excel e testo semplice caricati.
+- **Analisi della Ricerca** — Visualizza le query in tendenza e senza risultati, i tassi di clic e le statistiche della dashboard, con esportazione in CSV.
+- **Autocompletamento della Ricerca** — Mostra corrispondenze predittive mentre l'acquirente digita, raggruppate per prodotti, categorie, marchi e post del blog.
+- **Reindirizzamenti della Ricerca** — Reindirizza termini di ricerca specifici a un URL scelto utilizzando regole esatte, contenute, prefisso o regex.
+- **Ricerca nel Sito** — I clienti cercano prodotti, categorie, marchi e post del blog con filtri per tipo, prezzo e disponibilità, ordinamento, paginazione e risultati localizzati.
+- **Tolleranza agli Errori di Battitura e Sinonimi** — Le query con errori di battitura o quasi corrispondenti restituiscono comunque risultati tramite correzione ortografica, corrispondenza approssimativa ed espansione dei sinonimi.
 
 ## Internazionalizzazione
 

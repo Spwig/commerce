@@ -9,7 +9,6 @@ from datetime import datetime
 from django.contrib.admin.views.decorators import staff_member_required
 from django.core.cache import cache
 from django.http import JsonResponse
-from django.views.decorators.csrf import csrf_exempt
 from django.views.decorators.http import require_http_methods
 
 from page_builder.models import Element
@@ -23,11 +22,13 @@ from page_builder.translation_utils import (
     get_translation_health_status,
     should_schedule_translation,
 )
+from staff_roles.decorators import requires_category_access
 
 logger = logging.getLogger(__name__)
 
 
 @staff_member_required
+@requires_category_access("content")
 @require_http_methods(["GET"])
 def translation_health(request):
     """
@@ -48,8 +49,8 @@ def translation_health(request):
 
 
 @staff_member_required
+@requires_category_access("content")
 @require_http_methods(["POST"])
-@csrf_exempt
 def translate_element(request):
     """
     Translate a page builder element to specified languages.
@@ -278,8 +279,8 @@ def translate_element(request):
 
 
 @staff_member_required
+@requires_category_access("content")
 @require_http_methods(["POST"])
-@csrf_exempt
 def save_element_translations(request, element_id):
     """
     Save translations for an element.
@@ -321,6 +322,7 @@ def save_element_translations(request, element_id):
 
 
 @staff_member_required
+@requires_category_access("content")
 @require_http_methods(["GET"])
 def element_translation_status(request, element_id):
     """
@@ -365,8 +367,8 @@ def element_translation_status(request, element_id):
 
 
 @staff_member_required
+@requires_category_access("content")
 @require_http_methods(["POST"])
-@csrf_exempt
 def clear_element_translations(request, element_id):
     """
     Clear all translations for an element.
@@ -389,8 +391,8 @@ def clear_element_translations(request, element_id):
 
 
 @staff_member_required
+@requires_category_access("content")
 @require_http_methods(["POST"])
-@csrf_exempt
 def schedule_page_translation(request):
     """
     Schedule translation for an entire page.
@@ -483,6 +485,7 @@ def _create_translation_job(element, languages, fields, char_count):
 
 
 @staff_member_required
+@requires_category_access("content")
 @require_http_methods(["GET"])
 def get_available_languages_api(request):
     """
@@ -507,6 +510,7 @@ def get_available_languages_api(request):
 
 
 @staff_member_required
+@requires_category_access("content")
 @require_http_methods(["GET"])
 def get_translation_job_status(request, job_id):
     """

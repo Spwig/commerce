@@ -8,6 +8,7 @@ from django.utils.translation import gettext as _
 from django.views.decorators.http import require_GET, require_POST
 
 from catalog.models import Product
+from staff_roles.decorators import requires_category_access
 
 from .models import (
     ClipartCategory,
@@ -19,6 +20,7 @@ from .models import (
 
 
 @staff_member_required
+@requires_category_access("catalog")
 def design_setup(request, product_id):
     """Main admin page for setting up a customizable product's design editor."""
     product = get_object_or_404(Product, pk=product_id, product_type="customizable")
@@ -150,6 +152,7 @@ def design_setup(request, product_id):
 
 
 @staff_member_required
+@requires_category_access("catalog")
 @require_GET
 def list_surfaces(request, product_id):
     """List all surfaces for a product's design config."""
@@ -195,6 +198,7 @@ def list_surfaces(request, product_id):
 
 
 @staff_member_required
+@requires_category_access("catalog")
 @require_POST
 def save_surface(request, product_id):
     """Create or update a product surface."""
@@ -281,6 +285,7 @@ def save_surface(request, product_id):
 
 
 @staff_member_required
+@requires_category_access("catalog")
 @require_POST
 def delete_surface(request, product_id, surface_id):
     """Delete a product surface."""
@@ -293,6 +298,7 @@ def delete_surface(request, product_id, surface_id):
 
 
 @staff_member_required
+@requires_category_access("catalog")
 @require_GET
 def list_templates(request, product_id):
     """List all design templates for a product."""
@@ -321,6 +327,7 @@ def list_templates(request, product_id):
 
 
 @staff_member_required
+@requires_category_access("catalog")
 @require_POST
 def save_template(request, product_id):
     """Create or update a design template."""
@@ -377,6 +384,7 @@ def save_template(request, product_id):
 
 
 @staff_member_required
+@requires_category_access("catalog")
 @require_POST
 def delete_template(request, product_id, template_id):
     """Delete a design template."""
@@ -389,6 +397,7 @@ def delete_template(request, product_id, template_id):
 
 
 @staff_member_required
+@requires_category_access("catalog")
 @require_POST
 def capture_thumbnail(request, product_id):
     """Save a canvas screenshot as a MediaAsset thumbnail."""
@@ -426,6 +435,9 @@ def capture_thumbnail(request, product_id):
     asset = MediaAsset(
         title=f"Design Thumbnail - {product.name}",
         alt_text=f"Design thumbnail for {product.name}",
+        file_size=len(image_bytes),
+        mime_type="image/png",
+        uploaded_by=request.user,
     )
     asset.original_file.save(filename, ContentFile(image_bytes), save=True)
 
@@ -439,6 +451,7 @@ def capture_thumbnail(request, product_id):
 
 
 @staff_member_required
+@requires_category_access("catalog")
 @require_POST
 def save_config(request, product_id):
     """Save design config settings (pricing, feature toggles, upload restrictions)."""
@@ -486,6 +499,7 @@ def save_config(request, product_id):
 
 
 @staff_member_required
+@requires_category_access("catalog")
 def template_editor(request, product_id):
     """Full-page visual template editor using Fabric.js canvas."""
     product = get_object_or_404(Product, pk=product_id, product_type="customizable")

@@ -42,24 +42,23 @@ Run a backup any time before making significant changes — such as a product im
 1. Navigate to **Management > System Metrics**
 2. Click **Create Full Backup** from the toolbar
 3. Enter a descriptive **Name** for the backup (e.g., `before-july-import`)
-4. Optionally add a **Description** to remind yourself why this backup was taken
-5. Choose a **Backup Type**:
-   - **Full System** — backs up the database and all media files (recommended)
-   - **Database Only** — backs up store data only, excluding uploaded images and files
-6. Choose **Compression** (`gzip` is the default and works well for most stores)
-7. Click **Create Backup**
+4. Choose a **Backup Type**:
+   - **Full System** — the database, all media files and the files of downloadable products (recommended). If it is encrypted, also the server's settings and keys
+   - **Database Only** — store data only, without uploaded images and files. Use this if your store keeps its media files in S3: other backups don't include those
+5. Optionally turn on **Encrypt Backup** (see [Encrypting backups](#encrypting-backups))
+6. Click **Start Backup**
 
-Spwig creates the backup in the background. A progress indicator shows the current stage. When complete, the backup appears in the **Database Backups** list with a **Completed** status and its file size.
+Spwig creates the backup in the background. A progress indicator shows the current stage. When it is complete, the backup appears on the **Restore** page with its file size. If there isn't enough free disk space, the backup stops before it starts and tells you how much it needs.
 
 ## Downloading a backup
 
 You can download any completed backup to keep a local copy on your computer.
 
-1. Navigate to **Management > Database Backups**
-2. Find the backup you want to download
-3. Click the **Download** button next to it
+1. Navigate to **Management > System Metrics**
+2. Click **Restore** from the toolbar
+3. Click the download button next to the backup
 
-The backup file downloads as a compressed archive. Store it in a safe place — on a separate device or cloud storage — so you have a copy independent of your server.
+The backup file downloads as a compressed archive. Store it in a safe place — on a separate device or cloud storage — so you have a copy independent of your server. It contains your customers' details, so keep it private.
 
 ## Scheduling automatic backups
 
@@ -74,12 +73,22 @@ Automatic backups run in the background without any action from you, so your dat
    - **Monthly** — runs on a specific day of the month
 5. Set the **Time** the backup should run (server time, typically UTC — 03:00 AM is a good low-traffic time)
 6. Choose the **Backup Type** (Full System or Database Only)
-7. Set **Retention Days** — backups older than this many days are deleted automatically (default: 30 days)
+7. Set **Retention Days** — backups older than this many days are deleted automatically (default: 30 days). The newest good backup is always kept. A full backup is about as large as your media files, so 30 of them can fill a small server
 8. Optionally check **Encrypt Backup** to encrypt the backup file at rest
 9. If you have remote storage destinations configured, select them under **Remote Destinations** to automatically upload scheduled backups
 10. Click **Save Schedule**
 
 The **Next Run** timestamp updates immediately and shows when the next automatic backup will occur.
+
+## Encrypting backups
+
+An encrypted backup can only be opened with your backup passphrase. We recommend it, and more so if you download backups or send them to remote storage. Only encrypted backups contain the server's settings and keys, which a new server needs to read your saved payment and email passwords.
+
+1. Add a line to the `.env` file on your server: `BACKUP_PASSPHRASE=` followed by a long passphrase
+2. Apply the change. In the folder that has the `.env` file, usually `/opt/spwig`, run `docker compose up -d && docker compose restart nginx`. Only restarting the store is not enough, because it doesn't read the `.env` file again. The store is unavailable for a minute or two
+3. **Keep a copy of the passphrase somewhere other than the server.** Without it, nobody can open your encrypted backups, including Spwig support
+
+You can open an encrypted backup without Spwig: `gpg --decrypt backup.tar.gz.gpg > backup.tar.gz`
 
 ## Restoring from a backup
 
@@ -91,10 +100,34 @@ Restoring replaces your current store data with the contents of a backup. Use th
 2. Click **Restore** from the toolbar
 3. The restore list shows all available backups with their dates and sizes
 4. Click **Restore** next to the backup you want to use
-5. Review the confirmation screen — it lists exactly what will be replaced
-6. Type the confirmation phrase if prompted, then click **Execute Restore**
+5. Choose whether to skip the database or the media files
+6. Type `RESTORE`, then click **Start Restore**
 
-Spwig shows a progress bar as the restore runs through its stages (backing up the current state, downloading the backup if remote, restoring the database, restoring media files). When complete, the store automatically exits maintenance mode.
+Spwig closes the store, including its API and background jobs, so that no new orders or payments come in. It makes a safety backup of the current store, so you can undo the restore. It then loads your backup into a second database and only switches to it when that has worked. If something fails before the switch, your store's data is unchanged, and the store opens again.
+
+Good to know:
+
+- Orders placed after the backup was made are not in the restored store. They are in the safety backup
+- Payments taken since the backup are not in the restored store either, and your payment provider won't report them again. Compare the payments in your provider's dashboard with your orders, starting from the date of the backup
+- Images added after the backup are kept
+- Everyone has to sign in again
+- **Automatic jobs stay paused** until you resume them: subscription payments, payouts, scheduled campaigns, customer journeys, gift card emails and reminders. The restored store doesn't know what it did after the backup was made, and would do it again. Every admin page shows a notice with a link that tells you what to check first. Subscriptions stay as they are today, not as they were in the backup: one that was paid, paused or cancelled since is not charged again. The notice lists those that were cancelled or paused, so you can reactivate any that were stopped by mistake. If a customer changed their card or add-ons after the backup, check their subscription before you resume
+- A few emails can go out a second time: ones that were waiting to be sent when the backup was made, and back-in-stock messages
+- The server's settings in the backup are not applied. They are there for setting up a new server
+- The replaced database stays on the server for up to 7 days, in case anything is missing. Spwig support can help you look in it
+- The Restore page shows how the last restore ended. If it says to restart the store, run `docker compose restart` in the store's folder
+
+### Restoring on a new server
+
+1. Install the same version of Spwig, or a newer one
+2. If the backup is encrypted, open it and find `config/keys.env`. Use its lines to replace the same ones in the new server's `.env`, then run `docker compose up -d && docker compose restart nginx`. Without them, saved payment and email passwords can't be read
+3. Copy the backup file into the `celery` container, for example `docker cp backup.tar.gz spwig_celery:/tmp/`
+4. Run `docker exec -it spwig_celery python manage.py restore_backup /tmp/backup.tar.gz`. Subscriptions that were deleted after the backup was made are active again: cancel them before you resume automatic jobs
+5. Restart the store with `docker compose restart`
+6. Compare payments, refunds and payouts since the backup with your payment provider, then resume automatic jobs in the admin
+7. Activate your licence again, and reinstall your payment, shipping and theme add-ons from the marketplace
+
+Only restore a backup file you trust. A file made by someone else could change anything in your store.
 
 ## Setting up remote storage
 
@@ -145,5 +178,4 @@ On the **Remote Storage** page, click the toggle next to any destination to make
 - Schedule daily backups at a low-traffic time (e.g., 03:00 AM) to minimise any performance impact
 - Set up at least one remote storage destination so backups survive even if the server itself has a problem
 - The **Retention Days** setting controls how long local backups are kept — 30 days is a reasonable default for most stores, but increase it if storage space allows
-- After a restore, check a few orders and products to confirm the data looks correct before taking the store out of maintenance mode manually
-- Encrypted backups add a layer of security but require the decryption key to restore — do not lose it
+- After a restore, check a few orders and products to confirm the data looks correct

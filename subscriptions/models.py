@@ -956,7 +956,7 @@ class CustomerSubscription(models.Model):
     def cancel_scheduled_plan_change(self):
         """Cancel any pending scheduled plan change."""
         self.scheduled_plan_change = {}
-        self.save(update_fields=["scheduled_plan_change"])
+        self.save(update_fields=["scheduled_plan_change", "updated_at"])
 
     def can_reactivate(self):
         """Check if subscription can be reactivated"""

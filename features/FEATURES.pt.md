@@ -1,10 +1,10 @@
 # Spwig Features
 
-> 275 recursos · 20 categorias. Toda entrada é derivada de capacidades verificadas por código. Gerado automaticamente a partir do código-fonte do Spwig.
+> 280 recursos · 20 categorias. Toda entrada é derivada de capacidades verificadas por código. Gerado automaticamente a partir do código-fonte do Spwig.
 
 ## Categorias
 
-- [Catálogo de Produtos](#catálogo-de-produtos) (17)
+- [Catálogo de Produtos](#catálogo-de-produtos) (18)
 - [Configurador de Produto 3D](#configurador-de-produto-3d) (2)
 - [Carrinho e Finalização](#carrinho-e-finalização) (17)
 - [Pagamentos](#pagamentos) (13)
@@ -13,13 +13,13 @@
 - [Ponto de Venda](#ponto-de-venda) (24)
 - [Assinaturas e Recorrentes](#assinaturas-e-recorrentes) (7)
 - [Análise de Clientes](#análise-de-clientes) (13)
-- [Marketing e Crescimento](#marketing-e-crescimento) (43)
+- [Marketing e Crescimento](#marketing-e-crescimento) (42)
 - [E-mail e comunicações](#e-mail-e-comunicações) (12)
 - [Blog e Conteúdo](#blog-e-conteúdo) (12)
-- [Design e Loja](#design-e-loja) (13)
+- [Design e Loja](#design-e-loja) (16)
 - [Criador de Páginas](#criador-de-páginas) (10)
 - [Biblioteca de Mídia](#biblioteca-de-mídia) (5)
-- [Busca e Descoberta](#busca-e-descoberta) (4)
+- [Busca e Descoberta](#busca-e-descoberta) (6)
 - [Internacionalização](#internacionalização) (17)
 - [Comércio Agente](#comércio-agente) (8)
 - [Empresarial e Segurança](#empresarial-e-segurança) (7)
@@ -30,9 +30,7 @@
 - **Alertas de Reposição** — Clientes se inscrevem para itens esgotados e são notificados uma vez quando o item é reposicionado.
 - **Produtos de Reserva** — Venda consultas, aulas, locações e eventos com verificação de disponibilidade, reserva de horários, reagendamento, cancelamentos, transições de status e listas de espera.
 - **Designs Personalizados no Carrinho e Checkout** — Um rascunho de design validado carrega seu preço calculado para o carrinho e expira automaticamente se não for comprado.
-- **API de Campos Personalizados** — API somente leitura autenticada permite que integrações externas descubram e leiam definições de campos personalizados.
-- **Lixeira de Campos Personalizados** — Campos e grupos personalizados excluídos são retidos para recuperação, podendo ser restaurados ou removidos permanentemente.
-- **Campos Personalizados** — Anexe campos de dados extras a produtos, categorias, pedidos e perfis de clientes, com padrões, validação, ordenação e exibição na loja.
+- **Campos Personalizados** — Defina e organize campos de dados extras, agrupados por tipo de registro, em produtos, categorias, pedidos e perfis de clientes.
 - **Configuração de Produtos Personalizados** — A equipe configura quais produtos são personalizáveis, suas superfícies de impressão, opções do editor, modelos iniciais e taxas de design.
 - **Precificação de Taxas de Design** — As taxas por design são calculadas automaticamente com base nas superfícies usadas, imagens enviadas, clipart e objetos de texto.
 - **Downloads Digitais** — Entregue arquivos digitais comprados por meio de links de download assinados com tempo limitado.
@@ -42,8 +40,11 @@
 - **Arquivos de Produção Prontos para Impressão** — Na hora do pedido, cada design personalizado é fixado em um snapshot imutável e composto em arquivos prontos para impressão para a produção.
 - **Dependências de Produto** — Exige que o cliente já possua ou esteja comprando um produto pré-requisito antes que um produto dependente possa ser comprado.
 - **Editor de Design de Produto** — Os clientes personalizam produtos em um editor de canvas usando texto, imagens enviadas, clipart e fontes em várias superfícies.
+- **Lixeira e Restauração** — Campos e grupos excluídos são movidos para uma lixeira, onde podem ser restaurados ou removidos permanentemente quando não forem mais necessários.
 - **Designs Salvos** — Clientes conectados salvam, recarregam, atualizam e excluem seus próprios designs de produto com miniaturas por superfície.
 - **Reserva de Estoque** — Retenções temporárias de estoque no nível do carrinho impedem a venda excessiva entre a adição ao carrinho e o checkout.
+- **Exibição de Campos na Loja** — Exibe campos personalizados selecionados para os compradores, agrupados e formatados para exibição, com controle de visibilidade na loja por grupo e por campo.
+- **Entrada de Campos Validada** — Os valores inseridos são convertidos e verificados com base no tipo e nas regras de cada campo, aplicando o valor padrão da definição quando nenhum valor for definido.
 
 ## Configurador de Produto 3D
 
@@ -172,9 +173,8 @@
 - **Cadastro e Aprovação de Afiliados** — Os afiliados se registram e se candidatam a programas, e a equipe os aprova, rejeita, suspende ou reativa com notificações automáticas.
 - **Revisão e Aprovação de Atribuição** — As atribuições de indicação pendentes são validadas com base em regras de elegibilidade e aprovadas, rejeitadas ou expiradas automaticamente antes da liberação das recompensas.
 - **Sincronização Automática de Feeds** — Regenera e entrega feeds em intervalos horários, diários ou semanais, envia atualizações para provedores que suportam essa função e remove arquivos de feed em cache obsoletos.
+- **Preenchimento Automático e em Lote de SEO** — Preenche automaticamente títulos e descrições meta ausentes ao salvar ou em lote para os tipos de conteúdo selecionados, sem sobrescrever valores existentes.
 - **Inscrição Automática** — Novos clientes são inscritos como membros do programa de fidelidade no cadastro e recebem o bônus de inscrição configurado.
-- **Preenchimento Automático de SEO** — Preenche automaticamente o título e a descrição meta vazios quando o conteúdo optado é salvo.
-- **Geração de SEO em Lote** — Gera campos de SEO para vários itens de uma vez a partir do admin ou de um comando, direcionando-se a itens que estão sem metadados.
 - **Gestão em Lote de Vouchers** — Gere até 1.000 códigos de uma vez e ative, desative ou clone vouchers em lote a partir do painel administrativo.
 - **Gestão de Comissões** — As comissões são calculadas sobre pedidos elegíveis, aprovadas ou rejeitadas pela equipe e revertidas automaticamente em caso de reembolso ou cancelamento, com o afiliado notificado por e-mail em cada etapa.
 - **Atividade de Compartilhamento do Cliente** — Um cliente conectado pode visualizar seu total de compartilhamentos, o detalhamento por plataforma e os eventos de compartilhamento mais recentes.
@@ -196,9 +196,9 @@
 - **Rastreamento do Funil de Indicações** — Cliques, cadastros e primeiros pedidos de cada link de indicação são registrados e agregados em contagens por indicador.
 - **Links e Convites de Indicação** — Cada cliente recebe um link de indicação único que pode ser compartilhado como URL, código QR ou e-mail de convite personalizado.
 - **Recompensas e Resgate** — Os membros gastam pontos em recompensas e descontos, com o ciclo de vida completo do resgate gerenciado: resgatar, confirmar, cumprir, cancelar, expirar e reembolsar.
-- **Relatório de Cobertura de SEO** — Mostra a proporção de conteúdo com campos de SEO preenchidos, sinaliza problemas de qualidade de comprimento e lista itens que ainda estão sem metadados.
-- **Geração de Metadados de SEO** — Gera um título meta, uma descrição meta e palavras-chave para um produto, categoria ou outro item de conteúdo.
-- **Integrações de Provedores de SEO** — Conecta, instala e atualiza provedores externos de SEO com credenciais criptografadas, usando um gerador embutido por padrão.
+- **Gerador de Conteúdo SEO** — Gera títulos meta, descrições meta e palavras-chave para um produto, categoria ou outro objeto de conteúdo a partir de seus campos existentes.
+- **Painel de Cobertura de SEO** — Exibe a completude de SEO do site, bandeiras de status por item e quais objetos ainda estão sem metadados, com links para editá-los.
+- **Configuração de Provedores de SEO** — Conecte, teste, instale e atualize provedores de geração de SEO com credenciais criptografadas, com fallback para um provedor embutido.
 - **Rastreamento e Contagens de Compartilhamento** — Cada compartilhamento por um comprador conectado ou anônimo é validado e registrado, com totais por plataforma mantidos e exibidos publicamente na loja.
 - **Recompensas por Compartilhamento** — Membros do programa de fidelidade ganham automaticamente distintivos de conquista ao compartilhar, por meio dos critérios de distintivo social_share.
 - **Análises de Compartilhamento** — A equipe recebe um painel com totais de compartilhamentos, tendências, distribuição por plataforma, principais conteúdos e compartilhadores, com relatórios de contagem e eventos de compartilhamento filtráveis.
@@ -229,59 +229,64 @@
 - **Links de Anúncios** — Vincule um anúncio a um produto, categoria, post de blog, página ou URL personalizada como destino clicável.
 - **Gerenciamento e Agendamento de Anúncios** — A equipe cria, edita, busca, prioriza, habilita e define a validade de anúncios, e pode anexar grupos de regras de visibilidade.
 - **Pop-ups de Anúncios** — Abra um anúncio em modal com conteúdo completo e uma imagem exibida como banner ou fundo sobreposto.
-- **Categorias e Tags** — Organize publicações com categorias hierárquicas e tags planas, exibindo automaticamente publicações relacionadas.
-- **Assinantes de E-mail** — Leitores se inscrevem com confirmação dupla e recebem notificações imediatas, semanais ou mensais de publicações, que podem ser gerenciadas.
+- **Descoberta e Busca no Blog** — Os leitores podem navegar, paginar, buscar por texto e filtrar publicações publicadas por categoria, tag e seleção em destaque.
+- **Assinantes de E-mail** — Os leitores se inscrevem com confirmação dupla e recebem e-mails de novos posts imediatos, semanais ou mensais, filtrados por categoria, com gerenciamento de preferências e cancelamento de inscrição.
 - **Anúncios Multilíngues** — Forneça traduções por idioma do título, corpo e texto do link do anúncio com base no idioma do visitante.
-- **Criação de Publicações e Conteúdo Duplo** — Escreva publicações em texto rico ou no construtor de páginas completo, com estimativas automáticas de tempo de leitura.
-- **Feed RSS** — Publique um feed RSS de publicações recentes com contagem configurável e modo de conteúdo completo ou apenas resumo.
-- **Publicação Agendada** — Publique publicações agora, agende-as para uma data futura ou reverta-as para rascunho.
-- **Compartilhamento Automático em Redes Sociais** — Conecte contas de redes sociais e compartilhe automaticamente novas publicações com links marcados com UTM, atualização de token e novas tentativas.
+- **Criação e Publicação de Posts** — A equipe pode criar, editar, excluir permanentemente, publicar e reverter posts para rascunho, enquanto os leitores públicos veem apenas o conteúdo publicado.
+- **Métricas de Engajamento do Leitor** — Cada post registra uma contagem de visualizações deduplicada por sessão e exibe um tempo de leitura estimado.
+- **Feed RSS** — Um feed RSS configurável publica posts recentes como conteúdo completo ou resumos, com metadados de autor e taxonomia.
+- **Publicação Agendada** — Um post pode ter um horário de publicação futura validado atribuído e é publicado automaticamente quando o prazo chega.
+- **Compartilhamento Automático em Redes Sociais** — As contas de redes sociais conectadas publicam automaticamente cada novo post com links marcados com a campanha, e as compartilhamentos são atualizados com token e tentados novamente em caso de falha.
 - **Anúncios da Loja** — Exiba anúncios habilitados na loja, ordenados por prioridade, com rotação por rolagem/ciclo/esmaecimento e dispensa por sessão.
-- **Blog da Loja e Descoberta de Publicações** — Visitantes navegam, filtram e pesquisam publicações publicadas, com contagem de visualizações e sugestões de publicações relacionadas.
 
 ## Design e Loja
 
-- **Acompanhamentos Automatizados** — Executa ações ordenadas após cada envio — e-mails de notificação, respostas automáticas aos remetentes e posts de webhook para sistemas externos.
-- **Personalização da Marca** — Edite tokens de cores, tipografia e espaçamento sem código e visualize-os sobre o tema ativo antes de publicar.
-- **Lógica Condicional** — Mostra, oculta, exige ou define valores de campos automaticamente com base no que o visitante insere, usando regras definidas pela equipe.
-- **Modo Escuro** — Gere automaticamente CSS para modo escuro a partir dos tokens do tema para visitantes cujo dispositivo prefere um esquema de cores escuro.
-- **Criador de Cabeçalho e Rodapé** — Monte as zonas de cabeçalho e rodapé a partir de layouts e widgets predefinidos, com pré-visualização por widget antes de publicar.
-- **Menus de Navegação** — Mostre ou oculte itens de navegação por visitante usando regras de visibilidade e fixação por mercado.
-- **Exportação de Respostas** — Exporta as respostas concluídas de um formulário para CSV com metadados e valores de campos ordenados, neutralizando células de fórmulas de planilha.
-- **Proteção contra Spam** — Bloqueia envios de spam no servidor com verificações de honeypot e reCAPTCHA, mantendo o segredo do reCAPTCHA criptografado em repouso.
-- **Componentes da Loja e Integridade** — Renderize componentes da loja com controle por nível a partir de pacotes assinados criptograficamente, cuja integridade é verificada antes do uso.
-- **Envios e Validação** — Coleta entradas públicas de formulários com validação de campos no servidor, uploads de arquivos e rascunhos com salvar e retomar.
-- **Área de Trabalho do Desenvolvedor de Temas** — A equipe pode criar e validar pacotes de tema em uma área de trabalho isolada e com escopo de tokens, com CSS ao vivo e sincronização de recarregamento completo.
-- **Sistema de Temas** — Instale, alterne e atualize pacotes de tema versionados que definem as cores, tipografia, espaçamento e layouts de cabeçalho/rodapé da loja virtual.
-- **Construtor Visual de Formulários** — Cria formulários em várias etapas criando, reordenando e configurando campos em um editor visual, e depois duplica ou restaura-os de uma lixeira.
+- **Personalização da Marca** — Mude cores, tipografia, espaçamento e outros tokens de design sem código e veja-os compilados no estilo da loja em tempo real com uma pré-visualização.
+- **Lógica Condicional** — Regras alteram obrigatoriedade, visibilidade, valores forçados e pulo de etapas com base no que o visitante insere.
+- **Modo Escuro** — Temas podem declarar tokens de modo escuro e obter CSS correspondente gerado para o ajuste de preferência de cor.
+- **Cascata de Tokens de Design** — Substitua valores de design nos níveis de marca, tema e componente com uma ordem de prioridade definida, editável a partir do construtor de marca ou do lado do tema.
+- **Construtor de Formulários Arrastar e Soltar** — A equipe cria e reordena formulários com campos tipados, seções multi-etapas e duplicação com um clique, e depois os renderiza na loja virtual.
+- **Criador de Cabeçalho & Rodapé** — Monte zonas de cabeçalho e rodapé a partir de layouts e widgets pré-definidos, com uma pré-visualização em tempo real de cada widget antes da publicação.
+- **Menus de Navegação** — Crie navegação para cabeçalho e rodapé que mostre ou oculte itens por visitante com base nas regras de visibilidade de dispositivo e sessão.
+- **Níveis de Segurança da Página** — Governe quais componentes e personalizações são permitidos em uma página validando permissões de tipo de componente, nível e localização.
+- **Modelos de Página & Componentes** — Renderize páginas a partir de modelos de componente registrados e versionados, com contexto de instância e página mesclados para exibição.
+- **Gestão e Exportação de Respostas** — A equipe exporta respostas concluídas para CSV e recupera ou elimina formulários excluídos de uma lixeira.
+- **Proteção Contra Spam** — Verificações de honeypot e reCAPTCHA descartam ou rejeitam silenciosamente envios de spam antes que sejam armazenados.
+- **Ações e Notificações de Envio** — Cada envio pode disparar e-mails de notificação para a equipe, respostas automáticas com modelo e webhooks assinados para sistemas externos.
+- **Captura e Validação de Envios** — Visitantes enviam formulários com campos validados no servidor, uploads de arquivos seguros e rascunhos salvos para conclusão parcial.
+- **Ferramentas do Desenvolvedor de Temas** — Os desenvolvedores recebem um ambiente de trabalho tokenizado que sincroniza arquivos de tema a partir de um SDK ou ZIP, compila CSS de token e valida o tema antes do lançamento.
+- **Sistema de Temas** — Navegue, instale e mantenha os temas da loja atualizados a partir do catálogo do servidor de atualizações, com presets de cabeçalho/rodapé integrados aplicados na instalação.
+- **Tipos de Widget** — Localize e pré-visualize widgets da loja, como logotipo, pesquisa, carrinho mini, menu de conta e seletores de idioma/moeda.
 
 ## Criador de Páginas
 
-- **Criador de Elementos Personalizados** — Crie, atualize, organize e exclua elementos reutilizáveis do criador de páginas em um único local.
-- **Rascunhos e Histórico de Versões** — Salve rascunhos numerados, publique uma única versão ativa com registro atribuído e reverta para qualquer snapshot anterior.
-- **Editor de Páginas Arrastar e Soltar** — Construa e organize páginas a partir de elementos aninháveis, adicionando, editando, reordenando e copiando-os.
-- **Vinculação Dinâmica de Dados** — Mapeie campos de elementos para dados ao vivo de produtos, pedidos ou clientes para que o conteúdo seja preenchido automaticamente.
-- **Regras de Visibilidade de Elementos** — Mostre, oculte ou adie elementos individuais por visitante com base em geografia, idioma, moeda, dispositivo, status e horário.
-- **Pré-visualização e Renderização ao Vivo** — Pré-visualize um elemento contra um registro escolhido e renderize-o com dados resolvidos antes de ir ao ar.
-- **Páginas Multilíngues** — Coloque em fila a tradução em segundo plano de elementos de texto da página para vários idiomas de destino.
-- **Modelos de Páginas e Elementos** — Comece novas páginas a partir de modelos armazenados e duplique páginas inteiras ou elementos individuais para reutilização, com miniaturas de pré-visualização capturadas automaticamente.
-- **Configurações e SEO por Página** — Defina os metadados de SEO, tema, cabeçalho/rodapé, design, autenticação e comportamento de cache de cada página.
-- **Compositor Visual de Elementos** — Construa o layout de um elemento adicionando, aninhando, reordenando e aplicando predefinições de coluna às partes filhas.
+- **Criador de Elemento Personalizado** — Componha elementos de página reutilizáveis a partir de primitivos em um editor de árvore, usando presets de layout de coluna para organizar contêineres filhos.
+- **Rascunho, Publicação & Histórico de Versões** — Edite em rascunho, publique uma única versão ao vivo, visualize qualquer instantâneo salvo e reverter a página para uma versão anterior.
+- **Vínculo de Dados em Tempo Real** — Mapeie campos de conteúdo de elemento para campos de um modelo, para que os elementos exibam dados reais de registros, incluindo valores calculados, miniaturas de mídia, preços e datas.
+- **Pré-visualização em Tempo Real com Registros Reais** — Pré-visualize e renderize um elemento personalizado contra um registro real selecionado antes da publicação na loja.
+- **Páginas Multilíngues** — Traduza conteúdo de página e elemento para múltiplos idiomas, imediatamente ou por meio de tarefas em segundo plano agendadas, recaindo no idioma base quando nenhuma tradução exata existir.
+- **Modelos de Página & Elemento** — Comece uma página a partir de um modelo salvo e reutilize páginas ou elementos existentes clonando sua estrutura completa.
+- **Configurações & SEO por Página** — Defina SEO, tema, cabeçalho/rodapé, design, autenticação, cache e opções de tradução de uma página, mais uma miniatura de pré-visualização capturada.
+- **Banco de Elementos Reutilizáveis** — Salve, navegue, pesquise e filtre um banco de elementos personalizados por nome, modelo-alvo e status ativo.
+- **Regras de Visibilidade & Direcionamento** — Mostre ou oculte elementos por visitante usando regras de geolocalização, idioma, moeda, horário e agenda, com conteúdo por visitante renderizado somente quando sua cadeia de regras for aprovada.
+- **Editor Visual de Páginas** — Crie e organize páginas a partir de elementos nestáveis, salve, reordene, duplique ou exclua-os com o rascunho da página mantido em sincronia.
 
 ## Biblioteca de Mídia
 
-- **Biblioteca de Mídia e Organização** — Envie, pesquise, marque e organize mídias em pastas aninhadas, com ações em massa e rastreamento de uso em toda a loja.
-- **Lixeira de Mídia** — Exclua mídias de forma suave, revise itens excluídos, restaure o necessário e purgue permanentemente o restante.
-- **Entrega de Imagens Responsivas** — As imagens da loja são otimizadas e servidas como fontes responsivas AVIF/WebP com miniaturas geradas para carregamento mais rápido das páginas.
-- **Envio Seguro de Mídia** — Os envios são verificados quanto a tipos de arquivo perigosos e scripts disfarçados antes que qualquer ativo seja salvo.
-- **Vídeo e Mídia Rica** — Envie vídeos e ativos 3D que são transcodificados para formatos web, recebem quadros de pôster e são transmitidos com suporte a busca.
+- **Biblioteca de Mídia** — Envie, organize em pastas, adicione tags, edite em massa e rastreie onde cada imagem ou vídeo é usado em toda a loja.
+- **Tradução de Mídia** — Os campos de texto dos ativos, como texto alternativo e legendas, podem ser traduzidos para vários idiomas e marcados como verificados.
+- **Lixeira e Recuperação de Ativos** — Ativos excluídos vão para uma lixeira, onde podem ser restaurados ou purgados permanentemente, para que nada seja perdido por acidente.
+- **Otimização de Imagens Responsivas** — As imagens são convertidas para AVIF/WebP com vários tamanhos de miniaturas e servidas como fontes de imagem responsivas dimensionadas para cada dispositivo.
+- **Hospedagem e Streaming de Vídeo** — Os vídeos enviados são transcodificados para WebM/MP4, servidos com suporte a busca e um quadro de pôster para páginas de produtos e conteúdo.
 
 ## Busca e Descoberta
 
-- **Busca de Documentos** — Indexa e busca o texto de arquivos PDF, Word, Excel e texto enviados, com trechos de resultados destacados.
-- **Análises e Insights de Busca** — Rastreia volume de busca, taxas de resultados zero, cliques, tempos de resposta, consultas em alta e exporta os dados para CSV.
-- **Merchandising de Busca** — Vendedores direcionam resultados de busca com regras de redirecionamento e sinônimos definidos pelo vendedor, além de sugestões de sinônimos baseadas em dados.
-- **Busca no Site da Loja** — Compradores buscam produtos, categorias, marcas e posts de blog com correspondência consciente do idioma, expansão de sinônimos e resultados tolerantes a erros de digitação.
+- **Busca em Documentos** — Indexa e busca o texto dentro de arquivos PDF, Word, Excel e texto simples enviados.
+- **Análises de Busca** — Veja consultas em alta e sem resultados, taxas de cliques e estatísticas do painel, com exportação para CSV.
+- **Autocompletar de Busca** — Exibe correspondências preditivas conforme o comprador digita, agrupadas por produtos, categorias, marcas e posts de blog.
+- **Redirecionamentos de Busca** — Encaminha termos de busca específicos para uma URL escolhida usando regras exatas, contém, prefixo ou regex.
+- **Busca no Site** — Clientes buscam produtos, categorias, marcas e posts de blog com filtros por tipo, preço e estoque, ordenação, paginação e resultados localizados.
+- **Tolerância a Erros de Digitação e Sinônimos** — Consultas com erros de digitação ou quase acertos ainda retornam resultados via correção ortográfica, correspondência aproximada e expansão de sinônimos.
 
 ## Internacionalização
 

@@ -501,6 +501,8 @@
             </div>
         </div>
 
+        {% include "admin/management/includes/last_restore.html" %}
+
         <!-- Running Operations Progress Section -->
         <div id="operations-progress" class="dashboard-actions-section{% if not running_backup and not running_restore and not running_upgrade %} mgmt-hidden{% endif %}">
             <h2 class="dashboard-section-title">
@@ -595,7 +597,7 @@
                                     {% trans "Restore" %}
                                 </a>
                                 {% if backup.local_path %}
-                                <a href="{{ backup.local_path }}" class="button small default" download>
+                                <a href="{% url 'admin:management_full_backup_download' backup.id %}" class="button small default">
                                     {% trans "Download" %}
                                 </a>
                                 {% endif %}

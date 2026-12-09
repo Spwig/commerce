@@ -19,6 +19,7 @@ from django.views.decorators.http import require_http_methods, require_POST
 from payment_providers.models import PaymentProviderAccount, PaymentWebhook
 from payment_providers.providers.registry import ProviderRegistry
 from payment_providers.services.webhook_service import WebhookService
+from staff_roles.decorators import requires_category_access
 
 logger = logging.getLogger(__name__)
 
@@ -152,6 +153,7 @@ def webhook_handler(request, provider_slug):
 
 
 @staff_member_required
+@requires_category_access("payments")
 @require_http_methods(["POST"])
 def test_provider_connection(request, account_id):
     """
@@ -177,6 +179,7 @@ def test_provider_connection(request, account_id):
 
 
 @staff_member_required
+@requires_category_access("payments")
 def provider_info(request, provider_key):
     """
     Get information about a specific provider from the registry (admin only)

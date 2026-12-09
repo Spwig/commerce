@@ -18,6 +18,7 @@ This is ideal for merchants who:
 
 import base64
 import logging
+from urllib.parse import quote
 
 from catalog.providers.base import BaseLicenseProviderAdapter
 
@@ -176,11 +177,43 @@ class CustomAPIAdapter(BaseLicenseProviderAdapter):
         schema = self.credential_schema
         auth_type = self.config.get("auth_type", "bearer")
 
+        # Reject unsupported authentication types. The shared wizard does not
+        # validate ordinary select choices, so an unknown auth_type (e.g.
+        # "oauth") would be stored and then silently produce no auth headers in
+        # _get_auth_headers.
+        supported_auth_types = {value for value, _ in schema["auth_type"]["choices"]}
+        if auth_type not in supported_auth_types:
+            return False, f"Unsupported {schema['auth_type']['title']}: '{auth_type}'."
+
+        # custom_headers, when provided, must be a JSON object of string header
+        # names and values. The wizard only checks JSON syntax, so a value such
+        # as "abc" or a non-empty array would be stored and crash
+        # headers.update() at request time.
+        custom_headers = self.config.get("custom_headers")
+        if custom_headers and not (
+            isinstance(custom_headers, dict)
+            and all(
+                isinstance(name, str) and isinstance(value, str)
+                for name, value in custom_headers.items()
+            )
+        ):
+            return False, (
+                f"{schema['custom_headers']['title']} must be a JSON object of "
+                "string header names and values."
+            )
+
         if auth_type == "custom":
-            if not self.config.get("custom_headers"):
+            if not custom_headers:
                 return False, f"Missing required field: {schema['custom_headers']['title']}"
         elif not self.config.get("auth_token", self.api_key):
             return False, f"Missing required field: {schema['auth_token']['title']}"
+
+        # endpoint_mapping, when provided, must be a JSON object. The wizard
+        # only checks JSON syntax, so values such as [] or "mapping" would be
+        # stored and crash endpoint_mapping.get() in _get_endpoint.
+        endpoint_mapping = self.config.get("endpoint_mapping")
+        if endpoint_mapping and not isinstance(endpoint_mapping, dict):
+            return False, f"{schema['endpoint_mapping']['title']} must be a JSON object."
 
         # Only JSON responses are parsed (_make_request always calls
         # response.json()). Reject any legacy/unsupported response_format
@@ -209,6 +242,10 @@ class CustomAPIAdapter(BaseLicenseProviderAdapter):
             str: Endpoint path with placeholders replaced
         """
         endpoint_mapping = self.config.get("endpoint_mapping", {})
+        # Defensive fallback: validate_credentials rejects non-object mappings,
+        # but tolerate a bad persisted value here rather than crashing on .get.
+        if not isinstance(endpoint_mapping, dict):
+            endpoint_mapping = {}
         endpoint = endpoint_mapping.get(operation, "")
 
         if not endpoint:
@@ -224,13 +261,36 @@ class CustomAPIAdapter(BaseLicenseProviderAdapter):
             }
             endpoint = defaults.get(operation, "/")
 
-        # Substitute placeholders
+        # Substitute placeholders. Percent-encode each value as a single path
+        # segment so reserved characters ('/', '?', '#', '%', ...) in a key or
+        # external ID cannot alter the requested endpoint's structure.
         for key, value in kwargs.items():
             placeholder = f"{{{key}}}"
             if placeholder in endpoint:
-                endpoint = endpoint.replace(placeholder, str(value))
+                endpoint = endpoint.replace(placeholder, quote(str(value), safe=""))
 
         return endpoint
+
+    def _make_request(
+        self,
+        method: str,
+        endpoint: str,
+        data: dict | None = None,
+        headers: dict | None = None,
+    ) -> tuple[bool, dict]:
+        """
+        Make a request and guarantee a dict response body.
+
+        A custom server may return any valid JSON type (array, string, number,
+        null) on an HTTP 2xx. Every operational method below assumes a JSON
+        object and calls response.get(...), so coerce a non-object success body
+        into a controlled provider failure instead of crashing.
+        """
+        success, response = super()._make_request(method, endpoint, data, headers=headers)
+        if success and not isinstance(response, dict):
+            logger.error("Custom API returned a non-object JSON response")
+            return False, {"error": "Custom API returned a non-object JSON response"}
+        return success, response
 
     def _build_license_payload(self, license_key, product, order) -> dict:
         """

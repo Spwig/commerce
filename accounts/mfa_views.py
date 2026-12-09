@@ -16,7 +16,9 @@ from django.http import HttpResponseRedirect
 from django.urls import reverse
 from django.views.generic.edit import FormView
 
-from core.models import SiteSettings, TrustedDevice
+from core.models import SiteSettings
+from core.services.mfa_session import complete_session_mfa
+from core.services.trusted_devices import is_trusted_device, trust_current_device
 
 
 class TrustedDeviceAuthenticateForm(AuthenticateForm):
@@ -31,8 +33,10 @@ class CustomAuthenticateView(FormView):
     """
     Custom MFA authenticate view with trusted device support.
 
-    Extends allauth's AuthenticateView to add a "Remember this device"
-    checkbox that creates a trusted device token when checked.
+    Extends allauth's AuthenticateView with a "Remember this device" checkbox.
+    A browser that already holds a valid trust token for the user signing in
+    skips the code prompt; the login stage completes as if the code had been
+    entered.
     """
 
     form_class = AuthenticateForm
@@ -42,11 +46,12 @@ class CustomAuthenticateView(FormView):
         self.stage = LoginStageController.enter(request, AuthenticateStage.key)
         if not self.stage or not is_mfa_enabled(self.stage.login.user, [Authenticator.Type.TOTP]):
             return HttpResponseRedirect(reverse("account_login"))
+        if is_trusted_device(request, self.stage.login.user):
+            return self.stage.exit()
         return super().dispatch(request, *args, **kwargs)
 
     def get_context_data(self, **kwargs):
         context = super().get_context_data(**kwargs)
-        # Check if trusted devices are enabled
         try:
             settings = SiteSettings.get_settings()
             context["allow_trusted_devices"] = settings.allow_trusted_devices
@@ -65,49 +70,17 @@ class CustomAuthenticateView(FormView):
         return get_form_class(app_settings.FORMS, "authenticate", self.form_class)
 
     def form_valid(self, form):
-        # Save the form (performs allauth MFA authentication)
+        # Performs allauth's MFA authentication (records the "mfa" method in the session)
         form.save()
-
-        # Check if "remember this device" was checked
-        remember_device = self.request.POST.get("remember_device") == "on"
-
-        if remember_device:
-            try:
-                settings = SiteSettings.get_settings()
-                if settings.allow_trusted_devices:
-                    # Create trusted device token
-                    device, token = TrustedDevice.create_trusted_device(
-                        user=self.stage.login.user,
-                        request=self.request,
-                        duration_days=settings.trusted_device_duration_days,
-                    )
-
-                    # Store token in session to set cookie after login completes
-                    self.request.session["_trusted_device_token"] = token
-            except Exception:
-                # Don't fail the login if trusted device creation fails
-                pass
-
-        # Exit the stage (completes login)
+        # Completes the login
+        user = self.stage.login.user
         response = self.stage.exit()
-
-        # If we have a pending trusted device token, set the cookie
-        token = self.request.session.pop("_trusted_device_token", None)
-        if token:
-            try:
-                settings = SiteSettings.get_settings()
-                max_age = settings.trusted_device_duration_days * 24 * 60 * 60
-                response.set_cookie(
-                    "trusted_device_token",
-                    token,
-                    max_age=max_age,
-                    httponly=True,
-                    secure=self.request.is_secure(),
-                    samesite="Lax",
-                )
-            except Exception:
-                pass
-
+        # Recorded after the login too: signing in over another account's
+        # unfinished session flushes it, and the "mfa" record with it.
+        if self.request.user.is_authenticated and self.request.user.pk == user.pk:
+            complete_session_mfa(self.request)
+        if self.request.POST.get("remember_device") == "on":
+            trust_current_device(self.request, response, user)
         return response
 
 

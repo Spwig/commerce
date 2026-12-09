@@ -8,7 +8,6 @@ from datetime import datetime
 
 from django.contrib.admin.views.decorators import staff_member_required
 from django.http import JsonResponse
-from django.views.decorators.csrf import csrf_exempt
 from django.views.decorators.http import require_http_methods
 
 from media_library.models import MediaAsset
@@ -18,11 +17,13 @@ from page_builder.translation_utils import (
     get_translation_health_status,
     should_schedule_translation,
 )
+from staff_roles.decorators import requires_category_access
 
 logger = logging.getLogger(__name__)
 
 
 @staff_member_required
+@requires_category_access("media")
 @require_http_methods(["POST"])
 def translate_media_asset(request):
     """
@@ -141,6 +142,7 @@ def translate_media_asset(request):
 
 
 @staff_member_required
+@requires_category_access("media")
 @require_http_methods(["GET"])
 def media_translation_status(request, media_id):
     """
@@ -177,8 +179,8 @@ def media_translation_status(request, media_id):
 
 
 @staff_member_required
+@requires_category_access("media")
 @require_http_methods(["POST"])
-@csrf_exempt
 def save_media_translations(request, media_id):
     """
     Save manual translations for a media asset.
@@ -223,8 +225,8 @@ def save_media_translations(request, media_id):
 
 
 @staff_member_required
+@requires_category_access("media")
 @require_http_methods(["POST"])
-@csrf_exempt
 def clear_media_translations(request, media_id):
     """
     Clear translations for a media asset.

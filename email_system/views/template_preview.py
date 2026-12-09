@@ -16,6 +16,8 @@ from django.views.decorators.http import require_http_methods
 from email_system.models import EmailTemplate, EmailTemplateTranslation
 from email_system.services.email_sender import EmailSendingService
 from email_system.services.sample_data import SampleDataProvider
+from email_system.views.access import marketing_only_newsletters
+from staff_roles.decorators import requires_category_access
 from translations.models import SiteLanguage
 
 logger = logging.getLogger(__name__)
@@ -52,6 +54,8 @@ def _inject_spwig_footer(html_body: str, context: dict = None) -> str:
 
 
 @staff_member_required
+@requires_category_access("email", "marketing")
+@marketing_only_newsletters
 def template_preview(request, template_id):
     """
     Preview email template with sample data
@@ -231,6 +235,8 @@ def template_preview(request, template_id):
 
 
 @staff_member_required
+@requires_category_access("email", "marketing")
+@marketing_only_newsletters
 def template_preview_html(request, template_id):
     """
     Render HTML-only preview (for iframe)
@@ -334,6 +340,8 @@ def template_preview_html(request, template_id):
 
 
 @staff_member_required
+@requires_category_access("email", "marketing")
+@marketing_only_newsletters
 @require_http_methods(["POST"])
 def send_test_email(request, template_id):
     """
@@ -400,6 +408,8 @@ def send_test_email(request, template_id):
 
 
 @staff_member_required
+@requires_category_access("email", "marketing")
+@marketing_only_newsletters
 def template_variables(request, template_id):
     """
     Get available variables for template
@@ -429,6 +439,8 @@ def template_variables(request, template_id):
 
 
 @staff_member_required
+@requires_category_access("email", "marketing")
+@marketing_only_newsletters
 @require_http_methods(["GET", "POST"])
 def edit_translation(request, template_id, language_code):
     """

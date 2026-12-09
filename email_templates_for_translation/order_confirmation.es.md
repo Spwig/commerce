@@ -45,21 +45,25 @@ Confirmación de pedido #{{ order_number }} - ¡Gracias!
       </mj-column>
     </mj-section>
 
+    {% if estimated_delivery_start %}
     <!-- Delivery Estimate -->
     <mj-section background-color="{{ theme.color.info_light|default:'#dbeafe' }}" padding="20px">
       <mj-column>
         <mj-text font-size="14px" color="{{ theme.color.text|default:'#1f2937' }}" align="center">
-          <strong>Estimación de entrega:</strong> {{ estimated_delivery_start }} - {{ estimated_delivery_end }}
+          <strong>Estimación de entrega:</strong> {{ estimated_delivery_start }}{% if estimated_delivery_end != estimated_delivery_start %} - {{ estimated_delivery_end }}{% endif %}
         </mj-text>
       </mj-column>
     </mj-section>
+    {% endif %}
 
+    {% if shipping_address %}
     <!-- Shipping Address -->
     <mj-section background-color="{{ theme.color.background|default:'#ffffff' }}" padding="20px">
       <mj-column>
         {% include 'email_system/mjml_components/address_block.mjml' with address=shipping_address title="Shipping Address" %}
       </mj-column>
     </mj-section>
+    {% endif %}
 
     <!-- CTA Button -->
     {% include 'email_system/mjml_components/cta_button.mjml' with url=order_url text="View Order Status" %}
@@ -90,22 +94,23 @@ Confirmación de pedido #{{ order_number }} - ¡Gracias!
 Pedido #{{ order_number }}
 {{ order_date }}
 
-Estimación de entrega: {{ estimated_delivery_start }} - {{ estimated_delivery_end }}
+{% if estimated_delivery_start %}Estimación de entrega: {{ estimated_delivery_start }}{% if estimated_delivery_end != estimated_delivery_start %} - {{ estimated_delivery_end }}{% endif %}
 
-Artículos del pedido:
+{% endif %}Artículos del pedido:
 {% for item in items %}
 - {{ item.name }} (Qty: {{ item.quantity }}) - {{ item.subtotal }}
 {% endfor %}
 
 Subtotal: {{ subtotal }}
-Envío: {{ shipping }}
+{% if discount %}Descuento: -{{ discount }}
+{% endif %}Envío: {{ shipping }}
 Impuesto: {{ tax }}
 Total: {{ total }}
 
-Dirección de envío:
+{% if shipping_address %}Dirección de envío:
 {{ shipping_address.full_address }}
 
-Ver estado del pedido: {{ order_url }}
+{% endif %}Ver estado del pedido: {{ order_url }}
 {% if activation_url %}
 
 Crea tu cuenta

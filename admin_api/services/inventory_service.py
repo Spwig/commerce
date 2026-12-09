@@ -7,6 +7,7 @@ reorder suggestions, and stock movement analysis.
 
 from datetime import timedelta
 from decimal import Decimal
+from math import ceil
 
 from django.db.models import (
     DecimalField,
@@ -18,19 +19,23 @@ from django.db.models import (
     Sum,
     Value,
 )
-from django.db.models.functions import Abs, Coalesce, TruncDate
+from django.db.models.functions import Coalesce, Greatest, TruncDate
 from django.utils import timezone
 
 from core.utils import get_default_currency
+
+# Units of an order line, without those that were refunded before they were shipped. Staff can
+# lower the quantity after that.
+UNITS_SOLD = Greatest(F("quantity") - F("stock_refunded"), 0, output_field=IntegerField())
 
 
 class InventoryService:
     """
     Service for computing inventory intelligence data.
 
-    All velocity calculations use StockMovement with movement_type='fulfillment'.
-    Fulfillment movements have negative quantities (stock leaving warehouse),
-    so we use absolute values when computing velocity.
+    Velocity is how fast a product sells, so it is calculated from order lines and not from
+    stock movements: an order counts from the day it was placed, wherever it was placed, also
+    if it was imported or has not been shipped yet.
     """
 
     # ──────────────────────────────────────────────
@@ -92,6 +97,42 @@ class InventoryService:
                 return None
         return None
 
+    @staticmethod
+    def _sold_lines(**filters):
+        """
+        Return the order lines of goods that were sold.
+
+        Those are lines of orders that were paid, or that staff are working on or have
+        shipped without waiting for the payment. Abandoned, cancelled, fully refunded and
+        test orders don't count.
+        """
+        from orders.models import OrderItem
+
+        return OrderItem.objects.filter(
+            Q(order__payment_status__in=("paid", "partially_paid", "partially_refunded"))
+            | Q(order__status__in=("processing", "shipped", "delivered")),
+            **filters,
+        ).exclude(
+            Q(order__status__in=("cancelled", "refunded"))
+            | Q(order__payment_status="refunded")
+            | Q(order__is_test_order=True)
+        )
+
+    @staticmethod
+    def _total_units(lines) -> int:
+        """Add up the units of order lines."""
+        return lines.aggregate(total=Coalesce(Sum(UNITS_SOLD), 0))["total"]
+
+    @classmethod
+    def _units_by_product(cls, since, **filters) -> dict:
+        """Return the units sold since a moment, by product ID."""
+        return dict(
+            cls._sold_lines(order__created_at__gte=since, **filters)
+            .values("product_id")
+            .annotate(total=Sum(UNITS_SOLD))
+            .values_list("product_id", "total")
+        )
+
     @classmethod
     def _compute_velocity(cls, product_id, variant_id=None, days=30):
         """
@@ -99,22 +140,11 @@ class InventoryService:
 
         Returns Decimal average daily units sold.
         """
-        from catalog.models import StockMovement
-
-        now = timezone.now()
-        start_date = now - timedelta(days=days)
-
-        filters = Q(
-            stock_item__product_id=product_id,
-            movement_type="fulfillment",
-            created_at__gte=start_date,
-        )
+        filters = {"product_id": product_id}
         if variant_id:
-            filters &= Q(stock_item__variant_id=variant_id)
-
-        total_units = StockMovement.objects.filter(filters).aggregate(
-            total=Coalesce(Sum(Abs("quantity")), Value(0), output_field=IntegerField())
-        )["total"]
+            filters["variant_id"] = variant_id
+        since = timezone.now() - timedelta(days=days)
+        total_units = cls._total_units(cls._sold_lines(order__created_at__gte=since, **filters))
 
         if days <= 0:
             return Decimal("0.00")
@@ -199,37 +229,22 @@ class InventoryService:
             .count()
         )
 
-        # Top velocity products (5 products with highest fulfillment volume in 30 days)
-        top_velocity_qs = (
-            StockMovement.objects.filter(
-                movement_type="fulfillment",
-                created_at__gte=thirty_days_ago,
-                stock_item__product__track_inventory=True,
+        # Top velocity products (the 5 that sold most units in 30 days)
+        top_velocity_products = [
+            {
+                "product_id": item["product_id"],
+                "product_name": item["product__name"],
+                "sku": item["product__sku"],
+                "units_sold_30d": item["total_sold"],
+                "daily_average": round(Decimal(item["total_sold"]) / Decimal("30"), 2),
+            }
+            for item in cls._sold_lines(
+                order__created_at__gte=thirty_days_ago, product__track_inventory=True
             )
-            .values(
-                "stock_item__product_id",
-                "stock_item__product__name",
-                "stock_item__product__sku",
-            )
-            .annotate(
-                total_sold=Sum(Abs("quantity")),
-            )
+            .values("product_id", "product__name", "product__sku")
+            .annotate(total_sold=Sum(UNITS_SOLD))
             .order_by("-total_sold")[:5]
-        )
-
-        top_velocity_products = []
-        for item in top_velocity_qs:
-            total_sold = item["total_sold"] or 0
-            daily_avg = Decimal(str(total_sold)) / Decimal("30") if total_sold else Decimal("0.00")
-            top_velocity_products.append(
-                {
-                    "product_id": item["stock_item__product_id"],
-                    "product_name": item["stock_item__product__name"],
-                    "sku": item["stock_item__product__sku"],
-                    "units_sold_30d": total_sold,
-                    "daily_average": round(daily_avg, 2),
-                }
-            )
+        ]
 
         # Recent stockouts (5 most recent products to hit 0 stock)
         recent_stockout_qs = (
@@ -361,32 +376,9 @@ class InventoryService:
         # Build enriched product data
         product_ids = [p.id for p in products]
 
-        # Compute 7-day and 30-day fulfillment volumes per product
-        velocity_7d_data = dict(
-            StockMovement.objects.filter(
-                movement_type="fulfillment",
-                created_at__gte=seven_days_ago,
-                stock_item__product_id__in=product_ids,
-            )
-            .values("stock_item__product_id")
-            .annotate(
-                total=Sum(Abs("quantity")),
-            )
-            .values_list("stock_item__product_id", "total")
-        )
-
-        velocity_30d_data = dict(
-            StockMovement.objects.filter(
-                movement_type="fulfillment",
-                created_at__gte=thirty_days_ago,
-                stock_item__product_id__in=product_ids,
-            )
-            .values("stock_item__product_id")
-            .annotate(
-                total=Sum(Abs("quantity")),
-            )
-            .values_list("stock_item__product_id", "total")
-        )
+        # Units sold per product in the last 7 and 30 days
+        velocity_7d_data = cls._units_by_product(seven_days_ago, product_id__in=product_ids)
+        velocity_30d_data = cls._units_by_product(thirty_days_ago, product_id__in=product_ids)
 
         # Last restock per product (adjustment movements with positive quantity)
         last_restock_qs = (
@@ -508,7 +500,7 @@ class InventoryService:
         Returns:
             dict with current stock, velocity averages, trend, and daily sales
         """
-        from catalog.models import Product, StockItem, StockMovement
+        from catalog.models import Product, StockItem
 
         now = timezone.now()
         today = now.date()
@@ -543,27 +535,14 @@ class InventoryService:
         mid_point = now - timedelta(days=15)
         thirty_days_ago = now - timedelta(days=30)
 
-        movement_filters = Q(
-            stock_item__product_id=product_id,
-            movement_type="fulfillment",
-        )
+        sold = cls._sold_lines(product_id=product_id)
         if variant_id:
-            movement_filters &= Q(stock_item__variant_id=variant_id)
+            sold = sold.filter(variant_id=variant_id)
 
-        first_half = StockMovement.objects.filter(
-            movement_filters,
-            created_at__gte=thirty_days_ago,
-            created_at__lt=mid_point,
-        ).aggregate(total=Coalesce(Sum(Abs("quantity")), Value(0), output_field=IntegerField()))[
-            "total"
-        ]
-
-        second_half = StockMovement.objects.filter(
-            movement_filters,
-            created_at__gte=mid_point,
-        ).aggregate(total=Coalesce(Sum(Abs("quantity")), Value(0), output_field=IntegerField()))[
-            "total"
-        ]
+        first_half = cls._total_units(
+            sold.filter(order__created_at__gte=thirty_days_ago, order__created_at__lt=mid_point)
+        )
+        second_half = cls._total_units(sold.filter(order__created_at__gte=mid_point))
 
         if first_half > 0:
             trend_pct = round(((second_half - first_half) / first_half) * 100, 1)
@@ -588,22 +567,13 @@ class InventoryService:
         # Daily sales data for the requested period
         period_start = today - timedelta(days=num_days - 1)
 
-        daily_movements = (
-            StockMovement.objects.filter(
-                movement_filters,
-                created_at__date__gte=period_start,
-            )
-            .annotate(
-                sale_date=TruncDate("created_at"),
-            )
+        daily_lookup = dict(
+            sold.filter(order__created_at__date__gte=period_start)
+            .annotate(sale_date=TruncDate("order__created_at"))
             .values("sale_date")
-            .annotate(
-                units_sold=Sum(Abs("quantity")),
-            )
-            .order_by("sale_date")
+            .annotate(units_sold=Sum(UNITS_SOLD))
+            .values_list("sale_date", "units_sold")
         )
-
-        daily_lookup = {row["sale_date"]: row["units_sold"] or 0 for row in daily_movements}
 
         # Build daily sales array with running stock level estimation
         # We work backwards from current stock to estimate historical levels
@@ -778,7 +748,7 @@ class InventoryService:
         Returns:
             dict with suggestions list and pagination
         """
-        from catalog.models import Product, StockMovement
+        from catalog.models import Product
 
         now = timezone.now()
         today = now.date()
@@ -812,18 +782,8 @@ class InventoryService:
         )
 
         # Get sales velocity over the configured window for all tracked products
-        velocity_data = dict(
-            StockMovement.objects.filter(
-                movement_type="fulfillment",
-                created_at__gte=velocity_window_start,
-                stock_item__product__status="published",
-                stock_item__product__track_inventory=True,
-            )
-            .values("stock_item__product_id")
-            .annotate(
-                total=Sum(Abs("quantity")),
-            )
-            .values_list("stock_item__product_id", "total")
+        velocity_data = cls._units_by_product(
+            velocity_window_start, product__status="published", product__track_inventory=True
         )
 
         # Build suggestions for products with <= 30 days supply
@@ -871,7 +831,7 @@ class InventoryService:
                 str(lead_days + safety_multiplier * lead_days)
             ) - Decimal(str(available))
             reorder_qty = max(Decimal("0"), reorder_qty)
-            reorder_qty = int(reorder_qty.quantize(Decimal("1")))
+            reorder_qty = ceil(reorder_qty)  # half a unit is still needed
 
             # Projected stockout date
             if vel_daily > 0 and available > 0:

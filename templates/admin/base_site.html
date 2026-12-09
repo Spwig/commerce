@@ -217,6 +217,11 @@
                     <span class="menu-text">{% trans "Returns & RMA" %}</span>
                     {% if menu_badges.returns_pending %}<span class="menu-badge menu-badge-danger">{{ menu_badges.returns_pending }}</span>{% endif %}
                 </a>
+                <a href="{% url 'admin:orders_refund_changelist' %}" class="menu-item" data-tooltip="{% trans 'Finish refunds, and record those you have paid yourself' %}" data-badge-key="refunds_waiting">
+                    <span class="menu-icon"><i class="fas fa-hand-holding-usd"></i></span>
+                    <span class="menu-text">{% trans "Refunds" %}</span>
+                    {% if menu_badges.refunds_waiting %}<span class="menu-badge menu-badge-danger">{{ menu_badges.refunds_waiting }}</span>{% endif %}
+                </a>
             </div>
             {% endif %}
 
@@ -1300,6 +1305,21 @@
             <button type="button" class="mfa-banner-dismiss" data-action="dismiss-mfa-banner" aria-label="{% trans 'Dismiss' %}">
                 <i class="fas fa-times"></i>
             </button>
+        </div>
+        {% endif %}
+        {% load automation %}
+        {% paused_automation as paused_jobs %}
+        {% if paused_jobs %}
+        <div class="mfa-grace-banner mfa-banner-warning">
+            <div class="mfa-banner-icon"><i class="fas fa-pause-circle"></i></div>
+            <div class="mfa-banner-content">
+                <strong>{% trans "Automatic jobs are paused:" %}</strong>
+                {% trans "Since a backup was restored, subscriptions are not charged and scheduled emails are not sent." %}
+            </div>
+            <a href="{% url 'admin:management_resume_automation' %}" class="mfa-banner-action">
+                <i class="fas fa-play"></i>
+                {% trans "Check and resume" %}
+            </a>
         </div>
         {% endif %}
         {% if menu_badges.platform_update %}

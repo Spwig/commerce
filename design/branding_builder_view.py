@@ -10,15 +10,16 @@ from django.shortcuts import get_object_or_404, render
 from django.utils.decorators import method_decorator
 from django.utils.translation import gettext as _
 from django.views import View
-from django.views.decorators.csrf import csrf_exempt
 
 from core.decorators import allow_iframe_sameorigin
+from staff_roles.decorators import requires_category_access
 
 from .theme_models import Theme, ThemeBranding
 from .theme_utils import get_active_theme
 
 
 @method_decorator(staff_member_required, name="dispatch")
+@method_decorator(requires_category_access("design"), name="dispatch")
 class BrandingBuilderView(View):
     """Main branding builder interface"""
 
@@ -127,6 +128,7 @@ class BrandingBuilderView(View):
 
 
 @method_decorator([staff_member_required, allow_iframe_sameorigin], name="dispatch")
+@method_decorator(requires_category_access("design"), name="dispatch")
 class BrandingPreviewFrameView(View):
     """Isolated preview frame for branding"""
 
@@ -146,7 +148,8 @@ class BrandingPreviewFrameView(View):
         return render(request, "design/branding_preview_frame.html", context)
 
 
-@method_decorator([staff_member_required, csrf_exempt, allow_iframe_sameorigin], name="dispatch")
+@method_decorator([staff_member_required, allow_iframe_sameorigin], name="dispatch")
+@method_decorator(requires_category_access("design"), name="dispatch")
 class BrandingUpdateView(View):
     """AJAX endpoint for live branding updates"""
 
@@ -255,7 +258,8 @@ class BrandingUpdateView(View):
                 target[key] = value
 
 
-@method_decorator([staff_member_required, csrf_exempt], name="dispatch")
+@method_decorator([staff_member_required], name="dispatch")
+@method_decorator(requires_category_access("design"), name="dispatch")
 class BrandingSaveView(View):
     """Save all branding changes"""
 
@@ -306,6 +310,7 @@ class BrandingSaveView(View):
 
 
 @method_decorator(staff_member_required, name="dispatch")
+@method_decorator(requires_category_access("design"), name="dispatch")
 class BrandingExportView(View):
     """Export branding configuration"""
 
@@ -342,7 +347,8 @@ class BrandingExportView(View):
         return response
 
 
-@method_decorator([staff_member_required, csrf_exempt], name="dispatch")
+@method_decorator([staff_member_required], name="dispatch")
+@method_decorator(requires_category_access("design"), name="dispatch")
 class BrandingImportView(View):
     """Import branding configuration"""
 

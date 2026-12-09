@@ -16,12 +16,14 @@ from django.utils.decorators import method_decorator
 from django.views import View
 
 from core.decorators import allow_iframe_sameorigin
+from staff_roles.decorators import requires_category_access
 
 from .layout_renderer import LayoutRenderer
 from .theme_models import ThemeBranding
 
 
 @method_decorator([staff_member_required, allow_iframe_sameorigin], name="dispatch")
+@method_decorator(requires_category_access("design"), name="dispatch")
 class LayoutRendererDemoView(View):
     """
     Demonstration view showing LayoutRenderer integration.
@@ -87,6 +89,7 @@ class LayoutRendererDemoView(View):
 
 
 @method_decorator([staff_member_required, allow_iframe_sameorigin], name="dispatch")
+@method_decorator(requires_category_access("design"), name="dispatch")
 class BrandingPreviewWithRendererView(View):
     """
     Example of integrating LayoutRenderer with Brand Builder.
@@ -128,6 +131,7 @@ class BrandingPreviewWithRendererView(View):
 
 
 @method_decorator([staff_member_required, allow_iframe_sameorigin], name="dispatch")
+@method_decorator(requires_category_access("design"), name="dispatch")
 class PageBuilderPreviewWithRendererView(View):
     """
     Example of integrating LayoutRenderer with Page Editor.

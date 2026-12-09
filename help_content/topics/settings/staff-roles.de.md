@@ -2,59 +2,59 @@
 title: Mitarbeiterrollen und Berechtigungen
 ---
 
-Mitarbeiterrollen ermöglichen es Ihnen, genau zu steuern, was jeder Teammitglied im Admin-Bereich und am POS-Terminal sehen und tun kann. Definieren Sie Rollen mit spezifischen Berechtigungen und weisen Sie diese den Mitarbeitern zu. Ein Benutzer kann mehrere Rollen haben, und seine effektiven Berechtigungen sind die Kombination aller zugewiesenen Rollen.
+Mitarbeiterrollen ermöglichen es Ihnen, genau zu steuern, was jedes Teammitglied sehen und tun kann – sowohl im Admin-Panel als auch am POS-Terminal. Definieren Sie Rollen mit spezifischen Berechtigungen und weisen Sie sie anschließend Mitarbeitern zu. Ein Benutzer kann mehrere Rollen innehaben, und seine effektiven Berechtigungen sind die Kombination aller zugewiesenen Rollen.
 
 ![Mitarbeiterrollen](/static/core/admin/img/help/staff-roles/role-list.webp)
 
-## So funktioniert es
+## Funktionsweise
 
 1. Sie erstellen **Rollen**, die einen Satz von Berechtigungen definieren (z. B. "Bestellmanager", "Kassierer")
-2. Jede Rolle kontrolliert zwei Arten von Zugriff: **Admin-Bereich-Berechtigungen** und **POS-Berechtigungen**
-3. Sie **weisen Rollen** den Mitarbeitern aus deren Profilseite zu
-4. Die effektiven Berechtigungen eines Mitarbeiters sind die **Vereinigung** aller Rollen – wenn eine Rolle Zugriff gewährt, hat der Benutzer ihn
-5. Berechtigungen werden **cache**-gehalten, um die Leistung zu verbessern und werden automatisch aktualisiert, wenn sich die Rollen ändern
+2. Jede Rolle steuert zwei Arten von Zugriff: **Admin-Panel-Berechtigungen** und **POS-Berechtigungen**.
+3. Sie **weisen Rollen** Mitarbeitern von deren Profilseite zu.
+4. Die effektiven Berechtigungen eines Mitarbeiters sind die **Vereinigung** aller seiner Rollen – wenn eine Rolle Zugriff gewährt, hat der Benutzer diesen.
+5. Berechtigungen werden aus Leistungsgründen **gecacht** und automatisch aktualisiert, wenn sich Rollen ändern.
 
 ## Vordefinierte Rollen
 
-Spwig beinhaltet 7 eingebaute Rollen, die die häufigsten Teamstrukturen abdecken. Diese können nicht gelöscht werden, aber Sie können benutzerdefinierte Rollen für spezifischere Anforderungen erstellen.
+Spwig enthält 7 integrierte Rollen, die die häufigsten Teamstrukturen abdecken. Diese können nicht gelöscht werden, aber Sie können benutzerdefinierte Rollen für spezifischere Anforderungen erstellen.
 
 | Rolle | Zugriff | Beschreibung |
 |------|--------|-------------|
-| **Geschäftsinhaber** | Admin + POS | Vollzugriff auf alles. Für den primären Geschäftsinhaber. |
-| **Geschäftsführer** | Admin + POS | Tägliche Operationen – Vollzugriff auf Produkte, Bestellungen, Kunden, Marketing und Suche. Nur zum Anschauen für Design, E-Mail, Zahlungen und Einstellungen. |
-| **Inhaltseditor** | Admin | Verwaltet Seiten, Blog-Beiträge, Design und Medien. Nur zum Anschauen für Produkte. |
-| **Bestellmanager** | Admin | Handhabt Bestellungen, Versand, Rückgaben und Kundenservice. Nur zum Anschauen für Produkte. |
-| **Marketing-Manager** | Admin | Verwaltet Promotion, Gutscheine, Affiliate, Treueprogramme und Empfehlungsprogramme. Nur zum Anschauen für Produkte, Kunden und Medien. |
-| **Kassierer** | Nur POS | Frontline-POS-Mitarbeiter. Kann Verkäufe abwickeln und den Gesamtwert von Geschenkgutscheinen prüfen. Keine Rabatte, Rückgaben oder Bargeldverwaltung. |
-| **Senior-Kassierer** | Nur POS | Erfahrene POS-Mitarbeiter. Kann Rückgaben abwickeln, Rabatte (bis zu 25 %) anwenden, Bargeld verwalten und Schichten beenden. |
+| **Store Owner** | Admin + POS | Vollzugriff auf alles. Für den primären Store-Administrator. |
+| **Store Manager** | Admin + POS | Tagesgeschäft – Vollzugriff auf Produkte, Bestellungen, Kunden, Marketing und Suche. Nur-Lese-Zugriff auf Design, E-Mail, Zahlungen und Einstellungen. |
+| **Content Editor** | Admin | Verwaltet Seiten, Blog-Beiträge, Design und Medien. Nur-Lese-Zugriff auf Produkte. |
+| **Order Manager** | Admin | Bearbeitet Bestellungen, Versand, Retouren und Kundenservice. Nur-Lese-Zugriff auf Produkte. |
+| **Marketing Manager** | Admin | Verwaltet Promotionen, Gutscheine, Affiliate-, Loyalitäts- und Empfehlungsprogramme. Nur-Lese-Zugriff auf Produkte, Kunden und Medien. |
+| **Cashier** | Nur POS | Frontline-POS-Personal. Kann Verkäufe abwickeln und Geschenkkarten-Salden prüfen. Keine Rabatte, Erstattungen oder Bargeldverwaltung. |
+| **Senior Cashier** | Nur POS | Erfahrenes POS-Personal. Kann Erstattungen abwickeln, Rabatte anwenden (bis zu 25 %), Bargeld verwalten und Schichten abschließen. |
 
 ## Erstellen einer benutzerdefinierten Rolle
 
-Gehen Sie zu **Einstellungen > Mitarbeiterrollen** und klicken Sie auf **Rolle hinzufügen**.
+Navigieren Sie zu **Einstellungen > Mitarbeiterrollen** und klicken Sie auf **Rolle hinzufügen**.
 
 ### Allgemeine Einstellungen
 
 | Einstellung | Beschreibung |
 |---------|-------------|
-| **Anzeigename** | Der Rollenname, der im Admin-Bereich angezeigt wird (z. B. "Lagerpersonal") |
+| **Anzeigename** | Der Rollename, der im Admin-Panel angezeigt wird (z. B. "Lagerpersonal") |
 | **Beschreibung** | Eine kurze Erklärung, wofür diese Rolle gedacht ist |
 | **Sortierreihenfolge** | Steuert die Anzeigereihenfolge in der Rollenliste |
-| **Symbol** | Wählen Sie aus 20 Symbolen, um die Rolle visuell zu kennzeichnen |
-| **Abzeichenfarbe** | Farbe für Rollenabzeichen (Blau, Grün, Orange, Rot, Türkis, Grau) |
-| **Admin-Bereich** | Schalten Sie ein, ob diese Rolle den Admin-Bereichs-Zugriff gewährt |
-| **POS-Terminals** | Schalten Sie ein, ob diese Rolle den POS-Terminal-Zugriff gewährt |
+| **Symbol** | Wählen Sie aus 20 Symbolen, um die Rolle visuell zu identifizieren |
+| **Badge-Farbe** | Farbe, die für Rollen-Badges verwendet wird (Blau, Grün, Orange, Rot, Türkis, Grau) |
+| **Admin-Panel** | Schalten Sie ein, ob diese Rolle Admin-Backend-Zugriff gewährt |
+| **POS-Terminals** | Schalten Sie ein, ob diese Rolle POS-Terminal-Zugriff gewährt |
 
 ### Admin-Berechtigungskategorien
 
-Der Admin-Berechtigungsreiter organisiert alle Plattformfunktionen in 13 Kategorien. Für jede Kategorie legen Sie einen von drei Zugriffsstufen fest:
+Der Tab für Admin-Berechtigungen gliedert alle Plattformfunktionen in 13 Kategorien. Für jede Kategorie legen Sie eines von drei Zugriffsstufen fest:
 
 - **Keine** – Kein Zugriff auf diesen Bereich (Menüpunkte werden ausgeblendet)
-- **Anzeigen** – Nur-Lese-Zugriff (kann Daten ansehen, aber nicht ändern)
-- **Voll** – Vollzugriff (kann ansehen, erstellen, bearbeiten und löschen)
+- **Ansehen** – Nur-Lese-Zugriff (Daten können angesehen, aber nicht geändert werden)
+- **Vollständig** – Vollzugriff (kann ansehen, erstellen, bearbeiten und löschen)
 
 ![Berechtigungskategorien](/static/core/admin/img/help/staff-roles/permission-categories.webp)
 
-| Kategorie | Steuerungsbereich |
+| Kategorie | Was wird gesteuert |
 |----------|-----------------|
 | **Produktkatalog** | Produkte, Kategorien, Marken, Attribute, Bestand, Lager, digitale Assets |
 | **Bestellungen & Abwicklung** | Bestellungen, Erstattungen, Retouren, Versand, Versandkonfiguration |
@@ -81,20 +81,20 @@ Wenn die Rolle POS-Zugriff gewährt, können Sie im Tab POS-Berechtigungen genau
 | Gruppe | Berechtigung | Beschreibung |
 |-------|-----------|-------------|
 | **Allgemein** | POS-Zugriff | Kann das POS-System überhaupt verwenden |
-| **Verkäufe & Rabatte** | Manuelle Rabatte | Kann manuelle Rabatte auf Zeilenebene oder auf den gesamten Warenkorb anwenden |
+| **Verkäufe & Rabatte** | Manuelle Rabatte | Kann manuelle Rabatte auf Zeilen- oder Warenkorb-Ebene anwenden |
 | | Maximale Rabatt-% | Der höchstens erlaubte Rabattprozentsatz (0–100) |
 | | Preisüberschreibung | Kann Produktpreise an der Kasse überschreiben |
 | **Erstattungen & Stornierungen** | Erstattungen bearbeiten | Kann Erstattungen für POS-Bestellungen bearbeiten |
 | | Bestellungen stornieren | Kann POS-Bestellungen aus der aktuellen Schicht stornieren |
 | **Geschenkkarten** | Geschenkkarten ausstellen | Kann neue Geschenkkarten an der Kasse ausstellen |
 | | Geschenkkarten-Saldo prüfen | Kann Geschenkkarten-Salden abfragen |
-| **Bargeldverwaltung** | Bargeldverwaltung | Kann Bargeldeinzahlungen und Bargeldauszahlungen durchführen |
+| **Bargeldverwaltung** | Bargeldverwaltung | Kann Bargeldeinzahlungen und -auszahlungen durchführen |
 | | Kasse öffnen | Kann die Kasse ohne Verkauf öffnen |
-| | Schichten schließen | Kann Schichten schließen und die Kassenabrechnung durchführen |
+| | Schichten schließen | Kann Schichten schließen und eine Bargeldabrechnung durchführen |
 | **Berichte** | POS-Berichte anzeigen | Kann Schichtberichte und Umsatzübersichten anzeigen |
-| **Bestand** | Bestandsanpassungen | Kann Bestandsmengen anpassen (Wareneingang, Schaden, Zählung, Retoure) |
+| **Bestand** | Bestandsanpassungen | Kann Bestandsmengen anpassen (Wareneingang, Schaden, Nachzählung, Retoure) |
 
-Für boolesche Berechtigungen gilt: Wenn **eine** der Rollen des Benutzers sie aktiviert, hat der Benutzer diese Berechtigung. Für die Maximale Rabatt-% gilt der **höchste** Wert über alle Rollen hinweg.
+Für boolesche Berechtigungen gilt: Wenn **eine** der Rollen eines Benutzers sie aktiviert, hat der Benutzer diese Berechtigung. Für die Maximale Rabatt-% gilt der **höchste** Wert über alle Rollen hinweg.
 
 ## Mitarbeiter verwalten
 
@@ -102,7 +102,7 @@ Navigieren Sie zu **Einstellungen > Mitarbeiterverwaltung**, um Ihr Team anzuzei
 
 ### Mitarbeiterliste
 
-Die Mitarbeiterliste zeigt alle Benutzer mit Mitarbeiterzugriff. Für jedes Mitglied können Sie Folgendes einsehen:
+Die Mitarbeiterliste zeigt alle Benutzer mit Mitarbeiterzugriff. Für jedes Mitglied können Sie Folgendes sehen:
 - **Name und E-Mail**
 - **Zugewiesene Rollen** (dargestellt als farbige Badges)
 - **Zugriffstyp** — Nur Admin, nur POS oder beides
@@ -125,7 +125,7 @@ Verwenden Sie die Filter, um nach Rolle, Zugriffstyp oder 2FA-Status zu filtern.
 2. Geben Sie die E-Mail-Adresse, den Vornamen und den Nachnamen des Benutzers ein
 3. Legen Sie ein temporäres Passwort fest
 4. Weisen Sie eine oder mehrere Rollen zu
-5. Der Benutzer kann sich nun mit dem Zugriff anmelden, den seine Rollen bereitstellen
+5. Der Benutzer kann sich nun mit den Zugriffsrechten anmelden, die seine Rollen bereitstellen
 
 ## Rollen klonen
 
@@ -136,43 +136,60 @@ Um eine neue Rolle auf Basis einer vorhandenen zu erstellen:
 Öffnen Sie die Rolle, die Sie kopieren möchten
 2.
 
-Klicken Sie unten auf der Seite auf **Rolle klonen**
+Klicken Sie am Ende der Seite auf **Rolle kopieren**
 3.
 
-Es wird eine neue Rolle mit denselben Berechtigungen erstellt
+Wird eine neue Rolle mit allen gleichen Berechtigungen erstellt
 4.
 
-Benennen Sie sie um und passen Sie die Berechtigungen bei Bedarf an
+Benennen Sie sie um und passen Sie die Berechtigungen nach Bedarf an
 5.
 
 Speichern Sie die neue Rolle
 
-Dies ist nützlich, wenn Sie eine Rolle benötigen, die einer vorhandenen ähnelt, aber geringfügige Unterschiede aufweist – beispielsweise ein „Junior Manager“ auf Basis des „Store Managers“, jedoch mit weniger Berechtigungen.
+Dies ist nützlich, wenn Sie eine Rolle benötigen, die einer vorhandenen Rolle ähnlich ist, aber geringfügige Unterschiede aufweist – beispielsweise einen „Junior-Manager“, der auf „Store Manager“ basiert, aber weniger Berechtigungen hat.
 
-## Wie Berechtigungen angewendet werden
+## Wie Berechtigungen angewandt werden
 
-### Admin-Bereich
+### Admin-Oberfläche
 
-- **Menüsichtbarkeit** — Seitleistenabschnitte werden für Kategorien ausgeblendet, für die der Benutzer keinen Zugriff („None“) hat
-- **Seitenzugriff** — Der Versuch, eine eingeschränkte Seite zu besuchen, führt zu einer Berechtigungsfehlermeldung
-- **Einschränkungen bei Aktionen** — Bei „View“-Zugriff werden die Schaltflächen für Bearbeiten und Löschen ausgeblendet und Speichervorgänge blockiert
-- **Superuser-Bypass** — Superuser-Konten haben immer vollen Zugriff, unabhängig von Rollenzuweisungen
-- **Nur für den Inhaber** — Domain & SSL (die Webadresse und das Sicherheitszertifikat Ihres Shops) können nur von Superuser-Konten verwaltet werden. Keine Rolle gewährt diesen Zugriff, unabhängig von deren Berechtigungsebenen.
-- **Setup-Assistent** — Erfordert „Full“-Zugriff auf Einstellungen. Mitarbeiter ohne diesen Zugriff sehen weder den Assistenten-Banner noch den Menülink.
+- **Menü-Sichtbarkeit** – Seitenbereiche werden für Kategorien ausgeblendet, bei denen der Benutzer „Keine“-Zugriff hat
+- **Seitenzugriff** – Wenn versucht wird, eine eingeschränkte Seite zu besuchen, wird ein Berechtigungsfehler angezeigt
+- **Aktionseinschränkungen** – Bei „Anzeige“-Zugriff werden Bearbeiten- und Löschen-Schaltflächen ausgeblendet und Speichervorgänge blockiert
+- **Superuser-Überbrückung** – Superuser-Konten haben immer vollen Zugriff, unabhängig von Rollenzuweisungen
+- **Eigentümer-only-Einstellungen** – Nur Superuser-Konten können diese verwenden, egal was eine Rolle erlaubt:
+  - Domain- und SSL-Adressen (Ihre Webadresse und das Sicherheitszertifikat)
+  - Datenbankbrowser, Abfrage-Runner, Backups und Backup-Ziele
+  - Dateimanager und Systemprotokolle
+  - Datenmigration und Store-Sync
+  - Der Update-Server-Adressen
+- **Eigentümer-Konten sind geschützt** – Mitarbeiter mit „Vollem“-Zugriff auf Benutzer und Rollen können andere Mitarbeiter verwalten und Rollen zuweisen, aber sie können keine Superuser-Konten bearbeiten oder jemanden zu einem Superuser machen
+- **Medienbibliothek** – Jeder Mitarbeiter kann Bilder durchsuchen. Zum Hochladen ist „Volles“-Zugriff auf einen Bereich erforderlich, der Bilder verwendet, z. B. Katalog oder Inhalt. Bearbeiten oder Löschen von Bildern erfordert „Volles“-Zugriff auf Medien.
+- **Einrichtungswizard** – Benötigt „Volles“-Zugriff auf Einstellungen. Mitarbeiter ohne diesen Zugriff sehen die Wizard-Banner oder Menüverknüpfung nicht.
 
-### POS-Terminal
+### Rollen nur für Leute geben, denen Sie vollständig vertrauen
 
-- **Anmeldekontrolle** — Nur Benutzer mit mindestens einer Rolle, bei der „POS Terminals“ aktiviert ist, können sich am POS anmelden
-- **Funktionsumschalter** — POS-Schaltflächen und Aktionen (Rückerstattung, Rabatt, Storno usw.) werden basierend auf den zusammengeführten POS-Berechtigungen des Benutzers angezeigt oder ausgeblendet
-- **Rabattgrenze** — Das Maximum Discount % erzwingt eine harte Grenze für die Höhe des Rabatts, den ein POS-Bedienungsmitarbeiter anwenden kann
-- **API-Durchsetzung** — Alle POS-Berechtigungen werden serverseitig auf der API-Ebene geprüft, nicht nur in der Benutzeroberfläche
+Einige Kategorien sind bei „Volle“-Zugriff mächtig, weil sie es jemandem ermöglichen, bestimmte Dinge zu tun:
+
+- **Benutzer & Rollen** – Kann Rollen erstellen und sie jemandem zuweisen, einschließlich sich selbst, sodass sie auf jede andere Kategorie zugreifen können
+- **Inhalt** und **Design** – Kann benutzerdefinierte HTML- und JavaScript-Codes zu Ihrem Storefront hinzufügen, die für jeden Besucher, einschließlich Sie, ausgeführt werden
+- **System & Updates** – Kann Komponenten und Plattform-Updates installieren
+
+Für alle anderen sollte die niedrigste Ebene vergeben werden, die es ihnen ermöglicht, ihre Arbeit zu erledigen.
+
+## POS-Terminal
+
+- **Login-Tor** – Nur Benutzer, die mindestens eine Rolle haben, bei der „POS-Terminals“ aktiviert sind, können sich am POS anmelden
+- **Feature-Toggles** – POS-Tasten und Aktionen (Rückerstattung, Rabatt, Stornierung usw.) werden basierend auf den kombinierten POS-Berechtigungen des Benutzers angezeigt oder ausgeblendet
+- **Rabatt-Obergrenze** – Der Maximalrabatt % setzt eine harte Grenze für den maximalen Rabatt fest, den ein POS-Bedienungskraft anwenden kann
+- **API-Einhaltung** – Alle POS-Berechtigungen werden serverseitig in der API-Ebene geprüft, nicht nur in der Benutzeroberfläche
 
 ## Tipps
 
-- **Beginnen Sie mit vordefinierten Rollen** — Die 7 integrierten Rollen decken die meisten Teamstrukturen ab. Erstellen Sie benutzerdefinierte Rollen nur, wenn Sie spezifischere Zugriffskontrollen benötigen.
-- **Nutzen Sie die Klon-Funktion** — Wenn Sie eine Rolle benötigen, die einer vorhandenen ähnelt, klonen Sie diese und passen Sie sie an, anstatt sie von Grund auf neu zu erstellen.
-- **Weisen Sie bei Bedarf mehrere Rollen zu** — Ein Mitarbeiter, der sowohl Bestellungen als auch Marketing bearbeitet, kann sowohl die Rolle „Order Manager“ als auch „Marketing Manager“ zugewiesen bekommen. Berechtigungen werden automatisch kombiniert.
-- **Trennen Sie Admin- und POS-Zugriff** — Kassierer benötigen in der Regel keinen Admin-Zugriff, und Büroangestellte keinen POS-Zugriff. Verwenden Sie die Zugriffsumschalter, um die Berechtigungen sauber zu halten.
-- **Legen Sie Rabattgrenzen für POS-Mitarbeiter fest** — Das Maximum Discount % verhindert, dass Kassierer übermäßige Rabatte anwenden. Setzen Sie es auf 0 für keine Rabatte oder auf einen angemessenen Höchstwert wie 10–25 % für erfahrene Mitarbeiter.
-- **Prüfen Sie Rollen regelmäßig** — Wenn Ihr Team wächst, prüfen Sie die Rollenzuweisungen, um sicherzustellen, dass Mitarbeiter nur über den minimalen Zugriff verfügen, den sie für ihre Arbeit benötigen. Entfernen Sie Rollen, wenn Personen ihre Position wechseln.
-- **Aktivieren Sie 2FA für sensible Rollen** — Mitarbeiter mit Zugriff auf Zahlungen, Einstellungen oder Benutzerverwaltung sollten aus Sicherheitsgründen die Zwei-Faktor-Authentifizierung aktiviert haben.
+- **Starten Sie mit vordefinierten Rollen** – Die 7 eingebauten Rollen decken die meisten Teamstrukturen ab. Erstellen Sie nur dann benutzerdefinierte Rollen, wenn Sie genauere Zugriffssteuerungen benötigen.
+- **Verwenden Sie das Klon-Feature** – Wenn Sie eine Rolle benötigen, die einer vorhandenen Rolle ähnelt, klonen Sie sie und passen Sie sie an, anstatt von Grund auf zu beginnen.
+- **Weisen Sie bei Bedarf mehrere Rollen zu** – Ein Mitarbeiter, der mit Bestellungen und Marketing befasst ist, kann die Rollen „Bestellmanager“ und „Marketingmanager“ erhalten. Die Berechtigungen werden automatisch kombiniert.
+- **Trennen Sie Admin- und POS-Zugriff** – Kassierer benötigen in der Regel keinen Admin-Zugriff, und Büroangestellte benötigen keinen POS-Zugriff. Verwenden Sie die Zugriffsschalter, um Dinge sauber zu halten.
+- **Legen Sie Rabattbegrenzungen für POS-Bedienungskräfte fest** – Der Maximalrabatt % verhindert, dass Kassierer zu große Rabatte anwenden. Legen Sie ihn auf 0 fest, um keine Rabatte zu ermöglichen, oder eine vernünftige Obergrenze wie 10–25 % für Senior-Mitarbeiter.
+- **Überprüfen Sie Rollen periodisch** – Wenn sich Ihr Team vergrößert, auditieren Sie Rollenzuweisungen, um sicherzustellen, dass Mitarbeiter den minimalen Zugriff für ihre Arbeit haben. Entfernen Sie Rollen, wenn sich die Positionen ändern.
+- **Aktivieren Sie 2FA für sensible Rollen** – Mitarbeiter mit Zugriff auf Zahlungen, Einstellungen oder Benutzer-Management sollten zwei-Faktor-Authentifizierung aktiviert haben, um Sicherheit zu gewährleisten.

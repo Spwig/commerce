@@ -6,6 +6,8 @@ from django.utils.html import format_html
 from django.utils.safestring import mark_safe
 from django.utils.translation import gettext_lazy as _
 
+from staff_roles.decorators import any_staff, requires_category_access
+
 from .forms import MediaAssetForm
 from .models import (
     ImageSizePreset,
@@ -16,6 +18,7 @@ from .models import (
     MediaUsage,
     Tag,
 )
+from .permissions import MEDIA_PICKER_CATEGORIES
 from .services import ImageProcessor
 
 
@@ -177,7 +180,11 @@ class MediaAssetAdmin(admin.ModelAdmin):
                 name="media_library_gallery",
             ),
             path(
-                "upload/", self.admin_site.admin_view(self.upload_view), name="media_library_upload"
+                "upload/",
+                self.admin_site.admin_view(
+                    requires_category_access(*MEDIA_PICKER_CATEGORIES)(self.upload_view)
+                ),
+                name="media_library_upload",
             ),
             path(
                 "api/search/",
@@ -222,6 +229,7 @@ class MediaAssetAdmin(admin.ModelAdmin):
 
         return super().changelist_view(request, extra_context=extra_context)
 
+    @any_staff
     def gallery_view(self, request):
         """Gallery view for selecting images"""
         context = dict(
@@ -285,6 +293,7 @@ class MediaAssetAdmin(admin.ModelAdmin):
             # Validation failed - return errors
             return JsonResponse({"status": "error", "errors": serializer.errors}, status=400)
 
+    @any_staff
     def api_search(self, request):
         """API endpoint for searching media"""
         from django.db import models

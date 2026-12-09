@@ -4,7 +4,7 @@ from django.http import JsonResponse
 from django.template.loader import render_to_string
 from django.utils import timezone
 
-from staff_roles.decorators import requires_permission
+from staff_roles.decorators import requires_category_access, requires_permission
 
 from .models import (
     Brand,
@@ -29,6 +29,7 @@ _SEO_COMPLETE_Q = (
 
 
 @staff_member_required
+@requires_category_access("catalog")
 def filter_categories(request):
     """
     AJAX endpoint for filtering categories in admin
@@ -121,6 +122,7 @@ def filter_categories(request):
 
 
 @staff_member_required
+@requires_category_access("marketing")
 def filter_promotions(request):
     """
     AJAX endpoint for filtering promotions in admin
@@ -452,6 +454,7 @@ def filter_digital_assets(request):
 
 
 @staff_member_required
+@requires_category_access("catalog")
 def filter_products(request):
     """
     AJAX endpoint for filtering products in admin

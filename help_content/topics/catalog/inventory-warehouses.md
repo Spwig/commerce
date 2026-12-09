@@ -98,6 +98,21 @@ Each stock item shows:
 - **Allocated** — Quantity reserved for pending orders
 - **Available** — On hand minus allocated (what can be sold)
 
+### How orders change your stock
+
+Spwig keeps these numbers in line with the status of each order:
+
+| What happens | On hand | Allocated | Available |
+|---|---|---|---|
+| A customer orders | Stays the same | Goes up | Goes down |
+| You mark the order as Shipped or Delivered | Goes down | Goes down | Stays the same |
+| You cancel the order before shipping it | Stays the same | Goes down | Goes up |
+| You set a shipped order back to Processing | Goes up | Goes up | Stays the same |
+
+If you cancel an order after shipping it, the goods are not put back in stock. Add them yourself when they come back and can be sold again.
+
+When you count your stock, also count the goods of orders you haven't shipped yet. They are still **on hand**.
+
 ### Adding stock
 
 1. Navigate to **Products > Stock Items** and click **+ Add Stock Item**, or

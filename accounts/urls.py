@@ -146,12 +146,31 @@ if getattr(_settings, "SPWIG_IS_HQ", False):
 # This is required because allauth expects URLs like 'account_reauthenticate'
 # without the 'accounts:' namespace prefix
 # NOTE: These URLs are added to the parent urlconf without the accounts app_name namespace
+from allauth.socialaccount.providers.apple import views as apple_views
+from allauth.socialaccount.providers.google import views as google_views
+from allauth.socialaccount.providers.microsoft import views as microsoft_views
+
+from core.off_site import form_may_leave_the_store
+
 from . import mfa_views
 
 allauth_urlpatterns = [
     # Custom MFA authenticate view with trusted device support
     # This must come BEFORE allauth.urls to override the default
     path("2fa/authenticate/", mfa_views.authenticate, name="mfa_authenticate"),
+    # "Continue with Google" is a form that leads to Google. See core.off_site.
+    *(
+        path(
+            f"{provider}/login/",
+            form_may_leave_the_store(views_module.oauth2_login),
+            name=f"{provider}_login",
+        )
+        for provider, views_module in (
+            ("apple", apple_views),
+            ("google", google_views),
+            ("microsoft", microsoft_views),
+        )
+    ),
     # All other allauth URLs (login, logout, password reset, etc.)
     path("", include("allauth.urls")),
 ]

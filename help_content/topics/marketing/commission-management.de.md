@@ -1,189 +1,212 @@
 ---
-title: Kommissionsverwaltung
+title: Provisionsverwaltung
 ---
 
-Die Kommissionsverwaltung ist der Prozess der Prüfung und Genehmigung von Affiliate-Einnahmen, um sicherzustellen, dass nur legitime Verkäufe gutgeschrieben werden. Dieser Leitfaden zeigt Ihnen, wie Sie ausstehende Kommissionen prüfen, gültige genehmigen, betrügerische oder retournierte Bestellungen ablehnen und Kommissionen effizient mit Massenaktionen verwalten können.
+Die Provisionsverwaltung ist der Prozess der Überprüfung und Genehmigung von Affiliate-Einnahmen, um sicherzustellen, dass nur legitime Verkäufe gutgeschrieben werden. Dieser Leitfaden zeigt Ihnen, wie Sie ausstehende Provisionen überprüfen, gültige genehmigen, betrügerische oder retournierte Bestellungen ablehnen und Provisionen effizient mit Sammelaktionen verwalten.
 
-## Kommissionsdashboard
+## Provisions-Dashboard
 
-Navigieren Sie zu **Marketing > Kommissionen**, um das Kommissionsverwaltungsdashboard zu öffnen.
+Navigieren Sie zu **Marketing > Provisionen**, um auf das Provisionsverwaltungs-Dashboard zuzugreifen.
 
-Das Dashboard bietet einen Überblick über die Kommissionsaktivität in allen Affiliate-Programmen:
+Das Dashboard bietet einen Überblick über die Provisionsaktivitäten in allen Affiliate-Programmen:
 
 | Statistik | Beschreibung |
 |-----------|-------------|
-| **Ausstehende Kommissionen** | Anzahl der Kommissionen, die Ihre Prüfung abwarten |
-| **Genehmigte Kommissionen** | Kommissionen, die bestätigt und für die Auszahlung bereit sind |
-| **Ausgezahlte Kommissionen** | Kommissionen, die den Affiliates ausgezahlt wurden |
-| **Abgelehnte Kommissionen** | Kommissionen, die aufgrund von Betrug, Retouren oder Verstößen gegen Richtlinien abgelehnt wurden |
-| **Ausstehender Auszahlungsbetrag** | Gesamtwert der genehmigten, aber noch nicht ausgezahlten Kommissionen |
+| **Ausstehende Provisionen** | Anzahl der Provisionen, die auf Ihre Überprüfung warten |
+| **Genehmigte Provisionen** | Bestätigte Provisionen, die bereit für die Auszahlung sind |
+| **Ausgezahlte Provisionen** | Provisionen, die an die Affiliates ausgezahlt wurden |
+| **Abgelehnte Provisionen** | Abgelehnte Provisionen aufgrund von Betrug, Retouren oder Verstößen gegen Richtlinien |
+| **Ausstehender Auszahlungsbetrag** | Gesamtwert der genehmigten, aber noch nicht ausgezahlten Provisionen |
 
-Diese Statistiken helfen Ihnen, Ihre Prüfarbeit zu verfolgen und den finanziellen Einfluss Ihres Affiliate-Programms zu überwachen.
+Diese Statistiken helfen Ihnen, Ihren Überprüfungsarbeitsaufwand zu verfolgen und die finanziellen Auswirkungen Ihres Affiliate-Programms zu überwachen.
 
-![Kommissionsdashboard](/static/core/admin/img/help/commission-management/commission-dashboard.webp)
+![Provisions-Dashboard](/static/core/admin/img/help/commission-management/commission-dashboard.webp)
 
-## Kommissionen ansehen
+## Anzeigen von Provisionen
 
-Die Kommissionsliste zeigt alle Kommissionsaufzeichnungen in chronologischer Reihenfolge an.
+Die Provisionsliste zeigt alle Provisionsaufzeichnungen in chronologischer Reihenfolge an.
 
-### Liste der Spalten
+### Listenspalten
 
 | Spalte | Beschreibung |
 |--------|-------------|
 | **Affiliate** | Name und eindeutiger Code des Affiliates |
-| **Programm** | Das Affiliate-Programm, das diese Kommission erzeugt hat |
+| **Programm** | Das Affiliate-Programm, das diese Provision generiert hat |
 | **Bestellung** | Bestellnummer (klicken Sie, um die vollständigen Bestelldetails anzuzeigen) |
-| **Betrag** | Kommissionswert in der Währung Ihres Geschäfts |
+| **Betrag** | Provisionswert in der Währung Ihres Shops |
 | **Status** | Ausstehend, Genehmigt, Abgelehnt oder Ausgezahlt |
-| **Erstellt** | Wann die Kommission erzeugt wurde |
+| **Erstellt** | Zeitpunkt, zu dem die Provision generiert wurde |
 
-### Filtern von Kommissionen
+### Filtern von Provisionen
 
-Verwenden Sie die Filterseitenleiste, um die Kommissionen zu verfeinern:
+Verwenden Sie die Filterleiste, um Provisionen einzugrenzen:
 
-- **Nach Status** — Zeigen Sie nur ausstehende, genehmigte, abgelehnte oder ausgezahlte Kommissionen an
-- **Nach Affiliate** — Zeigen Sie Kommissionen für einen bestimmten Partner an
-- **Nach Programm** — Zeigen Sie Kommissionen aus einem bestimmten Affiliate-Programm an
-- **Nach Datumsbereich** — Filtern Sie nach Erstellungsdatum
+- **Nach Status** — Zeigt nur ausstehende, genehmigte, abgelehnte oder ausgezahlte Provisionen an
+- **Nach eigenem Klick des Kunden** — Zeigt Provisionen mit oder ohne aufgezeichneten Klick des bestellenden Kunden an
+- **Nach Affiliate** — Zeigt Provisionen für einen bestimmten Partner an
+- **Nach Programm** — Zeigt Provisionen aus einem bestimmten Affiliate-Programm an
+- **Nach Datumsbereich** — Filtert nach Erstellungsdatum
 
-### Suchen nach Kommissionen
+### Suchen von Provisionen
 
-Verwenden Sie die Suchleiste, um spezifische Kommissionen zu finden:
+Verwenden Sie die Suchleiste, um bestimmte Provisionen zu finden:
 
-- Geben Sie eine **Bestellnummer** ein, um eine Kommission für einen bestimmten Verkauf zu finden
-- Geben Sie einen **Affiliate-Code** ein, um alle Kommissionen für einen Partner anzuzeigen
+- Geben Sie eine **Bestellnummer** ein, um eine Provision für einen bestimmten Verkauf zu finden
+- Geben Sie einen **Affiliate-Code** ein, um alle Provisionen für einen Partner anzuzeigen
 
-## Kommissionsdetails
+## Provisionsdetails
 
-Klicken Sie auf eine beliebige Kommission in der Liste, um ihre vollständigen Details anzuzeigen.
+Klicken Sie auf eine Provision in der Liste, um ihre vollständigen Details anzuzeigen.
 
 ### Detailfelder
 
-Der Detailansicht werden angezeigt:
+Die Detailansicht zeigt:
 
-- **Bestellinformationen** — Klicken Sie auf die Bestellnummer, um die vollständige Bestellung in einem neuen Tab anzuzeigen, einschließlich Artikel, Versandadresse, Zahlungsstatus und Kundendetails
-- **Affiliate-Informationen** — Name, Code, Zahlungsemail und Mitgliedschaftsstatus des Affiliates im Programm
-- **Programmdetails** — Programmname, Kommissionsart (Prozent oder fest) und Kommissionsrate
+- **Bestellinformationen** — Klicken Sie auf die Bestellnummer, um die vollständige Bestellung in einem neuen Tab anzuzeigen, einschließlich Artikel, Lieferadresse, Zahlungsstatus und Kundendetails
+- **Affiliate-Informationen** — Name, Code, Zahlungs-E-Mail-Adresse und Programmmitgliedschaftsstatus des Affiliates
+- **Programmdetails** — Programmname, Provisionstyp (Prozentsatz oder Festbetrag) und Provisionssatz
 - **Zeitstempel** — Erstellungsdatum, Genehmigungs-/Ablehnungsdatum und Auszahlungsdatum
-- **Notizenbereich** — Interne Notizen, die nur für Händler sichtbar sind (siehe unten)
+- **Notizenbereich** — Interne Notizen, die nur für Händler sichtbar sind (unten erklärt)
 
-Diese Informationen helfen Ihnen, die Legitimität der Kommission vor der Genehmigung zu überprüfen.
+Diese Informationen helfen Ihnen, die Legitimität der Provision zu überprüfen, bevor Sie sie genehmigen.
 
-## Kommissionen genehmigen
+## Genehmigen von Provisionen
 
-Das Genehmigen einer Kommission bestätigt, dass sie gültig ist, und fügt sie dem Affiliate-Kontostand hinzu, wodurch sie für die Auszahlung qualifiziert ist.
+Das Genehmigen einer Provision bestätigt, dass sie gültig ist, und fügt sie dem verfügbaren Guthaben des Affiliates hinzu, wodurch sie auszahlungsfähig wird.
 
-### Wann genehmigen?
+### Wann genehmigen
 
-Genehmigen Sie Kommissionen, wenn:
+Genehmigen Sie Provisionen, wenn:
 
-- **Bestellung erfolgreich erfüllt** — Produkt versandt oder digitale Güter geliefert
-- **Keine Retouren oder Rückerstattungen** — Der Kunde hat keine Retouranfrage gestellt (warten Sie 14-30 Tage nach Lieferung)
-- **Qualitätsstandards erfüllt** — Der Verkauf entspricht den Bedingungen Ihres Programms (z. B. kein Selbstverweis, Kunde verwendete echte Zahlungsmethode)
-- **Kein Betrug erkannt** — Bestellung besteht dem Betrugscheck (prüfen Sie IP, nicht übereinstimmende Rechnungs-/Lieferadressen, ungewöhnliche Bestellmuster)
+- **Bestellung erfolgreich erfüllt wurde** — Produkt versendet oder digitale Waren geliefert
+- **Keine Retouren oder Erstattungen** — Der Kunde hat keine Rücksendung angefordert (berücksichtigen Sie, 14–30 Tage nach der Erfüllung zu warten)
+- **Qualitätsstandards erfüllt** — Der Verkauf erfüllt die Bedingungen Ihres Programms (z. B. keine Selbstverweisung, Kunde hat eine echte Zahlungsmethode verwendet)
+- **Kein Betrug erkannt** — Die Bestellung besteht die Betrugsprüfung (prüfen Sie IP, Abweichung zwischen Rechnungs- und Lieferadresse, ungewöhnliche Bestellmuster)
 
-### Wie genehmigen?
+### So genehmigen Sie
 
-**Einzelne Kommission genehmigen:"
+**Genehmigung einer einzelnen Provision:**
 
-1. Navigieren Sie zu **Marketing > Kommissionen**
-2. Klicken Sie auf die Kommission, die Sie genehmigen möchten
-3. Klicken Sie auf die Schaltfläche **Genehmigen** am oberen Rand der Detailseite
-4. Fügen Sie optional eine Notiz hinzu (z. B. "Nach erfolgreicher Lieferung genehmigt")
-5. Der Status ändert sich in **Genehmigt** und die Kommission wird dem Affiliate-Kontostand hinzugefügt
+1.
 
-**Massengenehmigung:"
+Navigieren Sie zu **Marketing > Provisionen**
+2.
 
-1. Navigieren Sie zu **Marketing > Kommissionen**
-2. Markieren Sie die Kästchen neben den Kommissionen, die Sie genehmigen möchten
-3. Wählen Sie **Genehmigte ausgewählt** aus dem Dropdownmenü **Aktionen** aus
-4. Klicken Sie auf **Weiter**
-5. Alle ausgewählten Kommissionen ändern sich in den Status **Genehmigt**
+Klicken Sie auf die Provision, die Sie genehmigen möchten
+3.
 
-Genehmigte Kommissionen erscheinen im Affiliate-Dashboard als verfügbares Guthaben und können in die nächste Auszahlungsbatch aufgenommen werden.
+Klicken Sie auf die Schaltfläche **Genehmigen** oben auf der Detailseite
+4.
 
-## Kommissionen ablehnen
+Fügen Sie optional einen Hinweis hinzu (z. B. „Genehmigt nach erfolgreicher Lieferung“)
+5.
 
-Das Ablehnen einer Kommission entfernt sie vom Affiliate-Kontostand und markiert sie als nicht für die Auszahlung qualifiziert.
+Der Status wechselt zu **Genehmigt** und die Provision wird dem Guthaben des Affiliates hinzugefügt
 
-### Wann ablehnen?
+**Massengenehmigung:**
 
-Ablehnen Sie Kommissionen, wenn:
+1. Navigieren Sie zu **Marketing > Provisionen**
+2. Markieren Sie die Kästchen neben den Provisionen, die Sie genehmigen möchten
+3. Wählen Sie **Ausgewählte genehmigen** aus dem Dropdown-Menü **Aktionen**
+4. Klicken Sie auf **Los**
+5. Alle ausgewählten Provisionen wechseln in den Status **Genehmigt**
 
-- **Betrügerische Bestellung** — Bestellung zeigt Anzeichen von Betrug (gestohlene Zahlungsmethode, IP-Übereinstimmung, Affiliate verwendet ihren eigenen Link)
-- **Kunde hat Produkt retourniert** — Kunde hat Artikel für eine vollständige Rückerstattung retourniert
-- **Qualitätsprobleme** — Der Verkauf entspricht nicht den Programmbestimmungen (z. B. Affiliate hat Werbevorgaben verletzt)
-- **Verstöße gegen die Bedingungen** — Affiliate hat verbotene Werbemethoden verwendet (Spam, Markenbidding, Cookie-Stuffing)
-- **Bestellung abgebrochen** — Kunde hat die Bestellung vor der Lieferung abgebrochen
+Genehmigte Provisionen erscheinen im Dashboard des Affiliates als verfügbares Guthaben und können in die nächste Auszahlungspartie einbezogen werden.
 
-### Wie ablehnen?
+## Ablehnung von Provisionen
 
-**Einzelne Kommission ablehnen:"
+Die Ablehnung einer Provision entfernt sie vom Guthaben des Affiliates und kennzeichnet sie als nicht auszahlungsfähig.
 
-1. Navigieren Sie zu **Marketing > Kommissionen**
-2. Klicken Sie auf die Kommission, die Sie ablehnen möchten
-3. Klicken Sie auf die Schaltfläche **Ablehnen** am oberen Rand der Detailseite
-4. **Fügen Sie eine Notiz hinzu**, die den Grund für die Ablehnung erklärt (sehr empfohlen für Streitbeilegung)
-5. Der Status ändert sich in **Ablehnen**
+### Wann ablehnen
 
-**Massenablesage:"
+Lehnen Sie Provisionen ab, wenn:
 
-1. Navigieren Sie zu **Marketing > Kommissionen**
-2. Markieren Sie die Kästchen neben den Kommissionen, die Sie ablehnen möchten
-3. Wählen Sie **Ablehnen ausgewählt** aus dem Dropdownmenü **Aktionen** aus
-4. Klicken Sie auf **Weiter**
-5. Alle ausgewählten Kommissionen ändern sich in den Status **Ablehnen**
+- **Betrügerische Bestellung** — Die Bestellung weist Anzeichen von Betrug auf (gestohlene Zahlungsmethode, IP-Mismatch, Affiliate nutzt seinen eigenen Link)
+- **Kunde hat Produkt zurückgegeben** — Kunde hat Artikel für eine volle Rückerstattung zurückgegeben
+- **Qualitätsprobleme** — Der Verkauf erfüllt die Programmbedingungen nicht (z. B. Affiliate hat die Werbelinienrichtlinien verletzt)
+- **Verstoß gegen die Bedingungen** — Affiliate hat verbotene Werbeformen verwendet (Spam, Markenbidding, Cookie Stuffing)
+- **Bestellung storniert** — Kunde hat vor der Ausführung storniert
 
-Ablehnte Kommissionen werden vom Affiliate-Kontostand entfernt und können nicht ausgezahlt werden. Sie bleiben im Kommissionsverlauf sichtbar, um die Buchhaltung zu ermöglichen.
+### So lehnen Sie ab
+
+**Ablehnung einer einzelnen Provision:**
+
+1. Navigieren Sie zu **Marketing > Provisionen**
+2. Klicken Sie auf die Provision, die Sie ablehnen möchten
+3. Klicken Sie auf die Schaltfläche **Ablehnen** oben auf der Detailseite
+4. **Fügen Sie einen Hinweis** hinzu, der den Grund erklärt (für die Streitbeilegung dringend empfohlen)
+5. Der Status wechselt zu **Abgelehnt**
+
+**Massenablehnung:**
+
+1. Navigieren Sie zu **Marketing > Provisionen**
+2. Markieren Sie die Kästchen neben den Provisionen, die Sie ablehnen möchten
+3. Wählen Sie **Ausgewählte ablehnen** aus dem Dropdown-Menü **Aktionen**
+4. Klicken Sie auf **Los**
+5. Alle ausgewählten Provisionen wechseln in den Status **Abgelehnt**
+
+Abgelehnte Provisionen werden vom Guthaben des Affiliates entfernt und können nicht ausgezahlt werden. Sie bleiben in der Provisionshistorie für die Dokumentation sichtbar.
+
+### Provisionen ohne eigenen Klick des Kunden
+
+Vor Version 1.9.1 konnte Spwig einem Affiliate eine Provision für eine Bestellung eines Kunden gutgeschrieben haben, der seinen Link nie verwendet hatte. Um diese Provisionen zu finden:
+
+1. Öffnen Sie **Marketing > Provisionen**
+2. Filtern Sie nach **Status: Ausstehend** und **Eigener Klick des Kunden: Nicht erfasst**
+3. Prüfen Sie die Bestellungen mit Ihrem Affiliate, wenn Sie unsicher sind, da echte Empfehlungen aus der Zeit vor Version 1.9.1 ebenfalls keinen erfassten Klick haben
+4. Lehnen Sie diejenigen ab, die der Affiliate nicht verdient hat
+
+Provisionen, die Sie bereits genehmigt oder ausgezahlt haben, werden durch das Update nicht geändert.
 
 ## Massenaktionen
 
-Massenaktionen ermöglichen es Ihnen, mehrere Kommissionen gleichzeitig zu genehmigen oder abzulehnen, was Zeit spart, wenn Sie große Batches verarbeiten.
+Mit Massenaktionen können Sie mehrere Provisionen auf einmal genehmigen oder ablehnen, was Zeit spart, wenn Sie große Chargen verarbeiten.
 
-### Massenaktionen verwenden
+### Verwendung von Massenaktionen
 
-1. Navigieren Sie zu **Marketing > Kommissionen**
-2. Filtern Sie die Liste, um nur die Kommissionen anzuzeigen, die Sie verarbeiten möchten (z. B. filtern Sie nach Status **Ausstehend**)
-3. Markieren Sie das Kästchen neben jeder Kommission, oder klicken Sie auf das Kästchen in der Kopfzeile, um alle auf der aktuellen Seite auszuwählen
-4. Wählen Sie eine Aktion aus dem Dropdownmenü **Aktionen** aus:
-   - **Genehmigte ausgewählt** — Markieren Sie alle ausgewählten Kommissionen als genehmigt
-   - **Ablehnen ausgewählt** — Markieren Sie alle ausgewählten Kommissionen als abgelehnt
-5. Klicken Sie auf **Weiter**
-6. Überprüfen Sie die Bestätigungsnachricht, die anzeigt, wie viele Kommissionen aktualisiert wurden
+1. Navigieren Sie zu **Marketing > Provisionen**
+2. Filtern Sie die Liste, um nur die Provisionen anzuzeigen, die Sie verarbeiten möchten (z. B. nach Status **Ausstehend** filtern)
+3. Markieren Sie das Kästchen neben jeder Provision oder klicken Sie auf das Header-Kästchen, um alle auf der aktuellen Seite auszuwählen
+4. Wählen Sie eine Aktion aus dem Dropdown-Menü **Aktionen**:
+   - **Ausgewählte genehmigen** — Alle ausgewählten Provisionen als genehmigt markieren
+   - **Ausgewählte ablehnen** — Alle ausgewählten Provisionen als abgelehnt markieren
+5. Klicken Sie auf **Los**
+6. Prüfen Sie die Bestätigungsnachricht, die anzeigt, wie viele Provisionen aktualisiert wurden
 
 ### Effiziente Massenverarbeitung
 
-- **Nach Programm filtern** — Genehmigen Sie alle Kommissionen eines vertrauenswürdigen, leistungsstarken Affiliates auf einmal
-- **Nach Datumsbereich filtern** — Verarbeiten Sie Kommissionen, die älter als 14 Tage sind (nach Ihrem Retourfenster)
-- **Überprüfen Sie hohe Werte separat** — Verwenden Sie Massenaktionen für kleine Kommissionen, überprüfen Sie große manuell
+- **Nach Programm filtern** — Alle Provisionen von einem vertrauenswürdigen, leistungsstarken Affiliate auf einmal genehmigen
+- **Nach Datumsbereich filtern** — Provisionen älter als 14 Tage verarbeiten (nach Ihrer Rückgabefrist)
+- **Hochwertige separat prüfen** — Massenaktionen für kleine Provisionen verwenden, große manuell prüfen
 
-## Kommissionsnotizen
+## Provisionshinweise
 
-Das Notizfeld ermöglicht es Ihnen, Ihre Entscheidungen zu dokumentieren und mit Ihrem Team zu kommunizieren.
+Das Feld für Hinweise ermöglicht es Ihnen, Ihre Entscheidungen zu dokumentieren und mit Ihrem Team zu kommunizieren.
 
-### Notizen hinzufügen
+### Hinzufügen von Hinweisen
 
-Notizen können hinzugefügt werden:
+Hinweise können hinzugefügt werden:
 
-- **Während der Genehmigung** — Klicken Sie auf die Kommission, fügen Sie eine Notiz im Notizfeld hinzu, und klicken Sie dann auf **Genehmigen**
-- **Während der Ablehnung** — Fügen Sie eine Notiz hinzu, die den Grund für die Ablehnung erklärt
-- **Jederzeit** — Klicken Sie auf die Kommission, fügen Sie oder bearbeiten Sie die Notiz im Notizfeld, und speichern Sie sie
+- **Während der Genehmigung** — Klicken Sie auf die Provision, fügen Sie einen Hinweis im Feld Hinweise hinzu und klicken Sie dann auf **Genehmigen**
+- **Während der Ablehnung** — Fügen Sie einen Hinweis hinzu, der den Ablehnungsgrund erklärt
+- **Jederzeit** — Klicken Sie auf die Provision, fügen Sie den Hinweis im Feld Hinweise hinzu oder bearbeiten Sie ihn und speichern Sie
 
-### Wann Notizen verwenden
+### Wann Hinweise verwenden
 
-- **Ablehnte Kommissionen** — Dokumentieren Sie immer den Grund ("Kunde hat Bestellung #12345 am 2/10/26 retourniert")
-- **Hohe Kommissionen** — Notieren Sie die Schritte zur Überprüfung ("Lieferung über Tracking-Nummer #ABC123 bestätigt")
-- **Streitige Kommissionen** — Dokumentieren Sie die Kommunikation mit dem Affiliate
-- **Betrugsereignisse** — Notieren Sie verdächtige Aktivitäten für zukünftige Referenz
 
-Notizen sind **nur intern** — Affiliates können sie nicht sehen. Sie dienen als Ihr Buchhaltungstool.
+- **Abgelehnte Aufträge** — Dokumentieren Sie den Grund ("Kunde hat Auftrag #12345 am 10.02.26 zurückgegeben")
+- **Hochwertige Aufträge** — Notieren Sie die durchgeführten Prüfungsverfahren ("Lieferung per Tracking-Nummer #ABC123 verifiziert")
+- **Streitige Aufträge** — Dokumentieren Sie die Kommunikation mit dem Partner
+- **Betrugsmuster** — Notieren Sie verdächtige Aktivitäten für spätere Referenz
 
-## Kommissionsverlauf
+Hinweise sind **nur intern** - Partner können sie nicht sehen. Sie dienen als Ihr Aufzeichnungstool.
 
-Hier ist der vollständige Workflow für die Kommissionsverwaltung:
+## Auftragverlauf
+
+Hier ist der vollständige Verfahrensablauf für die Auftragverwaltung:
 
 ```
-Bestellung platziert → Kommission erstellt (Ausstehend)
+Bestellung aufgegeben → Auftrag erstellt (Ausstehend)
                       ↓
               Händler prüft
                       ↓
@@ -191,66 +214,67 @@ Bestellung platziert → Kommission erstellt (Ausstehend)
                 ↓           ↓
             Genehmigt     Abgelehnt
                 ↓           ↓
-        Für Auszahlung bereit  Nicht auszahlbar
+        Auszahlungsbereit  Nicht auszahlbar
                 ↓
-        In Auszahlung aufgenommen
+        In Auszahlung einbezogen
                 ↓
-              Ausgezahlt
+              Bezahlt
 ```
 
-**Zeitlinienbeispiel:"
+**Zeitachsen-Beispiel:**
 
-- **Tag 1:** Kunde platziert eine $100-Bestellung über einen Affiliate-Link → $10 Kommission erstellt (Ausstehend)
-- **Tag 15:** Bestellung erfüllt und Retourfenster abgelaufen → Händler genehmigt die Kommission
-- **Tag 20:** Händler verarbeitet den monatlichen Auszahlungsbatch → Kommissionsstatus ändert sich in Ausgezahlt
-- **Tag 21:** Affiliate erhält die Zahlung über PayPal
+- **Tag 1:** Kunde stellt über Partnerlink eine 100 $-Bestellung ein → 10 $-Auftrag erstellt (Ausstehend)
+- **Tag 15:** Bestellung erfüllt und Rückgabefrist abgelaufen → Händler genehmigt den Auftrag
+- **Tag 20:** Händler verarbeitet monatlichen Auszahlungsbatch → Auftragstatus ändert sich in Bezahlt
+- **Tag 21:** Partner erhält Zahlung über PayPal
 
 ## Best Practices
 
-### Prüfzeitraum
+### Prüfungsfrist
 
-Erstellen Sie einen konsistenten Prüfplan:
+Legen Sie einen einheitlichen Prüfzeitplan fest:
 
-- **Tägliche Prüfungen** — Verarbeiten Sie ausstehende Kommissionen jeden Morgen (empfohlen für Programme mit hohem Volumen)
-- **Wöchentliche Prüfungen** — Reservieren Sie jeden Montag Zeit, um die Kommissionen der vorherigen Woche zu genehmigen
-- **Zweiwöchentliche Prüfungen** — Richten Sie sich nach Ihrem Auszahlungsplan ein (genehmigen Sie Kommissionen in der Mitte des Monats, verarbeiten Sie Auszahlungen am Ende des Monats)
+- **Tägliche Prüfungen** — Verarbeiten Sie jeden Morgen ausstehende Aufträge (empfohlen für Hochvolumen-Programme)
+- **Wöchentliche Prüfungen** — Reservieren Sie Zeit jeden Montags, um die Aufträge der letzten Woche zu genehmigen
+- **Zweiwöchentliche Prüfungen** — Richten Sie sich nach Ihrem Auszahlungszeitplan (Aufträge in der Mitte des Monats genehmigen, Auszahlungen Ende des Monats verarbeiten)
 
-### Qualitätssicherungschecks
+### Qualitätssicherungsüberprüfungen
 
-Bevor Sie Kommissionen genehmigen, überprüfen Sie:
+Bevor Sie Aufträge genehmigen, prüfen Sie:
 
-1. **Bestellung erfüllt** — Prüfen Sie den Bestellstatus im Admin-Bereich
-2. **Zahlung bestätigt** — Bestätigen Sie, dass die Zahlungsmethode erfolgreich verarbeitet wurde
-3. **Retourfenster abgelaufen** — Warten Sie 14-30 Tage nach Lieferung, um Retouren zu berücksichtigen
-4. **Keine Betrugsflags** — Prüfen Sie die Bestellung auf verdächtige Muster (nicht übereinstimmende Adressen, Länder mit hohem Risiko, mehrere Bestellungen von der gleichen IP)
-5. **Affiliate ist in guter Verfassung** — Prüfen Sie die Historie des Affiliates auf frühere Betrugsfälle oder Verstöße
+1. **Bestellung ist erfüllt** — Prüfen Sie den Bestellstatus im Admin-Bereich
+2. **Zahlung ist bestätigt** — Überprüfen Sie, ob die Zahlungsmethode erfolgreich verarbeitet wurde
+3. **Rückgabefrist abgelaufen** — Warten Sie 14–30 Tage nach der Lieferung, um Rückgaben zu berücksichtigen
+4. **Keine Betrugsmuster** — Prüfen Sie die Bestellung auf verdächtige Muster (ungleiche Adressen, Hochrisikoländer, mehrere Bestellungen von derselben IP)
+5. **Partner in guter Verfassung** — Prüfen Sie die Geschichte des Partners auf frühere Betrugsvorfälle oder Verstöße
 
 ### Betrugsprävention
 
-Achten Sie auf diese Warnsignale:
+Beobachten Sie diese Warnzeichen:
 
-- **Selbstverweis** — Affiliate platziert Bestellungen mit seinem eigenen Tracking-Link
-- **Cookie-Stuffing** — Abnormal hoher Umwandlungsrate mit niedrigen Bestellwerten
-- **Doppelte Bestellungen** — Mehrere Bestellungen vom gleichen Kunden/IP über den gleichen Affiliate-Link
-- **Geolokalisierungsfehler** — Affiliate aus Land A treibt Verkäufe ausschließlich in Land B
-- **Rückbuchungen** — Hohe Rückbuchungsrate bei von Affiliates verwiesenen Bestellungen
+- **Selbstverweise** — Partner stellt Bestellungen mit seinem eigenen Tracking-Link selbst in Auftrag
+- **Cookie-Stuffing** — Unusual hohe Klick-zu-Konversionsrate mit niedrigen Bestellwerten
+- **Doppelte Bestellungen** — Mehrere Bestellungen von demselben Kunden/IP über denselben Partnerlink
+- **Geolokalisierungsunterschiede** — Partner in Land A, der ausschließlich in Land B Verkäufe generiert
+- **Rückabwicklung** — Hohe Rückabwicklungsrate bei über Partner vermittelten Bestellungen
 
-Wenn Sie Betrug erkennen, **ablehnen Sie die Kommissionen** und erwägen Sie, das Affiliate-Programm des Affiliates zu beenden.
+Wenn Sie Betrug erkennen, **lehnen Sie die Aufträge ab** und erwägen Sie, die Mitgliedschaft des Partners zu beenden.
 
-### Kommunikation mit Affiliates
+### Kommunikation mit Partnern
 
-- **Erwartungen setzen** — Dokumentieren Sie Ihre Kommissionsgenehmigungsrichtlinie klar in den Programmbestimmungen
-- **Seien Sie transparent** — Wenn Sie Kommissionen ablehnen, senden Sie dem Affiliate eine E-Mail, die den Grund erklärt (verwenden Sie Notizen als Referenz)
-- **Reagieren Sie auf Streitigkeiten** — Wenn ein Affiliate eine Ablehnung fragt, überprüfen Sie die Notizen und die Bestelldetails
-- **Veröffentlichen Sie Leitlinien** — Erstellen Sie eine Seite "Kommissionsgenehmigungsrichtlinie" auf Ihrem Affiliate-Portal, um Verwirrung zu vermeiden
+- **Setzen Sie Erwartungen** — Dokumentieren Sie Ihre Richtlinien für die Genehmigung von Aufträgen in den Programmbedingungen
+- **Seien Sie transparent** — Falls Sie Aufträge ablehnen, senden Sie dem Partner ggf. eine E-Mail mit Begründung (verwenden Sie die Notizen als Referenz)
+- **Reagieren Sie auf Streitigkeiten** — Falls ein Partner eine Ablehnung in Frage stellt, überprüfen Sie die Notizen und die Bestelldetails
+- **Veröffentlichen Sie Richtlinien** — Erstellen Sie eine Seite "Richtlinie zur Genehmigung von Aufträgen" auf Ihrem Partnerportal, um Verwirrung zu vermeiden
 
 ## Tipps
 
-- Genehmigen Sie Kommissionen **nachdem das Retourfenster geschlossen wurde** (typischerweise 14-30 Tage), um zu vermeiden, dass Bestellungen genehmigt werden, die Kunden später retournieren
-- Verwenden Sie **Massenaktionen mit Filtern**, um Kommissionen von vertrauenswürdigen Affiliates effizient zu verarbeiten, während Sie neue oder risikoreiche Partner manuell prüfen
-- Dokumentieren Sie Gründe für Ablehnungen im **Notizfeld** — dies schützt Sie, wenn ein Affiliate die Entscheidung anfragt, und hilft Ihnen, Muster zu erkennen
-- Achten Sie auf **Selbstverweise** — es ist ein häufiger Verstoß, bei dem Affiliates ihre eigenen Links verwenden, um Kommissionen für persönliche Käufe zu verdienen
-- Setzen Sie einen **Mindestgenehmigungsschwellenwert** — beispielsweise automatisch genehmigen Sie Kommissionen unter $10, aber prüfen Sie manuell alles über $50, um Effizienz mit Risiko auszugleichen
-- Erstellen Sie eine **Betrugscheckliste** — standardisieren Sie Ihren Prüfprozess mit einer Liste von Warnsignalen (IP-Übereinstimmung, verdächtige Bestellmuster, risikoreiche Zahlungsmethoden)
-- Überwachen Sie **Ablehnungsraten pro Affiliate** — wenn ein Affiliate viele Ablehnungen hat, deutet das auf Betrug oder auf den Bedarf an zusätzlicher Schulung zu den Programmbestimmungen hin
+Bewahren Sie alle Markdown-Formatierungen, Bildpfade, Codeblöcke und technischen Begriffe bei.
 
+- Genehmigen Sie Provisionen, **nachdem Ihr Rückgabefrist abgelaufen ist** (typischerweise 14–30 Tage), um die Genehmigung von Bestellungen zu vermeiden, die Kunden später zurückgeben
+- Verwenden Sie **Massenaktionen mit Filtern**, um effizient Provisionen von vertrauenswürdigen Partnern zu verarbeiten, während Sie gleichzeitig neue oder hochriskante Partner manuell überprüfen
+- Dokumentieren Sie Rückweisungsgründe im **Hinweis-Feld** — dies schützt Sie, falls ein Partner die Entscheidung anfechtet, und hilft Ihnen, Muster zu erkennen
+- Beobachten Sie **Selbstverweise** — dies ist eine häufige Verletzung, bei der Partner ihre eigenen Links verwenden, um auf persönliche Käufe Provisionen zu verdienen
+- Legen Sie eine **Mindestgenehmigungsschwelle** fest — beispielsweise automatische Genehmigung von Provisionen unter 10 $, aber manuelle Prüfung von allem über 50 $, um Effizienz mit Risiko zu balancieren
+- Erstellen Sie eine **Betrugs-Checkliste** — standardisieren Sie Ihren Überprüfungsprozess mit einer Liste von Warnzeichen (IP-Unstimmigkeiten, verdächtige Bestellmuster, hochriskante Zahlungsmethoden)
+- Überwachen Sie **Rückgabesätze pro Partner** — wenn ein Partner viele Rückweisungen hat, könnte dies auf Betrug hindeuten oder auf ein Bedürfnis für zusätzliche Schulungen zu den Programmbedingungen hinweisen

@@ -5,6 +5,7 @@ API Views for Orders and Addresses
 import logging
 
 from django.core.exceptions import ValidationError
+from django.db import transaction
 from django.shortcuts import get_object_or_404
 from django.utils.translation import gettext_lazy as _
 from drf_spectacular.utils import (
@@ -39,6 +40,7 @@ from .serializers import (
     UpdateAddressSerializer,
 )
 from .services import AddressService, OrderService
+from .services.order_shipping import choose_status
 
 
 class OrderPagination(PageNumberPagination):
@@ -246,9 +248,10 @@ class OrderViewSet(HeadlessAPIMixin, viewsets.ReadOnlyModelViewSet):
                 data_uri = DocumentService.generate_packing_slip(shipment)
                 shipment.packing_slip_url = data_uri
                 shipment.save(update_fields=["packing_slip_url"])
-            except Exception as e:
+            except Exception:
+                logger.exception("Could not generate the packing slip of shipment %s", shipment.pk)
                 return Response(
-                    {"success": False, "error": f"Failed to generate packing slip: {str(e)}"},
+                    {"success": False, "error": "Failed to generate packing slip"},
                     status=status.HTTP_500_INTERNAL_SERVER_ERROR,
                 )
 
@@ -302,9 +305,12 @@ class OrderViewSet(HeadlessAPIMixin, viewsets.ReadOnlyModelViewSet):
                 data_uri = DocumentService.generate_commercial_invoice(shipment)
                 shipment.commercial_invoice_url = data_uri
                 shipment.save(update_fields=["commercial_invoice_url"])
-            except Exception as e:
+            except Exception:
+                logger.exception(
+                    "Could not generate the commercial invoice of shipment %s", shipment.pk
+                )
                 return Response(
-                    {"success": False, "error": f"Failed to generate commercial invoice: {str(e)}"},
+                    {"success": False, "error": "Failed to generate commercial invoice"},
                     status=status.HTTP_500_INTERNAL_SERVER_ERROR,
                 )
 
@@ -381,7 +387,9 @@ class OrderViewSet(HeadlessAPIMixin, viewsets.ReadOnlyModelViewSet):
         from .models import OrderNote
         from .serializers import CreateOrderNoteSerializer, OrderNoteSerializer
 
-        order = OrderService.get_order_detail(order_number=order_number, user=request.user)
+        order = OrderService.get_order_detail(
+            order_number=order_number, user=request.user, level="full"
+        )
 
         if not order:
             return Response(
@@ -667,7 +675,9 @@ class ReturnRequestViewSet(HeadlessAPIMixin, viewsets.ModelViewSet):
         }
         """
         # Get order
-        order = OrderService.get_order_detail(order_number=order_number, user=request.user)
+        order = OrderService.get_order_detail(
+            order_number=order_number, user=request.user, level="full"
+        )
 
         if not order:
             return Response(
@@ -810,6 +820,8 @@ from django.http import JsonResponse
 from django.template.loader import render_to_string
 from django.views.decorators.http import require_http_methods
 
+from staff_roles.decorators import requires_category
+
 from .forms import (
     OrderAddressInlineForm,
     OrderCustomerChangeForm,
@@ -822,6 +834,7 @@ from .utils import (
     recalculate_order_totals,
     remove_order_item,
     remove_voucher_from_order,
+    set_manual_discount,
     sync_address_to_customer,
     update_order_customer,
     update_order_item,
@@ -830,6 +843,7 @@ from .utils import (
 
 
 @staff_member_required
+@requires_category("orders", "full", ajax=True)
 @require_http_methods(["POST"])
 def order_item_add_view(request, order_id):
     """
@@ -948,6 +962,7 @@ def order_item_add_view(request, order_id):
 
 
 @staff_member_required
+@requires_category("orders", "full", ajax=True)
 @require_http_methods(["POST"])
 def order_item_update_view(request, order_id, item_id):
     """
@@ -960,6 +975,7 @@ def order_item_update_view(request, order_id, item_id):
 
     order = get_object_or_404(Order, pk=order_id)
     item = get_object_or_404(OrderItem, pk=item_id, order=order)
+    item.order = order  # so that the page shows its new totals
 
     # Check if order can be edited
     is_editable, reason = validate_order_editable(order)
@@ -1038,6 +1054,7 @@ def order_item_update_view(request, order_id, item_id):
 
 
 @staff_member_required
+@requires_category("orders", "full", ajax=True)
 @require_http_methods(["POST"])
 def order_item_remove_view(request, order_id, item_id):
     """
@@ -1050,6 +1067,7 @@ def order_item_remove_view(request, order_id, item_id):
 
     order = get_object_or_404(Order, pk=order_id)
     item = get_object_or_404(OrderItem, pk=item_id, order=order)
+    item.order = order  # so that the page shows its new totals
 
     # Check if order can be edited
     is_editable, reason = validate_order_editable(order)
@@ -1087,6 +1105,8 @@ def order_item_remove_view(request, order_id, item_id):
             }
         )
 
+    except ValidationError as e:
+        return JsonResponse({"success": False, "message": str(e)}, status=400)
     except Exception as e:
         logger.error(f"Error removing item {item_id} from order {order_id}: {e}")
         return JsonResponse(
@@ -1095,6 +1115,7 @@ def order_item_remove_view(request, order_id, item_id):
 
 
 @staff_member_required
+@requires_category("orders", "full", ajax=True)
 @require_http_methods(["POST"])
 def order_calculate_totals_view(request, order_id):
     """
@@ -1108,9 +1129,9 @@ def order_calculate_totals_view(request, order_id):
     order = get_object_or_404(Order, pk=order_id)
 
     try:
-        # Recalculate totals
-        order = recalculate_order_totals(order)
-        order.save()
+        with transaction.atomic():
+            order.refresh_from_db(from_queryset=Order.objects.select_for_update())
+            recalculate_order_totals(order).save()
 
         # Render updated totals
         totals_html = render_to_string(
@@ -1137,6 +1158,7 @@ def order_calculate_totals_view(request, order_id):
 
 
 @staff_member_required
+@requires_category("orders", "full", ajax=True)
 @require_http_methods(["POST"])
 def order_voucher_apply_view(request, order_id):
     """
@@ -1202,6 +1224,7 @@ def order_voucher_apply_view(request, order_id):
 
 
 @staff_member_required
+@requires_category("orders", "full", ajax=True)
 @require_http_methods(["POST"])
 def order_voucher_remove_view(request, order_id, voucher_id):
     """
@@ -1263,6 +1286,7 @@ def order_voucher_remove_view(request, order_id, voucher_id):
 
 
 @staff_member_required
+@requires_category("orders", "full", ajax=True)
 @require_http_methods(["POST"])
 def order_manual_discount_apply_view(request, order_id):
     """
@@ -1332,21 +1356,7 @@ def order_manual_discount_apply_view(request, order_id):
                 {"success": False, "message": _("Invalid discount type.")}, status=400
             )
 
-        # Apply the discount
-        order.discount_amount = discount_money
-        order.save()
-
-        # Recalculate totals. recalculate_order_totals() derives
-        # discount_amount from applied vouchers only, so re-apply the manual
-        # discount on top of the voucher discount and adjust the total before
-        # saving — otherwise the recalculation would wipe out the manual
-        # discount we just set.
-        order = recalculate_order_totals(order)
-        order.discount_amount = order.discount_amount + discount_money
-        order.total_amount = order.total_amount - discount_money
-        if order.total_amount.amount < 0:
-            order.total_amount = Money(0, order.total_amount.currency)
-        order.save()
+        set_manual_discount(order, discount_money)
 
         # Render updated discounts section and totals
         discounts_html = render_to_string(
@@ -1502,6 +1512,7 @@ def get_previous_order_addresses(user, exclude_order_id=None):
 
 
 @staff_member_required
+@requires_category("orders", "full", ajax=True)
 @require_http_methods(["POST"])
 def order_customer_update_view(request, order_id):
     """
@@ -1650,6 +1661,7 @@ def order_customer_update_view(request, order_id):
 
 
 @staff_member_required
+@requires_category("orders", "full", ajax=True)
 @require_http_methods(["POST"])
 def order_address_update_view(request, order_id):
     """
@@ -1835,6 +1847,7 @@ def order_address_update_view(request, order_id):
 
 
 @staff_member_required
+@requires_category("orders", "full", ajax=True)
 @require_http_methods(["POST"])
 def order_status_update_view(request, order_id):
     """
@@ -1855,12 +1868,18 @@ def order_status_update_view(request, order_id):
             send_notification = form.cleaned_data.get("send_notification", False)
 
             old_status = order.status
-            order.status = new_status
-            order.save()
+            if new_status == "cancelled" and old_status != "cancelled":
+                if not OrderService.cancel_by_staff(order):
+                    message = _("This order has just been paid, so it was not cancelled.")
+                    return JsonResponse({"success": False, "message": message}, status=409)
+            with transaction.atomic():
+                choose_status(order, new_status)
+                order.save()
 
             # Log the status change
             OrderNote.objects.create(
                 order=order,
+                author=request.user,
                 note=_("Status changed from %(old)s to %(new)s")
                 % {"old": old_status, "new": new_status},
                 is_customer_note=False,
@@ -1903,6 +1922,7 @@ def order_status_update_view(request, order_id):
 
 
 @staff_member_required
+@requires_category("orders", "full", ajax=True)
 @require_http_methods(["GET"])
 def product_search_api_view(request):
     """
@@ -2017,6 +2037,7 @@ def product_search_api_view(request):
 
 
 @staff_member_required
+@requires_category("orders", "full", ajax=True)
 @require_http_methods(["GET"])
 def customer_search_api_view(request):
     """

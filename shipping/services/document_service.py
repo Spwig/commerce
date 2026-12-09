@@ -97,13 +97,13 @@ class DocumentService:
 
     @staticmethod
     def _format_address(name, address1, address2, city, state, postal_code, country):
-        """Format address as multi-line string."""
+        """Format address as multi-line markup. Customers write it, so nothing in it is markup."""
         lines = [name, address1]
         if address2:
             lines.append(address2)
         lines.append(f"{city}, {state} {postal_code}")
         lines.append(country)
-        return "<br/>".join(lines)
+        return "<br/>".join(escape(str(line)) for line in lines)
 
     @staticmethod
     def generate_packing_slip(shipment) -> str:
@@ -179,11 +179,13 @@ class DocumentService:
 
         items_data = [[_("SKU"), _("Product"), _("Quantity")]]
         for item in shipment.order.items.all():
+            if not item.units_to_send:
+                continue
             items_data.append(
                 [
                     item.sku,
                     f"{item.product_name}{' - ' + item.variant_name if item.variant_name else ''}",
-                    str(item.quantity),
+                    str(item.units_to_send),
                 ]
             )
 
@@ -345,13 +347,15 @@ class DocumentService:
         subtotal = Decimal("0.00")
 
         for item in shipment.order.items.select_related("product").all():
+            if not item.units_to_send:
+                continue
             product = item.product
 
             # Get customs data
             hs_code = product.hs_code or _("N/A")
             origin = product.country_of_origin or _("N/A")
             unit_value = product.unit_price_for_customs or item.unit_price.amount
-            total_value = unit_value * item.quantity
+            total_value = unit_value * item.units_to_send
             subtotal += total_value
 
             items_data.append(
@@ -359,7 +363,7 @@ class DocumentService:
                     f"{item.product_name}{' - ' + item.variant_name if item.variant_name else ''}",
                     hs_code,
                     origin,
-                    str(item.quantity),
+                    str(item.units_to_send),
                     f"{unit_value:,.2f}",
                     f"{total_value:,.2f}",
                 ]
@@ -408,7 +412,7 @@ class DocumentService:
             [
                 Paragraph("<b>" + _("Total:") + "</b>", styles["Normal_Right"]),
                 Paragraph(
-                    "<b>" + DocumentService._format_money(shipment.order.total_amount) + "</b>",
+                    "<b>" + DocumentService._format_money(shipment.order.total_to_send) + "</b>",
                     styles["Normal_Right"],
                 ),
             ]
@@ -514,18 +518,20 @@ class DocumentService:
         total_value = Decimal("0.00")
 
         for item in shipment.order.items.select_related("product").all():
+            if not item.units_to_send:
+                continue
             product = item.product
 
             # Get weight from packages or estimate
             item_weight = 0
             if shipment.packages:
                 # Distribute total weight across items proportionally by quantity
-                total_qty = sum(i.quantity for i in shipment.order.items.all())
+                total_qty = sum(i.units_to_send for i in shipment.order.items.all())
                 pkg_weight = sum(pkg.get("weight", 0) for pkg in shipment.packages)
-                item_weight = int((pkg_weight / total_qty) * item.quantity) if total_qty > 0 else 0
+                item_weight = int((pkg_weight / total_qty) * item.units_to_send) if total_qty else 0
 
             unit_value = product.unit_price_for_customs or item.unit_price.amount
-            item_total = unit_value * item.quantity
+            item_total = unit_value * item.units_to_send
 
             total_weight += item_weight
             total_value += item_total
@@ -533,7 +539,7 @@ class DocumentService:
             items_data.append(
                 [
                     f"{item.product_name}",
-                    str(item.quantity),
+                    str(item.units_to_send),
                     str(item_weight),
                     f"{unit_value:,.2f}",
                     product.country_of_origin or "N/A",
@@ -656,7 +662,7 @@ class DocumentService:
         # Return tracking number (if available)
         if return_request.return_tracking_number:
             tracking_paragraph = Paragraph(
-                f"<b>{_('Tracking Number:')} {return_request.return_tracking_number}</b>",
+                f"<b>{_('Tracking Number:')} {escape(return_request.return_tracking_number)}</b>",
                 styles["Heading3"],
             )
             story.append(tracking_paragraph)

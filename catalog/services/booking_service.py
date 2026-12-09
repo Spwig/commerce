@@ -756,14 +756,7 @@ class BookingAvailabilityService:
 
         logger.info(f"Booking #{booking.pk} created for {product.name} ({status})")
 
-        # Send lifecycle emails and create audit note
-        template_type = (
-            "booking_pending_confirmation"
-            if config.confirmation_required
-            else "booking_confirmation"
-        )
-        BookingLifecycleService.send_booking_email(booking, template_type)
-        BookingLifecycleService.send_admin_email(booking, "admin_new_booking")
+        # The emails wait until the order is placed: see announce_new_booking()
         BookingLifecycleService.add_note(
             booking,
             "Booking created from order",
@@ -1644,6 +1637,22 @@ class BookingLifecycleService:
     # ------------------------------------------------------------------
     # Email sending
     # ------------------------------------------------------------------
+
+    @classmethod
+    def announce_new_booking(cls, booking: Booking) -> None:
+        """
+        Tell the customer and the merchant about a booking from an order.
+
+        Call it when the order is placed. Checkout books the time before the customer
+        pays, so that nobody else can take it.
+        """
+        cls.send_booking_email(
+            booking,
+            "booking_pending_confirmation"
+            if booking.status == "pending_confirmation"
+            else "booking_confirmation",
+        )
+        cls.send_admin_email(booking, "admin_new_booking")
 
     @classmethod
     def send_booking_email(

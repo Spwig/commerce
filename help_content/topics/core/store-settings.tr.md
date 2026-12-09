@@ -2,53 +2,54 @@
 title: Mağaza Ayarlarını Yapılandırma
 ---
 
-Mağaza Ayarları, mağazanızın kimliği, yerel ayarlar, markalama ve operasyonel tercihlerini yapılandırmak için merkezi yerdir. Başlamak için **Ayarlar > Mağaza Ayarları**'na gidin.
+Mağaza Ayarları, mağazanızın kimliğini, yerelleştirmesini, markalaşmasını ve operasyonel tercihlerini yapılandırmak için merkezi yerdir. Başlamak için **Ayarlar > Mağaza Ayarları** bölümüne gidin.
 
 ![Mağaza ayarları genel sekmesi](/static/core/admin/img/help/store-settings/store-settings-general.webp)
 
-## Genel Sekme
+## Genel Sekmesi
 
 **Genel** sekmesi, mağazanızın temel kimlik ayarlarını içerir.
 
 ### Mağaza Kimliği
 
-- **Mağaza Adı** — Sayfa başlıklarında, e-postalarda ve yönetici başlığında gösterilen görüntüleme ismi.
-- **Vurgu** — SEO ve sosyal paylaşım için mağazanızın kısa bir tanımı.
-- **Web Sitesi URL'si** — Mağazanızın kamuya açık web adresi. Bu, e-postalarda, sitemap oluşturmada ve bağlantı kurulumunda kullanılır.
+- **Mağaza Adı** — Sayfa başlıklarında, e-postalarda ve yönetim paneli başlığında görünen görüntü adı.
+- **Slogan** — Mağazanızın kısa açıklaması; SEO ve sosyal paylaşım için kullanılır.
+- **Site URL'si** — Mağazanızın herkese açık web adresi. Bu, e-postalarda, site haritası oluşturulmasında ve bağlantı oluşturmada kullanılır.
+- **Headless mağaza vitrini URL'si** — Yalnızca müşterileri Spwig API üzerinden bağlanan ayrı bir sitede alışveriş yapan mağazalar içindir. Bu sitenin adresini girin, örneğin `https://shop.example.com`. Müşteriler orada şifre sıfırlama istediğinde, e-postadaki bağlantı o siteyi açar. Müşteriler Spwig mağaza vitrininizde alışveriş yapıyorsa boş bırakın.
 
 ### İletişim Bilgileri
 
-- **İletişim E-posta Adresi** — Sipariş bildirimlerini alır ve müşteri iletişiminde gösterilir.
-- **Telefon Numarası** — Opsiyonel destek telefon numarası, ayakta ve e-postalarda gösterilir.
+- **İletişim E-postası** — Sipariş bildirimlerini alır ve müşteri iletişimlerinde gösterilir.
+- **Telefon Numarası** — Alt bilgide ve e-postalarda görüntülenen isteğe bağlı destek telefon numarası.
 
-### İş adresi
+### İş Adresi
 
-Mağazanızın tam adresini (sokak, şehir, il, posta kodu, ülke) girin. Bu bilgiler şu şekilde kullanılır:
-- Kargo başlangıç hesaplamaları
+Tam adresinizi (sokak, şehir, eyalet, posta kodu, ülke) girin. Bu, aşağıdakiler için kullanılır:
+- Kargo menşei hesaplamaları
 - Vergi hesaplamaları
-- Hukuki gereklilikler ve faturalar
+- Yasal gereklilikler ve faturalar
 
-## Markalama
+## Markalaştırma
 
 ### Logo
 
-Mağaza logosunu yükleyin (PNG veya SVG önerilir, ~200x50px, transparan arka plan). Logo şunlarda görünür:
-- Mağaza ön yüzü başlığı
+Mağaza logonuzu yükleyin (PNG veya SVG önerilir, şeffaf arka planlı ~200x50px). Logo aşağıdaki yerlerde görünür:
+- Mağaza vitrini başlığı
 - E-posta şablonları
-- Yönetici paneli
+- Yönetim paneli
 
 ### Favicon
 
-Kare bir favicon yükleyin (ICO veya PNG, 32x32px). Şunlar olarak görünür:
+Kare bir favicon yükleyin (ICO veya PNG, 32x32px). Aşağıdaki şekilde görünür:
 - Tarayıcı sekmesi simgesi
-- Yıldız işaretim simgesi
+- Yer imi simgesi
 - Mobil ana ekran simgesi
 
 ## Yerelleştirme
 
 ### Varsayılan Dil
 
-10 desteklenen seçenekten mağazanızın ana dilini seçin:
+Mağazanızın birincil dilini 10 desteklenen seçenek arasından seçin:
 
 | Dil | Kod |
 |----------|------|
@@ -63,220 +64,228 @@ Kare bir favicon yükleyin (ICO veya PNG, 32x32px). Şunlar olarak görünür:
 | Rusça | ru |
 | Arapça | ar |
 
-Varsayılan dil, yönetici arayüzünün dilini ve mağaza arayüzünde içerik için yedek olarak kontrol eder.
+Varsayılan dil, yönetim arayüzü dilini ve mağaza vitrini içeriği için yedek dili kontrol eder.
 
 ### Saat Dilimi
 
-Sipariş zaman damgaları, planlı promosyonlar ve raporlama için mağazanızın saat dilimini seçin.
+Doğru sipariş zaman damgaları, planlanan promosyonlar ve raporlama için mağazanızın saat dilimini seçin.
 
 ### Para Birimi
 
-- **Varsayılan Para Birimi** — Fiyatlandırma ve muhasebe için ana para birimi.
-- **Çoklu Para Birimi** — Kullanıcının tercih ettiği para biriminde fiyatları göstermek için etkinleştirin ve gerçek zamanlı döviz kurları kullanarak otomatik çeviri yapın.
+- **Varsayılan Para Birimi** — Fiyatlama ve muhasebe için birincil para birimi.
+- **Çoklu Para Birimi** — Müşterilerin gerçek zamanlı döviz kurları kullanılarak otomatik dönüşümle tercih ettikleri para biriminde fiyatları görmesini sağlamak için etkinleştirin.
 
-**Ayarlar > Mağaza Ayarları > Para Birimi**'nde ekstra para birimlerini yapılandırın.
+Ek para birimlerini **Ayarlar > Mağaza Ayarları > Para Birimi** bölümünde yapılandırın.
 
 ## E-Ticaret Ayarları
 
-### Misafir Alışverişi
+### Misafir Ödeme
 
-Bir hesap oluşturmadan alışveriş yapmanıza izin verin:
+Hesap oluşturmaksızın alışverişe izin verin:
 - Daha hızlı ödeme akışı
-- İlk kez satın alanlar için daha az zorluk
-- Daha az müşteri verisi toplar
+- İlk kez alışveriş yapanlar için daha düşük sürtünme
+- Daha az müşteri verisi toplanması
 
-### Hesap Oluşturma Zamanı
+### Hesap Oluşturma Zamanlaması
 
-Müşterilerin bir hesap oluşturmak için ne zaman sorulacağını kontrol edin:
+Müşterilerin ne zaman hesap oluşturmaya yönlendirileceğini kontrol edin:
 
 | Seçenek | Açıklama |
 |--------|-------------|
-| **Siparişin Sonrası (Tavsiye Edilir)** | Başarılı bir siparişten sonra hesap oluşturma istemiğini gösterin — en iyi dönüşüm için sipariş sonrası iyi niyeti kullanın |
-| **Ödeme Sırasında** | Ödeme işlemi tamamlanmadan önce bir hesap oluşturun |
-| **Ödeme Öncesi** | Alışveriş yapmadan önce bir hesap zorunluluğu (tavsiye edilmez - dönüşümü azaltır) |
+| **Satın Alma Sonrası (Önerilen)** | Başarılı bir siparişten sonra hesap oluşturma için yönlendirme yapın — en iyi dönüşüm için satın alma sonrası iyi niyeti kullanır |
+| **Ödeme Sırasında** | Ödeme işlenmeden önce hesap oluşturun |
+| **Ödeme Öncesi** | Alışveriş yapmadan önce hesap gerektirin (önerilmez — dönüşümü azaltır) |
 
-Ayrıca, kaydolmanın faydalarını anlatmak için özel bir **Hesap Oluşturma Mesajı** da ayarlayabilirsiniz.
+Kaydolmanın faydalarını açıklamak için özel bir **Hesap Oluşturma Mesajı** da ayarlayabilirsiniz.
 
-### Stok Ayarları
+### Stok Varsayılanları
 
-- **Stok Takibi** — Tüm dünyada stok takibini etkinleştirin
-- **Düşük Stok Eşiği** — Düşük stok uyarılarının yönetici e-postasına gönderilmesi için stok seviyesi (varsayılan: 10 birim)
+- **Stok Takibi** — Stok takibini küresel olarak etkinleştirin
+- **Düşük Stok Eşiği** — Düşük stok uyarılarının yönetim e-postasına gönderildiği stok seviyesi (varsayılan: 10 birim)
 
-## Stok Zekası
+### Stok Zekası
 
-![Stok Zekası kartı, Varsayılan Yeniden Sipariş Süresi, Güvenlik Stoku Çarpanı, Hız Hesaplama Penceresi, Varsayılan Olarak Geri Siparişleri Aç, Düşük Stok Uyarı Sıklığı alanlarını gösterir](/static/core/admin/img/help/store-settings/ecommerce-inventory-intelligence.webp)
+![Varsayılan Yeniden Sipariş Hazırlık Süresi, Güvenlik Stok Çarpanı, Hız Hesaplama Penceresi, Varsayılan Olarak İadeye İzin Ver ve Düşük Stok Uyarı Sıklığı alanlarını gösteren Stok Zekası kartı](/static/core/admin/img/help/store-settings/ecommerce-inventory-intelligence.webp)
 
-Bu ayarlar, otomatik yeniden sipariş, güvenlik stoku ve satış hızı hesaplamalarını ayarlar ve stokta kalmayan ve düşük stok durumlarının nasıl ele alınacağını kontrol eder.
+Bu ayarlar, otomatik yeniden sipariş, güvenlik stoku ve satış hızı hesaplamalarını ayarlar ve stokta yok ile düşük stok durumlarının nasıl ele alındığını kontrol eder.
 
-- **Varsayılan Yeniden Sipariş Süresi (Gün)** — Bir sipariş verdiğinizde tedarikçiden stoktaki sevkiyatın ne kadar süreceğini gösterir (varsayılan: 14).
+- **Varsayılan Yeniden Sipariş Hazırlık Süresi (Gün)** — Sipariş verildikten sonra tedarikçinizden yeniden stok alımının tipik olarak kaç gün sürdüğünü belirtir (varsayılan: 14).
 
-Talep tahmini, yeni stok gelene kadar bir stok eksikliği olmaması için hemen yeniden sipariş verilmesi gereken ürünleri belirlemek için kullanılır.
-- **Güvenlik Stok Çarpanı** — Beklenen talebin üzerine, satış artışlarını veya tedarikçi gecikmelerini emniyete almak için uygulanan bir tampon.
+Tahminleme, yeni stok gelmeden önce stok tükenmesini önlemek için *şu an* yeniden sipariş verilmesi gereken ürünleri işaretlemek için bunu kullanır.
+- **Güvenli Stok Çarpanı** — Beklenen talebin üzerine uygulanarak satış patlamalarını veya tedarikçi gecikmelerini emen bir tampon.
 
-Örneğin, 1.5 olan bir çarpan, hesaplanan güvenlik stokluğunun %50'si kadar bir tampon ekler; 2.0 ise iki katına çıkarır.
+Örneğin, `1.5` çarpanı, hesaplanan güvenli stokunuzun üzerine %50'lik bir tampon ekler; `2.0` ise bunu ikiye katlar.
 
-Bir ürünün bitmesinin maliyetinin yüksek olduğu durumlarda (en çok satanlar, sezonluk ürünler) bu değeri artırın; aksi takdirde, fazla sipariş vermek istemediğiniz yavaş hareket eden stoklar için bu değeri düşürün.
-- **Hız Hesaplama Penceresi (Gün)** — Spwig'in her ürünün satış hızını hesaplamak için kullandığı geriye dönük pencere, bu da yeniden sipariş önerilerini ve stok günleri değerlerini etkiler (varsayılan: 30).
+Stok tükenmesinin maliyetli olduğu ürünler (en çok satanlar, mevsimsel ürünler) için bunu artırın; fazla sipariş vermek istemediğiniz yavaş hareket eden stoklar için ise düşürün.
+- **Hız Hesaplama Penceresi (Gün)** — Spwig'in her bir ürünün satış hızını hesaplamak için kullandığı geriye dönük pencere; bu da yeniden sipariş önerilerini ve stok gün sayısını belirler (varsayılan: 30).
 
-Daha kısa bir pencere, son talep değişimlerine daha hızlı tepki verir; daha uzun bir pencere, sezonluk zirveleri düzeltir, bu nedenle tek bir yoğun haftanın tahminiye yanlış yönlendirilmesine neden olmaz.
-- **Varsayılan Olarak Geri Siparişlere Izin Ver** — Yeni oluşturulan ürünler için uygulanan başlangıç geri sipariş ayarı (varsayılan olarak kapalı).
+Kısa bir pencere, son talep değişimlerine daha hızlı tepki verir; uzun bir pencere ise mevsimsel patlamaları yumuşatarak tek bir yoğun haftanın tahmini bozmasını engeller.
+- **Varsayılan Olarak İade Siparişlerine İzin Ver** — Yeni oluşturulan ürünlere uygulanan başlangıç iade siparişi ayarı (varsayılan olarak kapalı).
 
-Her ürün, kendi ürün sayfasında bireysel olarak bunu geçersiz kılabilir ve mevcut ürünler, zaten sahip oldukları ayarları korur — bunu değiştirmek, sadece yeni ürünlerin başlangıç ayarlarını değiştirir, katalogunuzu retroaktif olarak güncellemeyebilir.
-- **Düşük Stok Uyarısı Sıklığı** — Spwig mobil uygulamanızın, düşük stok hakkında ne sıklıkla bildirim alacağı: **Anlık** bir ürünün düşük stok eşiğine ulaşması anında bir bildirim gönderir; **Günlük Özeti** ve **Haftalık Özeti** ise bu sıklıkta mevcut düşük stoklu tüm ürünleri özetleyen tek bir bildirim gönderir.
+Her ürün, kendi ürün sayfasında bu ayarı bireysel olarak geçersiz kılabilir ve mevcut ürünler zaten sahip oldukları ayarı korur — bu ayarı değiştirmek yalnızca yeni ürünlerin başlangıçta sahip olduğu varsayılanı değiştirir, kataloğunuzu geriye dönük olarak güncellemez.
+- **Düşük Stok Uyarı Sıklığı** — Spwig mobil uygulamanızın düşük stok hakkında ne sıklıkla bilgilendirileceğini belirtir: **Gerçek Zamanlı**, bir ürün düşük stok eşiğini aştığı anda bir bildirim gönderir; **Günlük Özet** ve **Haftalık Özet** ise o zaman çizelgesinde o anda düşük stokta olan tüm ürünleri özetleyen tek bir bildirim gönderir.
 
-Bu ayar, **Düşük Stok Bildirimleri** (aşağıdaki E-Posta Ayarları) etkinken geçerli olur — bildirimler kapalıyken, herhangi bir sıklıkta bildirim gönderilmez.
+Bu ayar yalnızca **Düşük Stok Uyarıları** (aşağıdaki E-posta Ayarları) etkinleştirildiğinde geçerlidir — uyarılar kapalıyken hiçbir sıklıkta bildirim gönderilmez.
 
-### Belgeler ve Faturalar
+### Belgeler ve Faturalama
 
-![Dökümanlar & Faturalar kartı, örnek değerlerle doldurulmuş olan Vergi Kimliği / KDV Numarası, Fatura Altbilgisi Metni, Paketleme Formu Altbilgisi Metni ve Belge Logosu Genişliği alanlarını göstermektedir](/static/core/admin/img/help/store-settings/ecommerce-documents-invoicing.webp)
+![Vergi Kimlik No / KDV No, Fatura Alt Metni, Paketleme Fişi Alt Metni ve Belge Logo Genişliği alanlarının örnek değerlerle doldurulmuş Belgeler ve Faturalama kartı](/static/core/admin/img/help/store-settings/ecommerce-documents-invoicing.webp)
 
-Bu alanlar, siparişler için Spwig tarafından oluşturulan faturalar ve paketleme formları için doldurulur — örneğin bir satıcı, bir PDF faturasını indirir veya e-postayla gönderirken veya bir gönderi için paketleme formunu bastırırken.
-- **Vergi Kimliği / KDV Numarası** — İşletmenizin vergi kimlik numarası. Oluşturulan faturaların yerel vergi belgelenme gerekliliklerini karşılamasını sağlamak için faturalara yazılır.
-- **Fatura Altbilgisi Metni** — Oluşturulan her faturanın altında gösterilen serbest metin. Sık kullanılan kullanımlar: ödeme koşulları (30 gün içinde ödeme), bir teşekkür mesajı veya banka transferi bilgileri.
-- **Paketleme Formu Altbilgisi Metni** — Oluşturulan her paketleme formunun altında gösterilen serbest metin. Sık kullanılan kullanımlar: iade talimatları veya depo/amaçlama ekibi için bir not.
-- **Belge Logosu Genişliği (px)** — PDF faturalarında ve paketleme formlarında mağaza logosunun genişliği (varsayılan: 200px). Yükseklik, logosunun orantıları korunarak otomatik olarak ölçeklendirilir. Logonun kendisi, **Logo** (Yukarıdaki Markalama)’dan gelir — SVG logoları PDF belgelerinde çizilmez, dolayısıyla mağaza eklentisinde vektör sanat kullanıyorsanız, bir PNG veya JPG versiyonu yüklemeniz gerekir.
+Bu alanlar, Spwig'in siparişler için oluşturduğu faturaları ve paketleme fişlerini doldurur — örneğin bir satıcı PDF fatura indirip e-posta ile gönderdiğinde veya bir gönderim için paketleme fişi bastığında.
 
-## E-Posta Ayarları
+- **Vergi Kimlik No / KDV No** — İşletmenizin vergi kimlik numarası. Yerel vergi belgeleme gereksinimlerini karşılaması için oluşturulan faturalarda basılır.
+- **Fatura Alt Metni** — Oluşturulan her faturanın altında görünen serbest metin. Yaygın kullanımlar: ödeme koşulları ("30 gün içinde ödeme yapılmalıdır"), bir teşekkür mesajı veya banka havalesi detayları.
+- **Paketleme Fişi Alt Metni** — Oluşturulan her paketleme fişinin altında görünen serbest metin. Yaygın kullanımlar: iade talimatları veya depoya/yerine getirme ekibine bir not.
+- **Belge Logo Genişliği (px)** — Oluşturulan PDF faturalarda ve paketleme fişlerinde görünen mağaza logonuzun genişliği (varsayılan: 200px). Yükseklik orantıları korumak için otomatik olarak ölçeklenir. Logo görselinin kendisi **Logo** (yukarıdaki Marka Kimliği) ayarından gelir — SVG logolar PDF belgelerde çizilmez, bu nedenle mağaza vitrininde vektörel sanat kullanıyorsanız logonuzun PNG veya JPG sürümünü yükleyin.
 
-E-posta teslimatı ayarlarını **Ayarlar > E-Posta Hesapları** ve **Ayarlar > E-Posta Şablonları**’nda yapılandırın. Tam detaylar için [E-Posta Yapılandırması](/help/email-configuration) sayfasına bakın.
+## E-posta Ayarları
 
-Mağaza Ayarları’nda mevcut olan temel e-posta ayarları:
-- **Sipariş Onay E-Postaları** — Otomatik onay e-postalarını aç/kapat
-- **Kargo Bildirimleri E-Postaları** — Kargo güncellemesi bildirimlerini aç/kapat
-- **Düşük Stok Uyarıları** — Stok eşiğin altında olduğunda yönetici e-postasına uyarı gönder
-- **E-Posta Teslimat Modu** — Canlı (normal teslimat), Duraklat (tüm e-postaları tut), Yalnızca Günlük (kaydet, ama asla gönderme)
-- **Test Yönlendirme E-Postası** — Test için tüm giden e-postaları tek bir adrese yönlendir
+E-posta teslimat ayarlarını **Ayarlar > E-posta Hesapları** ve **Ayarlar > E-posta Şablonları** içinde yapılandırın. Tam ayrıntılar için [E-posta Yapılandırması](/help/email-configuration) sayfasına bakın.
+
+Mağaza Ayarlarında kullanılabilir ana e-posta ayarları:
+
+- **Sipariş Onay E-postaları** — Otomatik onay e-postalarını aç veya kapat
+- **Kargo Bildirim E-postaları** — Kargo güncelleme bildirimlerini aç veya kapat
+- **Düşük Stok Uyarıları** — Stok eşiğin altına düştüğünde yönetici e-postasına uyarı gönder
+- **E-posta Teslimat Modu** — Canlı (normal teslimat), Duraklatıldı (tüm e-postaları beklet) veya Yalnızca Kaydet (kaydet ama asla gönderme)
+- **Test Yönlendirme E-postası** — Test için tüm giden e-postaları tek bir adrese yönlendir
 
 ## Güvenlik Ayarları
 
 ### İki Faktörlü Kimlik Doğrulama (2FA)
 
-Personelin iki faktörlü kimlik doğrulama kullanmaları gerekip gerekmediğini kontrol edin:
+İşçilerin iki faktörlü kimlik doğrulaması kullanmalarını kontrol edin:
 
-Tüm markdown formatını, resim yollarını, kod bloklarını ve teknik terimleri koruyun.
+| Ayar | Açıklama |
+|------|----------|
+| **Opsiyonel** | İşçiler 2FA'yı etkinleştirebilir ama gerekli değildir |
+| **Tavsiye Edilir** | İşçiler 2FA kurulumunu yapmaları konusunda bir dizi uyarı görür |
+| **Zorunludur** | 2FA etkinleştirilene kadar işçiler yöneticiye erişemez |
 
-{
-  "Setting": "Açıklama",
-  "---------": "-------------",
-  "**Optional**": "Personel, 2FA'yı etkinleştirmeyi seçebilir ancak gerekli değildir",
-  "**Recommended**": "Personel, 2FA kurulumunu teşvik eden bir pencere görür",
-  "**Required**": "2FA etkinleştirilene kadar personel yöneticiye erişemez"
-}
+- **İzin Verilen Süre (Gün)** — 2FA kurulumunun zorunlu hale getirilmesinden sonra işçilerin ne kadar gününün 2FA kurulumu için olduğunu belirtir
+- **Güvenli Cihazlara İzin Ver** — Belirli sayıda gün için tanıdık cihazlarda 2FA doğrulamasını atlayabilirler
 
-- **Gecikmeli Süre (Gün)** — 2FA kurulumunun zorunlu hale gelmesinden sonra personelin ne kadar gününün olduğuna dair
-- **Güvenilir Cihazlar** — Belirli sayıda gün için tanıdık cihazlarda 2FA doğrulamasını atlayabilir
+Birinin hesabında 2FA varsa, şifre tek başına onu oturum açmaz. Kod girmeye veya güvenli bir cihaz kullanmaya kadar, her yerde oturumlu kalmazlar, hem mağaza dükkanında hem de mobil uygulamada. Birisi 2FA'yı açtığında, kullandığı tarayıcıda oturumlu kalır ve diğer tarayıcılar ve mobil uygulama ile tekrar oturum girmek zorundadır.
+
+Nokta satış (POS) sistemi hariçtir: personel, şifreleriyle bir POS terminaline girer ve bu oturum, yöneticiyi açmaz.
 
 ## Çerez Onayı
 
 Mağaza ziyaretçilerine gösterilen çerez onayı bannerını yapılandırın:
 
 - **Çerez Onayı Etkin** — Çerez bannerını göster veya gizle
-- **Banner Konumu** — Ekran üzerindeki bannerin nerede görüneceğini belirtin (alt bar, köşe popupı, vb.)
-- **Onay Modu** — Basit bir duyuru, tercih edilen veya tercih edilmeyen
-- **Banner Başlığı ve Metni** — Ziyaretçilere gösterilebilen özelleştirilebilir başlık ve açıklama
-- **Kategori Açıklamaları** — Analitik, pazarlama ve fonksiyonel çerezler için ayrı ayrı açıklamalar
+- **Banner Pozisyonu** — Ekran üzerindeki bannerin nerede görüneceğini belirtir (alt bar, köşe popupı vb.)
+- **Onay Modu** — Basit bir duyuru, tercih edilen veya tercih edilme
+- **Banner Başlığı ve Metni** — Ziyaretçilere gösterilebilecek özelleştirilebilir başlık ve açıklama
+- **Kategori Açıklamaları** — Analitik, pazarlama ve işlevsel çerezler için ayrı ayrı açıklamalar
 
-Tüm banner metin alanları, çok dilli mağazalar için çeviriye uygun olur.
+Tüm banner metin alanları, çok dilli mağazalar için çeviri destekler.
 
 ## İletişim
 
-**İletişim** sekmesi, mağazanızanın pazarlama e-postası ve SMS için gerekli onayı nasıl alacağını, onaylayacağını ve müşterilerin bu onayı nasıl yönetebileceğini kontrol eder. Bu ayarlar, GDPR için e-posta (TCPA için SMS) ile yasal uyumunuzu şekillendirir, bu nedenle lütfen açıklamadan önce kendi hukuk danışmanlarınızla inceleyin — Spwig, danışmanlık vermez, sadece kontrolleri sağlar.
+**İletişim** sekmesi, mağaza sitenizin pazarlama e-postası ve SMS için gerekli onayları nasıl alacağını, doğrulayacağını ve müşterilerin bunları nasıl yönetebileceğini kontrol eder. Bu ayarlar, GDPR için e-posta ve TCPA için SMS için yasal uyumunuzu şekillendirir, bu nedenle lütfen açıklamadan önce kendi hukuk danışmanınızla inceleyin — Spwig, danışmanlık vermez, sadece kontrolleri sağlar.
 
 ![İletişim sekmesi, E-posta Pazarlama Onayı, Tercihler & İptal, ve SMS Onayı kartlarını gösterir](/static/core/admin/img/help/store-settings/communications-tab.webp)
 
 ### E-posta Pazarlama Onayı
 
-- **Pazarlama E-postaları İçin Çift Onay Etkin** — Açık olduğunda, bir müşteri pazarlama e-postasına kayıt olursa, Spwig ona herhangi bir pazarlama mesajı göndermeden önce bir onay e-postası gönderilir. Açık olduğunda, bir müşteri pazarlama opt-in kutusunu işaretlerse yeterlidir. Aksi takdirde, varsayılan olarak etkinleştirilir, GDPR en iyi uygulamalarına uygun şekilde.
-- **Varsayılan Pazarlama Opt-In Durumu** — Yeni oluşturulan müşteri hesapları için uygulanacak ilk pazarlama opt-in durumu. Varsayılan olarak kapalıdır (GDPR opt-out), bu nedenle yeni müşteriler, aktif olarak opt-in yapana kadar pazarlama e-postasına abone olmaz.
+- **Pazarlama E-postaları İçin Çift Onay Etkin** — Açık olduğunda, bir müşteri pazarlama e-postasına kayıt olursa, Spwig ona herhangi bir pazarlama mesajı göndermeden önce onay e-postası gönderilir. Bu e-postada bir bağlantıya tıklamaları gerekir. Kapalı olduğunda, pazarlama onayı kutusunu işaretlemek yeterlidir. GDPR en iyi uygulamalarına uygun olarak varsayılan olarak etkindir.
+- **Varsayılan Pazarlama Onay Durumu** — Yeni oluşturulan müşteri hesapları için uygulanacak ilk pazarlama onay durumu. Varsayılan olarak kapalıdır (GDPR opt-out), bu nedenle yeni müşteriler pazarlama e-postasına aktif olarak kaydolana kadar devre dışıdır.
 
-Çift onay etkinleştirildiğinde, opt-in, onay e-postası ile birlikte bir doğrulama bağlantısı içeren bir e-posta gönderir. Müşteri bağlantıyı tıklayana kadar, onlar opt-in olarak kaydedilir ancak onaylanmamıştır ve pazarlama gönderileri onları atlar — işlem e-postaları (sipariş onayları, kargo güncellemeleri, parola sıfırlama) bu ayar tarafından asla etkilenmez.
+Çift onay etkinse, onaylamak, onaylama e-postası gönderir ve müşteri onaylama bağlantısına tıklamadan önce, pazarlama mesajları onları atlar — işlem e-postaları (sipariş onayları, kargo güncellemeleri, şifre sıfırlama) bu ayar tarafından etkilenmez.
 
 ### Tercihler & İptal
 
-- **Müşteri Tercih Merkezini Etkinleştir** — Açık olduğunda, müşteriler hesap dashboard'larından bir self-service sayfasında e-posta ve SMS tercihlerini yönetebilir. Kapalı olduğunda, o sayfa ve destekleyici API'si mevcut değil ve dashboard bağlantısı gizlenir. Her iki durumda da bir-click iptal bağlantısı e-postalarınızda çalışır — bu, uyumluluk için gerekli olan ve bu geçiş tarafından etkilenmeyen bir kaçık deliktir.
-- **İptal Nedenlerini Topla** — Açık olduğunda, bir-click iptal sayfası müşteriye kısa bir neden sorar: *Çok fazla e-posta alıyorum*, *İçerik bana ait değil*, *Bunu kaydolmadım*, *Artık ilgilenmiyorum*, veya *Diğer*. Bir müşteri seçtiği neden, onay incelemesi kayıtlarına kaydedilir ve bu sayede zaman içinde iptal kalıplarını inceleyebilirsiniz.
+- **Müşteri Tercih Merkezini Etkinleştir** — Açık olduğunda, müşteriler hesap dashboard'larından bağımsız bir sayfadan e-posta ve SMS tercihlerini yönetebilir. Kapalı olduğunda, bu sayfa ve destekleyici API'si mevcut değildir ve dashboard bağlantısı gizlenir. Her iki durumda da e-postalarınızdaki tek tıkla iptal bağlantıları çalışır — bu, uyumluluk için gerekli olan ve bu geçişin etkisi olmayan bir kaçık deliktir.
+- **İptal Nedenlerini Topla** — Açık olduğunda, tek tıkla iptal sayfası müşteriye kısa bir neden sorar: *Çok fazla e-posta alıyorum*, *İçerik bana ait değil*, *Bunu kaydolmadım*, *Artık ilgilenmiyorum*, veya *Diğer*. Müşterinin seçtiği neden, onay incelemesi kayıtlarına kaydedilir ve zamanla iptal kalıplarını inceleyebilirsiniz.
 
 ### SMS Onayı
 
-- **SMS Doğrulaması Gerekli** — Açık olduğunda (varsayılan), bir müşteri, Spwig'in herhangi bir SMS'sini (pazarlama metni dahil) göndermeden önce telefon numarasını bir kezlik bir kodla doğrulamalıdır. Kapalı olduğunda, SMS opt-in kutusunu işaretlemek yeterlidir. Bu varsayılan, TCPA güvenliği için **açık** olarak değiştirilmiştir — signup akışınızdaki başka bir doğrulama adımınız varsa bu ayarı kapatın.
+Tüm markdown formatlamasını, resim yollarını, kod bloklarını ve teknik terimleri koruyun.
+
+- **SMS Doğrulaması Zorunlu** — Açıkken (varsayılan), bir müşteri, Spwig onlara herhangi bir SMS göndermeden önce (pazarlama mesajları dahil) telefon numarasını tek kullanımlık bir kodla doğrulamalıdır.
+
+Kapalıyken, SMS onay kutusunu işaretlemek gönderimlere başlamak için tek başına yeterlidir.
+
+Bu varsayılan değer, TCPA güvenliği için **açık** olarak değiştirildi — yalnızca kayıt akışınızda başka bir doğrulama adımı varsa kapatın.
 
 ## Bakım Modu
 
-Mağazanızı geçici olarak kapalı tutmak için bakım modunu etkinleştirin:
-- Ziyaretçilere özel bir bakım mesajı gösterir
-- Sayfa Builder'da yapılandırılmış bir **Bakım Sayfası** linkleyebilirsiniz, böylece tamamen markalı bir bakım deneyimi elde edersiniz
-- Sadece yönetici kullanıcılarına erişimi sınırlar
-- Büyük güncellemeler veya geçişler sırasında yararlıdır
-
-Tüm markdown formatlamasını, resim yollarını, kod bloklarını ve teknik terimleri koruyun.
+Mağazanızı geçici olarak çevrimdışı almak için bakım modunu etkinleştirin:
+- Ziyaretçilere özel bir bakım mesajı görüntüler
+- Tamamen markalı bir bakım deneyimi için Sayfa Oluşturucu'da oluşturulan bir **Bakım Sayfası** bağlantısı verebilirsiniz
+- Erişimi yalnızca yönetici kullanıcılarla sınırlar
+- Büyük güncellemeler veya geçişler sırasında faydalıdır
 
 ## Sosyal Medya
 
-Mağazanızın sosyal medya hesaplarını ilişkilendirin. Bu alanlar ayakta ve e-posta şablonlarında görünür:
+Mağazanızın sosyal medya profillerini bağlayın. Bunlar alt bilgi ve e-posta şablonlarında görünür:
 
 - **Facebook URL**
 - **Twitter URL**
 - **Instagram URL**
 - **LinkedIn URL**
 
-## SEO Varsayımları
+## SEO Varsayılanları
 
-Sayfaların kendi SEO ayarlarına sahip olmadığı zaman kullanılan varsayılan meta etiketlerini ayarlayın:
+Sayfaların kendi SEO ayarları olmadığında kullanılan varsayılan meta etiketlerini ayarlayın:
 
-- **Meta Başlığı** — Varsayılan sayfa başlığı (60 karaktere kadar)
-- **Meta Açıklaması** — Arama sonuçlarında gösterilen varsayılan açıklama (160 karaktere kadar)
-- **Meta Anahtar Kelimeleri** — Varsayılan virgülle ayrılmış anahtar kelimeler
+- **Meta Başlık** — Varsayılan sayfa başlığı (en fazla 60 karakter)
+- **Meta Açıklama** — Arama sonuçlarında görünen varsayılan açıklama (en fazla 160 karakter)
+- **Meta Anahtar Kelimeler** — Varsayılan virgülle ayrılmış anahtar kelimeler
 
 ## Vergi Ayarları
 
-**Ayarlar > Vergi Ayarları**'nda vergi toplama ayarlarını yapılandırın:
+Vergi tahsilatını **Ayarlar > Vergi Ayarları** bölümünde yapılandırın:
 
-1. **Hesaplama Yöntemi** — Kargo adresine, faturalandırma adresine veya mağaza konumuna göre
+1. **Hesaplama Yöntemi** — Kargo adresine, fatura adresine veya mağaza konumuna göre
 2. **Vergi Oranları** — Bölge ve ürün vergi sınıfına göre oranları tanımlayın
-3. **Vergi Gösterimi** — Fiyatları vergiyle, vergisiz veya her ikisiyle birlikte gösterin
+3. **Vergi Görünümü** — Fiyatları vergi dahil, vergisiz veya her ikisini birden gösterin
 
 ## İpuçları
 
-- Sipariş işlemeden önce zaman diliminizi doğru şekilde ayarlayın — tüm zaman damgalarını ve raporları etkiler.
-- Dönüşüm oranlarını artırmak için misafir ödeme yapma özelliğini etkinleştirin.
-- Doğru sevkiyat ve vergi hesaplamaları için işinizin adresini doldurun.
-- Profesyonel, markalı bir deneyim için hem bir logo hem de bir favicon yükleyin.
-- En iyi kayıt oranları için **Sonraki Satın Alma** hesap oluşturma timingini kullanın.
-- Mağaza adminini korumak için personel için iki faktörlü kimlik doğrulama zorunluluğunu etkinleştirin.
-- canlıya geçmeden önce **Test Yönlendirme E-postası** ayarını kullanarak e-posta akışlarını test edin.
-- **Varsayılan Tekrar Sipariş Liderlik Süresi**'ni, en yavaş düzenli tedarikçinizle eşleştirin — tekrar sipariş tahmini, tüm kataloğunuza tek bir değer uygular, bu yüzden en uzun liderlik süresine sahip ürünlerinize göre yan yana olun.
-- **Hız Hesaplama Penceresini** kısaltın, sık sık kampanyalar veya yeniden stoklamalar yapıyorsanız ve tahminlerin son birkaç günde satışa hızlı tepki vermesini istiyorsanız; talep üzerinde daha dengeli, daha az dalgalanmaya sahip bir bakış için uzatın.
-- **Varsayılan Geri Siparişleri Açmana** izin verirseniz, bu sadece değişiklikten sonra oluşturulan ürünler için başlangıç noktasını ayarlar — mevcut katalogdaki mevcut ürünleri tek tek ziyaret ederseniz, mevcut katalogdaki tüm ürünlerde geri siparişlerin etkin olduğundan emin olun.
-- **Düşük Stok Uyarı Sıklığı**'nı, stok yönetiminizi ne kadar aktif şekilde yönettiğinizle eşleştirin: Hareketli kataloglar için **Anlık**, daha büyük bir katalogda uyarı yorgunluğunu önlemek için **Günlük Özeti** veya **Haftalık Özet**.
-- **Vergi Kimliği / KDV Numarası**'nı ve alt bilgi metnini, bir müşteriye ilk gerçek faturayı göndermeden önce doldurun — her iki alan da varsayılan olarak boş olur.
-- **Logo**'nuz bir SVG ise, bir PNG veya JPG versiyonunu da yükleyin — **Belge Logosu Genişliği** Spwig, oluşturulan faturalar ve paketleme formları üzerinde SVG resmini çalamayacağı için PDF'ler üzerinde hiçbir etkisi yoktur.
-- **Pazarlama E-postaları için Çift Onay'ı** devre dışı bırakma, hesap dashboardsunuzu basitleştirmek için sadece - bu, müşterilerin tek bir mesaj türüne abone olmaktan kurtulmasına izin verir, ancak onların tercihleri üzerinde ince ayar yapma imkanını kaybetmelerine neden olur (örneğin, sevkiyat güncellemelerini koruyup bülteni düşürme).
-- **Varsayılan Pazarlama Onayı Durumu**'nu kapalı tutun. Yeni hesaplar için pazarlama rızasını ön onaylamak, bir müşteri teknik olarak kaldırılamazsa dahi GDPR opt-in gerekliliğini alt üst eder.
-- **Müşteri Tercih Merkezini** devre dışı bırakma, hesap dashboardsunuzu basitleştirmek için sadece - bununla birlikte, müşterilerin tek bir mesaj türüne abone olmaktan kurtulmalarına izin verilir, ancak ince ayar imkanlarını kaybetmelerine neden olur (örneğin, sevkiyat güncellemelerini koruyup bülteni düşürme).
-- **SMS Doğrulamasını** devre dışı bırakma, telefon numaranızı başka bir yolla doğrulamak için bir akışınız varsa (örneğin, SMS tabanlı bir oturum açma) - bu ayar, TCPA kuralları içinde kalmak için özel olarak mevcuttur.
+- Herhangi bir sipariş işlemeden önce zaman diliminizi doğru ayarlayın — bu, tüm zaman damgalarını ve raporları etkiler.
+- Dönüşüm oranlarını artırmak için misafir alışverişi etkinleştirin.
+- Doğru kargo ve vergi hesaplamaları için işletme adresinizi doldurun.
+- Profesyonel ve markalı bir deneyim için hem logo hem de favicon yükleyin.
+- En iyi kayıt oranları için **Satın Alma Sonrası** hesap oluşturma zamanlamasını kullanın.
+- Mağaza yönetiminizi korumak için personel için iki faktörlü kimlik doğrulama zorunluluğunu etkinleştirin.
+- Yayına geçmeden önce **Test Yönlendirme E-postası** ayarını kullanarak e-posta akışlarını test edin.
+- **Varsayılan Yeniden Sipariş Hazırlık Süresi**ni en yavaş düzenli tedarikçinize göre ayarlayın — yeniden sipariş tahmini, bu tek değeri tüm kataloğunuzda uygular, bu nedenle en uzun hazırlık süresine sahip ürünleriniz lehine hata yapın.
+- Sık promosyonlar veya stok yenilemeleri yapıyorsanız ve tahminlemenin son birkaç günün satışlarına hızlı tepki vermesini istiyorsanız **Hız Hesaplama Penceresi**ni kısaltın; talebin daha kararlı ve tepe noktasına daha az yatkın bir görünümü için uzatın.
+- **Varsayılan Olarak Stok Dışı Siparişlere İzin Ver** seçeneğini açarsanız, bunun yalnızca değişiklikten *sonra* oluşturulan ürünler için başlangıç noktasını ayarladığını unutmayın — mevcut kataloğunuzda da stok dışı siparişlerin etkinleştirilmesini istiyorsanız mevcut ürünleri tek tek gözden geçirin.
+- **Düşük Stok Uyarı Sıklığı**nı stok yönetimini ne kadar aktif yaptığınıza göre ayarlayın: her stok tükenme riskinin acil dikkat gerektirdiği hızlı hareket eden kataloğlar için **Gerçek zamanlı**, daha büyük bir katalogda uyarı yorgunluğunu önlemek için **Günlük Özet** veya **Haftalık Özet**.
+- İlk gerçek fatura bir müşteriye gitmeden önce **Vergi Kimlik No / KDV Numarası**nızı ve alt bilgi metninizi doldurun — her iki alan da varsayılan olarak boştur.
+- **Logonuz** bir SVG ise, bir PNG veya JPG sürümünü de yükleyin — **Belge Logo Genişliği**, Spwig'in oluşturulan faturalarda ve paket fişlerinde SVG sanat eserlerini çizememesi nedeniyle PDF'ler üzerinde hiçbir etkiye sahip değildir.
+- Pazarlama e-postaları için **Çift Onay Etkinleştir** seçeneğini, kapatmak için belirli bir nedeniniz olmadıkça açık bırakın — bu, GDPR için daha güvenli varsayılan değerdir ve doğrulanmamış adresleri pazarlama gönderilerinizden uzak tutarak gönderici itibarınızı korur.
+- **Varsayılan Pazarlama Onay Durumu**nu kapalı bırakın.
+
+Yeni hesaplar için pazarlama onayının önceden işaretlenmesi, bir müşterinin bunu teknik olarak geri işaretleyebilse bile GDPR onay gereksinimini zayıflatır.
+- **Müşteri Tercih Merkezi'ni Etkinleştir** ayarını yalnızca hesap panelinizi basitleştirmek için devre dışı bırakmayın — bu ayar olmadan müşteriler hâlâ tek bir mesaj türünden ayrılabilir, ancak tercihleri ince ayar yapma yeteneğini kaybederler (ör. kargo güncellemelerini koruyup bülteni bırakmak).
+- Kayıt akışınız telefon numaralarını başka bir yolla zaten doğruluyorsa (ör. SMS tabanlı giriş) **SMS Doğrulama Zorunlu** ayarını açık bırakın — bu ayar özellikle TCPA kuralları içinde kalmanızı sağlamak için mevcuttur.
 
 ## Sorun Giderme
 
-**Mağaza yüzeyinde değişiklikler görünmüyorsa:**
-- Tarayıcınızın cache'ini temizleyin
-- Admin panelinden bir cache temizliği yapın
-- Kapatma modunun yanlışlıkla etkinleştirildiğinden emin olun
+**Değişiklikler mağazada görünmüyor:**
+- Tarayıcı önbelleğinizi temizleyin
+- Yönetim panelinden önbellek temizleme çalıştırın
+- Bakım modunun yanlışlıkla etkinleştirilip etkinleştirilmediğini kontrol edin
 
 **E-postalar gönderilmiyor:**
-- E-posta yapılandırması içindeki e-posta sağlayıcısı ayarlarını kontrol edin
-- **E-posta Teslimat Modu**'nun **Canlı** olarak ayarlandığından emin olun
-- **Test Yönlendirme E-postası**'nın, gerçek alıcılar için e-postaların gönderilmesini istiyorsanız boş olduğundan emin olun
+- E-posta yapılandırmasında e-posta sağlayıcı ayarlarınızı doğrulayın
+- **E-posta Teslimat Modu**nun **Canlı** olarak ayarlandığından emin olun
+- E-postaların gerçek alıcılara gönderilmesini istiyorsanız **Test Yönlendirme E-postası** alanının boş olduğundan emin olun
 
-**Döviz çeviri işlemi çalışmıyor:**
-- Kur değişim oranı sağlayıcınızın bağlı olduğundan emin olun
-- Kur değişim ayarlarında API kimlik bilgilerini kontrol edin
-- Kurları manuel olarak güncellemeyi deneyin
+**Para birimi dönüşümü çalışmıyor:**
+- Döviz kuru sağlayıcınızın bağlı olduğunu doğrulayın
+- Döviz kuru ayarlarında API kimlik bilgilerini kontrol edin
+- Kur oranlarını manuel olarak güncellemeyi deneyin
 
-**Pazarlama e-postaları, katılmaya karar veren müşterilere ulaşmıyor:**
-- **Pazarlama e-postaları için Çift Onay'ı Etkinleştir** ayarının açık olduğundan emin olun — bu durumda, pazarlama e-postaları devam edene kadar müşteri doğrulama e-postasındaki onay bağlantısına tıklamalıdır
-- Müşteriden doğrulama e-postasını alıp almadığını kontrol etmesini isteyin
-- Müşterinin tercihlerinde pazarlama onayı ayarının hâlâ açık olduğundan emin olun — bir istenmeme tıklaması bu ayarı kapatır
+**Pazarlama e-postaları onay veren müşterilere ulaşmıyor:**
+- **Pazarlama E-postaları için Çift Onay Etkinleştir** ayarının açık olup olmadığını kontrol edin — eğer açıksa, pazarlama gönderimleri yeniden başlamadan önce müşterinin doğrulama e-postasındaki onay bağlantısına tıklaması gerekir
+- Müşterinin onay e-postasını spam/çöp klasöründe kontrol etmesini isteyin
+- Müşterinin pazarlama onayının tercihlerinde hâlâ açık olduğunu doğrulayın — bir ayrılma tıklaması bunu tekrar kapatır
 
 **Müşteriler tercih merkezini bulamadıklarını söylüyor:**
-- **Müşteri Tercih Merkezini** etkin olduğundan emin olun — bu ayar kapalıysa, dashbord bağlantısı gizlenir ve sayfa tasarım olarak erişilemez
-- Herhangi bir pazarlama e-postasındaki istenmeme bağlantısı bu ayara rağmen her zaman çalışır, bu yüzden müşterilere alternatif olarak oraya yönlendirin
+- **Müşteri Tercih Merkezi'ni Etkinleştir** ayarının açık olduğundan emin olun — kapalıyken, panel bağlantısı gizlenir ve sayfa tasarım gereği kullanılamaz
+- Bu ayardan bağımsız olarak, herhangi bir pazarlama e-postasındaki ayrılma bağlantısı her zaman çalışır, bu nedenle müşterileri oraya yönlendirin

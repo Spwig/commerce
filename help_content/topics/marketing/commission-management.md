@@ -64,6 +64,7 @@ The commission list displays all commission records in chronological order.
 Use the filter sidebar to narrow down commissions:
 
 - **By Status** — Show only pending, approved, rejected, or paid commissions
+- **By Customer's own click** — Show commissions with or without a recorded click by the customer who ordered
 - **By Affiliate** — View commissions for a specific partner
 - **By Program** — See commissions from a particular affiliate program
 - **By Date Range** — Filter by creation date
@@ -157,6 +158,18 @@ Reject commissions when:
 5. All selected commissions change to **Rejected** status
 
 Rejected commissions are removed from the affiliate's balance and cannot be paid. They remain visible in the commission history for record-keeping.
+
+
+### Commissions Without the Customer's Own Click
+
+Before version 1.9.1, Spwig could credit an affiliate for an order by a customer who had never used their link. To find these commissions:
+
+1. Open **Marketing > Commissions**
+2. Filter by **Status: Pending** and **Customer's own click: Not recorded**
+3. Check the orders with your affiliate if you are not sure, because real referrals from before version 1.9.1 have no recorded click either
+4. Reject the ones that the affiliate did not earn
+
+Commissions that you have already approved or paid are not changed by the update.
 
 ## Bulk Actions
 

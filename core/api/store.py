@@ -12,11 +12,17 @@ from drf_spectacular.utils import (
     extend_schema,
 )
 from rest_framework import status
-from rest_framework.decorators import api_view, authentication_classes, permission_classes
+from rest_framework.decorators import (
+    api_view,
+    authentication_classes,
+    permission_classes,
+    throttle_classes,
+)
 from rest_framework.permissions import AllowAny
 from rest_framework.response import Response
 
 from core.api.authentication import HeadlessAPIMixin
+from core.api.throttling import BROWSING_THROTTLES
 from core.models import SiteSettings
 
 # Cache timeout for store info (5 minutes)
@@ -43,6 +49,7 @@ def get_site_settings():
     },
 )
 @api_view(["GET"])
+@throttle_classes(BROWSING_THROTTLES)
 @authentication_classes(HeadlessAPIMixin.authentication_classes)
 @permission_classes([AllowAny])
 def get_store_info(request):
@@ -118,6 +125,7 @@ def get_store_info(request):
     responses={200: OpenApiResponse(description=_("Basic store info"))},
 )
 @api_view(["GET"])
+@throttle_classes(BROWSING_THROTTLES)
 @authentication_classes(HeadlessAPIMixin.authentication_classes)
 @permission_classes([AllowAny])
 def get_store_basic_info(request):
@@ -149,6 +157,7 @@ def get_store_basic_info(request):
     responses={200: OpenApiResponse(description=_("Contact information"))},
 )
 @api_view(["GET"])
+@throttle_classes(BROWSING_THROTTLES)
 @authentication_classes(HeadlessAPIMixin.authentication_classes)
 @permission_classes([AllowAny])
 def get_store_contact(request):
@@ -183,6 +192,7 @@ def get_store_contact(request):
     responses={200: OpenApiResponse(description=_("Social media links"))},
 )
 @api_view(["GET"])
+@throttle_classes(BROWSING_THROTTLES)
 @authentication_classes(HeadlessAPIMixin.authentication_classes)
 @permission_classes([AllowAny])
 def get_store_social(request):
@@ -229,6 +239,7 @@ def get_store_social(request):
     responses={200: OpenApiResponse(description=_("Payment methods"))},
 )
 @api_view(["GET"])
+@throttle_classes(BROWSING_THROTTLES)
 @authentication_classes(HeadlessAPIMixin.authentication_classes)
 @permission_classes([AllowAny])
 def get_store_payment_methods(request):
@@ -281,6 +292,7 @@ def get_store_payment_methods(request):
     responses={200: OpenApiResponse(description=_("Shipping information"))},
 )
 @api_view(["GET"])
+@throttle_classes(BROWSING_THROTTLES)
 @authentication_classes(HeadlessAPIMixin.authentication_classes)
 @permission_classes([AllowAny])
 def get_store_shipping_info(request):
@@ -324,6 +336,7 @@ def get_store_shipping_info(request):
     responses={200: OpenApiResponse(description=_("Currency settings"))},
 )
 @api_view(["GET"])
+@throttle_classes(BROWSING_THROTTLES)
 @authentication_classes(HeadlessAPIMixin.authentication_classes)
 @permission_classes([AllowAny])
 def get_store_currency_settings(request):
@@ -357,6 +370,7 @@ def get_store_currency_settings(request):
     responses={200: OpenApiResponse(description=_("List of active currencies"))},
 )
 @api_view(["GET"])
+@throttle_classes(BROWSING_THROTTLES)
 @authentication_classes(HeadlessAPIMixin.authentication_classes)
 @permission_classes([AllowAny])
 def list_currencies(request):

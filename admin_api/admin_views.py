@@ -10,12 +10,15 @@ from django.utils.html import escape
 from django.utils.translation import gettext as _
 from django.views.decorators.http import require_GET, require_POST
 
+from staff_roles.decorators import requires_category_access
+
 from .models import CustomerMessage, MessageReadReceipt
 
 logger = logging.getLogger(__name__)
 
 
 @staff_member_required
+@requires_category_access("customers")
 @require_GET
 def filter_messages(request):
     """AJAX filter endpoint for CustomerMessage entries."""
@@ -72,6 +75,7 @@ def filter_messages(request):
 
 
 @staff_member_required
+@requires_category_access("customers")
 @require_POST
 def reply_to_message(request, message_id):
     """AJAX endpoint for replying to a customer message."""

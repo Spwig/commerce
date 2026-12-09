@@ -14,12 +14,15 @@ from django.utils import timezone
 from django.utils.decorators import method_decorator
 from django.views import View
 
+from staff_roles.decorators import requires_category_access
+
 from .header_footer_models import FooterTemplate, HeaderTemplate, Menu, MenuItem, Widget
 from .models import ComponentStyle, CustomCSS, DesignToken, GlobalDesignSettings
 from .theme_models import Theme, ThemeBranding, ThemeInstallation
 
 
 @method_decorator(staff_member_required, name="dispatch")
+@method_decorator(requires_category_access("design"), name="dispatch")
 class DesignDashboardView(View):
     """Main dashboard for design and theme management"""
 
@@ -588,6 +591,7 @@ class DesignDashboardView(View):
 
 
 @method_decorator(staff_member_required, name="dispatch")
+@method_decorator(requires_category_access("design"), name="dispatch")
 class RegenerateCSSView(View):
     """Regenerate theme CSS"""
 
@@ -604,6 +608,7 @@ class RegenerateCSSView(View):
 
 
 @method_decorator(staff_member_required, name="dispatch")
+@method_decorator(requires_category_access("design"), name="dispatch")
 class ClearThemeCacheView(View):
     """Clear all theme-related caches"""
 
@@ -616,6 +621,7 @@ class ClearThemeCacheView(View):
 
 
 @method_decorator(staff_member_required, name="dispatch")
+@method_decorator(requires_category_access("design"), name="dispatch")
 class ToggleForceLightModeView(View):
     """Toggle force light mode setting"""
 

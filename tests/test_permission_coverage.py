@@ -100,3 +100,97 @@ def test_only_ungated_functions_are_reported_in_a_mixed_module():
         "    return x\n"
     )
     assert _flagged(src) == ["app/views.py::ungated"]
+
+
+# --- class-based staff views -------------------------------------------------
+
+
+def _class_view(*decorators):
+    lines = "".join(f"@method_decorator({d}, name='dispatch')\n" for d in decorators)
+    return lines + "class ThingWizardView(View):\n    def post(self, request):\n        return x\n"
+
+
+def test_class_view_with_only_staff_member_required_is_flagged():
+    assert _flagged(_class_view("staff_member_required")) == ["app/views.py::ThingWizardView"]
+
+
+def test_class_view_with_staff_member_required_in_a_decorator_list_is_flagged():
+    src = _class_view("[staff_member_required, allow_iframe_sameorigin]")
+    assert _flagged(src) == ["app/views.py::ThingWizardView"]
+
+
+def test_gate_decorator_clears_a_class_view():
+    for gate in (
+        "requires_category('orders', 'full')",
+        "requires_category_access('orders')",
+        "requires_permission('orders.change_order')",
+        "any_staff",
+    ):
+        assert _flagged(_class_view("staff_member_required", gate)) == [], gate
+
+
+def test_class_view_without_staff_decorator_is_ignored():
+    assert _flagged(_class_view("login_required")) == []
+
+
+# --- custom pages registered in ModelAdmin.get_urls() ------------------------
+
+
+def _model_admin(registration, page="        return x\n", page_decorator=""):
+    return (
+        "class ThingAdmin(GatedAdminViewMixin, admin.ModelAdmin):\n"
+        "    def get_urls(self):\n"
+        f"        return [path('run/', {registration}, name='run')] + super().get_urls()\n"
+        "\n"
+        f"{page_decorator}"
+        "    def run_page(self, request):\n"
+        f"{page}"
+    )
+
+
+def test_admin_page_registered_with_bare_admin_view_is_flagged():
+    src = _model_admin("self.admin_site.admin_view(self.run_page)")
+    assert _flagged(src) == ["app/views.py::ThingAdmin.run_page"]
+
+
+def test_admin_page_registered_with_gated_view_is_cleared():
+    assert _flagged(_model_admin("self.gated_view(self.run_page, 'change')")) == []
+
+
+def test_admin_page_with_a_gate_wrapped_inline_is_cleared():
+    src = _model_admin("self.admin_site.admin_view(requires_category('system')(self.run_page))")
+    assert _flagged(src) == []
+
+
+def test_admin_page_with_a_gate_decorator_is_cleared():
+    src = _model_admin(
+        "self.admin_site.admin_view(self.run_page)", page_decorator="    @any_staff\n"
+    )
+    assert _flagged(src) == []
+
+
+def test_admin_page_that_checks_the_permission_itself_is_cleared():
+    src = _model_admin(
+        "self.admin_site.admin_view(self.run_page)",
+        page=(
+            "        if not self.has_change_permission(request):\n"
+            "            raise PermissionDenied\n"
+            "        return x\n"
+        ),
+    )
+    assert _flagged(src) == []
+
+
+def test_requires_category_access_clears_a_function_view():
+    src = (
+        "@staff_member_required\n"
+        "@requires_category_access('catalog')\n"
+        "def wizard_step(request):\n"
+        "    return x\n"
+    )
+    assert _flagged(src) == []
+
+
+def test_ratchet_baseline_stays_empty():
+    """The backlog is cleared: a new ungated view gets a gate, not a baseline line."""
+    assert pc.load_baseline() == set()

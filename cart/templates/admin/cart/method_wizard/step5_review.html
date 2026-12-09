@@ -87,30 +87,6 @@
         </div>
     </div>
 
-    <!-- Additional Options Summary -->
-    <div class="review-section">
-        <div class="review-header">
-            <h3><i class="fas fa-cog"></i> {% trans "Additional Options" %}</h3>
-            <a href="{% url 'cart:method_wizard_step2' %}" class="btn btn-secondary btn-sm">
-                <i class="fas fa-edit"></i> {% trans "Edit" %}
-            </a>
-        </div>
-        <div class="review-content">
-            <div class="review-grid">
-                <div class="review-item">
-                    <span class="review-label">{% trans "Requires Shipping Address:" %}</span>
-                    <span class="review-value">
-                        {% if method_data.requires_shipping_address %}
-                            <i class="fas fa-check review-icon-yes"></i> {% trans "Yes" %}
-                        {% else %}
-                            <i class="fas fa-times review-icon-no"></i> {% trans "No" %}
-                        {% endif %}
-                    </span>
-                </div>
-            </div>
-        </div>
-    </div>
-
     <!-- Geographic Coverage Summary -->
     <div class="review-section">
         <div class="review-header">
@@ -188,15 +164,6 @@
                     <span class="review-label">{% trans "Sort Order:" %}</span>
                     <span class="review-value">{{ method_data.sort_order }}</span>
                 </div>
-
-                {% if method_data.method_type == 'real_time' and method_data.enable_rate_caching %}
-                <div class="review-item">
-                    <span class="review-label">{% trans "Rate Caching:" %}</span>
-                    <span class="review-value">
-                        <i class="fas fa-check review-icon-yes"></i> {% trans "Enabled" %}
-                    </span>
-                </div>
-                {% endif %}
             </div>
         </div>
     </div>

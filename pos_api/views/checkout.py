@@ -501,6 +501,8 @@ def _serialize_order(order):
     refunds = []
     if hasattr(order, "refunds"):
         for r in order.refunds.all():
+            if r.status != "completed":  # the till shows each of these as money that went back
+                continue
             refunds.append(
                 {
                     "id": r.id,

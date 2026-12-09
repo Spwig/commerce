@@ -115,6 +115,13 @@ jobs:
           python -m pip install --upgrade pip
           pip install -r requirements.txt -r requirements-dev.txt
 
+      - name: Install the PostgreSQL client tools
+        # tests/integration/test_backup_restore.py skips without them.
+        run: |
+          SUDO=$(command -v sudo || true)
+          command -v pg_dump || ($SUDO apt-get update && $SUDO apt-get install -y postgresql-client-16)
+          pg_dump --version
+
       - name: Run tests (scoped on PRs, full audited suite on dev/main)
         # PRs run only the changed app's tests + a smoke baseline
         # (scripts/select_test_paths.py) to keep per-PR CI fast. The FULL audited
@@ -130,6 +137,8 @@ jobs:
             pytest -n 6 --create-db -v \
               tests/unit/ tests/integration/ tests/contract/ tests/catalog/ \
               tests/invariants/ tests/tier2/ \
+              tests/auth/ tests/config/ \
+              tests/test_*.py staff_roles/tests.py \
               tests/rbac/ tests/integrity/ accounts/tests/ admin_api/tests/ \
               catalog/tests/ design/tests/ domain_ssl/tests/ email_system/tests/ loyalty/tests/ \
               migration/tests/ orders/tests/ referrals/tests/ search/tests/ \

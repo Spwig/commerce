@@ -126,10 +126,7 @@ def collect_system_status():
 @shared_task(bind=True, name="management.run_full_backup", soft_time_limit=1800, time_limit=2000)
 def run_full_backup(self, backup_id, backup_type="full", encrypt=False, destination_ids=None):
     """
-    Execute a full system backup via backup.sh script.
-
-    After backup completes, dispatches upload tasks for any specified
-    remote storage destinations.
+    Make a backup, then send it to any remote storage destinations.
 
     Args:
         backup_id: ID of the DeploymentBackup record
@@ -137,273 +134,217 @@ def run_full_backup(self, backup_id, backup_type="full", encrypt=False, destinat
         encrypt: Whether to encrypt the backup
         destination_ids: Optional list of RemoteStorageDestination UUIDs to upload to
     """
-    import os
-    import subprocess
-
-    from django.conf import settings
-
-    from .models import BackupRemoteUpload, DeploymentBackup
+    from .models import DeploymentBackup
+    from .services.backup_service import only_one, recover
 
     try:
         backup = DeploymentBackup.objects.get(pk=backup_id)
-        backup.status = "running"
-        backup.task_id = self.request.id
-        backup.started_at = timezone.now()
-        backup.save(update_fields=["status", "task_id", "started_at"])
-
-        # Build command
-        script_path = os.path.join(settings.BASE_DIR, "deploy", "scripts", "backup.sh")
-
-        if not os.path.exists(script_path):
-            raise FileNotFoundError(f"Backup script not found: {script_path}")
-
-        cmd = [script_path, "--type", backup_type, "--quiet"]
-
-        if encrypt:
-            cmd.append("--encrypt")
-
-        # Update progress
-        backup.current_step = "Starting backup..."
-        backup.progress_percent = 10
-        backup.save(update_fields=["current_step", "progress_percent"])
-
-        # Execute script
-        env = os.environ.copy()
-        env["SPWIG_INSTALL_DIR"] = str(settings.BASE_DIR)
-
-        result = subprocess.run(
-            cmd,
-            capture_output=True,
-            text=True,
-            timeout=1700,  # Just under soft_time_limit
-            env=env,
-        )
-
-        if result.returncode != 0:
-            raise Exception(f"Backup script failed: {result.stderr}")
-
-        # Parse output for BACKUP_PATH and BACKUP_SIZE
-        backup_path = None
-        backup_size = None
-
-        for line in result.stdout.strip().split("\n"):
-            if line.startswith("BACKUP_PATH="):
-                backup_path = line.split("=", 1)[1]
-            elif line.startswith("BACKUP_SIZE="):
-                try:
-                    backup_size = int(line.split("=", 1)[1])
-                except ValueError:
-                    pass
-
-        # Update backup record
-        backup.status = "completed"
-        backup.completed_at = timezone.now()
-        backup.progress_percent = 100
-        backup.current_step = "Completed"
-        if backup_path:
-            backup.local_path = backup_path
-        if backup_size:
-            backup.file_size = backup_size
-        backup.save()
-
-        # Dispatch remote uploads for any specified destinations
-        if destination_ids and backup_path:
-            from .models import RemoteStorageDestination
-
-            for dest_id in destination_ids:
-                try:
-                    dest = RemoteStorageDestination.objects.get(pk=dest_id, is_active=True)
-                    upload, created = BackupRemoteUpload.objects.get_or_create(
-                        backup=backup,
-                        destination=dest,
-                        defaults={"status": "pending"},
-                    )
-                    if created:
-                        upload_backup_to_remote.delay(str(upload.pk))
-                except RemoteStorageDestination.DoesNotExist:
-                    logger.warning(f"Destination {dest_id} not found, skipping upload")
-
-        logger.info(f"Backup {backup_id} completed successfully")
-        return {"success": True, "backup_id": backup_id, "path": backup_path}
-
     except DeploymentBackup.DoesNotExist:
         logger.error(f"Backup record {backup_id} not found")
         return {"success": False, "error": "Backup record not found"}
 
-    except subprocess.TimeoutExpired:
-        backup.status = "failed"
-        backup.error_message = "Backup timed out"
-        backup.save(update_fields=["status", "error_message"])
-        logger.error(f"Backup {backup_id} timed out")
-        return {"success": False, "error": "Backup timed out"}
-
+    try:
+        with only_one():
+            recover()
+            _make_backup(backup, encrypt, self.request.id)
     except Exception as e:
-        if "backup" in locals():
-            backup.status = "failed"
-            backup.error_message = str(e)
-            backup.save(update_fields=["status", "error_message"])
-        logger.error(f"Backup {backup_id} failed: {e}")
+        _fail(backup, e)
         return {"success": False, "error": str(e)}
+
+    _queue_uploads(backup, destination_ids or [])
+    return {"success": True, "backup_id": backup.pk, "path": backup.local_path}
+
+
+def _make_backup(backup, encrypt, task_id):
+    """Make the archive for a DeploymentBackup record and record the result."""
+    from .models import DeploymentBackup
+    from .services.backup_service import create_archive
+
+    def progress(percent, step):
+        DeploymentBackup.objects.filter(pk=backup.pk).update(
+            progress_percent=percent, current_step=step
+        )
+
+    backup.status = "running"
+    backup.task_id = task_id or ""
+    backup.started_at = timezone.now()
+    backup.save(update_fields=["status", "task_id", "started_at"])
+
+    result = create_archive(backup.backup_type, encrypt, progress)
+
+    backup.status = "completed"
+    backup.completed_at = timezone.now()
+    backup.progress_percent = 100
+    backup.current_step = "Completed"
+    backup.is_encrypted = encrypt
+    backup.local_path = str(result["path"])
+    backup.file_size = result["size"]
+    backup.manifest = result["manifest"]
+    backup.save()
+    logger.info(f"Backup {backup.pk} completed: {backup.local_path}")
+
+
+def _fail(record, error):
+    """Mark a backup or restore as failed, with the reason for the store owner."""
+    type(record).objects.filter(pk=record.pk).update(status="failed", error_message=str(error))
+    logger.error(f"{record._meta.verbose_name} {record.pk} failed: {error}")
+
+
+def _queue_uploads(backup, destination_ids):
+    from .models import BackupRemoteUpload, RemoteStorageDestination
+
+    for destination in RemoteStorageDestination.objects.filter(
+        pk__in=destination_ids, is_active=True
+    ):
+        upload, created = BackupRemoteUpload.objects.get_or_create(
+            backup=backup, destination=destination, defaults={"status": "pending"}
+        )
+        if created:
+            upload_backup_to_remote.delay(str(upload.pk))
 
 
 @shared_task(bind=True, name="management.run_restore", soft_time_limit=3600, time_limit=3800)
 def run_restore(self, restore_id):
     """
-    Execute a system restore via restore.sh script.
-    Creates a safety backup before restoring.
+    Restore a backup. The store is closed while its database is replaced, and a safety
+    backup is made first.
 
     Args:
         restore_id: ID of the SystemRestore record
     """
-    import os
-    import subprocess
-
-    from django.conf import settings
-
     from .models import DeploymentBackup, SystemRestore
+    from .services.backup_service import only_one, recover, restore_archive
 
     try:
-        restore = SystemRestore.objects.get(pk=restore_id)
-        restore.status = "backup"
-        restore.task_id = self.request.id
-        restore.started_at = timezone.now()
-        restore.current_step = "Creating safety backup..."
-        restore.progress_percent = 5
-        restore.save()
-
-        # Create safety backup first
-        safety_backup = DeploymentBackup.objects.create(
-            name=f"Pre-restore safety backup {timezone.now().strftime('%Y%m%d_%H%M%S')}",
-            backup_type="full",
-            status="pending",
-            created_by=restore.created_by,
-        )
-
-        # Run safety backup
-        backup_result = run_full_backup.apply(args=[safety_backup.id, "full", False])
-
-        if not backup_result.get("success"):
-            raise Exception(f"Safety backup failed: {backup_result.get('error')}")
-
-        safety_backup.refresh_from_db()
-        restore.pre_restore_backup = safety_backup
-        restore.status = "restoring"
-        restore.current_step = "Restoring from backup..."
-        restore.progress_percent = 30
-        restore.save()
-
-        # Build restore command
-        script_path = os.path.join(settings.BASE_DIR, "deploy", "scripts", "restore.sh")
-
-        if not os.path.exists(script_path):
-            raise FileNotFoundError(f"Restore script not found: {script_path}")
-
-        source_backup = restore.source_backup
-        backup_path = source_backup.local_path
-
-        # If local file doesn't exist, try downloading from remote storage
-        if not backup_path or not os.path.exists(backup_path):
-            from .models import BackupRemoteUpload
-            from .storage_providers.registry import StorageProviderRegistry
-
-            remote_upload = (
-                BackupRemoteUpload.objects.filter(
-                    backup=source_backup,
-                    status="completed",
-                )
-                .select_related("destination")
-                .first()
-            )
-
-            if not remote_upload:
-                raise Exception("No backup file available — not on local disk or remote storage")
-
-            restore.status = "downloading"
-            restore.current_step = f"Downloading from {remote_upload.destination.name}..."
-            restore.progress_percent = 15
-            restore.save()
-
-            provider = StorageProviderRegistry.create_from_destination(remote_upload.destination)
-
-            # Download to backups directory
-            backup_dir = os.path.join(settings.BASE_DIR, "backups")
-            os.makedirs(backup_dir, exist_ok=True)
-
-            # Determine filename: use original local_path if available,
-            # otherwise remote_path (Google Drive uses file IDs as remote_path
-            # which have no extension, so fall back to a safe name)
-            if backup_path:
-                local_filename = os.path.basename(backup_path)
-            else:
-                local_filename = os.path.basename(remote_upload.remote_path)
-                if "." not in local_filename:
-                    local_filename = f"backup_{source_backup.pk}.tar.gz"
-
-            download_path = os.path.join(backup_dir, local_filename)
-
-            def progress_cb(downloaded, total):
-                if total > 0:
-                    pct = int((downloaded / total) * 15) + 15  # 15-30% range
-                    restore.progress_percent = pct
-                    restore.save(update_fields=["progress_percent"])
-
-            success = provider.download_file(
-                remote_path=remote_upload.remote_path,
-                local_path=download_path,
-                progress_callback=progress_cb,
-            )
-
-            if not success:
-                raise Exception(f"Failed to download backup from {remote_upload.destination.name}")
-
-            backup_path = download_path
-            source_backup.local_path = download_path
-            source_backup.save(update_fields=["local_path"])
-
-            restore.status = "restoring"
-            restore.current_step = "Restoring from backup..."
-            restore.progress_percent = 30
-            restore.save()
-
-        cmd = [script_path, backup_path, "-y"]
-
-        if restore.skip_database:
-            cmd.append("--skip-db")
-        if restore.skip_media:
-            cmd.append("--skip-media")
-        if restore.skip_config:
-            cmd.append("--skip-config")
-
-        # Execute restore
-        env = os.environ.copy()
-        env["SPWIG_INSTALL_DIR"] = str(settings.BASE_DIR)
-
-        result = subprocess.run(cmd, capture_output=True, text=True, timeout=3500, env=env)
-
-        if result.returncode != 0:
-            raise Exception(f"Restore script failed: {result.stderr}")
-
-        # Update restore record
-        restore.status = "completed"
-        restore.completed_at = timezone.now()
-        restore.progress_percent = 100
-        restore.current_step = "Restore completed"
-        restore.save()
-
-        logger.info(f"Restore {restore_id} completed successfully")
-        return {"success": True, "restore_id": restore_id}
-
+        restore = SystemRestore.objects.select_related("source_backup").get(pk=restore_id)
     except SystemRestore.DoesNotExist:
         logger.error(f"Restore record {restore_id} not found")
         return {"success": False, "error": "Restore record not found"}
 
+    source = restore.source_backup
+
+    def update(**fields):
+        SystemRestore.objects.filter(pk=restore_id).update(**fields)
+
+    def progress(percent, step):
+        status = "restoring_media" if percent >= 80 else "restoring_db"
+        update(status=status, progress_percent=percent, current_step=step)
+
+    def before_changes(database, media):
+        update(status="backup", progress_percent=20, current_step="Making a safety backup...")
+        safety = DeploymentBackup.objects.create(
+            name=f"Before restore {timezone.now():%Y%m%d_%H%M%S}",
+            backup_type="full" if database and media else "media" if media else "db",
+            created_by=restore.created_by,
+        )
+        update(pre_restore_backup=safety)
+        try:
+            _make_backup(safety, source.is_encrypted, self.request.id)
+        except Exception as e:
+            _fail(safety, e)
+            raise
+
+    try:
+        with only_one():
+            recover()
+            # Only once, and not long after the owner asked for it. recover() has just
+            # marked the ones that waited too long as failed.
+            started = SystemRestore.objects.filter(pk=restore_id, status="pending").update(
+                status="extracting", task_id=self.request.id or "", started_at=timezone.now()
+            )
+            if not started:
+                logger.error(f"Restore {restore_id} was not waiting to start, so it was skipped")
+                return {"success": False, "error": "This restore was not waiting to start"}
+            result = restore_archive(
+                _local_copy(source, update),
+                database=not restore.skip_database,
+                media=not restore.skip_media,
+                checksum=source.manifest.get("sha256"),
+                restore_id=restore_id,
+                before_changes=before_changes,
+                progress=progress,
+            )
     except Exception as e:
-        if "restore" in locals():
-            restore.status = "failed"
-            restore.error_message = str(e)
-            restore.save(update_fields=["status", "error_message"])
-        logger.error(f"Restore {restore_id} failed: {e}")
+        _fail(restore, e)
         return {"success": False, "error": str(e)}
+
+    update(
+        status="completed",
+        completed_at=timezone.now(),
+        progress_percent=100,
+        current_step="Restore completed"
+        + (". Restart the store to finish." if result["restart"] else ""),
+    )
+    logger.info(f"Restore {restore_id} completed")
+    return {"success": True, "restore_id": restore_id}
+
+
+def _local_copy(backup, update):
+    """Return the backup's file on this server, downloading it if necessary."""
+    from pathlib import Path
+
+    from django.conf import settings
+
+    from .services.backup_service import (
+        BackupError,
+        file_checksum,
+        find_backup,
+        give_to_owner_of,
+        need_space,
+    )
+    from .storage_providers.registry import StorageProviderRegistry
+
+    checksum = backup.manifest.get("sha256")
+
+    def is_good(path):
+        return path.is_file() and (not checksum or file_checksum(path) == checksum)
+
+    recorded = Path(backup.local_path) if backup.local_path else None
+    local = find_backup(backup.local_path) or recorded
+    upload = backup.remote_uploads.filter(status="completed").select_related("destination").first()
+    if local and local.is_file() and (upload is None or is_good(local)):
+        return local
+    if upload is None:
+        raise BackupError("The backup file is no longer on this server or in remote storage.")
+
+    update(status="downloading", current_step=f"Downloading from {upload.destination.name}...")
+    folder = settings.BACKUP_DIR
+    folder.mkdir(mode=0o700, parents=True, exist_ok=True)
+    need_space(folder, backup.file_size or 0)
+    # Google Drive uses an ID as the remote path, so take the name from the record.
+    suffix = ".tar.gz.gpg" if backup.is_encrypted else ".tar.gz"
+    target = folder / (local.name if local else f"backup_{backup.pk}{suffix}")
+    partial = target.with_name(f"{target.name}.partial")
+    try:
+        provider = StorageProviderRegistry.create_from_destination(upload.destination)
+        if not provider.download_file(remote_path=upload.remote_path, local_path=str(partial)):
+            raise BackupError(f"Could not download the backup from {upload.destination.name}.")
+        if not checksum or not is_good(partial):
+            raise BackupError(
+                f"The copy in {upload.destination.name} has changed since the backup was made, "
+                "so it was not restored."
+            )
+        give_to_owner_of(folder, partial)
+        partial.replace(target)
+    finally:
+        partial.unlink(missing_ok=True)
+    backup.local_path = str(target)
+    backup.save(update_fields=["local_path"])
+    return target
+
+
+@shared_task(name="management.recover_backups", ignore_result=True)
+def recover_backups():
+    """If a backup or restore was killed, reopen the store and mark it as failed."""
+    from .services.backup_service import BackupError, only_one, recover, was_interrupted
+
+    if not was_interrupted():
+        return
+    try:
+        with only_one():
+            recover()
+    except BackupError as e:
+        logger.info(f"Nothing to recover: {e}")  # it is still running
 
 
 @shared_task(bind=True, name="management.run_upgrade", soft_time_limit=1800, time_limit=2000)
@@ -416,6 +357,21 @@ def run_upgrade(self, upgrade_id, target_version):
         upgrade_id: ID of the SystemUpgrade record
         target_version: Version to upgrade to
     """
+    from .models import SystemUpgrade
+    from .services.backup_service import BackupError, only_one
+
+    # An upgrade or rollback restarts everything, which would stop a backup or restore
+    # halfway. The lock is held until this worker is restarted too.
+    try:
+        with only_one():
+            return _run_upgrade(self, upgrade_id, target_version)
+    except BackupError as e:
+        SystemUpgrade.objects.filter(pk=upgrade_id).update(status="failed", error_message=str(e))
+        logger.error(f"Upgrade {upgrade_id} could not start: {e}")
+        return {"success": False, "error": str(e)}
+
+
+def _run_upgrade(self, upgrade_id, target_version):
     import time
 
     import requests
@@ -587,6 +543,21 @@ def run_rollback(self, upgrade_id, target_version=None, backup_file=None):
         target_version: Optional version to rollback to (defaults to previous)
         backup_file: Optional specific backup file to restore
     """
+    from .models import SystemUpgrade
+    from .services.backup_service import BackupError, only_one
+
+    # An upgrade or rollback restarts everything, which would stop a backup or restore
+    # halfway. The lock is held until this worker is restarted too.
+    try:
+        with only_one():
+            return _run_rollback(self, upgrade_id, target_version, backup_file)
+    except BackupError as e:
+        SystemUpgrade.objects.filter(pk=upgrade_id).update(status="failed", error_message=str(e))
+        logger.error(f"Upgrade {upgrade_id} could not start: {e}")
+        return {"success": False, "error": str(e)}
+
+
+def _run_rollback(self, upgrade_id, target_version, backup_file):
     import time
 
     import requests
@@ -779,28 +750,16 @@ def run_scheduled_backup():
         # Convert UUIDs to strings for JSON serialization
         destination_ids = [str(d) for d in destination_ids]
 
-        # Run backup
-        result = run_full_backup.apply(
-            args=[
-                backup.id,
-                schedule.backup_type,
-                schedule.encrypt,
-                destination_ids or None,
-            ]
-        )
-
-        # Update schedule tracking
+        # Move the schedule on first, so that a failure isn't retried every hour.
         schedule.last_run = now
         schedule.last_backup = backup
         schedule.calculate_next_run()
         schedule.save()
 
-        if result.get("success"):
-            logger.info(f"Scheduled backup completed: {backup.id}")
-            return {"success": True, "backup_id": backup.id}
-        else:
-            logger.error(f"Scheduled backup failed: {result.get('error')}")
-            return {"success": False, "error": result.get("error")}
+        run_full_backup.delay(
+            backup.id, schedule.backup_type, schedule.encrypt, destination_ids or None
+        )
+        return {"success": True, "backup_id": backup.id}
 
     except Exception as e:
         logger.error(f"Scheduled backup task failed: {e}")
@@ -816,6 +775,7 @@ def cleanup_old_backups():
     import os
 
     from .models import BackupSchedule, DeploymentBackup
+    from .services.backup_service import HAS_DATABASE, drop_replaced_databases
 
     try:
         schedule = BackupSchedule.objects.first()
@@ -823,11 +783,17 @@ def cleanup_old_backups():
 
         cutoff_date = timezone.now() - timedelta(days=retention_days)
 
-        # Find old backups
-        old_backups = DeploymentBackup.objects.filter(
-            created_at__lt=cutoff_date,
-            status="completed",
-        )
+        try:
+            drop_replaced_databases()
+        except Exception as e:
+            logger.error(f"Could not remove replaced databases: {e}")
+
+        # Never delete the newest good copy of the database, even if it is old: it may
+        # be the only one if newer backups have been failing.
+        completed = DeploymentBackup.objects.filter(status="completed").order_by("-created_at")
+        with_database = completed.filter(backup_type__in=HAS_DATABASE)
+        newest = with_database.values_list("pk", flat=True).first()
+        old_backups = completed.filter(created_at__lt=cutoff_date).exclude(pk=newest)
 
         deleted_count = 0
         errors = []

@@ -12,6 +12,9 @@ from django.utils import timezone
 
 logger = logging.getLogger(__name__)
 
+# How many orders, and how many undecided payments, one clean-up run asks about
+ORDERS_PER_RUN = 100
+
 
 @shared_task(
     name="payment_providers.notify_merchant_sdk_failure",
@@ -104,3 +107,53 @@ def notify_merchant_sdk_failure(
     except Exception as e:
         logger.error(f"Failed to send SDK failure notification: {e}", exc_info=True)
         raise
+
+
+@shared_task(name="payment_providers.cancel_abandoned_orders")
+def cancel_abandoned_orders():
+    """
+    Cancel unpaid orders whose online payment has expired, and release what they hold.
+
+    Also finds out what became of payments that nobody has told us about for long. Each
+    run asks the providers about ORDERS_PER_RUN orders at most, and as many payments.
+    """
+    from orders.services.order_release import release_forgotten_stock
+    from payment_providers.services.checkout_attempts import (
+        abandoned_orders,
+        cancel_abandoned_order,
+        undecided_payments,
+    )
+    from payment_providers.services.payment_orchestration_service import (
+        PaymentOrchestrationService,
+    )
+
+    checked = 0
+    for intent in undecided_payments().order_by("updated_at").iterator():
+        if checked == ORDERS_PER_RUN:
+            break
+        # Debits and authorizations take days, so a few times a day is enough
+        waits = "unfinished" if intent.checkout_session_id else "finished"
+        if not cache.add(f"undecided-payment:{intent.pk}:{waits}", 1, 6 * 3600):
+            continue
+        checked += 1
+        try:
+            PaymentOrchestrationService.check_undecided_payment(intent)
+        except Exception:
+            logger.exception(f"Could not check payment intent {intent.pk}")
+
+    checked = cancelled = 0
+    for order in abandoned_orders().order_by("-created_at").iterator():
+        if checked == ORDERS_PER_RUN:
+            break
+        # An order that could not be closed is not tried again for a few hours
+        if not cache.add(f"abandoned-order:{order.pk}", 1, 3 * 3600):
+            continue
+        checked += 1
+        try:
+            if cancel_abandoned_order(order):
+                cancelled += 1
+                logger.info(f"Order {order.order_number} was never paid and is cancelled")
+        except Exception:
+            logger.exception(f"Could not cancel abandoned order {order.order_number}")
+    release_forgotten_stock()
+    return {"cancelled": cancelled}

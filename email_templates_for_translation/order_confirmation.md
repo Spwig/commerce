@@ -45,21 +45,25 @@ Order Confirmation #{{ order_number }} - Thank You!
       </mj-column>
     </mj-section>
 
+    {% if estimated_delivery_start %}
     <!-- Delivery Estimate -->
     <mj-section background-color="{{ theme.color.info_light|default:'#dbeafe' }}" padding="20px">
       <mj-column>
         <mj-text font-size="14px" color="{{ theme.color.text|default:'#1f2937' }}" align="center">
-          <strong>Estimated Delivery:</strong> {{ estimated_delivery_start }} - {{ estimated_delivery_end }}
+          <strong>Estimated Delivery:</strong> {{ estimated_delivery_start }}{% if estimated_delivery_end != estimated_delivery_start %} - {{ estimated_delivery_end }}{% endif %}
         </mj-text>
       </mj-column>
     </mj-section>
+    {% endif %}
 
+    {% if shipping_address %}
     <!-- Shipping Address -->
     <mj-section background-color="{{ theme.color.background|default:'#ffffff' }}" padding="20px">
       <mj-column>
         {% include 'email_system/mjml_components/address_block.mjml' with address=shipping_address title="Shipping Address" %}
       </mj-column>
     </mj-section>
+    {% endif %}
 
     <!-- CTA Button -->
     {% include 'email_system/mjml_components/cta_button.mjml' with url=order_url text="View Order Status" %}
@@ -90,22 +94,23 @@ Thank You for Your Order!
 Order #{{ order_number }}
 {{ order_date }}
 
-Estimated Delivery: {{ estimated_delivery_start }} - {{ estimated_delivery_end }}
+{% if estimated_delivery_start %}Estimated Delivery: {{ estimated_delivery_start }}{% if estimated_delivery_end != estimated_delivery_start %} - {{ estimated_delivery_end }}{% endif %}
 
-Order Items:
+{% endif %}Order Items:
 {% for item in items %}
 - {{ item.name }} (Qty: {{ item.quantity }}) - {{ item.subtotal }}
 {% endfor %}
 
 Subtotal: {{ subtotal }}
-Shipping: {{ shipping }}
+{% if discount %}Discount: -{{ discount }}
+{% endif %}Shipping: {{ shipping }}
 Tax: {{ tax }}
 Total: {{ total }}
 
-Shipping Address:
+{% if shipping_address %}Shipping Address:
 {{ shipping_address.full_address }}
 
-View order status: {{ order_url }}
+{% endif %}View order status: {{ order_url }}
 {% if activation_url %}
 
 Create Your Account

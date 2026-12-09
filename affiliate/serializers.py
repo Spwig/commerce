@@ -14,6 +14,8 @@ from django.utils import timezone
 from django.utils.translation import gettext_lazy as _
 from rest_framework import serializers
 
+from staff_roles.permissions import staff_has_category
+
 from .models import Affiliate, AffiliateProgramMembership, Click, Commission, Link, Payout, Program
 
 User = get_user_model()
@@ -26,7 +28,7 @@ def resolve_acting_id(context, requested_id, owner_id, mismatch_error):
     are pinned to their own resource, so a client cannot act on behalf of an
     arbitrary user/affiliate by posting someone else's id.
 
-    - Staff may target any explicitly requested id.
+    - Staff with full marketing access may target any explicitly requested id.
     - Non-staff are restricted to ``owner_id`` (their own resource); an explicit
       id that differs raises ``mismatch_error``.
     - With no authenticated request in context (trusted internal calls that set
@@ -36,7 +38,7 @@ def resolve_acting_id(context, requested_id, owner_id, mismatch_error):
     user = getattr(request, "user", None)
     if user is None or not getattr(user, "is_authenticated", False):
         return requested_id
-    if user.is_staff and requested_id:
+    if requested_id and staff_has_category(user, "marketing", level="full"):
         return requested_id
     if requested_id and owner_id is not None and requested_id != owner_id:
         raise serializers.ValidationError(mismatch_error)
@@ -719,7 +721,11 @@ class PayoutRequestSerializer(serializers.Serializer):
         request = self.context.get("request")
         user = getattr(request, "user", None)
         owner_id = None
-        if user is not None and getattr(user, "is_authenticated", False) and not user.is_staff:
+        if (
+            user is not None
+            and getattr(user, "is_authenticated", False)
+            and not staff_has_category(user, "marketing", level="full")
+        ):
             own = getattr(user, "affiliate_profile", None)
             if own is None:
                 raise serializers.ValidationError(_("You do not have an affiliate profile"))

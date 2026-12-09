@@ -252,7 +252,9 @@ class OrderRefundSerializer(serializers.Serializer):
         if value is not None and value <= 0:
             raise serializers.ValidationError(_("Refund amount must be greater than zero."))
 
-        max_refundable = order.amount_paid.amount - order.amount_refunded.amount
+        from orders.services.refund_totals import refund_totals
+
+        max_refundable = self.context.get("left", refund_totals(order).left)
         if value and value > max_refundable:
             raise serializers.ValidationError(f"Refund amount cannot exceed {max_refundable}.")
 

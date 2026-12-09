@@ -5,7 +5,6 @@ Public and authenticated API endpoints for customer messages/support.
 Allows customers to submit contact forms and view their message history.
 """
 
-from django.db.models import Q
 from django.utils.translation import gettext_lazy as _
 from drf_spectacular.utils import (
     OpenApiParameter,
@@ -27,6 +26,7 @@ from rest_framework.throttling import AnonRateThrottle, UserRateThrottle
 
 from admin_api.models import CustomerMessage, MessageReply
 from core.api.authentication import HeadlessAPIMixin
+from staff_roles.permissions import staff_has_category
 
 
 # Throttling for contact form
@@ -223,7 +223,9 @@ def submit_contact_form(request):
             candidate = None
         if candidate is not None:
             user = request.user if (request.user and request.user.is_authenticated) else None
-            is_owner_or_staff = user is not None and (candidate.user_id == user.id or user.is_staff)
+            is_owner_or_staff = user is not None and (
+                candidate.user_id == user.id or staff_has_category(user, "orders")
+            )
             in_session = data["order_number"] in request.session.get("guest_order_numbers", [])
             if is_owner_or_staff or in_session:
                 order = candidate
@@ -326,13 +328,11 @@ class CustomerMessageViewSet(HeadlessAPIMixin, viewsets.ReadOnlyModelViewSet):
         for that address; otherwise an attacker who registers a victim's
         email (verification is optional) could read their messages.
         """
-        from allauth.account.models import EmailAddress
+        from accounts.services.email_ownership import messages_of
 
-        user = self.request.user
-        message_filter = Q(user=user)
-        if EmailAddress.objects.filter(user=user, email=user.email, verified=True).exists():
-            message_filter |= Q(email=user.email, user__isnull=True)
-        queryset = CustomerMessage.objects.filter(message_filter).order_by("-created_at")
+        queryset = CustomerMessage.objects.filter(messages_of(self.request.user)).order_by(
+            "-created_at"
+        )
 
         # Prefetch replies for detail view
         if self.action == "retrieve":

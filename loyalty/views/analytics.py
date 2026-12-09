@@ -28,6 +28,7 @@ from loyalty.models import (
     LoyaltyTier,
     LoyaltyTransaction,
 )
+from staff_roles.decorators import requires_category_access
 
 DEFAULT_ANALYTICS_DAYS = 30
 
@@ -47,6 +48,7 @@ def _get_analytics_days(request):
 
 
 @staff_member_required
+@requires_category_access("marketing")
 def analytics_dashboard(request):
     """
     Main analytics dashboard showing overview of loyalty program health
@@ -84,6 +86,7 @@ def analytics_dashboard(request):
 
 
 @staff_member_required
+@requires_category_access("marketing")
 def campaign_analytics(request, campaign_id):
     """
     Detailed analytics for a specific campaign
@@ -135,6 +138,7 @@ def campaign_analytics(request, campaign_id):
 
 
 @staff_member_required
+@requires_category_access("marketing")
 def export_campaign_report(request, campaign_id):
     """
     Export campaign performance report as CSV
@@ -185,6 +189,7 @@ def export_campaign_report(request, campaign_id):
 
 
 @staff_member_required
+@requires_category_access("marketing")
 def member_analytics(request):
     """
     Member engagement and behavior analytics

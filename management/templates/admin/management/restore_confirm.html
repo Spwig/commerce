@@ -93,7 +93,7 @@
             </div>
         </div>
 
-        <form method="post" id="restore-form">
+        <form method="post" id="restore-form" action="{% url 'admin:management_restore_execute' backup.id %}">
             {% csrf_token %}
 
             <!-- Restore Options -->
@@ -104,7 +104,7 @@
                         <input type="checkbox" name="skip_database" value="1">
                         <div class="option-text">
                             <div class="option-title">{% trans "Skip Database Restore" %}</div>
-                            <div class="option-desc">{% trans "Keep current database, only restore media files and configuration" %}</div>
+                            <div class="option-desc">{% trans "Keep the current database and only restore media files" %}</div>
                         </div>
                     </label>
                 </div>
@@ -113,19 +113,12 @@
                         <input type="checkbox" name="skip_media" value="1">
                         <div class="option-text">
                             <div class="option-title">{% trans "Skip Media Files" %}</div>
-                            <div class="option-desc">{% trans "Keep current media files, only restore database and configuration" %}</div>
+                            <div class="option-desc">{% trans "Keep the current media files and only restore the database" %}</div>
                         </div>
                     </label>
                 </div>
-                <div class="option-group">
-                    <label>
-                        <input type="checkbox" name="skip_config" value="1">
-                        <div class="option-text">
-                            <div class="option-title">{% trans "Skip Configuration" %}</div>
-                            <div class="option-desc">{% trans "Keep current settings and environment configuration" %}</div>
-                        </div>
-                    </label>
-                </div>
+                <p class="option-desc">{% trans "Server settings in the backup are for setting up a new server. A restore doesn't change them." %}</p>
+                <p class="option-desc">{% trans "After the database is restored, subscription payments, scheduled emails and other automatic jobs stay paused until you resume them. The admin shows a notice until you do." %}</p>
             </div>
 
             <!-- Final Confirmation -->
@@ -136,7 +129,7 @@
                 </h3>
                 <p>{% trans "To proceed with the restore, please type" %} <span class="confirm-text">RESTORE</span> {% trans "below:" %}</p>
                 <div class="confirmation-input">
-                    <input type="text" id="confirm-input" placeholder="{% trans 'Type RESTORE to confirm' %}" autocomplete="off">
+                    <input type="text" name="confirm" id="confirm-input" placeholder="{% trans 'Type RESTORE to confirm' %}" autocomplete="off">
                 </div>
             </div>
 

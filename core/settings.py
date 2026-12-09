@@ -194,13 +194,23 @@ if SPWIG_E2E_INSPECTION and not SPWIG_E2E_INSPECTION_TOKEN:
         "refusing to expose the footprint inspection endpoint without a shared secret."
     )
 
+# Addresses nginx can connect from. For requests from these, ClientIPMiddleware
+# takes the visitor's address from nginx's X-Real-IP header. Narrow it if the app
+# port itself is ever reachable from an untrusted private network.
+TRUSTED_PROXY_NETWORKS = env.list(
+    "SPWIG_TRUSTED_PROXY_NETWORKS",
+    default=["127.0.0.0/8", "::1/128", "10.0.0.0/8", "172.16.0.0/12", "192.168.0.0/16", "fc00::/7"],
+)
+
 MIDDLEWARE = [
     "core.middleware.subpath.SubpathMiddleware",  # Handle URL subpath deployments (must be first)
     "django.middleware.security.SecurityMiddleware",
+    "core.middleware.client_ip.ClientIPMiddleware",  # REMOTE_ADDR = the visitor, not nginx (before anything reads it)
     *(
         ["whitenoise.middleware.WhiteNoiseMiddleware"] if not DEBUG else []
     ),  # Static files (production only)
     "corsheaders.middleware.CorsMiddleware",
+    "core.middleware.maintenance.StorePausedMiddleware",  # Closed during a restore (before anything that uses the database)
     "django.contrib.sessions.middleware.SessionMiddleware",
     "catalog.middleware.MarketMiddleware",  # Strip /<market>/ prefix before locale (must precede LocaleMiddleware)
     "django.middleware.locale.LocaleMiddleware",  # For language detection
@@ -213,11 +223,12 @@ MIDDLEWARE = [
     "django.middleware.csrf.CsrfViewMiddleware",
     "django.contrib.auth.middleware.AuthenticationMiddleware",
     "core.middleware.session_security.SessionSecurityMiddleware",  # Session fixation prevention (MUST be after AuthenticationMiddleware)
+    "core.middleware.mfa_enforcement.MFASessionGateMiddleware",  # Sessions that have not finished 2FA count as signed out outside the admin (before anything reads request.user)
     "allauth.account.middleware.AccountMiddleware",  # Required by django-allauth
     "core.middleware.license.LicenseEnforcementMiddleware",  # License enforcement (must run before admin/MFA)
-    "core.middleware.mfa_enforcement.MFAEnforcementMiddleware",  # 2FA enforcement for admin
     "core.middleware.admin_access.AdminAccessMiddleware",  # Role-based admin panel gate
     "django.contrib.messages.middleware.MessageMiddleware",
+    "core.middleware.mfa_enforcement.MFAEnforcementMiddleware",  # 2FA enforcement for admin (after MessageMiddleware: it adds messages)
     "core.middleware.admin_read_only.AdminReadOnlyMiddleware",  # Read-only enforcement for view-only roles
     "core.middleware.account_status.AccountStatusMiddleware",  # Account status enforcement for hosted installations
     "django.middleware.clickjacking.XFrameOptionsMiddleware",
@@ -357,6 +368,10 @@ else:
             "CONN_MAX_AGE": 600,
         },
     }
+
+# Backup tools can't use PgBouncer's transaction pooling, so they connect directly.
+DIRECT_DB_HOST = env("DB_HOST", default="db" if PGBOUNCER_HOST else "localhost")
+DIRECT_DB_PORT = env("DB_PORT", default="5432")
 
 # Cache configuration with Redis
 _REDIS_DB = env("REDIS_DB", default="0")
@@ -618,11 +633,28 @@ if not DEBUG:
 MEDIA_URL = f"{_subpath}/media/"
 MEDIA_ROOT = BASE_DIR / "media"
 
+# Backups contain customer data and password hashes. This folder must never be
+# inside MEDIA_ROOT, which the web server makes public. New installs have a volume for
+# them. Installs with an older compose file keep them on the logs volume, so that an
+# upgrade doesn't delete them. docker-entrypoint.sh creates the folder: keep the two
+# in step.
+if os.path.ismount(BASE_DIR / "backups"):
+    _default_backup_dir = BASE_DIR / "backups" / "store"
+elif os.path.ismount(BASE_DIR / "logs"):
+    _default_backup_dir = BASE_DIR / "logs" / "backups"
+else:
+    _default_backup_dir = BASE_DIR / "backups"
+BACKUP_DIR = Path(env("BACKUP_DIR", default=str(_default_backup_dir)))
+# Needed to make and to open encrypted backups. Keep a copy outside the server.
+BACKUP_PASSPHRASE = env("BACKUP_PASSPHRASE", default="")
+
 # MinIO / S3-compatible Object Storage Configuration
 # Used for digital assets (eBooks, software, etc.) and optionally for media files
-MINIO_ENDPOINT = env("MINIO_ENDPOINT", default="localhost:9000")
-MINIO_ACCESS_KEY = env("MINIO_ACCESS_KEY", default="minioadmin")
-MINIO_SECRET_KEY = env("MINIO_SECRET_KEY", default="minioadmin")
+# Published compose files only pass these to the web container. Background jobs need
+# them too, so fall back to the service's name there and to the root login in .env.
+MINIO_ENDPOINT = env("MINIO_ENDPOINT", default="minio:9000" if PGBOUNCER_HOST else "localhost:9000")
+MINIO_ACCESS_KEY = env("MINIO_ACCESS_KEY", default=env("MINIO_ROOT_USER", default="minioadmin"))
+MINIO_SECRET_KEY = env("MINIO_SECRET_KEY", default=env("MINIO_ROOT_PASSWORD", default="minioadmin"))
 MINIO_USE_SSL = env.bool("MINIO_USE_SSL", default=False)
 MINIO_DIGITAL_ASSETS_BUCKET = env("MINIO_DIGITAL_ASSETS_BUCKET", default="digital-assets")
 MINIO_MEDIA_BUCKET = env("MINIO_MEDIA_BUCKET", default="media")
@@ -748,6 +780,12 @@ REST_FRAMEWORK = {
         # General rate limits
         "burst": "60/minute",  # Allow short bursts of activity
         "sustained": "1000/hour",  # Sustained rate for anonymous users
+        "shopping_burst": "300/minute",  # Cart and checkout, for guests sharing an address
+        "shopping_sustained": "6000/hour",
+        "checkout_action_burst": "60/minute",  # Entering codes, placing orders, starting to pay
+        "checkout_action_sustained": "1000/hour",
+        "browsing_burst": "600/minute",  # Reading products, search and store details, likewise
+        "browsing_sustained": "12000/hour",
         "user": "5000/hour",  # Authenticated users get higher limits
         "user_burst": "120/minute",  # Authenticated user burst limit
         # Endpoint-specific strict limits (security-critical)
@@ -804,6 +842,12 @@ if env.bool("SPWIG_RELAX_API_THROTTLE", default=False) and env.bool(
         {
             "burst": env("SPWIG_THROTTLE_BURST", default="6000/minute"),
             "sustained": env("SPWIG_THROTTLE_SUSTAINED", default="200000/hour"),
+            "shopping_burst": env("SPWIG_THROTTLE_BURST", default="6000/minute"),
+            "shopping_sustained": env("SPWIG_THROTTLE_SUSTAINED", default="200000/hour"),
+            "checkout_action_burst": env("SPWIG_THROTTLE_BURST", default="6000/minute"),
+            "checkout_action_sustained": env("SPWIG_THROTTLE_SUSTAINED", default="200000/hour"),
+            "browsing_burst": env("SPWIG_THROTTLE_BURST", default="6000/minute"),
+            "browsing_sustained": env("SPWIG_THROTTLE_SUSTAINED", default="200000/hour"),
             "user_burst": env("SPWIG_THROTTLE_USER_BURST", default="6000/minute"),
             "user": env("SPWIG_THROTTLE_USER", default="200000/hour"),
         }
@@ -1438,6 +1482,13 @@ CELERY_BEAT_SCHEDULE = {
         "schedule": crontab(hour=1, minute=0),  # once daily; task jitters up to 1h
         "options": {"expires": 3600},
     },
+    "move-public-digital-assets": {
+        # Files saved before 1.9.1 could land in public media. Hourly, so a store is
+        # cleaned up soon after it upgrades; it only checks for files otherwise.
+        "task": "catalog.move_public_digital_assets",
+        "schedule": crontab(minute=20),
+        "options": {"expires": 3000},
+    },
     "low-stock-digest-daily": {
         # Daily low-stock digest push. The task no-ops unless the store's
         # low_stock_alert_frequency is set to 'daily' (and alerts are enabled).
@@ -1710,6 +1761,11 @@ CELERY_BEAT_SCHEDULE = {
         "task": "management.run_scheduled_backup",
         "schedule": crontab(minute=0),  # Every hour at minute 0
     },
+    "recover-backups": {
+        "task": "management.recover_backups",
+        "schedule": 120.0,
+        "options": {"expires": 100.0},
+    },
     "cleanup-old-backups": {
         "task": "management.cleanup_old_backups",
         "schedule": crontab(hour=4, minute=0),  # Daily at 4 AM
@@ -1890,6 +1946,14 @@ CELERY_BEAT_SCHEDULE = {
         "schedule": 300.0,  # Every 5 minutes; holds expire after 30 (HOLD_MINUTES)
         "options": {
             "expires": 240.0,
+        },
+    },
+    # Unpaid orders whose online payment has expired give back stock and vouchers
+    "cancel-abandoned-orders": {
+        "task": "payment_providers.cancel_abandoned_orders",
+        "schedule": 1800.0,  # Every 30 minutes; payments expire after 24 hours
+        "options": {
+            "expires": 1500.0,
         },
     },
     # Stock Reservation Cleanup

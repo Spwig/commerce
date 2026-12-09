@@ -75,10 +75,14 @@ def render_design_snapshot(snapshot_id):
             asset = MediaAsset(
                 title=f"Fulfillment: {product.name} - {surface.name}",
                 alt_text=f"Print-ready design for {product.name} {surface.name}",
+                file_size=buffer.getbuffer().nbytes,
+                mime_type="image/png",
+                width=composite.width,
+                height=composite.height,
             )
             asset.original_file.save(filename, ContentFile(buffer.read()), save=True)
 
-            fulfillment_files[surface_slug] = asset.id
+            fulfillment_files[surface_slug] = str(asset.id)
             logger.info(f"Rendered surface {surface_slug} for snapshot {snapshot_id}")
 
     snapshot.fulfillment_files = fulfillment_files

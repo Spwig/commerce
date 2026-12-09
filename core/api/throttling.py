@@ -4,6 +4,7 @@ Custom throttling classes for API rate limiting.
 Implements comprehensive rate limiting to prevent abuse of public endpoints.
 """
 
+from rest_framework.permissions import SAFE_METHODS
 from rest_framework.throttling import AnonRateThrottle, UserRateThrottle
 
 
@@ -23,6 +24,92 @@ class SustainedRateThrottle(AnonRateThrottle):
     """
 
     scope = "sustained"
+
+
+class ShoppingBurstThrottle(AnonRateThrottle):
+    """
+    Limits a guest's cart and checkout requests in a minute.
+
+    People behind one address share a limit: an office, a club, a mobile network. Paying
+    alone takes about 30 requests a minute while the page waits for the payment, so with
+    the general limit a second guest on the same Wi-Fi could be refused at checkout.
+    """
+
+    scope = "shopping_burst"
+
+
+class ShoppingSustainedThrottle(AnonRateThrottle):
+    """Limits a guest's cart and checkout requests in an hour. See ShoppingBurstThrottle."""
+
+    scope = "shopping_sustained"
+
+
+SHOPPING_THROTTLES = [ShoppingBurstThrottle, ShoppingSustainedThrottle]
+
+
+class CheckoutActionBurstThrottle(AnonRateThrottle):
+    """
+    Limits how often a guest can enter a code, place an order or start a payment in a minute.
+
+    Such requests can be used to try out codes and stolen cards. They are counted on their
+    own, so that people who only look at pages can't use up what a customer needs to pay.
+    """
+
+    scope = "checkout_action_burst"
+
+
+class CheckoutActionSustainedThrottle(AnonRateThrottle):
+    """The same limit for an hour. See CheckoutActionBurstThrottle."""
+
+    scope = "checkout_action_sustained"
+
+
+CHECKOUT_ACTION_THROTTLES = [CheckoutActionBurstThrottle, CheckoutActionSustainedThrottle]
+
+
+class ShoppingThrottleMixin:
+    """
+    Give a viewset the limits for shopping.
+
+    Actions in ``limited_actions`` have lower limits: those that tell whether a voucher or
+    gift card code exists, or that create something.
+    """
+
+    limited_actions = ()
+
+    def get_throttles(self):
+        limited = self.action in self.limited_actions
+        throttles = CHECKOUT_ACTION_THROTTLES if limited else SHOPPING_THROTTLES
+        return [throttle() for throttle in throttles]
+
+
+class BrowsingBurstThrottle(AnonRateThrottle):
+    """
+    Limits how much of the catalog a guest can read in a minute.
+
+    People behind one address share it, as in ShoppingBurstThrottle. A headless storefront
+    makes several requests for each page, and search suggestions one for each key pressed.
+    """
+
+    scope = "browsing_burst"
+
+
+class BrowsingSustainedThrottle(AnonRateThrottle):
+    """Limits how much of the catalog a guest can read in an hour."""
+
+    scope = "browsing_sustained"
+
+
+BROWSING_THROTTLES = [BrowsingBurstThrottle, BrowsingSustainedThrottle]
+
+
+class BrowsingThrottleMixin:
+    """Give a view the limits for browsing when it is read. Writing keeps its own limits."""
+
+    def get_throttles(self):
+        if self.request.method in SAFE_METHODS:
+            return [throttle() for throttle in BROWSING_THROTTLES]
+        return super().get_throttles()
 
 
 class PublicWriteThrottle(AnonRateThrottle):

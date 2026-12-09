@@ -27,6 +27,8 @@ from admin_api.services.audit_service import AuditService
 from admin_api.throttling import AdminSensitiveOperationThrottle
 from core.api.api_descriptions import AUTH_REQUIRED, PERMISSION_DENIED, RATE_LIMIT_EXCEEDED
 from orders.models import Order
+from orders.services.order_service import OrderService
+from orders.services.order_shipping import choose_status
 from shipping.models import CarrierPreset
 
 logger = logging.getLogger(__name__)
@@ -121,7 +123,10 @@ def bulk_order_status(request):
     for order_number in order_numbers:
         try:
             with transaction.atomic():
-                order = Order.objects.select_for_update().get(order_number=order_number)
+                orders = Order.objects.all()
+                if new_status != "cancelled":  # cancelling locks the checkout before the order
+                    orders = orders.select_for_update()
+                order = orders.get(order_number=order_number)
                 old_status = order.status
 
                 # Validate status transition
@@ -138,13 +143,22 @@ def bulk_order_status(request):
                     failed += 1
                     continue
 
-                order.status = new_status
+                if new_status == "cancelled":
+                    if not OrderService.cancel_by_staff(order):
+                        message = _("This order has just been paid, so it was not cancelled.")
+                        results.append(
+                            {"order_number": order_number, "success": False, "error": message}
+                        )
+                        failed += 1
+                        continue
+                else:
+                    choose_status(order, new_status)
 
-                # Set delivered_at timestamp when marking as delivered
-                if new_status == "delivered" and not order.delivered_at:
-                    order.delivered_at = timezone.now()
+                    # Set delivered_at timestamp when marking as delivered
+                    if new_status == "delivered" and not order.delivered_at:
+                        order.delivered_at = timezone.now()
 
-                order.save(update_fields=["status", "delivered_at", "updated_at"])
+                    order.save(update_fields=["status", "delivered_at", "updated_at"])
 
                 AuditService.log_order_status_change(
                     user=request.user,

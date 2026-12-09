@@ -14,7 +14,7 @@ from django.contrib import messages
 from django.contrib.admin.views.decorators import staff_member_required
 from django.contrib.sites.models import Site
 from django.db import transaction
-from django.http import HttpResponseRedirect, JsonResponse
+from django.http import JsonResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
 from django.utils.decorators import method_decorator
@@ -23,7 +23,9 @@ from django.views import View
 
 from blog.models import SocialConnectorAccount
 from component_updates.models import ComponentRegistry
+from core.off_site import continue_to
 from providers_common.utils import load_manifest_translations
+from staff_roles.decorators import requires_category, requires_category_access
 
 logger = logging.getLogger(__name__)
 
@@ -60,6 +62,7 @@ def get_oauth_redirect_uri(request):
 
 
 @method_decorator(staff_member_required, name="dispatch")
+@method_decorator(requires_category_access("content"), name="dispatch")
 class ProviderBrowseView(View):
     """
     Browse social connector providers.
@@ -169,6 +172,7 @@ class ProviderBrowseView(View):
 
 
 @method_decorator(staff_member_required, name="dispatch")
+@method_decorator(requires_category_access("content"), name="dispatch")
 class WizardStep1View(WizardSessionMixin, View):
     """
     Step 1: Select Provider
@@ -247,6 +251,7 @@ class WizardStep1View(WizardSessionMixin, View):
 
 
 @method_decorator(staff_member_required, name="dispatch")
+@method_decorator(requires_category_access("content"), name="dispatch")
 class WizardStep2View(WizardSessionMixin, View):
     """
     Step 2: Setup Instructions
@@ -357,7 +362,7 @@ class WizardStep2View(WizardSessionMixin, View):
             auth_url = f"{authorize_url}?{urlencode(params, quote_via=quote)}"
 
             logger.info(f"Redirecting to OAuth: {auth_url[:100]}...")
-            return HttpResponseRedirect(auth_url)
+            return continue_to(auth_url)
         else:
             # No OAuth, go to manual configuration
             return redirect("blog_admin:wizard_step3")
@@ -379,6 +384,7 @@ class WizardStep2View(WizardSessionMixin, View):
 
 
 @method_decorator(staff_member_required, name="dispatch")
+@method_decorator(requires_category("content", "full"), name="dispatch")
 class OAuthCallbackView(WizardSessionMixin, View):
     """
     OAuth callback handler.
@@ -568,6 +574,7 @@ class OAuthCallbackView(WizardSessionMixin, View):
 
 
 @method_decorator(staff_member_required, name="dispatch")
+@method_decorator(requires_category_access("content"), name="dispatch")
 class WizardSelectAccountView(WizardSessionMixin, View):
     """
     Unified Account Selection View.
@@ -776,6 +783,7 @@ WizardSelectOrganizationView = WizardSelectAccountView
 
 
 @method_decorator(staff_member_required, name="dispatch")
+@method_decorator(requires_category_access("content"), name="dispatch")
 class WizardStep3View(WizardSessionMixin, View):
     """
     Step 3: Configure Account
@@ -896,6 +904,7 @@ class WizardStep3View(WizardSessionMixin, View):
 
 
 @method_decorator(staff_member_required, name="dispatch")
+@method_decorator(requires_category_access("content"), name="dispatch")
 class WizardStep4View(WizardSessionMixin, View):
     """
     Step 4: Test & Save
@@ -989,6 +998,7 @@ class WizardStep4View(WizardSessionMixin, View):
 
 
 @staff_member_required
+@requires_category_access("content")
 def install_provider_ajax(request, provider_slug):
     """Install a social connector provider from update server"""
     if request.method != "POST":
@@ -1023,6 +1033,7 @@ def install_provider_ajax(request, provider_slug):
 
 
 @staff_member_required
+@requires_category_access("content")
 def update_provider_ajax(request, provider_slug):
     """Update a social connector provider from update server"""
     if request.method != "POST":
@@ -1050,6 +1061,7 @@ def update_provider_ajax(request, provider_slug):
 
 
 @staff_member_required
+@requires_category_access("content")
 def test_connection_ajax(request, account_id):
     """Test connection for a social connector account"""
     if request.method != "POST":
@@ -1104,6 +1116,7 @@ def test_connection_ajax(request, account_id):
 
 
 @staff_member_required
+@requires_category_access("content")
 def delete_account_ajax(request, account_id):
     """Delete a social connector account"""
     if request.method != "POST":

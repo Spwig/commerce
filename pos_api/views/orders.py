@@ -5,11 +5,16 @@ Order listing, detail, receipt data, refund, and void operations.
 All endpoints require staff authentication and a valid POS license.
 """
 
-from datetime import date
+import time
+from collections import Counter
+from datetime import date, timedelta
 from decimal import Decimal
+from functools import wraps
 
+from django.core.cache import cache
 from django.db import transaction
-from django.db.models import Prefetch, Q
+from django.db.models import F, Prefetch, Q
+from django.db.models.functions import Greatest
 from django.utils import timezone
 from django.utils.translation import gettext_lazy as _
 from drf_spectacular.types import OpenApiTypes
@@ -25,11 +30,24 @@ from core.api.api_descriptions import (
     ORDER_NOT_FOUND,
     POS_LICENSE_REQUIRED,
 )
+from orders.services.refund_totals import (
+    RefundInProgress,
+    finish_full_refund,
+    give_up,
+    is_paid,
+    lock_for_refund,
+    record_refunded,
+    refund_totals,
+    refunding,
+    transactions_of,
+)
+from orders.services.tender_refund_allocator import RefundAllocationError, RefundUnclear
 from pos_api.permissions import IsStaffUser, check_pos_permission
 from pos_api.serializers.order import (
     POSOrderListSerializer,
     POSOrderSerializer,
     POSReceiptSerializer,
+    POSRefundRequestSerializer,
 )
 from pos_api.views.checkout import _serialize_order
 from pos_api.views.utils import get_open_shift, get_terminal
@@ -593,48 +611,183 @@ import logging
 logger = logging.getLogger(__name__)
 
 
-def _process_provider_refund_pos(order, refund_amount, reason, currency):
-    """Trigger a provider refund for a POS terminal_card payment. Returns error string or None."""
+def _one_refund_at_a_time(view):
+    """Refuse to refund or void an order while someone is already refunding it."""
+
+    @wraps(view)
+    def guarded(request, order_id):
+        try:
+            with refunding(order_id):
+                return view(request, order_id)
+        except RefundInProgress as e:
+            return _refuse("REFUND_IN_PROGRESS", str(e), status.HTTP_409_CONFLICT)
+        except _Refused as e:
+            return e.response
+
+    return guarded
+
+
+class _Refused(Exception):
+    """Undoes the open transaction, and answers the till."""
+
+    def __init__(self, code, message, http_status=status.HTTP_400_BAD_REQUEST):
+        self.response = _refuse(code, message, http_status)
+
+
+def _refuse(code, message, http_status=status.HTTP_400_BAD_REQUEST):
+    return Response(
+        {"success": False, "error": {"code": code, "message": message}}, status=http_status
+    )
+
+
+def _left_is_confirmed(order, left, user) -> bool:
+    """
+    Whether a cashier has seen that only ``left`` can be refunded, and asks again.
+
+    The till shows the whole total for a full refund, and the prices before a discount for
+    items. If we lowered the amount at once, a cashier who pays in cash would still hand out
+    what the screen says. So the first request is refused and names the amount. A second one
+    within two minutes refunds it, unless it comes so fast that nobody can have read it.
+    """
+    key, now = f"pos-refund-left:{order.pk}:{user.pk}", time.time()
+    asked = cache.get(key)
+    if asked and asked[0] == str(left) and now - asked[1] >= 1.5:
+        cache.delete(key)
+        return True
+    cache.set(key, (str(left), now), timeout=120)
+    return False
+
+
+def _process_provider_refund_pos(
+    order, refund_amount, reason, currency, refund=None, remember=None
+):
+    """Pay back to the card that was used on a connected terminal. Returns error string or None."""
+    from djmoney.money import Money
+
     from payment_providers.models import PaymentTransaction
     from payment_providers.services.refund_service import RefundService
+    from pos_api.views.terminal_provider import _get_provider_instance
 
-    # Find the terminal_card payment with a provider link
-    pos_payment = (
-        order.pos_payments.filter(
-            method="terminal_card",
+    other_way = "Refund it on the card terminal itself, and record it here as Card (Manual)."
+    payments = order.pos_payments.filter(method="terminal_card").exclude(provider_payment_id="")
+    if not payments:
+        return f"This order was not paid on a card terminal that Spwig can reach. {other_way}"
+    provider, _account, error = _get_provider_instance(order.pos_terminal)
+    if error or not provider:
+        return f"The card terminal provider is not available. {other_way}"
+
+    def key(payment):
+        return f"rfnd:pos-{payment.pk}:{refund.pk}"
+
+    sent = {
+        row.transaction_id: row.amount.amount
+        for row in PaymentTransaction.objects.filter(
+            order=order, transaction_id__startswith="rfnd:pos-", status__in=("pending", "completed")
         )
-        .exclude(provider_payment_id="")
-        .first()
-    )
+    }
 
-    if not pos_payment:
-        # No provider-linked payment — record only, no provider call
-        return None
-
-    # Find the matching PaymentTransaction
-    try:
-        original_txn = PaymentTransaction.objects.get(
-            provider_transaction_id=pos_payment.provider_payment_id,
-            transaction_type="charge",
+    def left_on(payment):
+        return payment.amount - sum(
+            amount for id, amount in sent.items() if id.startswith(f"rfnd:pos-{payment.pk}:")
         )
-    except PaymentTransaction.DoesNotExist:
-        logger.warning(
-            f"No PaymentTransaction found for provider_payment_id={pos_payment.provider_payment_id}"
-        )
-        # Payment was made on external terminal — record only
-        return None
 
-    success, refund_txn, message = RefundService.create_refund(
-        original_transaction=original_txn,
-        refund_amount=refund_amount,
-        reason=reason,
-    )
-    if not success:
-        return message
+    # A sale can be paid with several cards. Continue with those of an earlier attempt first.
+    parts = {payment: sent[key(payment)] for payment in payments if key(payment) in sent}
+    rest = refund_amount - sum(parts.values())
+    for payment in payments:
+        part = min(rest, left_on(payment))
+        if payment not in parts and part > 0:
+            parts[payment] = part
+            rest -= part
+    if rest > 0:
+        return f"Only {currency} {refund_amount - rest:.2f} is left of what was paid by card."
+
+    repeatable = RefundService._callable_accepts_kwarg(provider.refund_payment, "idempotency_key")
+
+    def pay(payment, part):
+        def call(row):
+            options = {"idempotency_key": row.metadata["provider_key"]} if repeatable else {}
+            return provider.refund_payment(payment.provider_payment_id, amount=part, **options)
+
+        return RefundService.pay_out(
+            call,
+            order_id=order.pk,
+            transaction_id=key(payment),
+            amount=Money(part, currency),
+            settlement=Money(part, currency),
+            repeatable=repeatable,
+            check=lambda: "This refund is paid." if is_paid(refund.pk) else "",
+            metadata={"refund_reason": reason, "pos_payment": payment.pk, **(remember or {})},
+            tender_type="terminal_card",
+        )
+
+    done = 0
+    for payment, part in parts.items():
+        success, paid, message = pay(payment, part)
+        if not success:
+            problem = _problem(paid, message)
+            if done:
+                problem = f"{currency} {done:.2f} was paid back, but not the rest: {problem}"
+            return problem
+        done += part
     return None
 
 
-def _process_provider_refund_web(order, refund_method, refund_amount, reason, currency):
+def _problem(paid, message) -> str:
+    """Return why a provider has not paid. If that is unclear, the refund stays open."""
+    if paid:
+        raise RefundUnclear(message)
+    return str(message)
+
+
+def _refund_to_gift_card(order, amount, refund, user) -> None:
+    """Pay back to the gift cards that an order was paid with."""
+    from django.core.exceptions import ValidationError
+    from djmoney.money import Money
+
+    from catalog.models import GiftCard
+    from catalog.services.gift_card_tender_service import GiftCardTenderError, GiftCardTenderService
+    from orders.services.tender_refund_allocator import TenderRefundAllocator
+
+    currency, rest = order.total_amount.currency, amount
+    try:
+        # Online orders
+        for capture in TenderRefundAllocator.captures_for(order):
+            part = min(rest, TenderRefundAllocator.refundable_on(capture).amount)
+            if capture.tender_type == "gift_card" and part > 0:
+                GiftCardTenderService.refund_to_card(
+                    capture, amount=Money(part, currency), refund_ref=refund.pk
+                )
+                rest -= part
+        # Sales at the till. Earlier refunds went to the first cards.
+        earlier = order.refunds.filter(refund_method="gift_card", status="completed")
+        back = sum((refund.total_amount.amount for refund in earlier), Decimal("0"))
+        for payment in order.pos_payments.filter(method="gift_card").order_by("pk"):
+            used = min(back, payment.amount)
+            back -= used
+            part = min(rest, payment.amount - used)
+            if part > 0:
+                code = payment.gift_card_code.strip()  # as the cashier typed it
+                card = GiftCard.objects.filter(code__iexact=code).first()
+                if not card or not card.is_active or card.is_expired:
+                    raise GiftCardTenderError("The gift card is no longer valid.")
+                card.adjust_balance(
+                    Money(part, currency), f"Refund of order {order.order_number}", user
+                )
+                rest -= part
+    except (GiftCardTenderError, ValidationError) as e:
+        raise _Refused("GIFT_CARD_REFUND_FAILED", f"{e} Choose another way to refund.") from e
+    if rest:
+        raise _Refused(
+            "NOT_PAID_BY_GIFT_CARD",
+            f"Only {currency} {amount - rest:.2f} can go back to a gift card, because no more "
+            "was paid with one. Choose another way to refund.",
+        )
+
+
+def _process_provider_refund_web(
+    order, refund_method, refund_amount, reason, currency, refund=None, remember=None
+):
     """Trigger a provider refund for a web payment transaction. Returns error string or None."""
     from payment_providers.models import PaymentTransaction
     from payment_providers.services.refund_service import RefundService
@@ -669,14 +822,14 @@ def _process_provider_refund_web(order, refund_method, refund_amount, reason, cu
             .first()
         )
 
-    success, refund_txn, message = RefundService.create_refund(
+    success, paid, message = RefundService.create_refund(
         original_transaction=original_txn,
         refund_amount=refund_amount,
         reason=reason,
+        idempotency_key=refund.pk if refund else None,
+        remember=remember,
     )
-    if not success:
-        return message
-    return None
+    return None if success else _problem(paid, message)
 
 
 @extend_schema(
@@ -739,6 +892,7 @@ def _process_provider_refund_web(order, refund_method, refund_amount, reason, cu
 @api_view(["POST"])
 @authentication_classes([MobileTokenAuthentication])
 @permission_classes([IsStaffUser])
+@_one_refund_at_a_time
 def refund_order(request, order_id):
     """Process a refund for a POS order."""
     from djmoney.money import Money
@@ -765,35 +919,37 @@ def refund_order(request, order_id):
             status=status.HTTP_404_NOT_FOUND,
         )
 
-    if order.status == "refunded":
-        return Response(
-            {
-                "success": False,
-                "error": {
-                    "code": "ALREADY_REFUNDED",
-                    "message": "Order is already fully refunded.",
-                },
-            },
-            status=status.HTTP_400_BAD_REQUEST,
-        )
-
-    refund_type = request.data.get("refund_type", "full")
-    reason = request.data.get("reason", "customer_request")
-    notes = request.data.get("notes", "")
-    refund_items = request.data.get("items", [])
-    refund_method = request.data.get("refund_method", "")
-    refund_method_display = request.data.get("refund_method_display", "")
-    return_to_stock = request.data.get("return_to_stock", False)
+    data = POSRefundRequestSerializer(data=request.data)
+    if not data.is_valid():
+        field, problems = next(iter(data.errors.items()))
+        return _refuse("INVALID_REQUEST", f"{field}: {problems[0]}")
+    refund_type = data.validated_data["refund_type"]
+    refund_items = data.validated_data["items"]
+    refund_method = data.validated_data["refund_method"]
 
     currency = str(order.total_amount.currency)
 
+    earlier = _earlier_attempt(order, request.user, terminal, data.validated_data)
+    if earlier and earlier.status == "completed":
+        return _refunded(order.pk, earlier.total_amount.amount, again=True)
+    if not earlier and order.status == "refunded":
+        return _refuse("ALREADY_REFUNDED", "Order is already fully refunded.")
+
     # Calculate refund amount before the atomic block (for item validation)
+    totals = refund_totals(order)
+    money_left = totals.left
+    if not earlier and not totals.paid and order.total_amount.amount:
+        return _refuse("NOT_PAID", "This order was not paid, so there is nothing to refund.")
+    if not earlier and totals.paid and not money_left:
+        return _refuse("ALREADY_REFUNDED", "Order is already fully refunded.")
+    units_before = _with_bundle_parts(order, _refunded_units(order))
     if refund_type == "full":
         refund_amount = order.total_amount.amount
         items_json = []
     else:
         refund_amount = Decimal("0")
         items_json = []
+        refunded_units = dict(units_before)
         for ri in refund_items:
             try:
                 order_item = order.items.get(id=ri["order_item_id"])
@@ -808,7 +964,27 @@ def refund_order(request, order_id):
                     },
                     status=status.HTTP_400_BAD_REQUEST,
                 )
-            qty = min(ri["quantity"], order_item.quantity)
+            requested = ri.get("quantity")
+            already_refunded = refunded_units.get(str(order_item.id), 0)
+            left = order_item.quantity - already_refunded
+            # Refused, not lowered: the till has already shown the cashier the amount.
+            if type(requested) is not int or requested < 1 or requested > left:
+                return Response(
+                    {
+                        "success": False,
+                        "error": {
+                            "code": "INVALID_QUANTITY",
+                            "message": (
+                                f"{order_item.product_name}: choose a quantity from 1 to {left}."
+                                if left > 0
+                                else f"{order_item.product_name} is already refunded."
+                            ),
+                        },
+                    },
+                    status=status.HTTP_400_BAD_REQUEST,
+                )
+            qty = requested
+            refunded_units[str(order_item.id)] = already_refunded + qty
             item_refund = order_item.unit_price.amount * qty
             refund_amount += item_refund
             items_json.append(
@@ -819,108 +995,241 @@ def refund_order(request, order_id):
                 }
             )
 
-    # Trigger provider refund first (before committing DB changes)
-    # If provider refund fails, we abort without modifying order state
-    provider_refund_error = None
-    if refund_method == "terminal_card":
-        provider_refund_error = _process_provider_refund_pos(order, refund_amount, reason, currency)
-    elif refund_method.startswith("provider_"):
-        provider_refund_error = _process_provider_refund_web(
-            order, refund_method, refund_amount, reason, currency
+    if not earlier and refund_amount > money_left:
+        if not _left_is_confirmed(order, money_left, request.user):
+            return _refuse(
+                "ONLY_A_PART_IS_LEFT",
+                f"Only {currency} {money_left:.2f} of this order is left to refund. "
+                f"To refund {currency} {money_left:.2f}, confirm again.",
+            )
+        refund_amount = money_left
+        for item in items_json:  # so that they add up to what is refunded
+            item["amount"] = str(min(Decimal(item["amount"]), money_left))
+            money_left -= Decimal(item["amount"])
+
+    by_provider = refund_method == "terminal_card" or refund_method.startswith("provider_")
+    # Cash is handed out, or a gift card credited, together with everything else. What a provider
+    # pays is recorded first, so that it is never sent twice.
+    with transaction.atomic(durable=True):
+        order = lock_for_refund(order.pk)
+        refund = earlier
+        if not refund:
+            if refund_totals(order).left != totals.left:
+                raise _Refused(
+                    "JUST_REFUNDED",
+                    "Someone else has just refunded this order or a part of it. Check what is "
+                    "left, and try again.",
+                    status.HTTP_409_CONFLICT,
+                )
+            refund = Refund.objects.create(
+                order=order,
+                processed_by=request.user,
+                pos_terminal=terminal,
+                refund_type=refund_type,
+                reason=data.validated_data["reason"],
+                status="processing",
+                refund_method=refund_method,
+                refund_method_display=data.validated_data["refund_method_display"],
+                total_amount=Money(refund_amount, currency),
+                items_json=items_json,
+                staff_notes=data.validated_data["notes"],
+                processed_at=timezone.now(),
+            )
+        if not by_provider:
+            _finish_refund(order, refund, shift, terminal, data.validated_data, request.user)
+
+    if by_provider:
+        try:
+            _pay_by_provider(order, refund, shift, terminal, data.validated_data)
+        except RefundUnclear as e:
+            raise _Refused("REFUND_UNCLEAR", str(e), status.HTTP_409_CONFLICT) from e
+        except RefundAllocationError as e:
+            raise _Refused("PROVIDER_REFUND_FAILED", str(e)) from e
+        with transaction.atomic():
+            order = lock_for_refund(order.pk)
+            _finish_refund(order, refund, shift, terminal, data.validated_data, request.user)
+    return _refunded(order.pk, refund.total_amount.amount)
+
+
+def _earlier_attempt(order, user, terminal, data):
+    """
+    Return the refund that this request repeats, if it does.
+
+    The till sends every request again if it was answered with an error, or not at all. A refund
+    that was started is continued then. One that was finished a moment ago is not made again: two
+    units that are refunded one by one take a cashier longer.
+
+    Raises:
+        _Refused: If another refund of the order has to be finished first
+    """
+
+    def lines(items):
+        return sorted(f"{item.get('order_item_id')} x {item.get('quantity')}" for item in items)
+
+    wanted = lines(data["items"])
+
+    def same(refund):
+        items = lines(refund.items_json)
+        return (refund.refund_type, refund.refund_method, items) == (
+            data["refund_type"],
+            data["refund_method"],
+            wanted if data["refund_type"] == "partial" else [],
         )
 
-    if provider_refund_error:
-        return Response(
-            {
-                "success": False,
-                "error": {
-                    "code": "PROVIDER_REFUND_FAILED",
-                    "message": provider_refund_error,
-                },
-            },
-            status=status.HTTP_400_BAD_REQUEST,
-        )
+    for refund in order.refunds.filter(status="processing"):
+        # Others wait in the admin, and nothing was paid for them yet
+        if refund.pos_terminal_id or transactions_of(refund).exists():
+            if same(refund) and refund.pos_terminal_id:
+                return refund
+            raise _Refused(
+                "REFUND_UNFINISHED",
+                f"A refund of {refund.total_amount} is not finished. Repeat that one, or finish it "
+                "in the list of refunds in the admin.",
+                status.HTTP_409_CONFLICT,
+            )
+    a_moment_ago = timezone.now() - timedelta(seconds=6)
+    done = order.refunds.filter(
+        status="completed", processed_by=user, pos_terminal=terminal, processed_at__gt=a_moment_ago
+    ).first()
+    return done if done and same(done) else None
 
+
+def continue_for_till(refund, till: dict) -> None:
+    """
+    Go on with a refund that a till has started, for staff in the admin.
+
+    Args:
+        refund: The refund
+        till: What ``_pay_by_provider`` has saved
+
+    Raises:
+        RefundUnclear: If the payment provider may have paid, or not
+        RefundAllocationError: If it has refused
+    """
+    from pos_app.models import POSShift, POSTerminal
+
+    order = refund.order
+    shift = POSShift.objects.filter(pk=till["shift"]).first()
+    terminal = POSTerminal.objects.filter(pk=till["terminal"]).first()
+    _pay_by_provider(order, refund, shift, terminal, till)
     with transaction.atomic():
-        # Update order status
-        if refund_type == "full":
-            order.status = "refunded"
-            order.payment_status = "refunded"
-            order.amount_refunded = Money(refund_amount, currency)
-        else:
-            order.status = (
-                "refunded" if refund_amount >= order.total_amount.amount else "processing"
-            )
-            order.payment_status = (
-                "refunded" if refund_amount >= order.total_amount.amount else "partially_refunded"
-            )
-            prev_refunded = (
-                order.amount_refunded.amount
-                if hasattr(order.amount_refunded, "amount")
-                else Decimal("0")
-            )
-            order.amount_refunded = Money(prev_refunded + refund_amount, currency)
-        order.save(update_fields=["status", "payment_status", "amount_refunded"])
+        order = lock_for_refund(refund.order_id)
+        _finish_refund(order, refund, shift, terminal, till, refund.processed_by)
 
-        # Create Refund record
-        refund = Refund.objects.create(
-            order=order,
-            processed_by=request.user,
-            pos_terminal=terminal,
-            refund_type=refund_type,
-            reason=reason,
-            status="completed",
-            refund_method=refund_method,
-            refund_method_display=refund_method_display,
-            total_amount=Money(refund_amount, currency),
-            items_json=items_json,
-            staff_notes=notes,
-            processed_at=timezone.now(),
+
+def _pay_by_provider(order, refund, shift, terminal, data) -> None:
+    """
+    Let the payment provider pay a refund, unless it has done so in an earlier attempt.
+
+    Raises:
+        RefundUnclear, RefundAllocationError: The same as ``continue_for_till``
+    """
+    from djmoney.money import Money
+
+    amount, currency = refund.total_amount.amount, str(refund.total_amount.currency)
+    till = {
+        "shift": str(shift.pk) if shift else None,
+        "terminal": str(terminal.pk) if terminal else None,
+        "return_to_stock": data["return_to_stock"],
+    }
+    remember = {"till": till}
+    if refund.refund_method == "terminal_card":
+        problem = _process_provider_refund_pos(
+            order, amount, refund.reason, currency, refund, remember
         )
-        refund.compute_base_amounts()
-        refund.save(
-            update_fields=[
-                "total_amount_base",
-                "shipping_refund_amount_base",
-                "tax_refund_amount_base",
-            ]
+    else:
+        problem = _process_provider_refund_web(
+            order, refund.refund_method, amount, refund.reason, currency, refund, remember
         )
+    if not problem:
+        return
+    give_up(refund, problem)
+    # Of several cards, some may have their money. That is a refund of its own. The goods and the
+    # rest of the money are for the next one.
+    done = transactions_of(refund).filter(status="completed")
+    if done:
+        with transaction.atomic():
+            order = lock_for_refund(order.pk)
+            refund.refresh_from_db()
+            paid = sum(row.settlement_amount.amount for row in done)
+            refund.total_amount = Money(paid, currency)
+            refund.refund_type, refund.items_json, refund.status = "partial", [], "processing"
+            refund.save()
+            nothing_back = {"return_to_stock": False}
+            _finish_refund(order, refund, shift, terminal, nothing_back, refund.processed_by)
+    raise RefundAllocationError(problem)
 
-        # Update shift totals
-        shift.total_refunds = (shift.total_refunds or Decimal("0")) + refund_amount
-        shift.save(update_fields=["total_refunds"])
 
-        # Return items to stock if requested
-        if return_to_stock and terminal.warehouse_id:
-            _return_refund_stock(
-                order,
-                refund_type,
-                refund_items,
-                items_json,
-                terminal.warehouse_id,
-                request.user,
-            )
+def _finish_refund(order, refund, shift, terminal, data, user) -> None:
+    """Record a refund that is paid: on the order, in the shift and in the stock."""
+    warehouse_id = terminal.warehouse_id if terminal else None
+    _lock_goods(order, warehouse_id)
+    refund.refresh_from_db()
+    if refund.status == "completed":  # by someone in the admin
+        return
+    before, amount = refund_totals(order), refund.total_amount.amount
+    units_before = _with_bundle_parts(order, _refunded_units(order))
+    if refund.refund_method == "gift_card":
+        _refund_to_gift_card(order, amount, refund, user)
 
-    # Re-fetch order with prefetches for serialization
-    order = (
-        Order.objects.prefetch_related(
-            "items",
-            "pos_payments",
-            "refunds",
-            "refunds__processed_by",
-        )
-        .select_related("user", "cashier", "pos_terminal")
-        .get(id=order_id)
-    )
-
-    return Response(
+    refund.status, refund.processed_at = "completed", timezone.now()
+    refund.compute_base_amounts()
+    refund.save()
+    paid = transactions_of(refund).filter(status="completed")
+    # A provider's refund is in the amount already
+    added = amount if refund.refund_method == "gift_card" or not paid.exists() else 0
+    all_is_back = record_refunded(order, before.refunded + added)
+    parts = [
         {
-            "success": True,
-            "message": f"Refund of {refund_amount} processed.",
-            "refund_amount": str(refund_amount),
-            "order": _serialize_order(order),
+            "tender_type": refund.refund_method,
+            "amount": refund.total_amount,
+            "name": refund.refund_method_display,
         }
-    )
+    ]
+    refund.tell_customer(parts if refund.refund_method else [])
+
+    # An online order stays shipped, or cancelled, when a part of it is refunded
+    if all_is_back or order.channel == "pos":
+        order.status = "refunded" if all_is_back else "processing"
+        order.save(update_fields=["status", "updated_at"])
+    finish_full_refund(order)
+    if shift:
+        type(shift).objects.filter(pk=shift.pk).update(total_refunds=F("total_refunds") + amount)
+
+    if data["return_to_stock"] and warehouse_id:
+        units = Counter()
+        for item in refund.items_json:  # the same one can be in there twice
+            units[str(item["order_item_id"])] += item["quantity"]
+        units = _with_bundle_parts(order, units)
+        for item in order.items.all():  # no more than earlier refunds left over
+            left_over = item.quantity - units_before.get(str(item.pk), 0)
+            if refund.refund_type == "full" or units.get(str(item.pk), 0) > left_over:
+                units[str(item.pk)] = left_over
+        _return_refund_stock(order, units, warehouse_id, user)
+
+
+def _refunded(order_id, amount, again=False) -> Response:
+    """Tell the till that an order was refunded, now or by the same request a moment ago."""
+    from orders.models import Order
+
+    answer = {
+        "success": True,
+        "message": f"Refund of {amount} {'was already ' if again else ''}processed.",
+        "refund_amount": str(amount),
+    }
+    try:
+        order = (
+            Order.objects.prefetch_related(
+                "items", "pos_payments", "refunds", "refunds__processed_by"
+            )
+            .select_related("user", "cashier", "pos_terminal")
+            .get(id=order_id)
+        )
+        answer["order"] = _serialize_order(order)
+    except Exception:
+        # The money is out, so it would be wrong to say that something failed
+        logger.exception(f"Could not describe order {order_id} after its refund")
+    return Response(answer)
 
 
 @extend_schema(
@@ -945,6 +1254,7 @@ def refund_order(request, order_id):
 @api_view(["POST"])
 @authentication_classes([MobileTokenAuthentication])
 @permission_classes([IsStaffUser])
+@_one_refund_at_a_time
 def void_order(request, order_id):
     """Void a POS order from the current shift."""
     from djmoney.money import Money
@@ -994,15 +1304,25 @@ def void_order(request, order_id):
             status=status.HTTP_400_BAD_REQUEST,
         )
 
+    if order.status == "refunded":
+        return _refuse("ALREADY_REFUNDED", "Order is already fully refunded.")
+    if order.pos_payments.filter(method__in=("terminal_card", "gift_card")).exists():
+        return _refuse(
+            "REFUND_INSTEAD",
+            "This sale was paid by card terminal or gift card. Refund it, so that the customer "
+            "gets the money back.",
+        )
+
     currency = str(order.total_amount.currency)
     refund_amount = order.total_amount.amount
 
     with transaction.atomic():
-        # Update order
-        order.status = "cancelled"
-        order.payment_status = "refunded"
-        order.amount_refunded = Money(refund_amount, currency)
-        order.save(update_fields=["status", "payment_status", "amount_refunded"])
+        order = lock_for_refund(order.pk)
+        totals = refund_totals(order)
+        if totals.refunded or totals.waiting:
+            raise _Refused(
+                "PARTLY_REFUNDED", "A part of this order was refunded. Refund the rest instead."
+            )
 
         # Create void refund
         void_refund = Refund.objects.create(
@@ -1024,12 +1344,15 @@ def void_order(request, order_id):
                 "tax_refund_amount_base",
             ]
         )
+        record_refunded(order, refund_amount)
+        order.status, order.payment_status = "cancelled", "refunded"
+        order.save(update_fields=["status", "payment_status", "updated_at"])
 
-        # Reverse shift totals
-        shift.total_sales = max(Decimal("0"), (shift.total_sales or Decimal("0")) - refund_amount)
-        shift.total_transactions = max(0, (shift.total_transactions or 0) - 1)
-        shift.total_refunds = (shift.total_refunds or Decimal("0")) + refund_amount
-        shift.save(update_fields=["total_sales", "total_transactions", "total_refunds"])
+        # The sale never happened, so it is not a refund as well
+        type(shift).objects.filter(pk=shift.pk).update(
+            total_sales=Greatest(F("total_sales") - refund_amount, Decimal("0")),
+            total_transactions=Greatest(F("total_transactions") - 1, 0),
+        )
 
         # Return stock
         _return_pos_stock(order, terminal.warehouse_id)
@@ -1064,58 +1387,55 @@ def _return_pos_stock(order, warehouse_id):
         ).update(on_hand=F("on_hand") + item.quantity)
 
 
-def _return_refund_stock(order, refund_type, refund_items, items_json, warehouse_id, user):
-    """Return refunded items to stock with audit trail.
+def _refunded_units(order) -> dict[str, int]:
+    """Count the units of each order item that completed refunds have already covered."""
+    units: dict[str, int] = {}
+    for items in order.refunds.filter(status="completed").values_list("items_json", flat=True):
+        for item in items or []:
+            item_id, quantity = str(item.get("order_item_id")), item.get("quantity")
+            if isinstance(quantity, int) and quantity > 0:
+                units[item_id] = units.get(item_id, 0) + quantity
+    return units
 
-    Uses .filter().update() to bypass StockItem post_save signal,
-    and creates StockMovement records for each item returned.
+
+def _lock_goods(order, warehouse_id) -> None:
     """
-    from catalog.models import StockItem, StockMovement
+    Lock an order, its items and all their stock that a refund can change.
 
-    # Determine which items and quantities to return
-    if refund_type == "full":
-        items_to_return = [
-            (item.product, item.variant, item.quantity)
-            for item in order.items.all()
-            if item.product.track_inventory
-        ]
-    else:
-        # Partial refund: use items_json (already validated)
-        items_to_return = []
-        for ij in items_json:
-            try:
-                order_item = order.items.get(id=ij["order_item_id"])
-            except Exception:
-                continue
-            if order_item.product.track_inventory:
-                items_to_return.append((order_item.product, order_item.variant, ij["quantity"]))
+    Closing an order frees what it reserved, and returned goods go into the stock of the till's
+    warehouse. Locking both at once, in one order, keeps two refunds from waiting for each other.
+    """
+    from catalog.services import fulfillment_service
 
-    for product, variant, qty in items_to_return:
-        try:
-            stock = StockItem.objects.get(
-                product=product,
-                variant=variant,
-                warehouse_id=warehouse_id,
-            )
-        except StockItem.DoesNotExist:
-            continue
+    list(type(order).objects.select_for_update().filter(pk=order.pk).values("pk"))
+    items = order.items.select_for_update(of=("self",)).order_by("pk")
+    fulfillment_service.lock_stock(
+        (item.product_id, item.variant_id, place)
+        for item in items
+        for place in (warehouse_id, item.warehouse_id)
+        if place
+    )
 
-        old_on_hand = stock.on_hand
-        new_on_hand = old_on_hand + qty
 
-        # Use .filter().update() to bypass post_save signal
-        StockItem.objects.filter(pk=stock.pk).update(on_hand=new_on_hand)
+def _with_bundle_parts(order, units) -> dict[str, int]:
+    """Add the parts of refunded bundles to units that are counted by order item ID."""
+    units = dict(units)
+    for part in order.items.filter(parent_bundle__isnull=False).select_related("parent_bundle"):
+        bundles, sold = units.get(str(part.parent_bundle_id), 0), part.parent_bundle.quantity
+        if bundles and sold:
+            more = part.quantity * bundles // sold
+            units[str(part.pk)] = min(units.get(str(part.pk), 0) + more, part.quantity)
+    return units
 
-        StockMovement.objects.create(
-            stock_item=stock,
-            movement_type="return",
-            quantity=qty,
-            previous_quantity=old_on_hand,
-            new_quantity=new_on_hand,
-            reason=f"Refund return for order #{order.order_number}",
-            order=order,
-            user=user,
-        )
+
+def _return_refund_stock(order, units, warehouse_id, user):
+    """Return refunded items to stock with audit trail. ``units`` are counted by order item ID."""
+    from catalog.services import fulfillment_service
+
+    for item in order.items.select_related("product", "variant").order_by("pk"):
+        if units.get(str(item.pk), 0) > 0:
+            item.order = order
+            fulfillment_service.return_refunded(item, units[str(item.pk)], warehouse_id, user)
 
 
 @extend_schema(

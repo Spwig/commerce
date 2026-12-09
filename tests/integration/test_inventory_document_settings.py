@@ -17,11 +17,17 @@ import pytest
 from django.core.files.uploadedfile import SimpleUploadedFile
 from django.utils import timezone
 
+from admin_api.services.inventory_service import InventoryService
 from core.models import SiteSettings
+from migration.models import MigrationJob
+from orders.models import Order
 from tests.factories import (
     CategoryFactory,
     MediaAssetFactory,
+    OrderFactory,
+    OrderItemFactory,
     ProductFactory,
+    ProductVariantFactory,
     StockItemFactory,
 )
 
@@ -38,77 +44,125 @@ def settings_row(db):
 # ---------------------------------------------------------------------------
 
 
-def _record_fulfillment(stock_item, units, days_ago):
-    """Create a fulfillment StockMovement dated `days_ago` days in the past."""
-    from catalog.models import StockMovement
-
-    mv = StockMovement.objects.create(
-        stock_item=stock_item,
-        movement_type="fulfillment",
-        quantity=-units,
-        previous_quantity=0,
-        new_quantity=0,
-    )
+def _sell(product, units, days_ago=0, variant=None, **order):
+    """Create an order for ``product`` that was placed ``days_ago`` days in the past."""
+    order = OrderFactory(**{"status": "processing", "payment_status": "paid", **order})
     # created_at is auto_now_add; override it directly for the test.
-    StockMovement.objects.filter(pk=mv.pk).update(
-        created_at=timezone.now() - timedelta(days=days_ago)
-    )
-    return mv
+    Order.objects.filter(pk=order.pk).update(created_at=timezone.now() - timedelta(days=days_ago))
+    return OrderItemFactory(order=order, product=product, variant=variant, quantity=units)
 
 
-def test_reorder_velocity_divisor_follows_window_setting(settings_row):
+@pytest.fixture
+def out_of_stock():
+    product = ProductFactory(status="published", track_inventory=True, low_stock_threshold=5)
+    StockItemFactory(product=product, on_hand=0)
+    return product
+
+
+@pytest.fixture
+def suggestion(out_of_stock):
+    """Return the reorder suggestion for the product, with this many days to look back."""
+
+    def suggestion(window):
+        SiteSettings.objects.update(velocity_calculation_window_days=window)
+        suggestions = InventoryService.get_reorder_suggestions()["suggestions"]
+        return next(s for s in suggestions if s["product_id"] == out_of_stock.id)
+
+    return suggestion
+
+
+def test_reorder_velocity_divisor_follows_window_setting(out_of_stock, suggestion):
     """The daily-velocity divisor in reorder suggestions tracks the window setting."""
-    from admin_api.services.inventory_service import InventoryService
-
-    # The factory creates a non-main warehouse with stock; keep multi-warehouse on
-    # so re-saving SiteSettings below doesn't trip its consolidation guard.
-    settings_row.enable_multi_warehouse = True
-    settings_row.save()
-
-    product = ProductFactory(status="published", track_inventory=True, low_stock_threshold=5)
-    stock = StockItemFactory(product=product, on_hand=3, allocated=0)
     # 30 units sold recently (inside any reasonable window).
-    _record_fulfillment(stock, units=30, days_ago=3)
-
-    settings_row.velocity_calculation_window_days = 30
-    settings_row.save()
-    res30 = InventoryService.get_reorder_suggestions()
-    v30 = next(s for s in res30["suggestions"] if s["product_id"] == product.id)["velocity_30d"]
-
-    settings_row.velocity_calculation_window_days = 10
-    settings_row.save()
-    res10 = InventoryService.get_reorder_suggestions()
-    v10 = next(s for s in res10["suggestions"] if s["product_id"] == product.id)["velocity_30d"]
-
+    _sell(out_of_stock, units=30, days_ago=3)
     # Same 30 units, narrower window => higher daily velocity (30/10 > 30/30).
-    assert float(v30) == pytest.approx(1.0, abs=0.01)
-    assert float(v10) == pytest.approx(3.0, abs=0.01)
+    assert float(suggestion(window=30)["velocity_30d"]) == pytest.approx(1.0, abs=0.01)
+    assert float(suggestion(window=10)["velocity_30d"]) == pytest.approx(3.0, abs=0.01)
 
 
-def test_reorder_velocity_window_excludes_older_sales(settings_row):
+def test_reorder_velocity_window_excludes_older_sales(out_of_stock, suggestion):
     """Sales older than the window are not counted toward velocity."""
-    from admin_api.services.inventory_service import InventoryService
-
-    settings_row.enable_multi_warehouse = True
-    settings_row.save()
-
-    product = ProductFactory(status="published", track_inventory=True, low_stock_threshold=5)
-    stock = StockItemFactory(product=product, on_hand=0, allocated=0)
     # Sale 20 days ago: inside a 30-day window, outside a 15-day window.
-    _record_fulfillment(stock, units=30, days_ago=20)
+    _sell(out_of_stock, units=30, days_ago=20)
+    assert float(suggestion(window=30)["velocity_30d"]) > 0
+    assert float(suggestion(window=15)["velocity_30d"]) == 0
 
-    settings_row.velocity_calculation_window_days = 30
-    settings_row.save()
-    res30 = InventoryService.get_reorder_suggestions()
-    s30 = next(s for s in res30["suggestions"] if s["product_id"] == product.id)
-    assert float(s30["velocity_30d"]) > 0
 
-    settings_row.velocity_calculation_window_days = 15
-    settings_row.save()
-    res15 = InventoryService.get_reorder_suggestions()
-    s15 = next(s for s in res15["suggestions"] if s["product_id"] == product.id)
-    # Out of stock with no in-window sales => zero velocity.
-    assert float(s15["velocity_30d"]) == 0
+@pytest.mark.parametrize("units, window", [(30, 30), (1, 30), (1, 90)])
+def test_product_that_sells_and_is_out_of_stock_should_be_reordered(
+    out_of_stock, suggestion, units, window
+):
+    _sell(out_of_stock, units)
+    assert suggestion(window)["suggested_reorder_quantity"] > 0
+
+
+@pytest.mark.parametrize(
+    "order, counts",
+    [
+        ({"status": "pending"}, True),
+        ({"status": "shipped", "payment_status": "unpaid"}, True),
+        ({"status": "delivered", "payment_status": "unpaid", "imported": True}, True),
+        ({"channel": "pos"}, True),
+        ({"payment_status": "partially_refunded"}, True),
+        ({"status": "cancelled"}, False),
+        ({"status": "refunded"}, False),
+        # Refunding an order changes only this
+        ({"status": "delivered", "payment_status": "refunded"}, False),
+        ({"status": "pending", "payment_status": "unpaid"}, False),
+    ],
+    ids=str,
+)
+def test_which_orders_count_as_sales(out_of_stock, suggestion, admin_user, order, counts):
+    order = {**order}
+    if order.pop("imported", False):
+        order["migration_job"] = MigrationJob.objects.create(
+            created_by=admin_user, platform="woocommerce", method="api"
+        )
+    _sell(out_of_stock, units=30, **order)
+    top = InventoryService.get_inventory_dashboard()["top_velocity_products"]
+    (low,) = InventoryService.get_low_stock_products()["products"]
+    velocity = InventoryService.get_velocity(out_of_stock.id)
+    assert [p["units_sold_30d"] for p in top] == [30] * counts
+    assert low["velocity_30d"] == counts
+    assert velocity["velocity"]["daily_average_30d"] == counts
+    assert sum(day["units_sold"] for day in velocity["daily_sales"]) == 30 * counts
+    assert suggestion(window=30)["velocity_30d"] == counts
+
+
+def test_units_refunded_before_shipping_do_not_count_as_sales(out_of_stock, suggestion):
+    sold = _sell(out_of_stock, units=90)
+    sold.stock_refunded = 60
+    sold.save()
+    (top,) = InventoryService.get_inventory_dashboard()["top_velocity_products"]
+    (low,) = InventoryService.get_low_stock_products()["products"]
+    velocity = InventoryService.get_velocity(out_of_stock.id)
+    assert top["units_sold_30d"] == 30
+    assert low["velocity_30d"] == 1
+    assert velocity["velocity"]["daily_average_30d"] == 1
+    assert sum(day["units_sold"] for day in velocity["daily_sales"]) == 30
+    assert suggestion(window=30)["velocity_30d"] == 1
+
+
+def test_sales_are_not_negative_if_staff_lower_the_quantity_after_a_refund(out_of_stock):
+    sold = _sell(out_of_stock, units=30)
+    lowered = _sell(out_of_stock, units=2)
+    lowered.stock_refunded = 3
+    lowered.save()
+    (top,) = InventoryService.get_inventory_dashboard()["top_velocity_products"]
+    assert top["units_sold_30d"] == sold.quantity
+
+
+def test_variants_have_their_own_velocity():
+    product = ProductFactory(product_type="variable", track_inventory=True)
+    red, blue = ProductVariantFactory.create_batch(2, product=product)
+    _sell(product, units=30, variant=red)
+    _sell(product, units=60, variant=blue)
+
+    def velocity(variant=None):
+        answer = InventoryService.get_velocity(product.id, variant and variant.id)
+        return answer["velocity"]["daily_average_30d"]
+
+    assert (velocity(red), velocity(blue), velocity()) == (1, 2, 3)
 
 
 # ---------------------------------------------------------------------------

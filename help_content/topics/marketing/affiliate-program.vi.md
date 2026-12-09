@@ -1,146 +1,158 @@
 ---
-title: Chương trình đại lý
+title: Chương Trình Đối Tác
 ---
 
-Chương trình đại lý cho phép bạn tuyển dụng các đối tác quảng bá sản phẩm của bạn và kiếm hoa hồng từ các đơn hàng mà họ tạo ra. Các đại lý chia sẻ các liên kết giới thiệu duy nhất, và Spwig tự động theo dõi lượt nhấp, gán đơn hàng và tính toán hoa hồng.
+Chương trình đối tác cho phép bạn tuyển dụng các đối tác quảng bá sản phẩm của bạn và nhận hoa hồng từ các đơn hàng mà họ tạo ra. Các đối tác chia sẻ các liên kết giới thiệu duy nhất, và Spwig tự động theo dõi các lần nhấp chuột, gán đơn hàng và tính toán hoa hồng.
 
-![Chương trình đại lý](/static/core/admin/img/help/affiliate-program/program-list.webp)
+![Chương trình đối tác](/static/core/admin/img/help/affiliate-program/program-list.webp)
 
-## Cách hoạt động
+## Cách Hoạt Động
 
-1. Bạn tạo một hoặc nhiều **chương trình đại lý** với tỷ lệ hoa hồng và quy tắc
-2. Các đại lý **đăng ký** thông qua cổng thông tin công khai hoặc được thêm vào thủ công
-3. Mỗi đại lý nhận được một **liên kết giới thiệu duy nhất** kèm mã theo dõi
-4. Khi khách hàng nhấp vào liên kết và thực hiện mua hàng, một **hoa hồng** sẽ được ghi nhận
-5. Bạn xem xét và phê duyệt các khoản hoa hồng, sau đó xử lý **các khoản thanh toán**
+1. Bạn tạo một hoặc nhiều **chương trình đối tác** với tỷ lệ hoa hồng và quy tắc
+2. Các đối tác **đăng ký** thông qua cổng công khai hoặc được thêm thủ công
+3. Mỗi đối tác nhận được một **liên kết giới thiệu duy nhất** có mã theo dõi
+4. Khi khách hàng nhấp vào liên kết và mua hàng, một **hoa hồng** sẽ được ghi nhận
+5. Bạn xem xét và phê duyệt hoa hồng, sau đó xử lý **các khoản thanh toán**
 
-## Tạo chương trình
+## Tạo Một Chương Trình
 
-Truy cập **Marketing > Chương trình đại lý** và nhấp **Thêm chương trình**.
+Đi đến **Marketing > Chương Trình Đối Tác** và nhấn **Thêm Chương Trình**.
 
-### Cài đặt chương trình
+### Cài Đặt Chương Trình
 
 | Cài đặt | Mô tả |
 |---------|-------------|
-| **Tên** | Tên chương trình hiển thị cho các đại lý (ví dụ: "Chương trình Đối tác") |
-| **Loại hoa hồng** | **Tỷ lệ phần trăm** của tổng đơn hàng hoặc **Cố định** số tiền cho mỗi lần bán hàng |
-| **Tỷ lệ hoa hồng** | Phần trăm hoặc số tiền cố định mà các đại lý kiếm được |
-| **Thời gian sống cookie** | Số ngày cookie theo dõi giới thiệu tồn tại (mặc định: 30 ngày) |
-| **Mức thanh toán tối thiểu** | Mức thu nhập tối thiểu trước khi đại lý có thể yêu cầu thanh toán |
-| **Tự động phê duyệt đại lý** | Tự động chấp nhận các ứng dụng đại lý mới, hoặc yêu cầu phê duyệt thủ công |
-| **Trạng thái** | Hoạt động, tạm dừng hoặc đóng |
+| **Tên** | Tên chương trình hiển thị cho các đối tác (ví dụ: "Chương Trình Đối Tác") |
+| **Loại Hoa Hồng** | **Phần trăm** của giá trị giao dịch hoặc **Cố định** theo đơn hàng |
+| **Tỷ Lệ Hoa Hồng** | Số phần trăm hoặc số tiền cố định mà các đối tác nhận được |
+| **Thời Gian Hết Hạn Cookie** | Số ngày cookie theo dõi giới thiệu tồn tại (mặc định: 30 ngày) |
+| **Số Tiền Thanh Toán Tối Thiểu** | Số tiền tối thiểu trước khi đối tác có thể yêu cầu thanh toán |
+| **Duyệt Tự Động Đối Tác** | Chấp nhận tự động các ứng dụng đối tác mới, hoặc yêu cầu duyệt thủ công |
+| **Trạng Thái** | Đang hoạt động, tạm dừng hoặc đóng |
 
-### Loại hoa hồng
+### Các Loại Hoa Hồng
 
-- **Tỷ lệ phần trăm** — Các đại lý kiếm được tỷ lệ phần trăm của tổng số tiền mỗi đơn hàng được giới thiệu (ví dụ: 10% của đơn hàng 100 đô la = 10 đô la hoa hồng)
-- **Cố định** — Các đại lý kiếm được một khoản cố định cho mỗi lần bán hàng, bất kể giá trị đơn hàng (ví dụ: 5 đô la cho mỗi lần bán hàng)
+- **Phần trăm** — Các đối tác nhận được phần trăm giá trị hàng hóa mà khách hàng đã thanh toán, sau khi tất cả các ưu đãi và không bao gồm phí vận chuyển và thuế (ví dụ: 10% giá trị hàng hóa bán được là $100 = $10 hoa hồng)
+- **Cố Định** — Các đối tác nhận được một khoản tiền cố định cho mỗi đơn hàng bất kể giá trị đơn hàng (ví dụ: $5 cho mỗi đơn hàng)
 
-## Quản lý đại lý
+## Quản Lý Các Đối Tác
 
-Truy cập **Marketing > Đại lý** để xem và quản lý tài khoản đại lý.
+Đi đến **Marketing > Đối Tác** để xem và quản lý các tài khoản đối tác.
 
-### Chi tiết đại lý
+### Thông Tin Đối Tác
 
-Mỗi đại lý có:
-- **Mã đại lý** — Mã duy nhất được sử dụng trong các liên kết giới thiệu (tự động tạo hoặc tùy chỉnh)
-- **Liên kết giới thiệu** — Liên kết theo dõi đầy đủ mà đại lý chia sẻ (ví dụ: `yourstore.com/?ref=CODE`)
-- **Trạng thái** — Chờ xử lý, đã phê duyệt hoặc bị từ chối
-- **Phương thức thanh toán** — Cách đại lý nhận các khoản thanh toán (PayPal hoặc chuyển khoản ngân hàng)
-- **Thành viên chương trình** — Chương trình mà đại lý thuộc về
+Mỗi đối tác có:
+- **Mã Đối Tác** — Mã duy nhất được sử dụng trong URL giới thiệu (tự động tạo hoặc tùy chỉnh)
+- **Liên Kết Giới Thiệu** — URL theo dõi đầy đủ mà đối tác chia sẻ (ví dụ: `yourstore.com/?ref=CODE`)
+- **Trạng Thái** — Đang chờ, được phê duyệt hoặc bị từ chối
+- **Phương Thức Thanh Toán** — Cách đối tác nhận thanh toán (PayPal hoặc chuyển khoản ngân hàng)
+- **Tham Gia Chương Trình** — Các chương trình mà đối tác tham gia
 
-### Thêm đại lý thủ công
+### Thêm Đối Tác Thủ Công
 
-1. Nhấp **Thêm đại lý**
-2. Chọn tài khoản khách hàng hiện có hoặc tạo một tài khoản mới
-3. Gán đại lý cho một hoặc nhiều chương trình
-4. Thiết lập mã đại lý (hoặc để trống để tự động tạo)
+1. Nhấn **Thêm Đối Tác**
+2. Chọn tài khoản khách hàng hiện có hoặc tạo tài khoản mới
+3. Gán đối tác vào một hoặc nhiều chương trình
+4. Thiết lập mã đối tác (hoặc để trống để tự động tạo)
 
-### Cổng thông tin đại lý
+### Cổng Đối Tác
 
-Các đại lý truy cập cổng thông tin công khai nơi họ có thể:
-- Xem bảng điều khiển của họ với các khoản thu nhập và thống kê lượt nhấp
-- Sao chép các liên kết giới thiệu của họ
+Các đối tác truy cập vào cổng công khai nơi họ có thể:
+- Xem bảng điều khiển của họ với số liệu doanh thu và lượt nhấp chuột
+- Sao chép liên kết giới thiệu của họ
 - Theo dõi lịch sử hoa hồng
 - Yêu cầu thanh toán
 
-URL cổng thông tin được cung cấp tự động tại `/affiliate/` trên cửa hàng của bạn.
+URL của cổng được cung cấp tự động tại `/affiliate/` trên cửa hàng của bạn.
 
-## Theo dõi và Hoa hồng
+## Theo Dõi Và Hoa Hồng
 
-### Cách theo dõi hoạt động
+### Cách Theo Dõi Hoạt Động
 
-1. Một khách hàng nhấp vào liên kết giới thiệu của đại lý
-2. Một cookie theo dõi được thiết lập trong trình duyệt của khách hàng (tồn tại trong thời gian sống cookie được cấu hình)
-3. Nếu khách hàng đặt hàng trong thời gian sống cookie, đơn hàng sẽ được gán cho đại lý
-4. Một bản ghi hoa hồng được tạo với trạng thái **Chờ xử lý**
+1. Khách hàng nhấp vào liên kết giới thiệu của đối tác
+2. Một cookie theo dõi được đặt trong trình duyệt của khách hàng (hết hạn trong thời gian được cấu hình)
+3. Nếu khách hàng đặt đơn hàng trong thời gian hết hạn cookie, đơn hàng sẽ được gán cho đối tác
+4. Một bản ghi hoa hồng được tạo với trạng thái **Đang Chờ**
 
-### Trạng thái hoa hồng
+### Trạng Thái Hoa Hồng
 
-| Trạng thái | Mô tả |
+| Trạng Thái | Mô Tả |
 |--------|-------------|
-| **Chờ xử lý** | Hoa hồng được ghi nhận, đang chờ xem xét |
-| **Đã phê duyệt** | Đã xác minh và sẵn sàng để thanh toán |
-| **Bị từ chối** | Hoa hồng bị từ chối (ví dụ: đơn hàng gian lận hoặc hàng hóa được hoàn trả) |
-| **Đã thanh toán** | Hoa hồng được bao gồm trong khoản thanh toán đã hoàn thành |
+| **Đang Chờ** | Hoa hồng được ghi nhận, đang chờ xem xét |
+| **Được Phê Duyệt** | Đã xác minh và sẵn sàng thanh toán |
+| **Bị Từ Chối** | Hoa hồng bị từ chối (ví dụ: đơn hàng gian lận hoặc hàng hóa bị trả lại) |
+| **Đã Thanh Toán** | Hoa hồng được bao gồm trong khoản thanh toán hoàn tất |
 
-### Xem xét hoa hồng
+### Xem Xét Hoa Hồng
 
-Truy cập **Marketing > Hoa hồng** để xem các khoản hoa hồng đang chờ xử lý:
+Đi đến **Marketing > Hoa Hồng** để xem xét các hoa hồng đang chờ:
 
 1. Kiểm tra chi tiết đơn hàng để xác minh giao dịch là hợp lệ
-2. Nhấp **Phê duyệt** để xác nhận, hoặc **Từ chối** với lý do
-3. Các khoản hoa hồng đã được phê duyệt tích lũy vào số dư thanh toán của đại lý
+2. Nhấn **Phê Duyệt** để xác nhận, hoặc **Từ Chối** với lý do
+3. Các khoản hoa hồng được phê duyệt tích lũy thành số dư thanh toán của đối tác
 
-## Thanh toán
+## Thanh Toán
 
-Khi số dư hoa hồng đã được phê duyệt của đại lý đạt đến ngưỡng thanh toán tối thiểu, bạn có thể xử lý khoản thanh toán.
+Khi số dư hoa hồng được phê duyệt của đối tác đạt ngưỡng thanh toán tối thiểu, bạn có thể xử lý khoản thanh toán.
 
-### Xử lý khoản thanh toán
+### Xử Lý Thanh Toán
 
-1. Truy cập **Marketing > Thanh toán**
-2. Chọn các đại lý có số dư khả dụng
-3. Chọn phương thức thanh toán:
-   - **PayPal** — Gửi tiền trực tiếp đến email PayPal của đại lý
-   - **Chuyển khoản ngân hàng** — Ghi lại chuyển khoản ngân hàng thủ công
-4. Xác nhận và xử lý khoản thanh toán
-5. Trạng thái thanh toán được cập nhật thành **Hoàn tất** và các khoản hoa hồng được đánh dấu là **Đã thanh toán**
+1.
+
+Đi đến **Marketing > Thanh Toán**
+2.
+
+Giữ nguyên định dạng markdown, đường dẫn hình ảnh, khối mã và các thuật ngữ kỹ thuật.
+
+Chọn các đối tác có số dư khả dụng
+3.
+
+Chọn phương thức thanh toán:
+   - **PayPal** — Gửi tiền trực tiếp đến email PayPal của đối tác
+   - **Chuyển khoản ngân hàng** — Ghi nhận giao dịch chuyển khoản thủ công
+4.
+
+Xác nhận và xử lý khoản thanh toán
+5.
+
+Trạng thái thanh toán được cập nhật thành **Hoàn tất** và hoa hồng được đánh dấu là **Đã thanh toán**
 
 ### Nhà cung cấp thanh toán
 
-Spwig tích hợp với các nhà cung cấp thanh toán để thực hiện thanh toán tự động:
+Spwig tích hợp với các nhà cung cấp thanh toán để thanh toán tự động:
 - **PayPal** — Thanh toán hàng loạt tự động thông qua API PayPal
-- **Airwallex** — Thanh toán quốc tế với tỷ giá cạnh tranh
-- **Thủ công** — Ghi lại các khoản thanh toán được xử lý bên ngoài Spwig
+- **Airwallex** — Thanh toán quốc tế với tỷ giá hối đoái cạnh tranh
+- **Thủ công** — Ghi nhận các khoản thanh toán được xử lý bên ngoài Spwig
 
 ## Liên kết giới thiệu
 
-Mỗi liên kết giới thiệu của đại lý tuân theo mẫu này:
+Mỗi liên kết giới thiệu của đối tác tuân theo mẫu sau:
 
 ```
 https://yourstore.com/?ref=AFFILIATE_CODE
 ```
 
-Các đại lý cũng có thể tạo liên kết đến các sản phẩm hoặc danh mục cụ thể:
+Các đối tác cũng có thể tạo các liên kết đến sản phẩm hoặc danh mục cụ thể:
 
 ```
 https://yourstore.com/products/shoe-name/?ref=AFFILIATE_CODE
 ```
 
-Tham số `ref` hoạt động trên bất kỳ trang nào — cookie theo dõi được thiết lập bất kể trang đích là gì.
+ tham số `ref` hoạt động trên mọi trang — cookie theo dõi được thiết lập bất kể trang nào được truy cập.
 
 ## Phân tích chương trình
 
-Bảng điều khiển chương trình đại lý hiển thị:
-- **Tổng lượt nhấp** — Số lần các liên kết giới thiệu đã được nhấp
-- **Tổng đơn hàng** — Các đơn hàng được gán cho các đại lý
-- **Tổng hoa hồng** — Tổng số tất cả các khoản hoa hồng (chờ xử lý, đã phê duyệt và đã thanh toán)
-- **Đại lý đang hoạt động** — Số lượng đại lý đã được phê duyệt hiện đang tạo các liên kết giới thiệu
+Bảng điều khiển chương trình đối tác hiển thị:
+- **Tổng số lần nhấp chuột** — Số lần liên kết giới thiệu được nhấp
+- **Tổng số đơn hàng** — Các đơn hàng được gán cho các đối tác
+- **Tổng số hoa hồng** — Tổng số hoa hồng (đang chờ, được phê duyệt và đã thanh toán)
+- **Đối tác đang hoạt động** — Số lượng đối tác được phê duyệt đang tạo ra các liên kết giới thiệu
 
-## Một số mẹo
+## Mẹo
 
-- Bắt đầu với **hoa hồng theo tỷ lệ phần trăm** (5–15%) — nó mở rộng tự nhiên theo giá trị đơn hàng và dễ hiểu cho các đại lý.
-- Thiết lập **thời gian sống cookie 30 ngày** làm cơ sở — điều này cho phép khách hàng có thời gian quay lại và hoàn thành mua hàng trong khi vẫn gán doanh số cho đại lý.
-- Kích hoạt **tự động phê duyệt** cho các chương trình công khai để giảm bớt sự cản trở, hoặc sử dụng phê duyệt thủ công cho các chương trình mời riêng nơi bạn muốn kiểm tra từng đại lý.
-- Thiết lập một **mức thanh toán tối thiểu** hợp lý (ví dụ: 25–50 đô la) để tránh xử lý nhiều giao dịch nhỏ.
-- Cá nhân hóa **cổng thông tin đại lý** để phù hợp với thương hiệu của bạn — các đại lý có xu hướng quảng bá cửa hàng của bạn khi trải nghiệm cảm thấy chuyên nghiệp.
-- Theo dõi thường xuyên các khoản hoa hồng cho **các mô hình gian lận** như tự giới thiệu, tỷ lệ hoàn trả cao bất thường hoặc khối lượng nhấp đáng ngờ.
+- Bắt đầu với **cơ chế hoa hồng dựa trên phần trăm** (5–15%) — nó mở rộng tự nhiên với giá trị đơn hàng và dễ cho các đối tác hiểu.
+- Thiết lập **thời gian lưu trữ cookie 30 ngày** làm cơ sở — điều này cho phép khách hàng có thời gian quay lại và hoàn tất đơn hàng trong khi vẫn ghi nhận giao dịch cho đối tác.
+- Kích hoạt **phê duyệt tự động** cho các chương trình công khai để giảm bớt rào cản, hoặc sử dụng phê duyệt thủ công cho các chương trình chỉ mời với mục đích kiểm tra từng đối tác.
+- Thiết lập **mức thanh toán tối thiểu** hợp lý (ví dụ: $25–$50) để tránh xử lý nhiều giao dịch nhỏ.
+- Tùy chỉnh **cổng đối tác** để phù hợp với thương hiệu của bạn — các đối tác sẽ có nhiều khả năng quảng bá cửa hàng của bạn hơn khi trải nghiệm cảm thấy chuyên nghiệp.
+- Theo dõi hoa hồng định kỳ để phát hiện **các mô hình gian lận** như tự giới thiệu, tỷ lệ hoàn trả bất thường hoặc khối lượng nhấp chuột đáng ngờ.

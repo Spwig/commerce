@@ -15,9 +15,11 @@ from math import asin, cos, radians, sin, sqrt
 from typing import TYPE_CHECKING, Optional
 
 from django.core.cache import cache
-from django.db.models import F, Sum
+from django.db.models import F, Q, Sum
+from django.db.models.functions import Greatest
+from django.utils.translation import gettext as _
 
-from catalog.models import Product, SalesRegion, StockItem, Warehouse
+from catalog.models import Product, SalesRegion, StockItem, StockMovement, Warehouse
 from orders.models import Order, OrderItem
 
 if TYPE_CHECKING:
@@ -109,6 +111,7 @@ class FulfillmentService:
         quantity: int,
         region: SalesRegion | None = None,
         variant: Optional["ProductVariant"] = None,
+        cart_item=None,
     ) -> dict:
         """
         Check stock availability for a product in a region.
@@ -118,6 +121,9 @@ class FulfillmentService:
             quantity: Quantity requested
             region: SalesRegion instance (optional)
             variant: ProductVariant instance (optional)
+            cart_item: CartItem the check is for (optional). Units already
+                reserved for it count as available to it, and so do those of an
+                unpaid order its checkout has placed: paying again uses or replaces it.
 
         Returns:
             Dictionary with availability info:
@@ -152,6 +158,14 @@ class FulfillmentService:
         total_available = (
             stock_query.aggregate(total=Sum(F("on_hand") - F("allocated")))["total"] or 0
         )
+        if cart_item is not None:
+            total_available += (
+                cart_item.stock_reservations.filter(stock_item__in=stock_query).aggregate(
+                    total=Sum("quantity")
+                )["total"]
+                or 0
+            )
+            total_available += self.held_by_own_order(cart_item, stock_query)
 
         # Get warehouses with stock
         warehouses_with_stock = stock_query.filter(on_hand__gt=F("allocated")).values_list(
@@ -165,6 +179,85 @@ class FulfillmentService:
             "can_backorder": product.allow_backorders,
         }
 
+    @staticmethod
+    def held_by_own_order(cart_item, stock_items=None) -> int:
+        """
+        Count the units that unpaid orders of the cart item's own checkout hold.
+
+        Args:
+            cart_item: The CartItem that needs them
+            stock_items: Only count units of these StockItems' warehouses (optional)
+        """
+        from payment_providers.services.checkout_attempts import orders_being_paid
+
+        held = OrderItem.objects.filter(
+            order__in=orders_being_paid(cart_item.cart_id),
+            product=cart_item.product_id,
+            variant=cart_item.variant_id,
+            stock_allocated=True,
+            stock_fulfilled=False,
+        )
+        if stock_items is not None:
+            held = held.filter(warehouse__in=stock_items.values("warehouse"))
+        return held.aggregate(total=Sum("quantity"))["total"] or 0
+
+    @staticmethod
+    def lock_stock(places, also=()) -> None:
+        """
+        Lock stock until the transaction ends, always in the same order.
+
+        Call it once for everything a transaction will change, after locking the
+        reservations it needs.
+
+        Args:
+            places: Tuples of product ID, variant ID or None, and warehouse ID
+            also: IDs of further StockItems
+        """
+        wanted = Q(pk__in=list(also))
+        for product_id, variant_id, warehouse_id in set(places):
+            wanted |= Q(product=product_id, variant=variant_id, warehouse=warehouse_id)
+        list(StockItem.objects.select_for_update().filter(wanted).order_by("pk").values("pk"))
+
+    def lock_for_order(self, cart, order_items: list[dict], warehouses: dict) -> None:
+        """
+        Lock the reservations of a cart, and the stock its order needs beyond them.
+
+        Units that are reserved for exactly this order are taken over without changing
+        the stock. So it is not locked for them, and other shoppers need not wait.
+
+        Args:
+            cart: The cart that is being ordered
+            order_items: What is ordered, as for ``select_warehouse_for_order``
+            warehouses: Its answer
+        """
+        from catalog.models import StockReservation
+        from catalog.services.stock_reservation import StockReservationService
+
+        reserved = {
+            reservation.cart_item_id: reservation
+            for reservation in StockReservationService._lock(
+                StockReservation.objects.filter(cart_item__cart=cart)
+            )
+        }
+        places, also = [], []
+        for index, item in enumerate(order_items):
+            warehouse = warehouses.get(index)
+            if warehouse is None or not item["product"].track_inventory:
+                continue
+            reservation = reserved.get(item["cart_item"].pk)
+            if (
+                reservation
+                and reservation.warehouse_id == warehouse.pk
+                and reservation.quantity == item["quantity"]
+            ):
+                continue
+            if reservation:
+                also.append(reservation.stock_item_id)
+            variant = item["variant"]
+            places.append((item["product"].pk, variant.pk if variant else None, warehouse.pk))
+        if places:
+            self.lock_stock(places, also)
+
     def _build_stock_filter(self, product, warehouse, variant=None):
         """Build filter kwargs for StockItem queries with proper variant handling."""
         filter_kwargs = {"product": product, "warehouse": warehouse}
@@ -173,6 +266,15 @@ class FulfillmentService:
         else:
             filter_kwargs["variant__isnull"] = True
         return filter_kwargs
+
+    @staticmethod
+    def _available_to(item: dict, stock_item: StockItem) -> int:
+        """Units an order line can have: the free ones, and those its cart item holds."""
+        cart_item = item.get("cart_item")
+        if cart_item is None:
+            return stock_item.available
+        held = cart_item.stock_reservations.filter(stock_item=stock_item)
+        return stock_item.available + (held.aggregate(total=Sum("quantity"))["total"] or 0)
 
     def allocate_stock(self, order_item: OrderItem, warehouse: Warehouse) -> StockItem:
         """
@@ -189,7 +291,7 @@ class FulfillmentService:
             InsufficientStockError: If insufficient stock at warehouse
         """
         product = order_item.product
-        quantity = order_item.quantity
+        quantity = order_item.units_to_send
 
         # Products not tracking inventory don't need allocation
         if not product.track_inventory:
@@ -223,21 +325,24 @@ class FulfillmentService:
 
         return stock_item
 
-    def fulfill_stock(self, order_item: OrderItem, warehouse: Warehouse) -> StockItem:
+    def fulfill_stock(
+        self, order_item: OrderItem, warehouse: Warehouse, reserved: bool = True
+    ) -> StockItem:
         """
-        Fulfill stock for an order item (reduce on_hand and allocated).
+        Fulfill stock for an order item: reduce on_hand and allocated, and record the movement.
 
         This should be called when the order is shipped.
 
         Args:
             order_item: OrderItem instance
             warehouse: Warehouse to fulfill from
+            reserved: Whether the goods were allocated to the order item before
 
         Returns:
             Updated StockItem
         """
         product = order_item.product
-        quantity = order_item.quantity
+        quantity = order_item.units_to_send
 
         # Products not tracking inventory don't need fulfillment
         if not product.track_inventory:
@@ -252,10 +357,14 @@ class FulfillmentService:
             return None
 
         # Reduce on_hand and allocated — use .filter().update() to bypass post_save signal
+        # Staff can edit both numbers by hand, so they can be lower than what was sent
+        gone = min(quantity, max(stock_item.on_hand, 0))
         StockItem.objects.filter(pk=stock_item.pk).update(
-            on_hand=F("on_hand") - quantity,
-            allocated=F("allocated") - quantity,
+            on_hand=F("on_hand") - gone,
+            allocated=Greatest(F("allocated") - (quantity if reserved else 0), 0),
         )
+        self._record_movement(stock_item, "fulfillment", -gone, order_item, _("Order shipped"))
+        self._set_taken(order_item, order_item.stock_taken + gone)
         stock_item.refresh_from_db()
 
         logger.info(
@@ -272,6 +381,112 @@ class FulfillmentService:
 
         return stock_item
 
+    def undo_fulfillment(self, order_item: OrderItem, warehouse: Warehouse) -> StockItem | None:
+        """
+        Put the goods of an order item back, reserved for it.
+
+        Units that were returned in the meantime are in stock already, and only reserved again.
+
+        Args:
+            order_item: OrderItem instance whose stock was fulfilled
+            warehouse: Warehouse it was fulfilled from
+
+        Returns:
+            Updated StockItem, or None if the product's stock is not tracked
+        """
+        if not order_item.product.track_inventory:
+            return None
+        filter_kwargs = self._build_stock_filter(order_item.product, warehouse, order_item.variant)
+        stock_item = StockItem.objects.select_for_update().filter(**filter_kwargs).first()
+        if stock_item is None:
+            logger.error(f"No stock item for {order_item.product.sku} at {warehouse.code}")
+            return None
+        back = order_item.stock_taken
+        StockItem.objects.filter(pk=stock_item.pk).update(
+            on_hand=F("on_hand") + back,
+            allocated=F("allocated") + order_item.units_to_send,
+        )
+        self._record_movement(
+            stock_item, "fulfillment", back, order_item, _("Order was not shipped after all")
+        )
+        self._set_taken(order_item, 0)
+        stock_item.refresh_from_db()
+        return stock_item
+
+    @staticmethod
+    def _set_taken(order_item, units: int) -> None:
+        """Remember how many units an order item has taken out of the stock."""
+        order_item.stock_taken = units
+        OrderItem.objects.filter(pk=order_item.pk).update(stock_taken=units)
+
+    @staticmethod
+    def _record_movement(
+        stock_item, movement_type, quantity, order_item, reason, user=None
+    ) -> None:
+        """Record a change of ``stock_item.on_hand``, which still has the old number."""
+        if not quantity:
+            return
+        StockMovement.objects.create(
+            stock_item=stock_item,
+            movement_type=movement_type,
+            quantity=quantity,
+            previous_quantity=stock_item.on_hand,
+            new_quantity=stock_item.on_hand + quantity,
+            reason=f"{reason}: {order_item.order.order_number}",
+            order=order_item.order,
+            user=user,
+        )
+
+    def return_refunded(self, order_item: OrderItem, quantity: int, warehouse_id, user) -> None:
+        """
+        Make refunded units of an order item available for sale again.
+
+        Args:
+            order_item: OrderItem that was refunded, in whole or in part
+            quantity: How many units
+            warehouse_id: Where the customer brought them
+            user: Who refunded them
+        """
+        order, product = order_item.order, order_item.product
+        online = order.channel != "pos" and not order.migration_job_id
+        if online and not order_item.stock_fulfilled:
+            # They never left, so there is nothing to put back. Closing an order frees all that it
+            # reserved. In one that will still be sent, they are just not for this customer.
+            # A bundle has no warehouse, only its parts do, so it is never marked as fulfilled.
+            shipped = not order_item.warehouse_id and order.status in ("shipped", "delivered")
+            if not shipped and order.status not in ("cancelled", "refunded"):
+                self._stop_reserving(order_item, quantity)
+            return
+        if not product.track_inventory:
+            return
+        stock_item = (
+            StockItem.objects.select_for_update()
+            .filter(product=product, variant=order_item.variant, warehouse=warehouse_id)
+            .first()
+        )
+        if stock_item is None:
+            return
+        # Use .filter().update() to bypass post_save signal
+        StockItem.objects.filter(pk=stock_item.pk).update(on_hand=F("on_hand") + quantity)
+        self._record_movement(
+            stock_item, "return", quantity, order_item, _("Refund return for order"), user
+        )
+        if online:
+            self._set_taken(order_item, max(order_item.stock_taken - quantity, 0))
+
+    @staticmethod
+    def _stop_reserving(order_item: OrderItem, quantity: int) -> None:
+        """Free some units of an order item that has not been shipped. They will not be sent."""
+        quantity = min(quantity, order_item.units_to_send)
+        order_item.stock_refunded += quantity
+        OrderItem.objects.filter(pk=order_item.pk).update(stock_refunded=order_item.stock_refunded)
+        if order_item.stock_allocated and order_item.product.track_inventory:
+            StockItem.objects.filter(
+                product=order_item.product_id,
+                variant=order_item.variant_id,
+                warehouse=order_item.warehouse_id,
+            ).update(allocated=Greatest(F("allocated") - quantity, 0))
+
     def release_stock(self, order_item: OrderItem, warehouse: Warehouse) -> StockItem:
         """
         Release allocated stock for an order item (e.g., on cancellation).
@@ -284,7 +499,7 @@ class FulfillmentService:
             Updated StockItem
         """
         product = order_item.product
-        quantity = order_item.quantity
+        quantity = order_item.units_to_send
 
         # Products not tracking inventory don't need release
         if not product.track_inventory:
@@ -298,9 +513,10 @@ class FulfillmentService:
             logger.error(f"No stock item for {product.sku} at {warehouse.code}")
             return None
 
-        # Release allocation — use .filter().update() to bypass post_save signal
+        # Release allocation — use .filter().update() to bypass post_save signal.
+        # Staff can edit the reserved number by hand, so it can be lower.
         StockItem.objects.filter(pk=stock_item.pk).update(
-            allocated=F("allocated") - quantity,
+            allocated=Greatest(F("allocated") - quantity, 0),
         )
         stock_item.refresh_from_db()
 
@@ -424,7 +640,7 @@ class FulfillmentService:
                 filter_kwargs = self._build_stock_filter(product, warehouse, variant)
                 try:
                     stock_item = StockItem.objects.get(**filter_kwargs)
-                    if stock_item.available < quantity:
+                    if self._available_to(item, stock_item) < quantity:
                         can_fulfill = False
                         break
                 except StockItem.DoesNotExist:
@@ -474,7 +690,7 @@ class FulfillmentService:
                 filter_kwargs = self._build_stock_filter(product, warehouse, variant)
                 try:
                     stock_item = StockItem.objects.get(**filter_kwargs)
-                    if stock_item.available >= quantity:
+                    if self._available_to(item, stock_item) >= quantity:
                         allocation[idx] = warehouse
                         newly_allocated.append((idx, item))
                 except StockItem.DoesNotExist:
@@ -544,7 +760,7 @@ class FulfillmentService:
             try:
                 stock_item = StockItem.objects.get(**filter_kwargs)
                 # Ratio of available to needed, capped at 1.0
-                ratio = min(stock_item.available / max(quantity, 1), 1.0)
+                ratio = min(self._available_to(item, stock_item) / max(quantity, 1), 1.0)
                 scores.append(ratio)
             except StockItem.DoesNotExist:
                 scores.append(0.0)

@@ -23,6 +23,7 @@ from affiliate.models import (
     Click,
     Commission,
     Link,
+    OrderReferral,
     Program,
 )
 from tests.factories import OrderFactory
@@ -70,13 +71,23 @@ def _click(link, cookie_value="cookie-abc"):
     )
 
 
+def _completed_order(buyer, click=None):
+    """Complete an order of a customer who came through a click, or through none."""
+    order = OrderFactory(user=buyer, status="pending", total_amount=Decimal("100.00"))
+    if click:
+        OrderReferral.objects.create(order=order, link=click.link, click=click)
+    order.status = "completed"
+    order.save()
+    return order
+
+
 def test_fixed_commission_created_on_completed_order():
     program, affiliate, link = _build_affiliate("fixed", "10.00")
-    _click(link)
+    click = _click(link)
     buyer = User.objects.create_user(username="buyer", email="buyer@example.com", password="x")
 
     # Completing the order triggers the affiliate signal (current behaviour).
-    order = OrderFactory(user=buyer, status="completed", total_amount=Decimal("100.00"))
+    order = _completed_order(buyer, click)
 
     commissions = Commission.objects.filter(order=order)
     assert commissions.count() == 1
@@ -88,9 +99,9 @@ def test_fixed_commission_created_on_completed_order():
 
 def test_commission_reversed_on_full_refund():
     program, affiliate, link = _build_affiliate("fixed", "10.00")
-    _click(link)
+    click = _click(link)
     buyer = User.objects.create_user(username="buyer2", email="buyer2@example.com", password="x")
-    order = OrderFactory(user=buyer, status="completed", total_amount=Decimal("100.00"))
+    order = _completed_order(buyer, click)
     assert Commission.objects.get(order=order).status == "pending"
 
     order.status = "refunded"
@@ -102,15 +113,15 @@ def test_commission_reversed_on_full_refund():
 def test_no_commission_without_a_click():
     _build_affiliate("fixed", "10.00")
     buyer = User.objects.create_user(username="buyer3", email="buyer3@example.com", password="x")
-    order = OrderFactory(user=buyer, status="completed", total_amount=Decimal("100.00"))
+    order = _completed_order(buyer)
     assert Commission.objects.filter(order=order).count() == 0
 
 
 def test_commission_not_created_twice_on_resave():
     program, affiliate, link = _build_affiliate("fixed", "10.00")
-    _click(link)
+    click = _click(link)
     buyer = User.objects.create_user(username="buyer4", email="buyer4@example.com", password="x")
-    order = OrderFactory(user=buyer, status="completed", total_amount=Decimal("100.00"))
+    order = _completed_order(buyer, click)
     # Re-save the completed order: must not double-credit.
     order.save()
     assert Commission.objects.filter(order=order).count() == 1

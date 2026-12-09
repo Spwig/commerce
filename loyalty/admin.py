@@ -374,6 +374,7 @@ class LoyaltyMemberAdmin(admin.ModelAdmin):
 
     deactivate_members.short_description = _("Deactivate selected members")
 
+    @admin.action(permissions=["view"])
     def export_to_csv(self, request, queryset):
         """Export selected members to CSV"""
         response = HttpResponse(content_type="text/csv")

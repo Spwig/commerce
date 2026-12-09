@@ -1,10 +1,10 @@
 # Spwig Features
 
-> 275 functies · 20 categorieën. Elke inschrijving is afgeleid van realistische, geverifieerde functionaliteiten. Automatisch gegenereerd uit de Spwig broncode.
+> 280 functies · 20 categorieën. Elke inschrijving is afgeleid van realistische, geverifieerde functionaliteiten. Automatisch gegenereerd uit de Spwig broncode.
 
 ## Categorieën
 
-- [Productcatalogus](#productcatalogus) (17)
+- [Productcatalogus](#productcatalogus) (18)
 - [3D Productconfigurator](#3d-productconfigurator) (2)
 - [Winkelwagen & Afrekenen](#winkelwagen-afrekenen) (17)
 - [Betalen](#betalen) (13)
@@ -13,13 +13,13 @@
 - [Punt van Verkoop](#punt-van-verkoop) (24)
 - [Abonnementen & Herhalende](#abonnementen-herhalende) (7)
 - [Klantanalyse](#klantanalyse) (13)
-- [Marketing & Groei](#marketing-groei) (43)
+- [Marketing & Groei](#marketing-groei) (42)
 - [E-mail en communicatie](#e-mail-en-communicatie) (12)
 - [Blog & inhoud](#blog-inhoud) (12)
-- [Ontwerp & winkeluitstraling](#ontwerp-winkeluitstraling) (13)
+- [Ontwerp & winkeluitstraling](#ontwerp-winkeluitstraling) (16)
 - [Pagina Bouwer](#pagina-bouwer) (10)
 - [Media Bibliotheek](#media-bibliotheek) (5)
-- [Zoeken en ontdekken](#zoeken-en-ontdekken) (4)
+- [Zoeken en ontdekken](#zoeken-en-ontdekken) (6)
 - [Internationaal](#internationaal) (17)
 - [Agentic Commercie](#agentic-commercie) (8)
 - [Enterprise & Beveiliging](#enterprise-beveiliging) (7)
@@ -30,9 +30,7 @@
 - **Opnieuw op voorraad-meldingen** — Klanten abonneren op uitverkochte artikelen en krijgen één melding zodra het artikel weer op voorraad is.
 - **Boekingsproducten** — Verkoop afspraken, lessen, verhuur en evenementen met beschikbaarheidscontroles, slotreserveringen, rescheduling, annuleringen, statusovergangen en wachtlijsten.
 - **Aangepaste ontwerpen in winkelwagen & afrekenen** — Een gevalideerd ontwerpconcept voert de berekende prijs mee naar de winkelwagen en verloopt automatisch als het niet wordt gekocht.
-- **Aangepast veld API** — Een geauthenticeerde, alleen-lezen API waarmee externe integraties aangepaste velddefinities kunnen ontdekken en lezen.
-- **Prullenbak aangepaste velden** — Verwijderde aangepaste velden en groepen worden bewaard voor herstel, kunnen worden hersteld of definitief worden verwijderd.
-- **Aangepaste velden** — Voeg extra gegevensvelden toe aan producten, categorieën, bestellingen en klantprofielen, met standaardwaarden, validatie, volgorde en weergave in de webwinkel.
+- **Aangepaste velden** — Definieer en organiseer extra gegevensvelden, gegroepeerd per recordtype, voor producten, categorieën, bestellingen en klantprofielen.
 - **Instellingen voor aangepaste producten** — Personeel configureert welke producten aanpasbaar zijn, hun drukoppervlakken, editoropties, starttemplates en tarieven voor ontwerpkosten.
 - **Prijzen voor ontwerkkosten** — Kosten per ontwerp worden automatisch berekend op basis van de gebruikte oppervlakken, geüploade afbeeldingen, clipart en tekstobjecten.
 - **Digitale downloads** — Lever gekochte digitale bestanden uit via tijdelimiteerde, ondertekende downloadlinks.
@@ -42,8 +40,11 @@
 - **Druklustige leveringsbestanden** — Bij bestelling wordt elk aangepast ontwerp vergrendeld naar een onwijzigbaar momentopname en samengesteld in druklustige bestanden voor productie.
 - **Productafhankelijkheden** — Vereist dat een klant al een vereist product bezit of koopt voordat een afhankelijk product kan worden gekocht.
 - **Productontwerpeditor** — Klanten personaliseren producten in een canvas-editor met tekst, geüploade afbeeldingen, clipart en lettertypen over meerdere oppervlakken.
+- **Prullenbak & Herstellen** — Verwijderde velden en groepen gaan naar een prullenbak waar ze hersteld of permanent verwijderd kunnen worden als ze niet meer nodig zijn.
 - **Opgeslagen ontwerpen** — Ingelogde klanten kunnen hun eigen productontwerpen opslaan, opnieuw laden, bijwerken en verwijderen, met miniaturen per oppervlak.
 - **Voorraadreservering** — Tijdelijke voorraadreserveringen op wagen-niveau voorkomen oververkoop tussen toevoegen aan de winkelwagen en afrekenen.
+- **Weergave aangepaste velden in webshop** — Toon geselecteerde aangepaste velden aan shoppers, gegroepeerd en opmaakformaat, met zichtbaarheidscontrole per groep en per veld in de webshop.
+- **Geverifieerde invoer** — Ingevoerde waarden worden aangepast en gecontroleerd op basis van het type en de regels van elk veld, waarbij de standaardwaarde van de definitie wordt toegepast als er geen waarde is ingesteld.
 
 ## 3D Productconfigurator
 
@@ -172,9 +173,8 @@
 - **Affiliate-inschrijving & goedkeuring** — Affiliates registreren zich en solliciteren naar programma's; het personeel keurt ze goed, wijst ze af, schort ze op of activeert ze opnieuw met automatische meldingen.
 - **Toewijzingstoetsing & goedkeuring** — Wachtende referraltoewijzingen worden gevalideerd op basis van geschiktheidsregels en goedgekeurd, afgewezen of automatisch verlopen voordat beloningen worden uitgekeerd.
 - **Geautomatiseerde feed-synchronisatie** — Genereer en lever feeds op een uur-, dag- of weekbasis, stuur updates door naar providers die dit ondersteunen en wis verouderde gecachte feedbestanden.
+- **Automatische & bulk-SEO invulling** — Vult ontbrekende meta-titels en -beschrijvingen automatisch in bij het opslaan of in bulk over geselecteerde contenttypes, zonder bestaande waarden te overschrijven.
 - **Automatische inschrijving** — Nieuwe klanten worden bij registratie ingeschreven als loyaliteitsleden en krijgen de geconfigureerde inschrijvingsbonus.
-- **Automatische SEO-vulling** — Vult lege meta-titels en -beschrijvingen automatisch in wanneer ingeschakelde content wordt opgeslagen.
-- **Bulk-SEO-generatie** — Genereert SEO-velden voor veel items tegelijk vanuit de beheeromgeving of een opdracht, gericht op items zonder metadata.
 - **Bulkbeheer van coupons** — Genereer tot 1.000 codes tegelijk en activeer, deactiveer of kloon coupons in bulk vanuit de beheeromgeving.
 - **Commissiebeheer** — Commissies worden berekend op geschikte bestellingen, goedgekeurd of afgewezen door het personeel en automatisch teruggedraaid bij terugbetaling of annulering, waarbij de affiliate op elk moment per e-mail wordt geïnformeerd.
 - **Klantdeelactiviteit** — Een ingelogde klant kan zijn of haar totale aantal delen, de verdeling per platform en de meest recente deelactiviteiten bekijken.
@@ -196,9 +196,9 @@
 - **Referralfunnelvolging** — Kliks, registraties en eerste bestellingen vanuit elke referrallink worden geregistreerd en samengevoegd in aantallen per verwijzer.
 - **Referrallinks & uitnodigingen** — Elke klant krijgt een unieke referrallink die kan worden gedeeld als URL, QR-code of gepersonaliseerde uitnodigings-e-mail.
 - **Beloningen & inwisseling** — Leden besteden punten aan beloningen en kortingen, waarbij de volledige inwisselingscyclus wordt afgehandeld: inwisselen, bevestigen, uitvoeren, annuleren, laten verlopen en terugbetalen.
-- **SEO-dekkingsrapport** — Toont welk aandeel van de content SEO-velden bevat, markeert lengte- en kwaliteitsproblemen en somt items op die nog metadata missen.
-- **SEO-metadata-generatie** — Genereert een meta-titel, meta-beschrijving en trefwoorden voor een product, categorie of ander content-item.
-- **SEO-provider-integraties** — Koppel, installeer en werk externe SEO-providers bij met versleutelde inloggegevens, met als standaard een ingebouwde generator.
+- **SEO-contentgenerator** — Genereert meta-titels, meta-beschrijvingen en trefwoorden voor een product, categorie of ander contentobject op basis van de bestaande velden.
+- **SEO-dekkingsdashboard** — Toont de SEO-volledigheid van de hele site, statusvlaggen per item en welke objecten nog metadata missen, met links om ze te bewerken.
+- **SEO-providerinstellingen** — Koppel, test, installeer en werk SEO-generatieproviders bij met versleutelde inloggegevens, met terugval naar een ingebouwde provider.
 - **Deeltracking & Tellingen** — Elke deelactie door een ingelogde of gastklant wordt gevalideerd en geregistreerd, met het bijhouden van totale aantallen per platform die publiekelijk op de webshop worden weergegeven.
 - **Beloningen voor Delen** — Loyaliteitsleden verdienen automatisch prestatiebadges wanneer ze delen, via de social_share-badgecriteria.
 - **Deelanalyse** — Personeel krijgt een dashboard met totale deelacties, trends, platformverdeling, topcontent en delers, met filterbare rapporten over deelacties en deelgebeurtenissen.
@@ -229,59 +229,64 @@
 - **Klantmeldingslinks** — Koppel een klantmelding aan een product, categorie, blogbericht, pagina of aangepaste URL als klikbaar bestemmingsadres.
 - **Beheer en Planning van Klantmeldingen** — Personeel kan klantmeldingen maken, bewerken, zoeken, prioriteren, inschakelen en vervaldatums instellen, en kan zichtbaarheidsregelgroepen koppelen.
 - **Klantmelding Pop-ups** — Open een modale klantmelding met volledige inhoud en een afbeelding die wordt weergegeven als banner of overlappende achtergrond.
-- **Categorieën & labels** — Organiseer berichten met hiërarchische categorieën en vlakke labels, en toon automatisch gerelateerde berichten.
-- **E-mailabonnees** — Lezers abonneren met dubbele bevestiging en ontvangen directe, wekelijkse of maandelijkse berichtmeldingen die ze zelf kunnen beheren.
+- **Blogontdekking & Zoeken** — Lezers kunnen publicaties bladeren, pagineren, zoeken op tekst en filteren op categorie, tag en uitgelichte selectie.
+- **E-mailabonnees** — Lezers abonneren met dubbele bevestiging en ontvangen directe, wekelijkse of maandelijkse e-mails over nieuwe berichten, gefilterd op categorie, met zelfbediening voor voorkeuren en afmelding.
 - **Meertalige Klantmeldingen** — Bied vertalingen per taal van de titel, inhoud en linktekst van klantmeldingen aan op basis van de taal van de bezoeker.
-- **Berichtcreatie & dubbele inhoud** — Schrijf berichten in rijke tekst of met de volledige paginabouwer, met automatische schattingen van de leestijd.
-- **RSS-feed** — Publiceer een RSS-feed van recente berichten met instelbaar aantal en modus voor volledige inhoud of alleen samenvatting.
-- **Geplande publicatie** — Publiceer berichten nu, plan ze voor een toekomstige datum of zet ze terug naar concept.
-- **Automatisch delen op sociale media** — Koppel sociale media-accounts en deel nieuwe berichten automatisch met UTM-gecodeerde links, tokenvernieuwing en opnieuw proberen.
+- **Auteurschap & Publicatie** — Personeel kan berichten maken, bewerken, permanent verwijderen, publiceren en terugzetten naar concept, terwijl publieke lezers alleen gepubliceerd content zien.
+- **Lezersbetrokkenheidsmetrieken** — Elk bericht registreert een op sessie gededupliceerd weergaantal en toont een geschatte leestijd.
+- **RSS-feed** — Een configureerbare RSS-feed publiceert recente berichten als volledige content of uitsneden met auteur- en taxonomiemetadata.
+- **Geplande publicatie** — Een bericht kan een geverifieerde toekomstige publicatietijd krijgen en wordt automatisch gepubliceerd wanneer de tijd is gekomen.
+- **Automatisch delen op sociale media** — Gekoppelde sociale media-accounts publiceren automatisch elk nieuw bericht met campagne-getagde links, en delen wordt opnieuw geprobeerd bij falen met token-vernieuwing.
 - **Webshopklantmeldingen** — Toon ingeschakelde klantmeldingen in de webshop, gesorteerd op prioriteit, met scroll-, cycli- of fade-rotatie en afsluiting per sessie.
-- **Webwinkelblog & berichtontdekking** — Bezoekers bladeren, filteren en zoeken in gepubliceerde berichten, met weergaantallen en suggesties voor gerelateerde berichten.
 
 ## Ontwerp & winkeluitstraling
 
-- **Gestuurde opvolging** — Voer geordende acties uit na elke inzending — meldings-e-mails, automatische antwoorden aan inzenders en webhook-posts naar externe systemen.
-- **Merkanpassing** — Bewerk kleuren, typografie en afstandsinstellingen zonder code en bekijk ze in een voorvertoning bovenop het actieve thema voordat u publiceert.
-- **Conditionele logica** — Toon, verberg, vereis of stel veldwaarden automatisch in op basis van wat een bezoeker invoert, met door medewerkers gedefinieerde regels.
-- **Donkere modus** — Genereer automatisch CSS voor de donkere modus op basis van thematokens voor bezoekers die op hun apparaat een donker kleurenschema verkiezen.
-- **Kop- en voettekstbouwer** — Stel kop- en voettekstzones samen uit vooraf ingestelde lay-outs en widgets, met een voorvertoning per widget voordat u publiceert.
-- **Navigatiemenu's** — Toon of verberg navigatie-items per bezoeker met behulp van zichtbaarheidsregels en vastpinnen per markt.
-- **Antwoordexport** — Exporteer de ingevulde antwoorden van een formulier naar CSV met metadata en geordende veldwaarden, waarbij spreadsheetformules worden geneutraliseerd.
-- **Spambescherming** — Blokkeer spam-inzendingen server-side met honeypot- en reCAPTCHA-controles, waarbij het reCAPTCHA-secret versleuteld wordt opgeslagen.
-- **Winkelcomponenten & integriteit** — Weergave van winkelcomponenten met niveaubeperkingen uit cryptografisch ondertekende pakketten waarvan de integriteit wordt geverifieerd vóór gebruik.
-- **Inzendingen & validatie** — Verzamel openbare formulierinzendingen met server-side veldvalidatie, bestanduploads en opslag- en hervat-ontwerpen.
-- **Themedeveloperswerkruimte** — Personeel kan themapakketten bouwen en valideren in een geïsoleerde, token-gebonden werkruimte met live CSS en volledige herlaadsynchronisatie.
-- **Themasysteem** — Installeer, wissel en werk versiebeheerde themapakketten bij die de kleuren, typografie, afstanden en kop-/voettekstlay-outs van de webwinkel bepalen.
-- **Visuele formulierbouwer** — Bouw meerstapsformulieren door velden te maken, te herschikken en te configureren in een visuele editor, en dupliceer of herstel ze vanuit een prullenbak.
+- **Merk aanpassen** — Verander kleuren, lettertypen, ruimtes en andere ontwerptokens zonder code en zie ze gecompileerd in het live winkelwagentje met een voorbeeld.
+- **Conditionele logica** — Regels wijzigen de vereistheid, zichtbaarheid, geforceerde waarden en het overslaan van stappen op basis van wat een bezoeker invoert.
+- **Donkere modus** — Thema's kunnen donkere modus tokens declareren en krijgen overeenkomende CSS gegenereerd voor de prefers-color-scheme instelling.
+- **Ontwerptoken cascades** — Herstel ontwerpwaarden op merk-, thema- en componentniveau met een gedefinieerde prioriteitsvolgorde, bewerkbaar vanaf zowel het merkgebouw als de thema-kant.
+- **Sleep-en-zet formuliebouwer** — Personeel bouwt en herordent formulieren met getypeerde velden, meervoudige stappen en één-klik-duplicatie, en renderen ze naar de webwinkel.
+- **Hoofd- en voetnootbouwer** — Bouw hoofd- en voetnootzones op uit vooraf ingestelde layouten en widgets, met een live-voorbeeld van elke widget voordat het wordt gepubliceerd.
+- **Navigatiemenu's** — Bouw hoofd- en voetnootnavigatie die items toont of verbergt per bezoeker, afhankelijk van apparaat en sessie-zichtbaarheidsregels.
+- **Pagina-beveiligingstijden** — Beheer welke onderdelen en aangepaste instellingen toegestaan zijn op een pagina door de typecomponent, tijdsperiode en plaatsingsbevoegdheden te valideren.
+- **Pagina-sjablonen & onderdelen** — Laat pagina's zien van versie-gebaseerde, geregistreerde onderdeel-sjablonen met instantie- en pagina-context gecombineerd voor weergave.
+- **Beheer en export van antwoorden** — Personeel exporteert ingevulde antwoorden naar CSV en herstelt of verwijdert definitief verwijderde formulieren uit de prullenbak.
+- **Spambescherming** — Honeypot- en reCAPTCHA-controles verwijderen of wijzen spam-aanmeldingen stilzwijgend af voordat ze worden opgeslagen.
+- **Aanmeldingsacties en meldingen** — Elke aanmelding kan e-mailmeldingen voor personeel, gestructureerde automatische antwoorden en ondertekende webhooks naar externe systemen activeren.
+- **Vastlegging en validatie van aanmeldingen** — Bezoekers versturen formulieren met server-side gevalideerde velden, veilige bestandsoverdracht en opgeslagen concepten voor gedeeltelijke voltooiing.
+- **Thema-ontwikkelaarsdoos** — Ontwikkelaars krijgen een gecodeerde ontwikkelomgeving die thema-bestanden synchroniseert vanuit een SDK of ZIP, compileert token CSS en valideert het thema voordat het wordt vrijgegeven.
+- **Thema-systeem** — Blader, installeer en houd winkelthema's up to date vanaf de update-server-catalogus, met ingebundelde hoofd- en voetnoot-instellingen op installatie.
+- **Widgettypen** — Plaats en voorbeeld winkelwidgets zoals logo, zoekopdracht, mini-winkelwagentje, accountmenu en taal/währungsselectoren.
 
 ## Pagina Bouwer
 
-- **Aangepaste elementenbouwer** — Maak, werk, organiseer en verwijder herbruikbare paginabouwerelementen vanuit één plek.
-- **Concepten & versiegeschiedenis** — Sla genummerde concepten op, publiceer één actieve versie met een toegeschreven record en keer terug naar een eerdere momentopname.
-- **Sleep-en-zet-paginaredacteur** — Bouw en rangschik pagina's uit nestbare elementen, en voeg ze toe, bewerk, herschik en kopieer ze.
-- **Dynamische databinding** — Koppel elementvelden aan live product-, order- of klantgegevens zodat de inhoud automatisch wordt ingevuld.
-- **Elementzichtbaarheidsregels** — Toon, verberg of stel individuele elementen uit per bezoeker op basis van geografie, taal, valuta, apparaat, status en tijd.
-- **Live voorvertoning & weergave** — Bekijk een element in een voorvertoning tegenover een gekozen record en weergeef het met opgeloste gegevens voordat het live gaat.
-- **Meertalige pagina's** — Stel achtergrondvertaling van paginatextelementen naar meerdere doeltaalen in de wachtrij.
-- **Pagina- en elementtemplates** — Begin nieuwe pagina's met opgeslagen templates en kopieer hele pagina's of individuele elementen voor hergebruik, met automatisch vastgelegde voorvertoningsthumbnails.
-- **Paginasettings & SEO** — Stel de SEO-metadata, het thema, de kop/voettekst, het ontwerp, de authenticatie en het cache-gedrag van elke pagina in.
-- **Visuele elementcompositor** — Bouw de lay-out van een element door onderdelen toe te voegen, te nesten, te herschikken en kolomtemplates toe te passen.
+- **Aangepaste elementbouwer** — Bouw herbruikbare pagina-elementen op uit primitieven in een boomeditor, gebruik makend van kolomlayout-instellingen om kindcontainers te ordenen.
+- **Concept, publiceren & versiegeschiedenis** — Bewerk in concept, publiceer een enkelvoudige live-versie, voorbeeld elk opgeslagen momentopname en herstel de pagina naar een eerdere versie.
+- **Live Model Data Binding** — Wijs elementinhoudsvelden toe aan velden van een model zodat elementen echte recordgegevens tonen, inclusief berekende waarden, media-thumnails, prijzen en data.
+- **Live-voorbeeld met echte records** — Bekijk en render een aangepast element tegen een geselecteerd echt record voordat het wordt gepubliceerd naar de winkel.
+- **Multitaalpagina's** — Vertaal pagina- en elementinhoud naar meerdere talen, direct of via geplande achtergrondtaken, terugval naar basis taal wanneer geen exacte vertaling bestaat.
+- **Pagina- en element sjablonen** — Start een pagina vanuit een opgeslagen sjabloon en hergebruik bestaande pagina's of elementen door hun volledige structuur te klonen.
+- **Per-pagina instellingen & SEO** — Stel de SEO van een pagina in, thema, hoofd- en voetnoot, ontwerp, authenticatie, cache en vertalingsopties, plus een opgeslagen voorbeeldthumbnail.
+- **Herbruikbare elementenbibliotheek** — Sla, blader, zoek en filter een bibliotheek van aangepaste elementen op naam, doelmodel en actieve status.
+- **Zichtbaarheid & doelgroepregels** — Toon of verberg elementen per bezoeker met geo-, taal-, munt- en tijdregels, met per-bezoeker inhoud die alleen wordt weergegeven wanneer de regelketen is geslaagd.
+- **Visuele pagina-editor** — Bouw en rangschik pagina's vanuit nestbare elementen, sla ze op, herschik, kloon of verwijder ze met het paginaconcept in synchronisatie.
 
 ## Media Bibliotheek
 
-- **Mediabibliotheek & organisatie** — Upload, zoek, label en organiseer media in geneste mappen, met bulkacties en gebruikstracking over de hele winkel.
-- **Mediaprullenbak** — Verwijder media zacht, bekijk verwijderde items, herstel wat je nodig hebt en verwijder de rest definitief.
-- **Responsieve afbeeldingslevering** — Afbeeldingen in de winkel worden geoptimaliseerd en geleverd als AVIF/WebP responsieve bronnen met gegenereerde miniaturen voor snellere paginainlading.
-- **Beveiligde mediauploads** — Uploads worden gescreend op gevaarlijke bestandstypen en vermomde scripts voordat er een asset wordt opgeslagen.
-- **Video & rijke media** — Upload video's en 3D-assets die worden geconverteerd naar webformaten, posterframes krijgen en worden gestreamd met zoekondersteuning.
+- **Mediabibliotheek** — Upload, organiseer in mappen, tag, bulk-bewerk en volg waar elk beeld of video wordt gebruikt in de winkel.
+- **Mediatranslatie** — Tekstvelden van assets zoals alt-tekst en ondertitels kunnen in meerdere talen worden vertaald en als geverifieerd worden gemarkeerd.
+- **Prullenbak & Assetherstel** — Verwijderde assets gaan naar een prullenbak waar ze hersteld of permanent gewist kunnen worden, zodat niets per ongeluk verloren gaat.
+- **Responsieve beeldoptimalisatie** — Beelden worden geconverteerd naar AVIF/WebP met meerdere miniaturegroottes en aangeboden als responsieve picture-bronnen afgestemd op elk apparaat.
+- **Videohosting & Streaming** — Geüploade video's worden getranscodeerd naar WebM/MP4, aangeboden met seek-ondersteuning en een posterframe voor product- en contentpagina's.
 
 ## Zoeken en ontdekken
 
-- **Documentzoeken** — Indexeer en doorzoek de tekst van geüploade PDF-, Word-, Excel- en tekstbestanden met gemarkeerde resultaatfragmenten.
-- **Zoekanalyse & inzichten** — Volg zoekvolume, nulresultaattarieven, klikdoorzetting, responstijden, trending zoekopdrachten en exporteer de data naar CSV.
-- **Zoekmerchandising** — Handelaars sturen zoekresultaten aan met doorverwijsregels en door handelaars gedefinieerde synoniemen, plus data-gedreven synoniemsuggesties.
-- **Winkelzoekfunctie** — Kopers zoeken producten, categorieën, merken en blogberichten met taalbewust matching, synoniemuitbreiding en fouttolerante resultaten.
+- **Documentzoeken** — Indexeert en doorzoekt de tekst in geüploade PDF-, Word-, Excel- en platte tekstbestanden.
+- **Zoekanalyse** — Bekijk trending en nulresultaat-zoekopdrachten, klikdoorpercentages en dashboardstatistieken, met CSV-export.
+- **Zoekautocomplete** — Toont voorspellende matches terwijl de koper typt, gegroepeerd per producten, categorieën, merken en blogberichten.
+- **Zoekomleidingen** — Stuurt specifieke zoektermen door naar een gekozen URL met behulp van exacte, bevat-, prefix- of regex-regels.
+- **Sitezoekfunctie** — Klanten zoeken producten, categorieën, merken en blogberichten met filters op type, prijs en voorraad, sortering, paginering en gelokaliseerde resultaten.
+- **Fouttolerantie en synoniemen** — Bijna-misses en verkeerd gespelde zoekopdrachten leveren nog steeds resultaten op via spellingscorrectie, fuzzy matching en synoniemuitbreiding.
 
 ## Internationaal
 

@@ -1,7 +1,12 @@
 {% extends "admin/base_site.html" %}
-{% load i18n %}
+{% load i18n static %}
 
 {% block title %}{{ title }} | {{ site_settings.site_name }} | Spwig{% endblock %}
+
+{% block extrastyle %}
+{{ block.super }}
+<link rel="stylesheet" href="{% static 'orders/css/admin-orders.css' %}">
+{% endblock %}
 
 {% block content %}
 <div class="confirm-bulk-action{% if danger %} confirm-bulk-action--danger{% endif %}">

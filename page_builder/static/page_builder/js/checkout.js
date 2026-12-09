@@ -1592,6 +1592,14 @@
         // — warn + guide, don't console.error. Genuinely unexpected
         // failures (5xx, network) still error below.
         if (err && err.status === 400) {
+          if (err.data && err.data.already_paid) {
+            // An earlier payment went through after all — show that order
+            sessionStorage.removeItem('payment_intent_id');
+            sessionStorage.removeItem('order_number');
+            const lang = this.config.lang || document.documentElement.lang || 'en';
+            window.location.href = `/${lang}/checkout/confirmation/${err.data.order_number}/`;
+            return;
+          }
           if (/customer_phone/.test(err.message || '')) {
             // Server-side backstop for the client-side phone precheck
             console.warn('[Checkout] Payment intent rejected — shipping phone required');

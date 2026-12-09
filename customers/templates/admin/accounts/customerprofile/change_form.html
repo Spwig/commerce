@@ -260,7 +260,7 @@
                         </div>
 
                         {% for fieldset in adminform %}
-                            {% if fieldset.name == "Customer Information" %}
+                            {% trans "Customer Information" as wanted %}{% if fieldset.name == wanted %}
                                 {% include "admin/includes/fieldset.html" with heading_level=3 %}
                             {% endif %}
                         {% endfor %}
@@ -531,7 +531,7 @@
                         </p>
                     </div>
                     {% for fieldset in adminform %}
-                        {% if fieldset.name == "Dashboard Preferences" or fieldset.name == "Theme Preferences" %}
+                        {% trans "Dashboard Preferences" as wanted %}{% trans "Theme Preferences" as also_wanted %}{% if fieldset.name == wanted or fieldset.name == also_wanted %}
                             {% include "admin/includes/fieldset.html" with heading_level=3 %}
                         {% endif %}
                     {% endfor %}

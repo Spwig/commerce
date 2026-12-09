@@ -69,6 +69,41 @@ def requires_category(category, level="view", *, ajax=False):
     return decorator
 
 
+_SAFE_METHODS = ("GET", "HEAD", "OPTIONS")
+
+
+def _wants_json(request):
+    return (
+        request.headers.get("X-Requested-With") == "XMLHttpRequest"
+        or "application/json" in request.headers.get("Accept", "")
+        or request.content_type == "application/json"
+    )
+
+
+def requires_category_access(*categories):
+    """Require "view" access to read and "full" access to change anything.
+
+    The level follows the HTTP method: GET/HEAD/OPTIONS need "view", every other
+    method needs "full". Use it on views that both show and save, such as wizard
+    steps. Pass several categories when different admin areas share an endpoint;
+    access to any one of them is enough. A view that changes data on GET must use
+    ``requires_category(category, "full")`` instead.
+    """
+
+    def decorator(view_func):
+        @wraps(view_func)
+        def _wrapped(request, *args, **kwargs):
+            level = "view" if request.method in _SAFE_METHODS else "full"
+            if not any(has_category_access(request.user, c, level) for c in categories):
+                return _forbidden(_wants_json(request))
+            return view_func(request, *args, **kwargs)
+
+        _wrapped.spwig_permission_gate = ("category_access", categories)
+        return _wrapped
+
+    return decorator
+
+
 def requires_permission(*perms, ajax=False):
     """Require the user to hold every Django permission in ``perms``.
 

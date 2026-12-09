@@ -45,21 +45,25 @@ category: Core E-commerce
       </mj-column>
     </mj-section>
 
+    {% if estimated_delivery_start %}
     <!-- Delivery Estimate -->
     <mj-section background-color="{{ theme.color.info_light|default:'#dbeafe' }}" padding="20px">
       <mj-column>
         <mj-text font-size="14px" color="{{ theme.color.text|default:'#1f2937' }}" align="center">
-          <strong>अनुमानित डिलीवरी:</strong> {{ estimated_delivery_start }} - {{ estimated_delivery_end }}
+          <strong>अनुमानित डिलीवरी:</strong> {{ estimated_delivery_start }}{% if estimated_delivery_end != estimated_delivery_start %} - {{ estimated_delivery_end }}{% endif %}
         </mj-text>
       </mj-column>
     </mj-section>
+    {% endif %}
 
+    {% if shipping_address %}
     <!-- Shipping Address -->
     <mj-section background-color="{{ theme.color.background|default:'#ffffff' }}" padding="20px">
       <mj-column>
         {% include 'email_system/mjml_components/address_block.mjml' with address=shipping_address title="Shipping Address" %}
       </mj-column>
     </mj-section>
+    {% endif %}
 
     <!-- CTA Button -->
     {% include 'email_system/mjml_components/cta_button.mjml' with url=order_url text="View Order Status" %}
@@ -90,22 +94,23 @@ category: Core E-commerce
 आर्डर #{{ order_number }}
 {{ order_date }}
 
-अनुमानित डिलीवरी: {{ estimated_delivery_start }} - {{ estimated_delivery_end }}
+{% if estimated_delivery_start %}अनुमानित डिलीवरी: {{ estimated_delivery_start }}{% if estimated_delivery_end != estimated_delivery_start %} - {{ estimated_delivery_end }}{% endif %}
 
-आर्डर आइटम:
+{% endif %}आर्डर आइटम:
 {% for item in items %}
 - {{ item.name }} (Qty: {{ item.quantity }}) - {{ item.subtotal }}
 {% endfor %}
 
 सबटोटल: {{ subtotal }}
-शिपिंग: {{ shipping }}
+{% if discount %}छूट: -{{ discount }}
+{% endif %}शिपिंग: {{ shipping }}
 कर: {{ tax }}
 कुल: {{ total }}
 
-शिपिंग पता:
+{% if shipping_address %}शिपिंग पता:
 {{ shipping_address.full_address }}
 
-आर्डर स्थिति देखें: {{ order_url }}
+{% endif %}आर्डर स्थिति देखें: {{ order_url }}
 {% if activation_url %}
 
 अपना अकाउंट बनाएं

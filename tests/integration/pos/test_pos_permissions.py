@@ -270,13 +270,14 @@ class TestTerminalAssignment:
     def test_unassigned_user_denied(
         self,
         pos_terminal,
+        pos_cashier_group,
         site_settings,
     ):
         """User NOT assigned to a terminal with assigned_users.
 
         Currently, IsPOSTerminalUser is not applied to product_list;
-        IsStaffUser is the only permission check. An unassigned staff user
-        is still allowed to access the endpoint because terminal assignment
+        IsStaffUser (staff with POS access) is the only permission check. An
+        unassigned cashier is still allowed to access the endpoint because terminal assignment
         enforcement is handled at the application layer (e.g. terminal config),
         not at the API permission layer for catalog endpoints.
         """
@@ -294,6 +295,7 @@ class TestTerminalAssignment:
             email="unassigned@pos.test",
             is_staff=True,
         )
+        unassigned.groups.add(pos_cashier_group)
         token = MobileAuthTokenFactory(
             user=unassigned,
             token_type="access",
@@ -304,16 +306,17 @@ class TestTerminalAssignment:
             HTTP_X_TERMINAL_UUID=str(pos_terminal.uuid),
         )
         response = client.get(PRODUCT_LIST_URL)
-        # Staff user passes IsStaffUser; terminal assignment is not enforced
+        # A cashier passes IsStaffUser; terminal assignment is not enforced
         # at the permission level on this endpoint.
-        assert response.status_code != 401
+        assert response.status_code not in (401, 403)
 
     def test_no_assignments_allow_all(
         self,
         pos_terminal,
+        pos_cashier_group,
         site_settings,
     ):
-        """Terminal with empty assigned_users allows any staff user."""
+        """Terminal with empty assigned_users allows any staff user with POS access."""
         # Ensure no users assigned
         pos_terminal.assigned_users.clear()
 
@@ -322,6 +325,7 @@ class TestTerminalAssignment:
             email="anystaff@pos.test",
             is_staff=True,
         )
+        staff.groups.add(pos_cashier_group)
         token = MobileAuthTokenFactory(
             user=staff,
             token_type="access",

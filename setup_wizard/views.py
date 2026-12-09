@@ -13,7 +13,7 @@ from django.views.decorators.csrf import csrf_protect
 from django.views.decorators.http import require_http_methods
 
 from core.models import SiteSettings
-from staff_roles.decorators import requires_category
+from staff_roles.decorators import any_staff, requires_category
 
 from .forms import (
     BusinessAddressForm,
@@ -297,18 +297,21 @@ class SetupWizardView:
 
 
 @staff_member_required
+@any_staff
 def wizard_start(request):
     """Redirect to dashboard with setup modal open."""
     return redirect(reverse("admin:management_shop_dashboard") + "?setup=open")
 
 
 @staff_member_required
+@any_staff
 def wizard_step(request, step_key):
     """Redirect to dashboard with setup modal open."""
     return redirect(reverse("admin:management_shop_dashboard") + "?setup=open")
 
 
 @staff_member_required
+@any_staff
 def wizard_complete(request):
     """Redirect to dashboard."""
     return redirect(reverse("admin:management_shop_dashboard"))

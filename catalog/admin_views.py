@@ -20,7 +20,7 @@ from django.utils.translation import gettext_lazy as _
 from django.views.decorators.http import require_GET, require_http_methods, require_POST
 
 from core.utils import get_default_currency
-from staff_roles.decorators import requires_category, requires_permission
+from staff_roles.decorators import requires_category, requires_category_access, requires_permission
 
 from .models import (
     AttributeValue,
@@ -49,6 +49,7 @@ from .models import (
 
 
 @staff_member_required
+@requires_category_access("catalog")
 def variation_builder(request, product_id):
     """
     Display the variation builder interface for generating product variants.
@@ -77,6 +78,7 @@ def variation_builder(request, product_id):
 
 
 @staff_member_required
+@requires_category_access("catalog")
 @require_http_methods(["POST"])
 def generate_variations(request, product_id):
     """
@@ -248,6 +250,7 @@ def _find_existing_variant(product, combination):
 
 
 @staff_member_required
+@requires_category_access("catalog")
 def digital_products_analytics_dashboard(request):
     """
     Digital Products Analytics Dashboard
@@ -448,6 +451,7 @@ def digital_products_analytics_dashboard(request):
 
 
 @staff_member_required
+@requires_category_access("catalog")
 @require_POST
 def quick_add_attribute(request):
     """
@@ -598,6 +602,7 @@ def quick_add_attribute(request):
 
 
 @staff_member_required
+@requires_category_access("catalog")
 @require_http_methods(["GET"])
 def get_product_mappings(request, provider_id):
     """
@@ -648,6 +653,7 @@ def get_product_mappings(request, provider_id):
 
 
 @staff_member_required
+@requires_category_access("catalog")
 @require_http_methods(["POST"])
 def save_product_mapping(request, provider_id):
     """
@@ -710,6 +716,7 @@ def save_product_mapping(request, provider_id):
 
 
 @staff_member_required
+@requires_category_access("catalog")
 @require_http_methods(["POST"])
 def delete_product_mapping(request, provider_id):
     """
@@ -748,6 +755,7 @@ def delete_product_mapping(request, provider_id):
 
 
 @staff_member_required
+@requires_category_access("catalog")
 @require_http_methods(["GET"])
 def search_digital_products(request):
     """
@@ -808,6 +816,7 @@ def search_digital_products(request):
 
 
 @staff_member_required
+@requires_category_access("catalog")
 @require_http_methods(["GET"])
 def get_license_template_preview(request, template_id):
     """
@@ -859,6 +868,7 @@ def get_license_template_preview(request, template_id):
 
 
 @staff_member_required
+@requires_category_access("catalog")
 @require_http_methods(["GET"])
 def get_product_variants(request, product_id):
     """
@@ -925,6 +935,7 @@ def get_product_variants(request, product_id):
 
 
 @staff_member_required
+@requires_category_access("catalog")
 @require_http_methods(["GET"])
 def autocomplete_component_products(request):
     """
@@ -1092,6 +1103,7 @@ def _build_variant_card_data(variant, product=None):
 
 
 @staff_member_required
+@requires_category_access("catalog")
 def list_variants(request, product_id):
     """Return JSON array of variant summary data for the card grid."""
     product = get_object_or_404(Product, pk=product_id)
@@ -1114,6 +1126,7 @@ def list_variants(request, product_id):
 
 
 @staff_member_required
+@requires_category_access("catalog")
 def variant_form_context(request, product_id):
     """Return form context for the variant edit/create modal."""
     product = get_object_or_404(Product, pk=product_id)
@@ -1198,6 +1211,7 @@ def variant_form_context(request, product_id):
 
 
 @staff_member_required
+@requires_category_access("catalog")
 def variant_detail(request, variant_id):
     """Return full variant data for the edit modal."""
     variant = get_object_or_404(
@@ -1290,6 +1304,7 @@ def variant_detail(request, variant_id):
 
 
 @staff_member_required
+@requires_category_access("catalog")
 @require_http_methods(["POST"])
 def create_variant(request, product_id):
     """Create a new variant via AJAX and return its card data."""
@@ -1389,6 +1404,7 @@ def create_variant(request, product_id):
 
 
 @staff_member_required
+@requires_category_access("catalog")
 @require_http_methods(["POST"])
 def update_variant(request, variant_id):
     """Update an existing variant via AJAX."""
@@ -1479,6 +1495,7 @@ def update_variant(request, variant_id):
 
 
 @staff_member_required
+@requires_category_access("catalog")
 @require_http_methods(["POST"])
 def update_variant_stock(request, variant_id):
     """Update stock items for a variant via AJAX."""
@@ -1549,6 +1566,7 @@ def update_variant_stock(request, variant_id):
 
 
 @staff_member_required
+@requires_category_access("catalog")
 @require_http_methods(["POST"])
 def update_variant_images(request, variant_id):
     """Update images for a variant via AJAX."""
@@ -1644,6 +1662,7 @@ def update_variant_images(request, variant_id):
 
 
 @staff_member_required
+@requires_category_access("catalog")
 @require_http_methods(["POST"])
 def update_attribute_color(request, value_id):
     """Update the color_hex of an AttributeValue via AJAX."""
@@ -1826,6 +1845,7 @@ def filter_gift_card_transactions(request):
 
 
 @staff_member_required
+@requires_category_access("catalog")
 def slot_options_manager(request, slot_id):
     """
     Management view for configuring options within a configuration slot.
@@ -1920,6 +1940,7 @@ def slot_options_manager(request, slot_id):
 
 
 @staff_member_required
+@requires_category_access("catalog")
 def slot_options_search_products(request, slot_id):
     """AJAX endpoint: search products to add to a slot."""
     if request.headers.get("X-Requested-With") != "XMLHttpRequest":
@@ -1960,6 +1981,7 @@ def slot_options_search_products(request, slot_id):
 
 
 @staff_member_required
+@requires_category_access("catalog")
 def compatibility_matrix_manager(request, product_id):
     """
     Management view for the compatibility matrix.
@@ -2061,6 +2083,7 @@ def compatibility_matrix_manager(request, product_id):
 
 
 @staff_member_required
+@requires_category_access("catalog")
 def compatibility_rule_api(request, product_id):
     """AJAX endpoint: get/save compatibility rules for a source option."""
     product_obj = get_object_or_404(Product, pk=product_id, product_type="configurable")
@@ -2180,6 +2203,7 @@ def _generate_rules_from_tags(product):
 
 
 @staff_member_required
+@requires_category_access("catalog")
 def list_slots(request, product_id):
     """AJAX: List all configuration slots for a product."""
     if request.headers.get("X-Requested-With") != "XMLHttpRequest":
@@ -2229,6 +2253,7 @@ def list_slots(request, product_id):
 
 
 @staff_member_required
+@requires_category_access("catalog")
 @require_POST
 def create_slot(request, product_id):
     """AJAX: Create a new configuration slot."""
@@ -2280,6 +2305,7 @@ def create_slot(request, product_id):
 
 
 @staff_member_required
+@requires_category_access("catalog")
 def slot_detail(request, slot_id):
     """AJAX: Get full slot data for edit modal."""
     if request.headers.get("X-Requested-With") != "XMLHttpRequest":
@@ -2306,6 +2332,7 @@ def slot_detail(request, slot_id):
 
 
 @staff_member_required
+@requires_category_access("catalog")
 @require_POST
 def update_slot(request, slot_id):
     """AJAX: Update a configuration slot."""
@@ -2344,6 +2371,7 @@ def update_slot(request, slot_id):
 
 
 @staff_member_required
+@requires_category_access("catalog")
 @require_POST
 def delete_slot(request, slot_id):
     """AJAX: Delete a configuration slot."""
@@ -2362,6 +2390,7 @@ def delete_slot(request, slot_id):
 
 
 @staff_member_required
+@requires_category_access("catalog")
 def list_presets(request, product_id):
     """AJAX: List all configuration presets for a product."""
     if request.headers.get("X-Requested-With") != "XMLHttpRequest":
@@ -2402,6 +2431,7 @@ def list_presets(request, product_id):
 
 
 @staff_member_required
+@requires_category_access("catalog")
 @require_POST
 def create_preset(request, product_id):
     """AJAX: Create a new configuration preset."""
@@ -2450,6 +2480,7 @@ def create_preset(request, product_id):
 
 
 @staff_member_required
+@requires_category_access("catalog")
 def preset_detail(request, preset_id):
     """AJAX: Get full preset data for edit modal."""
     if request.headers.get("X-Requested-With") != "XMLHttpRequest":
@@ -2504,6 +2535,7 @@ def preset_detail(request, preset_id):
 
 
 @staff_member_required
+@requires_category_access("catalog")
 @require_POST
 def update_preset(request, preset_id):
     """AJAX: Update a configuration preset."""
@@ -2541,6 +2573,7 @@ def update_preset(request, preset_id):
 
 
 @staff_member_required
+@requires_category_access("catalog")
 @require_POST
 def delete_preset(request, preset_id):
     """AJAX: Delete a configuration preset."""
@@ -2554,6 +2587,7 @@ def delete_preset(request, preset_id):
 
 
 @staff_member_required
+@requires_category_access("catalog")
 @require_GET
 def filter_stock_items(request):
     """AJAX endpoint for filtering stock items with aggregated statistics."""
@@ -2624,6 +2658,7 @@ def filter_stock_items(request):
 
 
 @staff_member_required
+@requires_category_access("catalog")
 @require_GET
 def filter_warehouses(request):
     """AJAX endpoint for filtering warehouses."""
@@ -2683,6 +2718,7 @@ def filter_warehouses(request):
 
 
 @staff_member_required
+@requires_category_access("catalog")
 @require_GET
 def filter_sales_regions(request):
     """AJAX endpoint for filtering sales regions."""
@@ -2734,6 +2770,7 @@ def filter_sales_regions(request):
 
 
 @staff_member_required
+@requires_category_access("catalog")
 def product_recycle_bin(request):
     """View for product recycle bin - manage soft-deleted products"""
     from django.contrib import admin, messages
@@ -2832,6 +2869,7 @@ def product_recycle_bin(request):
 
 
 @staff_member_required
+@requires_category_access("catalog")
 @require_GET
 def booking_calendar_api(request):
     """
@@ -2898,6 +2936,7 @@ def booking_calendar_api(request):
 
 
 @staff_member_required
+@requires_category_access("catalog")
 @require_GET
 def filter_bookings(request):
     """AJAX filter endpoint for Booking list view cards."""
@@ -3160,6 +3199,7 @@ def _safe_int(val, default=None):
 
 
 @staff_member_required
+@requires_category_access("catalog")
 def booking_config_detail(request, product_id):
     """AJAX GET: Return booking config for a product, or {exists: false}."""
     product_obj, err = _check_booking_ajax(request, product_id)
@@ -3175,6 +3215,7 @@ def booking_config_detail(request, product_id):
 
 
 @staff_member_required
+@requires_category_access("catalog")
 @require_POST
 def booking_config_save(request, product_id):
     """AJAX POST: Create or update booking config for a product."""
@@ -3273,6 +3314,7 @@ def booking_config_save(request, product_id):
 
 
 @staff_member_required
+@requires_category_access("catalog")
 def list_booking_resources(request, product_id):
     """AJAX GET: List all resources for a booking product."""
     product_obj, err = _check_booking_ajax(request, product_id)
@@ -3293,6 +3335,7 @@ def list_booking_resources(request, product_id):
 
 
 @staff_member_required
+@requires_category_access("catalog")
 @require_POST
 def create_booking_resource(request, product_id):
     """AJAX POST: Create a new booking resource."""
@@ -3331,6 +3374,7 @@ def create_booking_resource(request, product_id):
 
 
 @staff_member_required
+@requires_category_access("catalog")
 def booking_resource_detail(request, resource_id):
     """AJAX GET: Return a single resource."""
     _, err = _check_booking_ajax(request)
@@ -3343,6 +3387,7 @@ def booking_resource_detail(request, resource_id):
 
 
 @staff_member_required
+@requires_category_access("catalog")
 @require_POST
 def update_booking_resource(request, resource_id):
     """AJAX POST: Update an existing booking resource."""
@@ -3383,6 +3428,7 @@ def update_booking_resource(request, resource_id):
 
 
 @staff_member_required
+@requires_category_access("catalog")
 @require_POST
 def delete_booking_resource(request, resource_id):
     """AJAX POST: Delete a booking resource."""
@@ -3398,6 +3444,7 @@ def delete_booking_resource(request, resource_id):
 
 
 @staff_member_required
+@requires_category_access("catalog")
 def list_booking_person_types(request, product_id):
     """AJAX GET: List all person types for a booking product."""
     product_obj, err = _check_booking_ajax(request, product_id)
@@ -3414,6 +3461,7 @@ def list_booking_person_types(request, product_id):
 
 
 @staff_member_required
+@requires_category_access("catalog")
 @require_POST
 def create_booking_person_type(request, product_id):
     """AJAX POST: Create a new person type."""
@@ -3446,6 +3494,7 @@ def create_booking_person_type(request, product_id):
 
 
 @staff_member_required
+@requires_category_access("catalog")
 def booking_person_type_detail(request, person_type_id):
     """AJAX GET: Return a single person type."""
     _, err = _check_booking_ajax(request)
@@ -3456,6 +3505,7 @@ def booking_person_type_detail(request, person_type_id):
 
 
 @staff_member_required
+@requires_category_access("catalog")
 @require_POST
 def update_booking_person_type(request, person_type_id):
     """AJAX POST: Update an existing person type."""
@@ -3493,6 +3543,7 @@ def update_booking_person_type(request, person_type_id):
 
 
 @staff_member_required
+@requires_category_access("catalog")
 @require_POST
 def delete_booking_person_type(request, person_type_id):
     """AJAX POST: Delete a person type."""
@@ -3508,6 +3559,7 @@ def delete_booking_person_type(request, person_type_id):
 
 
 @staff_member_required
+@requires_category_access("catalog")
 def list_booking_availability_rules(request, product_id):
     """AJAX GET: List all availability rules for a booking product."""
     product_obj, err = _check_booking_ajax(request, product_id)
@@ -3537,6 +3589,7 @@ def list_booking_availability_rules(request, product_id):
 
 
 @staff_member_required
+@requires_category_access("catalog")
 @require_POST
 def create_booking_availability_rule(request, product_id):
     """AJAX POST: Create a new availability rule."""
@@ -3605,6 +3658,7 @@ def create_booking_availability_rule(request, product_id):
 
 
 @staff_member_required
+@requires_category_access("catalog")
 def booking_availability_rule_detail(request, rule_id):
     """AJAX GET: Return a single availability rule."""
     _, err = _check_booking_ajax(request)
@@ -3615,6 +3669,7 @@ def booking_availability_rule_detail(request, rule_id):
 
 
 @staff_member_required
+@requires_category_access("catalog")
 @require_POST
 def update_booking_availability_rule(request, rule_id):
     """AJAX POST: Update an existing availability rule."""
@@ -3706,6 +3761,7 @@ def update_booking_availability_rule(request, rule_id):
 
 
 @staff_member_required
+@requires_category_access("catalog")
 @require_POST
 def delete_booking_availability_rule(request, rule_id):
     """AJAX POST: Delete an availability rule."""
@@ -3721,6 +3777,7 @@ def delete_booking_availability_rule(request, rule_id):
 
 
 @staff_member_required
+@requires_category_access("catalog")
 def list_booking_recurrence_rules(request, product_id):
     """AJAX GET: List all recurrence rules for a booking product."""
     product_obj, err = _check_booking_ajax(request, product_id)
@@ -3739,6 +3796,7 @@ def list_booking_recurrence_rules(request, product_id):
 
 
 @staff_member_required
+@requires_category_access("catalog")
 @require_POST
 def create_booking_recurrence_rule(request, product_id):
     """AJAX POST: Create a new recurrence rule."""
@@ -3777,6 +3835,7 @@ def create_booking_recurrence_rule(request, product_id):
 
 
 @staff_member_required
+@requires_category_access("catalog")
 def booking_recurrence_rule_detail(request, rule_id):
     """AJAX GET: Return a single recurrence rule."""
     _, err = _check_booking_ajax(request)
@@ -3787,6 +3846,7 @@ def booking_recurrence_rule_detail(request, rule_id):
 
 
 @staff_member_required
+@requires_category_access("catalog")
 @require_POST
 def update_booking_recurrence_rule(request, rule_id):
     """AJAX POST: Update an existing recurrence rule."""
@@ -3833,6 +3893,7 @@ def update_booking_recurrence_rule(request, rule_id):
 
 
 @staff_member_required
+@requires_category_access("catalog")
 @require_POST
 def delete_booking_recurrence_rule(request, rule_id):
     """AJAX POST: Delete a recurrence rule."""
@@ -3845,6 +3906,7 @@ def delete_booking_recurrence_rule(request, rule_id):
 
 
 @staff_member_required
+@requires_category_access("catalog")
 @require_GET
 def filter_reviews(request):
     """AJAX filter endpoint for ProductReview entries."""
@@ -3897,6 +3959,7 @@ def filter_reviews(request):
 
 
 @staff_member_required
+@requires_category_access("catalog")
 def booking_check_reschedule(request, booking_id):
     """
     AJAX endpoint for checking reschedule availability from the admin change form.

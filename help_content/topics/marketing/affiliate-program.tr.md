@@ -1,147 +1,156 @@
 ---
-title: Cari Programı
+title: Ortaklık Programı
 ---
 
-Cari program, ürünleri tanıtacak ortaklar kazanmak ve onların oluşturduğu satışlardan komisyon elde etmek için size olan ortakları recruit etmenizi sağlar. Cari ortaklar benzersiz referans bağlantılarını paylaşır ve Spwig otomatik olarak tıklamaları izler, siparişleri atar ve komisyonları hesaplar.
+Ortaklık programı, ürünlerinizi tanıtan ve oluşturdukları satışlar üzerinden komisyon kazanan ortaklar kazanmanızı sağlar. Ortaklar benzersiz yönlendirme bağlantıları paylaşır ve Spwig tıklamaları otomatik olarak izler, siparişleri atar ve komisyonları hesaplar.
 
-![Cari programları](/static/core/admin/img/help/affiliate-program/program-list.webp)
+![Ortaklık programları](/static/core/admin/img/help/affiliate-program/program-list.webp)
 
 ## Nasıl Çalışır
 
-1. Komisyon oranları ve kurallarla bir veya daha fazla **cari programı** oluşturun
-2. Cari ortaklar **kayıt olur** bir kamu portalı üzerinden veya manuel olarak eklenir
-3. Her cari ortak, takip kodu ile birlikte **benzersiz referans bağlantısı** alır
-4. Bir müşteri bağlantıya tıklar ve bir satın alma yapar, **komisyon** kaydedilir
-5. Komisyonları inceleyin ve onaylayın, sonra **ödeme** işlemini yapın
+1. Komisyon oranları ve kurallarıyla bir veya daha fazla **ortaklık programı** oluşturursunuz
+2. Ortaklar, herkese açık bir portaldan **kayıt olur** veya manuel olarak eklenir
+3. Her ortağa, izleme kodu içeren **benzersiz bir yönlendirme bağlantısı** verilir
+4. Bir müşteri bağlantıya tıklayıp bir satın alma yaptığında, bir **komisyon** kaydedilir
+5. Komisyonları inceleyip onaylarsınız, ardından **ödeme** işlemlerini gerçekleştirirsiniz
 
 ## Program Oluşturma
 
-**Pazarlama > Cari Programlar**'a gidin ve **Program Ekle**'ye tıklayın.
+**Pazarlama > Ortaklık Programları** bölümüne gidin ve **Program Ekle**'ye tıklayın.
 
 ### Program Ayarları
 
 | Ayar | Açıklama |
 |---------|-------------|
-| **Ad** | Ortaklara görünen program adı (örneğin, "Ortak Program") |
-| **Komisyon Türü** | Sipariş toplamının **Yüzdesi** veya satış başına **Sabit** bir miktar |
-| **Komisyon Oranı** | Ortakların kazandığı yüzdelik veya sabit miktar |
-| **Çerez Ömrü** | Referans takip çerezinin kaç gün sürer (varsayılan: 30 gün) |
-| **Minimum Ödeme** | Ortak bir ödeme talep edebilmeden önce kazanması gereken minimum miktar |
-| **Ortakları Otomatik Onayla** | Yeni cari başvuruları otomatik olarak kabul et veya manuel onay gerektir |
-| **Durum** | Aktif, duraklatılmış veya kapatılmış |
+| **Ad** | Ortakların göreceği program adı (ör. "Ortak Programı") |
+| **Komisyon Türü** | Satış değerinin **Yüzdesi** veya satış başına **Sabit** tutar |
+| **Komisyon Oranı** | Ortakların kazanacağı yüzde veya sabit tutar |
+| **Çerez Ömrü** | Yönlendirme izleme çerezinin kaç gün boyunca geçerli olacağı (varsayılan: 30 gün) |
+| **Minimum Ödeme** | Bir ortağın ödeme talep edebilmesi için gereken minimum kazanç |
+| **Ortakları Otomatik Onayla** | Yeni ortak başvurularını otomatik olarak kabul edin veya manuel onay gerektirin |
+| **Durum** | Aktif, duraklatıldı veya kapalı |
 
 ### Komisyon Türleri
 
-- **Yüzdesel** — Ortaklar, her referans siparişinin alt toplamının yüzdesini kazanır (örneğin, 100 dolarlık bir siparişin 10% = 10 dolarlık komisyon)
-- **Sabit** — Ortaklar, sipariş değeri ne olursa olsun her satış başına sabit bir miktar kazanır (örneğin, her satış başına 5 dolar)
+- **Yüzde** — Ortaklar, tüm indirimler sonrası ve kargo ile vergi hariç olmak üzere, müşterinin mallar için ödediğinin yüzdesini kazanır (ör. 100 $'a satılan malların %10'u = 10 $ komisyon)
+- **Sabit** — Ortaklar, sipariş değerinden bağımsız olarak satış başına sabit bir tutar kazanır (ör. satış başına 5 $)
 
-## Ortakları Yönetme
+## Ortak Yönetimi
 
-**Pazarlama > Ortaklar**'a gidin ve ortak hesaplarını görüntüleyin ve yönetin.
+Ortak hesaplarını görüntülemek ve yönetmek için **Pazarlama > Ortaklar** bölümüne gidin.
 
 ### Ortak Detayları
 
-Her ortakın:
-- **Ortak Kodu** — Referans URL'lerinde kullanılan benzersiz bir kod (otomatik olarak oluşturulmuş veya özel)
-- **Referans Bağlantısı** — Ortak tarafından paylaşılacak tam takip URL'si (örneğin, `yourstore.com/?ref=CODE`)
-- **Durum** — Beklemede, onaylanmış veya reddedilmiş
-- **Ödeme Yöntemi** — Ortakın ödemeleri nasıl alır (PayPal veya banka transferi)
-- **Program Üyeliği** — Ortakın hangi programlara ait olduğunu
+Her ortağın şunları vardır:
+- **Ortak Kodu** — Yönlendirme URL'lerinde kullanılan benzersiz bir kod (otomatik oluşturulmuş veya özel)
+- **Yönlendirme Bağlantısı** — Ortağın paylaştığı tam izleme URL'si (ör. `yourstore.com/?ref=CODE`)
+- **Durum** — Beklemede, onaylandı veya reddedildi
+- **Ödeme Yöntemi** — Ortağın ödemeleri nasıl aldığı (PayPal veya banka havalesi)
+- **Program Üyeliği** — Ortağın ait olduğu programlar
 
-### Manuel Ortak Ekleme
+### Ortakları Manuel Olarak Ekleme
 
 1. **Ortak Ekle**'ye tıklayın
 2. Mevcut bir müşteri hesabı seçin veya yeni bir tane oluşturun
 3. Ortakı bir veya daha fazla programa atayın
-4. Ortak kodunu belirleyin (veya boş bırakın otomatik olarak oluşturulsun)
+4. Ortak kodunu ayarlayın (veya otomatik oluşturulması için boş bırakın)
 
 ### Ortak Portalı
 
-Ortaklar, kendilerine özel bir portal üzerinden:
-- Kazançlarını ve tıklama istatistiklerini gösterecek bir dashboard'a erişebilir
-- Referans bağlantılarını kopyalayabilir
-- Komisyon geçmişini takip edebilir
-- Ödeme talep edebilir
+Ortaklar, aşağıdakileri yapabildikleri herkese açık bir portala erişir:
+- Kazanç ve tıklama istatistiklerini içeren panolarını görüntüleyin
+- Yönlendirme bağlantılarını kopyalayın
+- Komisyon geçmişini izleyin
+- Ödeme talep edin
 
-Portal URL'si, mağazanızda `/affiliate/` adresinde otomatik olarak mevcuttur.
+Portal URL'si mağazanıza otomatik olarak `/affiliate/` adresinde kullanılabilir.
 
-## Takip ve Komisyonlar
+## İzleme ve Komisyonlar
 
-### Takip Nasıl Çalışır
+### İzleme Nasıl Çalışır
 
-1. Bir müşteri bir ortakın referans bağlantısına tıklar
-2. Müşterinin tarayıcısında bir takip çerezinin ayarlanır (konfigüre edilen çerez ömrü kadar)
-3. Müşteri, çerez ömrü boyunca bir sipariş verirse, sipariş ortak olarak atılır
+1. Bir müşteri, bir ortağın yönlendirme bağlantısına tıklar
+2. Müşterinin tarayıcısına bir izleme çerezi ayarlanır (ayarlanan çerez ömrü boyunca geçerli)
+3. Müşteri, çerez ömrü içinde bir sipariş verirse, sipariş ortağa atfedilir
 4. Durumu **Beklemede** olan bir komisyon kaydı oluşturulur
 
 ### Komisyon Durumları
 
 | Durum | Açıklama |
 |--------|-------------|
-| **Beklemede** | Komisyon kaydedildi, inceleme bekliyor |
-| **Onaylandı** | Doğrulandı ve ödeme için hazırdır |
-| **Reddedildi** | Komisyon reddedildi (örneğin, sahte sipariş veya iade edilen ürün) |
-| **Ödenmiş** | Komisyon tamamlanmış bir ödeme ile birlikte |
+| **Beklemede** | Komisyon kaydedildi, inceleme bekleniyor |
+| **Onaylandı** | Doğrulandı ve ödeme için hazır |
+| **Reddedildi** | Komisyon reddedildi (ör. sahte sipariş veya iade edilen ürün) |
+| **Ödendi** | Komisyon, tamamlanmış bir ödemeye dahil edildi |
 
 ### Komisyonları İnceleme
 
-**Pazarlama > Komisyonlar**'a gidin ve bekleyen komisyonları inceleyin:
+Bekleyen komisyonları incelemek için **Pazarlama > Komisyonlar** bölümüne gidin:
 
-1. Sipariş detaylarını kontrol ederek satışın geçerli olup olmadığını doğrulayın
-2. **Onayla**'yı tıklayarak onaylayın veya **Reddet**'i bir nedenle seçin
-3. Onaylanan komisyonlar, ortağın ödeme bakiyesine eklenir
+1. Satışın meşru olduğunu doğrulamak için sipariş detaylarını kontrol edin
+2. Onaylamak için **Onayla**'ya veya bir gerekçeyle **Reddet**'e tıklayın
+3. Onaylanan komisyonlar, ortağın ödeme bakiyesine doğru birikir
 
 ## Ödemeler
 
-Bir ortağın onaylanmış komisyon bakiyesi minimum ödeme eşiğini ulaştığında, bir ödeme işleme yapabilirsiniz.
+Bir ortağın onaylanan komisyon bakiyesi minimum ödeme eşiğine ulaştığında, bir ödeme işlemi gerçekleştirebilirsiniz.
 
-### Ödeme İşleme
+### Ödemeleri İşleme
 
-1. **Pazarlama > Ödemeler**'e gidin
-2. Mevcut bakiyeleri olan ortakları seçin
-3. Ödeme yöntemini seçin:
-   - **PayPal** — Ortakın PayPal e-postasına doğrudan fon gönderin
-   - **Banka Transferi** — Manuel bir banka transferi kaydedin
-4. Ödeme işlemini onaylayıp yapın
-5. Ödeme durumu **Tamamlandı** olarak güncellenir ve komisyonlar **Ödenmiş** olarak işaretlenir
+1.
+
+**Pazarlama > Ödemeler** bölümüne gidin
+2.
+
+Mevcut bakiyeye sahip ortakları seçin
+3.
+
+Ödeme yöntemini seçin:
+   - **PayPal** — Fonları doğrudan ortağın PayPal e-posta adresine gönderin
+   - **Banka Havalesi** — Manuel banka havalesini kaydedin
+4.
+
+Ödemeyi onaylayın ve işleyin
+5.
+
+Ödeme durumu **Tamamlandı** olarak güncellenir ve komisyonlar **Ödendi** olarak işaretlenir
 
 ### Ödeme Sağlayıcıları
 
-Spwig, otomatik ödemeler için ödeme sağlayıcılarıyla entegre olur:
-- **PayPal** — PayPal API üzerinden otomatik kitle ödemeleri
-- **Airwallex** — Döviz kuru rekabetçi uluslararası ödemeler
-- **Manuel** — Spwig dışındaki ödemeleri kaydedin
+Spwig, otomatik ödemeler için ödeme sağlayıcılarıyla entegre çalışır:
+- **PayPal** — PayPal API üzerinden otomatik toplu ödemeler
+- **Airwallex** — Rekabetçi döviz kurlarıyla uluslararası ödemeler
+- **Manuel** — Spwig dışında işlenen ödemeleri kaydedin
 
-## Referans Bağlantıları
+## Tanıtım Bağlantıları
 
-Her ortağın referans bağlantısı şu deseni takip eder:
+Her ortağın tanıtım bağlantısı şu kalıbı izler:
 
 ```
 https://yourstore.com/?ref=AFFILIATE_CODE
 ```
 
-Ortaklar ayrıca belirli ürün veya kategorilere bağlantılar oluşturabilir:
+Ortaklar ayrıca belirli ürünler veya kategorilere yönelik bağlantılar da oluşturabilir:
 
 ```
 https://yourstore.com/products/shoe-name/?ref=AFFILIATE_CODE
 ```
 
-`ref` parametresi herhangi bir sayfada çalışır — takip çerezinin ayarlanması, hangi sayfaya düştüğünüzle ilgili değildir.
+`ref` parametresi herhangi bir sayfada çalışır — izleme çerezi, hedef sayfa ne olursa olsun ayarlanır.
 
 ## Program Analitiği
 
-Cari program dashboard'ı şu bilgileri gösterir:
-- **Toplam Tıklamalar** — Referans bağlantılarının kaç kez tıklandığı
-- **Toplam Siparişler** — Ortaklara atanan siparişler
-- **Toplam Komisyonlar** — Tüm komisyonların toplamı (beklemede, onaylanmış ve ödenmiş)
-- **Aktif Ortaklar** — Mevcut referanslar oluşturan onaylanmış ortakların sayısı
+Ortaklık programı paneli şunları gösterir:
+- **Toplam Tıklama** — Tanıtım bağlantılarının kaç kez tıklanmış olduğu
+- **Toplam Sipariş** — Ortaklara atfedilen siparişler
+- **Toplam Komisyon** — Tüm komisyonların toplamı (bekleyen, onaylanan ve ödenen)
+- **Aktif Ortaklar** — Şu anda tanıtım üreten onaylanmış ortakların sayısı
 
 ## İpuçları
 
-- Başlangıçta **yüzdesel komisyon** (5–15%) ile başlayın — bu, sipariş değeriyle doğal olarak ölçeklenebilir ve ortaklar için anlaşılması kolaydır.
-- **30 günlük çerez ömrü**'nü temel olarak ayarlayın — bu, müşterilere geri dönmeleri ve satın almayı tamamlamaları için zaman sağlar, ancak hala satışın ortaklara atandığını sağlar.
-- Kamu programları için **otomatik onay**'ı etkinleştirin, böylece sürtünmeyi azaltın, veya davet etme odaklı programlarda her ortağı doğrulamak istiyorsanız manuel onay kullanın.
-- **Minimum ödeme** (örneğin, 25–50 dolar) ayarlayın, böylece birçok küçük işlemi işlemekten kaçının.
-- **Ortak portalını** markanızla özelleştirin — ortaklar, deneyim profesyonel hissediyorsa, mağazanızı daha çok tanıtma eğilimindedir.
-- **Sahte örüntüleri** için komisyonları düzenli olarak izleyin, örneğin, kendine referans, anormal yüksek iade oranları veya şüpheli tıklama hacimleri.
-
+- **Yüzde bazlı komisyon** (5–15%) ile başlayın — sipariş değeriyle doğal olarak ölçeklenir ve ortaklar için anlaşılması kolaydır.
+- Temel bir değer olarak **30 günlük çerez ömrü** belirleyin — bu, müşterilere alışverişlerini tamamlamak için zaman tanırken satışı ortağa atfetmeye devam eder.
+- Sürtünmeyi azaltmak için herkese açık programlarda **otomatik onay** özelliğini etkinleştirin veya her ortağı denetlemek istediğiniz davetli programlarda manuel onay kullanın.
+- Birçok küçük işlemi işlemekten kaçınmak için makul bir **minimum ödeme** (ör. 25–50 $) belirleyin.
+- **Ortak portalını** markanıza uygun şekilde özelleştirin — deneyim profesyonel hissettirdiğinde ortaklar mağazanızı tanıtmaya daha yatkın olur.
+- Kendi kendine tanıtım, olağandışı yüksek iade oranları veya şüpheli tıklama hacimleri gibi **dolandırıcılık kalıplarını** düzenli olarak izleyin.

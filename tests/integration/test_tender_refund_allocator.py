@@ -248,7 +248,7 @@ class TestRefusals:
     def test_an_order_with_no_captures_cannot_be_refunded(self):
         order = OrderFactory(payment_status="paid")
 
-        with pytest.raises(RefundAllocationError, match="no completed captures"):
+        with pytest.raises(RefundAllocationError, match="no online payment"):
             TenderRefundAllocator.plan(order, _money("10.00"))
 
     def test_a_zero_or_negative_refund_is_refused(self, gift_card_product):

@@ -22,7 +22,7 @@
         <strong>{{ address.name }}</strong><br>
       {% endif %}
       {{ address.street }}<br>
-      {{ address.city }}, {{ address.state }} {{ address.postal_code }}<br>
+      {{ address.city }}{% if address.state %}, {{ address.state }}{% endif %} {{ address.postal_code }}<br>
       {{ address.country }}
     </mj-text>
   </mj-column>

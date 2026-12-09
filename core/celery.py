@@ -10,7 +10,7 @@ from celery import Celery
 os.environ.setdefault("DJANGO_SETTINGS_MODULE", "core.settings")
 
 # Create Celery app
-app = Celery("shop")
+app = Celery("shop", task_cls="core.celery_utils:StoreTask")
 
 # Load config from Django settings (CELERY_ prefix)
 app.config_from_object("django.conf:settings", namespace="CELERY")
@@ -19,7 +19,7 @@ app.config_from_object("django.conf:settings", namespace="CELERY")
 app.autodiscover_tasks()
 
 # Explicitly discover tasks in core sub-packages (not found by default autodiscovery)
-app.autodiscover_tasks(["core.error_reporting", "core.sandbox"])
+app.autodiscover_tasks(["core.error_reporting", "core.hosted_services", "core.sandbox"])
 
 
 @app.task(bind=True, ignore_result=True)

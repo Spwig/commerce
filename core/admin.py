@@ -8,11 +8,13 @@ from django.core.cache import cache
 from django.forms import ModelForm, widgets
 from django.shortcuts import render
 from django.urls import path
+from django.utils.decorators import method_decorator
 from django.utils.html import conditional_escape, format_html
 from django.utils.safestring import mark_safe
 from django.utils.translation import gettext_lazy as _
 
 from media_library.widgets import MediaLibrarySelectWidget
+from staff_roles.decorators import requires_category
 
 from .admin_mixins import TranslatableAdminMixin
 from .license import get_license_manager
@@ -915,6 +917,7 @@ class SiteSettingsAdmin(TranslatableAdminMixin, admin.ModelAdmin):
             "site_name": "general",
             "site_tagline": "general",
             "site_url": "general",
+            "headless_storefront_url": "general",
             "site_description": "general",
             "favicon": "general",
             "site_logo": "general",
@@ -1055,6 +1058,7 @@ class LicenseStatusAdmin(admin.ModelAdmin):
         """Show in admin"""
         return True
 
+    @method_decorator(requires_category("settings", "view"))
     def changelist_view(self, request, extra_context=None):
         """Custom changelist view showing license status dashboard"""
         # Don't call super() - it tries to query the database
@@ -1141,27 +1145,37 @@ class LicenseStatusAdmin(admin.ModelAdmin):
         custom_urls = [
             path(
                 "api/status/",
-                self.admin_site.admin_view(self.license_status_api),
+                self.admin_site.admin_view(
+                    requires_category("settings", "view", ajax=True)(self.license_status_api)
+                ),
                 name="core_licensestatus_api",
             ),
             path(
                 "upload/",
-                self.admin_site.admin_view(self.upload_license_view),
+                self.admin_site.admin_view(
+                    requires_category("settings", "full", ajax=True)(self.upload_license_view)
+                ),
                 name="core_licensestatus_upload",
             ),
             path(
                 "activate/",
-                self.admin_site.admin_view(self.activate_license_view),
+                self.admin_site.admin_view(
+                    requires_category("settings", "full", ajax=True)(self.activate_license_view)
+                ),
                 name="core_licensestatus_activate",
             ),
             path(
                 "clear-cache/",
-                self.admin_site.admin_view(self.clear_cache_view),
+                self.admin_site.admin_view(
+                    requires_category("settings", "full", ajax=True)(self.clear_cache_view)
+                ),
                 name="core_licensestatus_clear_cache",
             ),
             path(
                 "refresh/",
-                self.admin_site.admin_view(self.refresh_license_view),
+                self.admin_site.admin_view(
+                    requires_category("settings", "full", ajax=True)(self.refresh_license_view)
+                ),
                 name="core_licensestatus_refresh",
             ),
         ]
@@ -1744,10 +1758,61 @@ class APITokenAdmin(admin.ModelAdmin):
             # Set the user who created this token
             obj.created_by = request.user
 
-            # Token is auto-generated in the form's save method
-            # (we'll handle this in the form)
+            # "token" is read-only in this admin, so the form can't supply it.
+            if not obj.token:
+                from core.utils.api_tokens import generate_secure_token
+
+                obj.token = generate_secure_token()
 
         super().save_model(request, obj, form, change)
+
+    def get_queryset(self, request):
+        queryset = super().get_queryset(request)
+        if request.user.is_superuser:
+            return queryset
+        return queryset.exclude(token_type=self.model.TOKEN_TYPE_SYNC)
+
+    def get_fieldsets(self, request, obj=None):
+        """Show the token value only to its creator and to superusers.
+
+        A token acts as the person who created it, so anyone who can read the
+        owner's token can act as the owner.
+        """
+        fieldsets = super().get_fieldsets(request, obj)
+        if obj is None or request.user.is_superuser or obj.created_by_id == request.user.pk:
+            return fieldsets
+        return [
+            (
+                name,
+                {
+                    **options,
+                    "fields": [
+                        "masked_token_display" if field == "full_token_display" else field
+                        for field in options["fields"]
+                    ],
+                },
+            )
+            for name, options in fieldsets
+        ]
+
+    def get_readonly_fields(self, request, obj=None):
+        return [*super().get_readonly_fields(request, obj), "masked_token_display"]
+
+    def get_search_fields(self, request):
+        # Searching by value would let staff confirm a token one character at a time.
+        fields = super().get_search_fields(request)
+        return fields if request.user.is_superuser else [f for f in fields if f != "token"]
+
+    def formfield_for_choice_field(self, db_field, request, **kwargs):
+        # A sync token exports and overwrites store data, customers included, so
+        # only the owner may create one. Sync itself is owner-only too.
+        if db_field.name == "token_type" and not request.user.is_superuser:
+            kwargs["choices"] = [
+                choice
+                for choice in db_field.get_choices()
+                if choice[0] != db_field.model.TOKEN_TYPE_SYNC
+            ]
+        return super().formfield_for_choice_field(db_field, request, **kwargs)
 
     def token_type_display(self, obj):
         """Display token type with icon"""
@@ -1888,18 +1953,6 @@ class APITokenAdmin(admin.ModelAdmin):
         )
 
     is_valid_display.short_description = _("Status")
-
-    def get_form(self, request, obj=None, **kwargs):
-        """Customize the form"""
-        form = super().get_form(request, obj, **kwargs)
-
-        # Auto-generate token for new objects
-        if not obj and "token" in form.base_fields:
-            from core.utils.api_tokens import generate_secure_token
-
-            form.base_fields["token"].initial = generate_secure_token()
-
-        return form
 
     class Media:
         css = {"all": ["admin/css/forms.css"]}

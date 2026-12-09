@@ -22,9 +22,16 @@ Rückzahlung verarbeitet - Bestellung #{{ order_number }}
         <mj-text>
           <strong>Rückzahlungsbetrag:</strong> {{ refund_amount }}
         </mj-text>
+        {% if refund_parts %}
+        <mj-text>
+          <strong>Erstattet auf:</strong>{% for part in refund_parts %}<br />{{ part.method }}: {{ part.amount }}{% endfor %}
+        </mj-text>
+        {% endif %}
+        {% if refund_days %}
         <mj-text>
           Die Rückzahlung wird in Ihrem Konto innerhalb von {{ refund_days }} Werktagen angezeigt.
         </mj-text>
+        {% endif %}
       </mj-column>
     </mj-section>
   </mj-body>
@@ -37,4 +44,7 @@ Eine Rückzahlung wurde für die Bestellung #{{ order_number }} verarbeitet.
 
 Rückzahlungsbetrag: {{ refund_amount }}
 
-Die Rückzahlung wird in Ihrem Konto innerhalb von {{ refund_days }} Werktagen angezeigt.
+{% if refund_parts %}Erstattet auf:
+{% for part in refund_parts %}- {{ part.method }}: {{ part.amount }}
+{% endfor %}
+{% endif %}{% if refund_days %}Die Rückzahlung wird in Ihrem Konto innerhalb von {{ refund_days }} Werktagen angezeigt.{% endif %}

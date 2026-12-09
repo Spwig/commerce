@@ -12,6 +12,7 @@ from django.utils.translation import gettext_lazy as _
 from django_ckeditor_5.fields import CKEditor5Field
 from djmoney.models.fields import MoneyField
 
+from core.storage import digital_assets_storage
 from custom_fields.mixins import CustomFieldsMixin
 from design.models import DesignMixin
 
@@ -1488,7 +1489,7 @@ class Product(CustomFieldsMixin, DesignMixin):
 
     LICENSE_GENERATION_TRIGGER_CHOICES = [
         ("on_payment", _("When payment is confirmed")),
-        ("on_order", _("When order is created")),
+        ("on_order", _("When order is placed")),
         ("manual", _("Manual only (admin generates)")),
     ]
     license_generation_trigger = models.CharField(
@@ -1496,7 +1497,12 @@ class Product(CustomFieldsMixin, DesignMixin):
         choices=LICENSE_GENERATION_TRIGGER_CHOICES,
         default="on_payment",
         verbose_name=_("Generate License"),
-        help_text=_("When to automatically generate the license key for this product."),
+        help_text=_(
+            "When to automatically generate the license key for this product. "
+            '"When order is placed" waits until an online payment has gone through. With '
+            "other payment methods, such as bank transfer, the customer gets the key before "
+            "you get the money."
+        ),
     )
 
     # Timestamps
@@ -3635,6 +3641,32 @@ class ProductReview(models.Model):
         ordering = ["-created_at"]
         unique_together = ["product", "user"]
 
+    @property
+    def author_name(self) -> str:
+        """The customer's name on the store's pages. Never an email address."""
+        name = self.user.get_full_name().strip()
+        return name if name and "@" not in name else self.author_handle
+
+    @property
+    def author_handle(self) -> str:
+        """
+        What the API calls the customer: the user name they chose, or a short form of their name.
+
+        Spwig makes most user names from the email address, or from what comes before the "@".
+        Those are private.
+        """
+        from translations.templatetags.merchant_trans import merchant_gettext
+
+        user, username = self.user, self.user.username
+        mailbox = user.email.partition("@")[0].lower()
+        from_email = "@" in username or (mailbox and username.lower().startswith(mailbox))
+        if not from_email and not username.startswith("guest_"):
+            return username
+        first, last = user.first_name.strip(), user.last_name.strip()
+        if not first or "@" in first:
+            return merchant_gettext("Customer")
+        return f"{first} {last[0].upper()}." if last else first
+
     def __str__(self):
         return f"Review for {self.product.name} by {self.user.username}"
 
@@ -4566,7 +4598,9 @@ class DigitalAsset(models.Model):
     # File storage (MinIO)
     file = models.FileField(
         upload_to="digital-assets/%Y/%m/",
-        storage=None,  # Will be set via storage class
+        # Set here, not in save(): the uploaded file keeps the storage the field had when
+        # it was first read, so switching later leaves that file in public media.
+        storage=digital_assets_storage,
         verbose_name=_("File"),
         help_text=_("Digital file stored in MinIO (S3-compatible storage)"),
     )
@@ -4657,16 +4691,7 @@ class DigitalAsset(models.Model):
         return f"{self.product.name} - {self.filename} (v{self.version})"
 
     def save(self, *args, **kwargs):
-        """Override save to set custom storage backend"""
-        from core.storage import MinIODigitalAssetsStorage
-
-        # Set storage backend for file field
-        if (
-            not self.file.field.storage
-            or self.file.field.storage.__class__.__name__ != "MinIODigitalAssetsStorage"
-        ):
-            self.file.field.storage = MinIODigitalAssetsStorage()
-
+        """Fill in the filename and size from the uploaded file."""
         # Extract filename if not set
         if not self.filename and self.file:
             import os
@@ -5086,7 +5111,11 @@ class LicenseKey(models.Model):
         ]
 
     def __str__(self):
-        return f"{self.digital_asset.product.name} - {self.key[:20]}..."
+        # Keys can also be sold without a file
+        product = self.digital_asset.product.name if self.digital_asset else ""
+        if not product and self.order_item:
+            product = self.order_item.product_name
+        return f"{product} - {self.key[:20]}..."
 
     def save(self, *args, **kwargs):
         """Auto-generate license key if not set"""

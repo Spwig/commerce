@@ -43,7 +43,7 @@ Navigate to **Marketing > Affiliate Programs** and click **Add Program**.
 | Setting | Description |
 |---------|-------------|
 | **Name** | Program name visible to affiliates (e.g., "Partner Program") |
-| **Commission Type** | **Percentage** of order total or **Fixed** amount per sale |
+| **Commission Type** | **Percentage** of the sale value or **Fixed** amount per sale |
 | **Commission Rate** | The percentage or fixed amount affiliates earn |
 | **Cookie Lifetime** | How many days the referral tracking cookie lasts (default: 30 days) |
 | **Minimum Payout** | Minimum earnings before an affiliate can request a payout |
@@ -52,7 +52,7 @@ Navigate to **Marketing > Affiliate Programs** and click **Add Program**.
 
 ### Commission Types
 
-- **Percentage** — Affiliates earn a percentage of each referred order's subtotal (e.g., 10% of a $100 order = $10 commission)
+- **Percentage** — Affiliates earn a percentage of what the customer paid for the goods, after all discounts and without shipping and tax (e.g., 10% of goods sold for $100 = $10 commission)
 - **Fixed** — Affiliates earn a flat amount per sale regardless of order value (e.g., $5 per sale)
 
 ## Managing Affiliates

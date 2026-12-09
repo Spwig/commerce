@@ -668,12 +668,11 @@ def dashboard(request):
     # Get unread reply count for messages badge
     unread_reply_count = 0
     try:
-        from django.db.models import Q
-
+        from accounts.services.email_ownership import messages_of
         from admin_api.models import CustomerMessage
 
         unread_reply_count = CustomerMessage.objects.filter(
-            Q(user=user) | Q(email=user.email, user__isnull=True), status="replied"
+            messages_of(user), status="replied"
         ).count()
     except Exception:
         pass
@@ -869,11 +868,11 @@ def activate_guest_account(request, uidb64, token):
 
             try:
                 from accounts.services.account_creation_service import AccountCreationService
+                from accounts.services.email_ownership import confirm_email
 
+                confirm_email(user)  # they followed the link in our email
                 success, message = AccountCreationService.convert_guest_to_full_account(
-                    user=user,
-                    password=password,
-                    send_confirmation_email=False,  # Already verified via token
+                    user=user, password=password, send_confirmation_email=False
                 )
 
                 if success:
@@ -1330,15 +1329,14 @@ def preference_history(request):
 def message_list(request):
     """
     Display list of customer's messages from the portal.
-    Queries by user FK first; includes email-matched anonymous messages.
+    Queries by user FK first; includes anonymous messages from a confirmed email address.
     """
-    from django.db.models import Q
-
+    from accounts.services.email_ownership import messages_of
     from admin_api.models import CustomerMessage
 
     user = request.user
     user_messages = (
-        CustomerMessage.objects.filter(Q(user=user) | Q(email=user.email, user__isnull=True))
+        CustomerMessage.objects.filter(messages_of(user))
         .select_related("order")
         .order_by("-created_at")
     )
@@ -1355,15 +1353,14 @@ def message_detail(request, message_id):
     """
     Show a single message thread including any merchant reply, with follow-up form.
     """
-    from django.db.models import Q
-
     from accounts.forms import FollowUpMessageForm
+    from accounts.services.email_ownership import messages_of
     from admin_api.models import CustomerMessage
 
     user = request.user
     message_obj = get_object_or_404(
         CustomerMessage.objects.select_related("order", "replied_by"),
-        Q(user=user) | Q(email=user.email, user__isnull=True),
+        messages_of(user),
         pk=message_id,
     )
 
@@ -1461,10 +1458,7 @@ def guest_order_lookup(request):
     """
     from django.conf import settings as django_settings
     from django.contrib.auth import get_user_model
-    from django.contrib.auth.tokens import default_token_generator
     from django.contrib.sites.models import Site
-    from django.utils.encoding import force_bytes
-    from django.utils.http import urlsafe_base64_encode
 
     User = get_user_model()
 
@@ -1485,8 +1479,7 @@ def guest_order_lookup(request):
         if guest_user and guest_user.orders.exists():
             try:
                 # Build magic link
-                uid = urlsafe_base64_encode(force_bytes(guest_user.pk))
-                token = default_token_generator.make_token(guest_user)
+                from accounts.services.guest_links import guest_path
 
                 try:
                     site = Site.objects.get_current()
@@ -1498,9 +1491,8 @@ def guest_order_lookup(request):
                 except Exception:
                     site_url = getattr(django_settings, "SITE_URL", "http://localhost:8000")
 
-                magic_link = (
-                    f"{site_url}/{request.LANGUAGE_CODE}/accounts/guest-orders/{uid}/{token}/"
-                )
+                path = guest_path(guest_user, "guest_orders_view", request.LANGUAGE_CODE)
+                magic_link = f"{site_url}{path}"
 
                 # Send email with magic link
                 from email_system.services.email_sender import EmailSendingService
@@ -1573,10 +1565,12 @@ def guest_orders_view(request, uidb64, token):
         else:
             try:
                 from accounts.services.account_creation_service import AccountCreationService
+                from accounts.services.email_ownership import confirm_email
 
                 with transaction.atomic():
+                    confirm_email(user)  # they followed the link in our email
                     success, message = AccountCreationService.convert_guest_to_full_account(
-                        user=user, password=password, send_confirmation_email=True
+                        user=user, password=password, send_confirmation_email=False
                     )
                     if success:
                         login(request, user, backend="django.contrib.auth.backends.ModelBackend")

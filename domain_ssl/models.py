@@ -138,7 +138,7 @@ class DomainConfiguration(models.Model):
     def __str__(self):
         if self.domain:
             return f"{self.domain} ({self.get_ssl_mode_display()})"
-        return _("No domain configured")
+        return str(_("No domain configured"))
 
     @classmethod
     def get_instance(cls):

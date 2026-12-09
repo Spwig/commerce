@@ -16,11 +16,12 @@ from shipping.models import (
     ShippingZone,
     TrackingEvent,
 )
+from staff_roles.permissions import staff_has_category
 
 
 def validate_owned_by_request_user(user, resource, resource_name):
     """Reject a resource whose owner is not the acting user (staff exempt)."""
-    if resource is None or user is None or user.is_staff:
+    if resource is None or user is None or staff_has_category(user, "orders", level="full"):
         return
     if getattr(resource, "user", None) != user:
         raise serializers.ValidationError(

@@ -12,12 +12,14 @@ from django.utils.html import format_html
 from django.utils.safestring import mark_safe
 from django.utils.translation import gettext_lazy as _
 
+from staff_roles.admin_gates import GatedAdminViewMixin
+
 from .forms import PaymentProviderConfigForm
 from .models import PaymentIntent, PaymentProviderAccount, PaymentTransaction, PaymentWebhook
 
 
 @admin.register(PaymentProviderAccount)
-class PaymentProviderAccountAdmin(admin.ModelAdmin):
+class PaymentProviderAccountAdmin(GatedAdminViewMixin, admin.ModelAdmin):
     """Admin for payment provider connections"""
 
     # Use custom form for credential decryption/encryption
@@ -279,42 +281,42 @@ class PaymentProviderAccountAdmin(admin.ModelAdmin):
         custom_urls = [
             path(
                 "<uuid:account_id>/test/",
-                self.admin_site.admin_view(self.test_connection_view),
+                self.gated_view(self.test_connection_view, "change"),
                 name="payment_providers_paymentprovideraccount_test",
             ),
             path(
                 "<uuid:account_id>/set-default/",
-                self.admin_site.admin_view(self.set_default_view),
+                self.gated_view(self.set_default_view, "change"),
                 name="payment_providers_paymentprovideraccount_setdefault",
             ),
             path(
                 "<uuid:account_id>/toggle-active/",
-                self.admin_site.admin_view(self.toggle_active_view),
+                self.gated_view(self.toggle_active_view, "change"),
                 name="payment_providers_paymentprovideraccount_toggle_active",
             ),
             path(
                 "<uuid:account_id>/sync-payment-methods/",
-                self.admin_site.admin_view(self.sync_payment_methods_view),
+                self.gated_view(self.sync_payment_methods_view, "change"),
                 name="payment_providers_paymentprovideraccount_sync_methods",
             ),
             path(
                 "<uuid:account_id>/configure-payment-methods/",
-                self.admin_site.admin_view(self.configure_payment_methods_view),
+                self.gated_view(self.configure_payment_methods_view, "change"),
                 name="payment_providers_paymentprovideraccount_configure_methods",
             ),
             path(
                 "<uuid:account_id>/update-payment-method/",
-                self.admin_site.admin_view(self.update_payment_method_view),
+                self.gated_view(self.update_payment_method_view, "change"),
                 name="payment_providers_paymentprovideraccount_update_method",
             ),
             path(
                 "<uuid:account_id>/remove-country-override/",
-                self.admin_site.admin_view(self.remove_country_override_view),
+                self.gated_view(self.remove_country_override_view, "change"),
                 name="payment_providers_paymentprovideraccount_remove_country_override",
             ),
             path(
                 "<uuid:account_id>/delete/",
-                self.admin_site.admin_view(self.delete_provider_view),
+                self.gated_view(self.delete_provider_view, "change"),
                 name="payment_providers_paymentprovideraccount_delete_ajax",
             ),
         ]

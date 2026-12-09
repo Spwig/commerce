@@ -66,6 +66,21 @@ def _get_ui_overrides(language_code):
         return {}
 
 
+def merchant_gettext(source_string):
+    """Translate a text of the storefront like {% mtrans %}, for use in Python."""
+    language_code = get_language() or "en"
+
+    # Check merchant overrides (works for all languages including built-in)
+    overrides = _get_ui_overrides(language_code)
+    if source_string in overrides:
+        return overrides[source_string]
+    if language_code in BUILTIN_LANGUAGES:
+        # Built-in language without override: use Django's .po translation
+        return gettext(source_string)
+    # Non-built-in language without override: return English source
+    return source_string
+
+
 class MerchantTransNode(template.Node):
     """Template node for {% mtrans %} tag."""
 
@@ -74,19 +89,7 @@ class MerchantTransNode(template.Node):
         self.asvar = asvar
 
     def render(self, context):
-        source_string = self.message_string
-        language_code = get_language() or "en"
-
-        # Check merchant overrides (works for all languages including built-in)
-        overrides = _get_ui_overrides(language_code)
-        if source_string in overrides:
-            result = overrides[source_string]
-        elif language_code in BUILTIN_LANGUAGES:
-            # Built-in language without override: use Django's .po translation
-            result = gettext(source_string)
-        else:
-            # Non-built-in language without override: return English source
-            result = source_string
+        result = merchant_gettext(self.message_string)
 
         if self.asvar:
             context[self.asvar] = result

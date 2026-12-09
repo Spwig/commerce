@@ -2,8 +2,11 @@ from django.contrib.admin.views.decorators import staff_member_required
 from django.http import JsonResponse
 from django.views.decorators.http import require_GET
 
+from staff_roles.decorators import requires_category_access
+
 
 @staff_member_required
+@requires_category_access("pos_admin")
 @require_GET
 def filter_store_groups(request):
     """AJAX endpoint for filtering store groups."""

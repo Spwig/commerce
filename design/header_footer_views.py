@@ -10,12 +10,14 @@ from django.http import JsonResponse
 from django.shortcuts import get_object_or_404, render
 from django.utils.decorators import method_decorator
 from django.views import View
-from django.views.decorators.csrf import csrf_exempt
+
+from staff_roles.decorators import requires_category_access
 
 from .header_footer_models import FooterTemplate, HeaderTemplate, Menu, Widget
 
 
 @method_decorator(staff_member_required, name="dispatch")
+@method_decorator(requires_category_access("design"), name="dispatch")
 class PreviewHeaderView(View):
     """Preview header template"""
 
@@ -66,6 +68,7 @@ class PreviewHeaderView(View):
 
 
 @method_decorator(staff_member_required, name="dispatch")
+@method_decorator(requires_category_access("design"), name="dispatch")
 class PreviewFooterView(View):
     """Preview footer template"""
 
@@ -115,6 +118,7 @@ class PreviewFooterView(View):
 
 
 @method_decorator(staff_member_required, name="dispatch")
+@method_decorator(requires_category_access("design"), name="dispatch")
 class MenuBuilderView(View):
     """Enhanced visual menu builder interface with drag-and-drop support"""
 
@@ -358,6 +362,7 @@ class MenuBuilderView(View):
 
 
 @method_decorator(staff_member_required, name="dispatch")
+@method_decorator(requires_category_access("design"), name="dispatch")
 class BrandingPreviewView(View):
     """Live preview of branding changes"""
 
@@ -376,8 +381,8 @@ class BrandingPreviewView(View):
         return render(request, "design/preview/branding.html", context)
 
 
-@method_decorator(csrf_exempt, name="dispatch")
 @method_decorator(staff_member_required, name="dispatch")
+@method_decorator(requires_category_access("design"), name="dispatch")
 class WidgetConfigView(View):
     """AJAX endpoint for widget configuration"""
 

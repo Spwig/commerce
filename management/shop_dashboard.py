@@ -16,6 +16,8 @@ from core.models import SiteSettings
 from referrals.services import get_referral_dashboard_stats
 from setup_wizard.models import SetupProgress
 from setup_wizard.views import get_wizard_groups
+from staff_roles.decorators import any_staff
+from staff_roles.permissions import staff_has_category
 
 from .services import ShopAnalyticsService
 
@@ -36,6 +38,11 @@ def _safe_json(obj):
     result is rendered into a template via |safe.
     """
     return json.dumps(obj).translate(_JSON_SCRIPT_ESCAPES)
+
+
+# Roles that may see sales figures. Settings is included because the setup wizard
+# opens on this page.
+DASHBOARD_CATEGORIES = ("analytics", "orders", "settings")
 
 
 class ShopDashboardAdmin(admin.ModelAdmin):
@@ -68,6 +75,7 @@ class ShopDashboardAdmin(admin.ModelAdmin):
         ]
         return custom_urls + urls
 
+    @any_staff  # the admin landing page; figures are checked below
     def shop_dashboard_view(self, request):
         """
         Main Shop Dashboard view
@@ -79,6 +87,13 @@ class ShopDashboardAdmin(admin.ModelAdmin):
         - Visitor analytics
         - Traffic statistics
         """
+        if not staff_has_category(request.user, *DASHBOARD_CATEGORIES):
+            return render(
+                request,
+                "admin/management/shop_dashboard_limited.html",
+                {**self.admin_site.each_context(request), "title": _("Home")},
+            )
+
         # Get filter parameters
         period = request.GET.get("period", "this_year")  # Default to YTD
         compare = request.GET.get("compare", "true").lower() == "true"
@@ -128,7 +143,11 @@ class ShopDashboardAdmin(admin.ModelAdmin):
         customer_segmentation = ShopAnalyticsService.get_customer_segmentation()
         affiliate_summary = ShopAnalyticsService.get_affiliate_summary()
         loyalty_summary = ShopAnalyticsService.get_loyalty_summary(start_date, end_date)
-        customer_messages = ShopAnalyticsService.get_customer_messages(limit=10)
+        customer_messages = (
+            ShopAnalyticsService.get_customer_messages(limit=10)
+            if staff_has_category(request.user, "customers")
+            else []
+        )
         # Calculate unread count
         unread_messages_count = sum(1 for msg in customer_messages if not msg.get("is_read", True))
         shipment_summary = ShopAnalyticsService.get_shipment_summary(start_date, end_date)
@@ -325,6 +344,9 @@ class ShopDashboardAdmin(admin.ModelAdmin):
 
         Returns JSON with all dashboard metrics
         """
+        if not staff_has_category(request.user, *DASHBOARD_CATEGORIES):
+            return JsonResponse({"error": "forbidden"}, status=403)
+
         # Get filter parameters
         period = request.GET.get("period", "this_year")
         compare = request.GET.get("compare", "true").lower() == "true"
@@ -370,7 +392,11 @@ class ShopDashboardAdmin(admin.ModelAdmin):
         customer_segmentation = ShopAnalyticsService.get_customer_segmentation()
         affiliate_summary_api = ShopAnalyticsService.get_affiliate_summary()
         loyalty_summary_api = ShopAnalyticsService.get_loyalty_summary(start_date, end_date)
-        customer_messages_api = ShopAnalyticsService.get_customer_messages(limit=10)
+        customer_messages_api = (
+            ShopAnalyticsService.get_customer_messages(limit=10)
+            if staff_has_category(request.user, "customers")
+            else []
+        )
         shipment_summary_api = ShopAnalyticsService.get_shipment_summary(start_date, end_date)
         email_campaign_roi_api = ShopAnalyticsService.get_email_campaign_roi(start_date, end_date)
         sales_channel_performance_api = ShopAnalyticsService.get_sales_channel_performance(
@@ -481,6 +507,9 @@ class ShopDashboardAdmin(admin.ModelAdmin):
 
         Returns list of cities with visitor counts for the specified country
         """
+        if not staff_has_category(request.user, *DASHBOARD_CATEGORIES):
+            return JsonResponse({"error": "forbidden"}, status=403)
+
         # Get date range parameters
         period = request.GET.get("period", "this_year")
         custom_start = None

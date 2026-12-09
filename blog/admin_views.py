@@ -10,6 +10,7 @@ from django.http import JsonResponse
 from django.template.loader import render_to_string
 
 from media_library.models import MediaThumbnail
+from staff_roles.decorators import requires_category_access
 
 from .models import BlogCategory, BlogPost, BlogSubscriber, BlogTag
 
@@ -33,6 +34,7 @@ def blog_post_list_queryset():
 
 
 @staff_member_required
+@requires_category_access("content")
 def filter_blog_categories(request):
     """
     AJAX endpoint for filtering blog categories in admin.
@@ -100,6 +102,7 @@ def filter_blog_categories(request):
 
 
 @staff_member_required
+@requires_category_access("content")
 def filter_blog_tags(request):
     """
     AJAX endpoint for filtering blog tags in admin.

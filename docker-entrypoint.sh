@@ -31,6 +31,34 @@ chown -R spwig:spwig /app/media 2>/dev/null || true
 # writable by the spwig user running gunicorn.
 find /app/media -type d -exec chmod g+ws {} + 2>/dev/null || true
 
+# Backups go in a private folder on a persistent volume, which the web server doesn't
+# serve. core/settings.py picks the same folder (BACKUP_DIR): keep the two in step.
+if [ -z "${BACKUP_DIR:-}" ]; then
+    if mountpoint -q /app/backups; then
+        BACKUP_DIR=/app/backups/store
+    elif mountpoint -q /app/logs; then
+        BACKUP_DIR=/app/logs/backups
+    else
+        BACKUP_DIR=/app/backups
+    fi
+fi
+mkdir -p "$BACKUP_DIR"
+chown spwig:spwig "$BACKUP_DIR" 2>/dev/null || true
+chmod 700 "$BACKUP_DIR" 2>/dev/null || true
+
+# Database dumps used to be written to the public media folder. Close the folder to
+# the web server, then move them out, but only to a place that outlives this container.
+if [ -d /app/media/backups ]; then
+    chmod 700 /app/media/backups || true
+    if [ "$(df --output=target "$BACKUP_DIR" | tail -1)" = "/" ]; then
+        echo "WARNING: there is no volume for backups, so old database dumps stay in /app/media/backups. Visitors can't open that folder any more. Add a volume at /app/backups."
+    else
+        echo "Moving database dumps out of the public media folder..."
+        find /app/media/backups -maxdepth 1 -type f -exec mv --backup=numbered -t "$BACKUP_DIR" {} + || true
+        rmdir /app/media/backups 2>/dev/null || echo "WARNING: could not move everything out of /app/media/backups. Please check it."
+    fi
+fi
+
 # Ensure license directory exists and is writable
 echo "Ensuring license directory exists and is writable..."
 mkdir -p /opt/shop-platform/license

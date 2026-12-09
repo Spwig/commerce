@@ -15,11 +15,13 @@ from django.views.decorators.http import require_POST
 
 from shipping.models import CarrierPreset, ProviderAccount, ShippingPromotion, ShippingZone
 from shipping.providers.registry import ProviderRegistry
+from staff_roles.decorators import requires_category
 
 logger = logging.getLogger(__name__)
 
 
 @staff_member_required
+@requires_category("orders", "full", ajax=True)
 @require_POST
 def toggle_carrier_active(request, carrier_id):
     """Toggle carrier active status via AJAX"""
@@ -44,6 +46,7 @@ def toggle_carrier_active(request, carrier_id):
 
 
 @staff_member_required
+@requires_category("orders", "full", ajax=True)
 @require_POST
 def set_carrier_default(request, carrier_id):
     """Set carrier as default via AJAX"""
@@ -65,6 +68,7 @@ def set_carrier_default(request, carrier_id):
 
 
 @staff_member_required
+@requires_category("orders", "full", ajax=True)
 @require_POST
 def delete_carrier(request, carrier_id):
     """Delete carrier via AJAX (custom carriers only)"""
@@ -91,6 +95,7 @@ def delete_carrier(request, carrier_id):
 
 
 @staff_member_required
+@requires_category("orders", "full", ajax=True)
 @require_POST
 def bulk_action(request):
     """Handle bulk actions on carriers via AJAX"""
@@ -167,6 +172,7 @@ def bulk_action(request):
 
 
 @staff_member_required
+@requires_category("orders", "full", ajax=True)
 @require_POST
 def toggle_provider_active(request, provider_id):
     """Toggle provider account active status via AJAX"""
@@ -191,6 +197,7 @@ def toggle_provider_active(request, provider_id):
 
 
 @staff_member_required
+@requires_category("orders", "full", ajax=True)
 @require_POST
 def set_provider_default(request, provider_id):
     """Set provider account as default via AJAX"""
@@ -217,6 +224,7 @@ def set_provider_default(request, provider_id):
 
 
 @staff_member_required
+@requires_category("orders", "full", ajax=True)
 @require_POST
 def test_provider_connection(request, provider_id):
     """Test provider connection via AJAX"""
@@ -244,11 +252,11 @@ def test_provider_connection(request, provider_id):
         provider.last_tested_at = timezone.now()
         if test_result.get("success"):
             provider.connection_status = "connected"
-            provider.connection_error = None
+            provider.connection_error = ""
             provider.save(update_fields=["connection_status", "connection_error", "last_tested_at"])
         else:
             provider.connection_status = "error"
-            provider.connection_error = test_result.get("error", test_result.get("message"))
+            provider.connection_error = test_result.get("error") or test_result.get("message") or ""
             provider.save(update_fields=["connection_status", "connection_error", "last_tested_at"])
 
         return JsonResponse(test_result)
@@ -258,6 +266,7 @@ def test_provider_connection(request, provider_id):
 
 
 @staff_member_required
+@requires_category("orders", "full", ajax=True)
 @require_POST
 def delete_provider(request, provider_id):
     """Delete provider account via AJAX"""
@@ -278,6 +287,7 @@ def delete_provider(request, provider_id):
 
 
 @staff_member_required
+@requires_category("orders", "full", ajax=True)
 @require_POST
 def provider_bulk_action(request):
     """Handle bulk actions on provider accounts via AJAX"""
@@ -342,12 +352,12 @@ def provider_bulk_action(request):
                         provider.last_tested_at = timezone.now()
                         if test_result.get("success"):
                             provider.connection_status = "connected"
-                            provider.connection_error = None
+                            provider.connection_error = ""
                             success_count += 1
                         else:
                             provider.connection_status = "error"
-                            provider.connection_error = test_result.get(
-                                "error", test_result.get("message")
+                            provider.connection_error = (
+                                test_result.get("error") or test_result.get("message") or ""
                             )
                             error_count += 1
 
@@ -390,6 +400,7 @@ def provider_bulk_action(request):
 
 
 @staff_member_required
+@requires_category("orders", "full", ajax=True)
 @require_POST
 def zone_bulk_action(request):
     """Handle bulk actions on shipping zones via AJAX"""
@@ -437,6 +448,7 @@ def zone_bulk_action(request):
 
 
 @staff_member_required
+@requires_category("orders", "full", ajax=True)
 @require_POST
 def rule_bulk_action(request):
     """Handle bulk actions on shipping promotions via AJAX"""

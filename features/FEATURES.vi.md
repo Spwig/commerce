@@ -1,10 +1,10 @@
 # Spwig Features
 
-> 275 tính năng · 20 chủ đề. Mỗi mục đều được tạo ra từ khả năng được xác minh bằng mã nguồn. Được tạo tự động từ mã nguồn Spwig.
+> 280 tính năng · 20 chủ đề. Mỗi mục đều được tạo ra từ khả năng được xác minh bằng mã nguồn. Được tạo tự động từ mã nguồn Spwig.
 
 ## Chủ đề
 
-- [Danh mục sản phẩm](#danh-mục-sản-phẩm) (17)
+- [Danh mục sản phẩm](#danh-mục-sản-phẩm) (18)
 - [Trình thiết lập Sản phẩm 3D](#trình-thiết-lập-sản-phẩm-3d) (2)
 - [Giỏ hàng & Thanh toán](#giỏ-hàng-thanh-toán) (17)
 - [Thanh toán](#thanh-toán) (13)
@@ -13,13 +13,13 @@
 - [Điểm bán hàng](#điểm-bán-hàng) (24)
 - [Gói Đặt hàng và Gói hàng định kỳ](#gói-đặt-hàng-và-gói-hàng-định-kỳ) (7)
 - [Phân tích Khách hàng](#phân-tích-khách-hàng) (13)
-- [Tiếp thị và Phát triển](#tiếp-thị-và-phát-triển) (43)
+- [Tiếp thị và Phát triển](#tiếp-thị-và-phát-triển) (42)
 - [Email và giao tiếp](#email-và-giao-tiếp) (12)
 - [Blog và Nội dung](#blog-và-nội-dung) (12)
-- [Thiết kế và cửa hàng trực tuyến](#thiết-kế-và-cửa-hàng-trực-tuyến) (13)
+- [Thiết kế và cửa hàng trực tuyến](#thiết-kế-và-cửa-hàng-trực-tuyến) (16)
 - [Trình xây dựng trang](#trình-xây-dựng-trang) (10)
 - [Thư viện Media](#thư-viện-media) (5)
-- [Tìm kiếm & Phát hiện](#tìm-kiếm-phát-hiện) (4)
+- [Tìm kiếm & Phát hiện](#tìm-kiếm-phát-hiện) (6)
 - [Đa ngôn ngữ](#đa-ngôn-ngữ) (17)
 - [Thương mại Agentic](#thương-mại-agentic) (8)
 - [Doanh nghiệp và Bảo mật](#doanh-nghiệp-và-bảo-mật) (7)
@@ -30,9 +30,7 @@
 - **Thông báo có hàng trở lại** — Khách hàng đăng ký nhận thông báo cho các sản phẩm hết hàng và sẽ được thông báo một lần khi sản phẩm có hàng trở lại.
 - **Sản phẩm đặt lịch** — Bán các cuộc hẹn, lớp học, dịch vụ cho thuê và sự kiện với kiểm tra khả dụng, đặt chỗ, đổi lịch, hủy lịch, chuyển đổi trạng thái và danh sách chờ.
 - **Thiết kế tùy chỉnh trong Giỏ hàng & Thanh toán** — Bản nháp thiết kế đã xác thực sẽ mang theo giá đã tính vào giỏ hàng và tự động hết hạn nếu không được mua.
-- **API Trường Tùy Chỉnh** — API chỉ đọc có xác thực cho phép các tích hợp bên ngoài khám phá và đọc định nghĩa trường tùy chỉnh.
-- **Thùng Rác Trường Tùy Chỉnh** — Các trường và nhóm tùy chỉnh đã xóa được giữ lại để khôi phục, có thể phục hồi hoặc xóa vĩnh viễn.
-- **Trường Tùy Chỉnh** — Gắn các trường dữ liệu bổ sung vào sản phẩm, danh mục, đơn hàng và hồ sơ khách hàng, với giá trị mặc định, xác thực, sắp xếp và hiển thị trên cửa hàng.
+- **Trường tùy chỉnh** — Định nghĩa và tổ chức các trường dữ liệu bổ sung, được nhóm theo loại bản ghi, trên sản phẩm, danh mục, đơn hàng và hồ sơ khách hàng.
 - **Cấu hình sản phẩm tùy chỉnh** — Nhân viên cấu hình các sản phẩm có thể tùy chỉnh, bề mặt in, tùy chọn trình soạn thảo, mẫu khởi đầu và tỷ lệ phí thiết kế.
 - **Định giá phí thiết kế** — Phí cho mỗi thiết kế được tính tự động từ các bề mặt được sử dụng, hình ảnh tải lên, clipart và các đối tượng văn bản.
 - **Tải xuống tệp kỹ thuật số** — Giao các tệp kỹ thuật số đã mua thông qua các liên kết tải xuống có chữ ký và giới hạn thời gian.
@@ -42,8 +40,11 @@
 - **Tệp hoàn tất sẵn sàng in** — Khi có đơn hàng, mỗi thiết kế tùy chỉnh được khóa thành một bản chụp không thể thay đổi và được tổng hợp thành các tệp sẵn sàng in cho sản xuất.
 - **Phụ thuộc sản phẩm** — Yêu cầu khách hàng đã sở hữu hoặc đang mua một sản phẩm tiên quyết trước khi có thể mua một sản phẩm phụ thuộc.
 - **Trình soạn thảo thiết kế sản phẩm** — Khách hàng cá nhân hóa sản phẩm trong trình soạn thảo canvas bằng văn bản, hình ảnh tải lên, clipart và phông chữ trên nhiều bề mặt.
+- **Thùng rác & Khôi phục** — Các trường và nhóm đã xóa sẽ được chuyển đến thùng rác, nơi chúng có thể được khôi phục hoặc xóa vĩnh viễn khi không còn cần thiết.
 - **Thiết kế đã lưu** — Khách hàng đã đăng nhập có thể lưu, tải lại, cập nhật và xóa các thiết kế sản phẩm của riêng họ với hình thu nhỏ theo từng bề mặt.
 - **Đặt trước tồn kho** — Giữ hàng tồn kho tạm thời ở cấp độ giỏ hàng để ngăn bán quá số lượng có sẵn giữa lúc thêm vào giỏ và thanh toán.
+- **Hiển thị trường trên cửa hàng** — Hiển thị các trường tùy chỉnh được chọn cho người mua, được nhóm và định dạng hiển thị, với quyền kiểm soát khả năng hiển thị trên cửa hàng theo từng nhóm và từng trường.
+- **Nhập dữ liệu có kiểm tra** — Giá trị nhập vào sẽ được ép kiểu và kiểm tra theo kiểu dữ liệu và quy tắc của từng trường, với giá trị mặc định của định nghĩa được áp dụng khi không có giá trị nào được đặt.
 
 ## Trình thiết lập Sản phẩm 3D
 
@@ -172,9 +173,8 @@
 - **Đăng ký & Phê duyệt đối tác** — Đối tác đăng ký và nộp đơn tham gia chương trình, nhân viên phê duyệt, từ chối, đình chỉ hoặc kích hoạt lại kèm thông báo tự động.
 - **Xem xét & Phê duyệt quy kết** — Các quy kết giới thiệu đang chờ được xác minh theo quy tắc đủ điều kiện và được phê duyệt, từ chối hoặc hết hạn tự động trước khi phát phần thưởng.
 - **Đồng bộ Feed Tự động** — Tạo lại và phân phối feed theo lịch hàng giờ, hàng ngày hoặc hàng tuần, đẩy cập nhật đến các nhà cung cấp hỗ trợ tính năng này và xóa các tệp feed cache cũ.
+- **Điền SEO Tự Động & Hàng Loạt** — Tự động điền các meta title và meta description còn thiếu khi lưu hoặc theo hàng loạt trên các loại nội dung được chọn, không ghi đè lên các giá trị hiện có.
 - **Đăng ký tự động** — Khách hàng mới được đăng ký làm thành viên trung thành khi tạo tài khoản và nhận thưởng đăng ký đã cấu hình.
-- **Tự động điền SEO** — Tự động điền tiêu đề meta và mô tả trống khi nội dung được lưu.
-- **Tạo SEO hàng loạt** — Tạo các trường SEO cho nhiều mục cùng lúc từ trang quản trị hoặc lệnh, nhắm vào các mục thiếu dữ liệu metadata.
 - **Quản Lý Phiếu Giảm Giá Hàng Loạt** — Tạo tối đa 1.000 mã cùng lúc và kích hoạt, vô hiệu hóa hoặc nhân bản phiếu giảm giá hàng loạt từ trang quản trị.
 - **Quản lý hoa hồng** — Hoa hồng được tính trên các đơn hàng đủ điều kiện, được nhân viên phê duyệt hoặc từ chối, và tự động đảo ngược khi hoàn tiền hoặc hủy đơn, với email gửi cho đối tác ở mỗi bước.
 - **Hoạt động chia sẻ của khách hàng** — Khách hàng đã đăng nhập có thể xem tổng số lượt chia sẻ, chi tiết theo từng nền tảng và các sự kiện chia sẻ gần nhất của họ.
@@ -196,9 +196,9 @@
 - **Theo dõi phễu giới thiệu** — Các lượt nhấp, đăng ký và đơn hàng đầu tiên từ mỗi liên kết giới thiệu được ghi lại và tổng hợp thành số lượng theo từng người giới thiệu.
 - **Liên kết & Lời mời giới thiệu** — Mỗi khách hàng có một liên kết giới thiệu duy nhất để chia sẻ dưới dạng URL, mã QR hoặc email lời mời cá nhân hóa.
 - **Phần thưởng & Đổi thưởng** — Thành viên dùng điểm để đổi phần thưởng và giảm giá, với toàn bộ vòng đời đổi thưởng được xử lý: đổi, xác nhận, thực hiện, hủy, hết hạn và hoàn tiền.
-- **Báo cáo độ bao phủ SEO** — Hiển thị tỷ lệ nội dung đã điền trường SEO, đánh dấu các vấn đề về độ dài và chất lượng, đồng thời liệt kê các mục vẫn thiếu metadata.
-- **Tạo Metadata SEO** — Tạo tiêu đề meta, mô tả meta và từ khóa cho sản phẩm, danh mục hoặc các mục nội dung khác.
-- **Tích hợp nhà cung cấp SEO** — Kết nối, cài đặt và cập nhật các nhà cung cấp SEO bên ngoài với thông tin xác thực được mã hóa, mặc định sử dụng trình tạo tích hợp sẵn.
+- **Trình Tạo Nội Dung SEO** — Tạo meta title, meta description và từ khóa cho sản phẩm, danh mục hoặc đối tượng nội dung khác dựa trên các trường dữ liệu hiện có.
+- **Bảng Điều Khiển Độ Bao Phủ SEO** — Hiển thị mức độ hoàn thiện SEO trên toàn bộ trang web, cờ trạng thái cho từng mục và các đối tượng vẫn còn thiếu metadata, kèm liên kết để chỉnh sửa.
+- **Cấu Hình Nhà Cung Cấp SEO** — Kết nối, kiểm tra, cài đặt và cập nhật các nhà cung cấp tạo SEO với thông tin xác thực được mã hóa, tự động chuyển sang nhà cung cấp tích hợp sẵn nếu cần.
 - **Theo dõi & Đếm lượt chia sẻ** — Mọi lượt chia sẻ của khách hàng đã đăng nhập hoặc khách vãng lai đều được xác thực và ghi lại, với tổng số lượt chia sẻ theo từng nền tảng được duy trì và hiển thị công khai trên cửa hàng.
 - **Phần thưởng Chia sẻ để kiếm điểm** — Thành viên trung thành tự động nhận huy hiệu thành tựu khi chia sẻ, thông qua tiêu chí huy hiệu social_share.
 - **Phân tích dữ liệu chia sẻ** — Nhân viên có bảng điều khiển hiển thị tổng lượt chia sẻ, xu hướng, phân bố nền tảng, nội dung và người chia sẻ hàng đầu, cùng các báo cáo số lượt chia sẻ và sự kiện chia sẻ có thể lọc.
@@ -229,59 +229,64 @@
 - **Liên kết thông báo** — Liên kết một thông báo đến sản phẩm, danh mục, bài viết blog, trang hoặc URL tùy chỉnh như một điểm đến có thể nhấp.
 - **Quản lý & Lên lịch thông báo** — Nhân viên tạo, chỉnh sửa, tìm kiếm, ưu tiên, kích hoạt và đặt thời hạn hết hạn cho các thông báo, đồng thời có thể gắn các nhóm quy tắc hiển thị.
 - **Thông báo dạng Pop-up** — Mở một thông báo dạng modal với nội dung đầy đủ và hình ảnh hiển thị dưới dạng banner hoặc nền phủ.
-- **Danh Mục & Thẻ** — Tổ chức bài viết bằng danh mục phân cấp và thẻ phẳng, đồng thời tự động hiển thị các bài viết liên quan.
-- **Người Đăng Ký Email** — Người đọc đăng ký với xác nhận kép và nhận thông báo bài viết ngay lập tức, hàng tuần hoặc hàng tháng mà họ có thể quản lý.
+- **Khám phá & Tìm kiếm blog** — Người đọc có thể duyệt, phân trang, tìm kiếm theo văn bản và lọc các bài viết đã xuất bản theo danh mục, thẻ và lựa chọn nổi bật.
+- **Người đăng ký email** — Người đọc đăng ký với xác nhận hai bước và nhận email bài viết mới ngay lập tức, hàng tuần hoặc hàng tháng được lọc theo danh mục, kèm theo quản lý tùy chọn và hủy đăng ký tự phục vụ.
 - **Thông báo đa ngôn ngữ** — Cung cấp bản dịch theo từng ngôn ngữ cho tiêu đề, nội dung và văn bản liên kết của thông báo dựa trên ngôn ngữ của khách truy cập.
-- **Viết Bài & Nội Dung Kép** — Viết bài bằng văn bản giàu định dạng hoặc trình tạo trang đầy đủ, với ước tính thời gian đọc tự động.
-- **Nguồn RSS** — Xuất bản nguồn RSS của các bài viết gần đây với số lượng có thể cấu hình và chế độ nội dung đầy đủ hoặc chỉ trích dẫn.
-- **Xuất Bản Theo Lịch** — Xuất bản bài viết ngay, lên lịch cho ngày sau hoặc chuyển chúng trở lại bản nháp.
-- **Chia Sẻ Mạng Xã Hội Tự Động** — Kết nối các tài khoản mạng xã hội và tự động chia sẻ các bài viết mới với liên kết có gắn thẻ UTM, làm mới token và thử lại.
+- **Sáng tác & Xuất bản bài viết** — Nhân viên có thể tạo, chỉnh sửa, xóa vĩnh viễn, xuất bản và hoàn tác bài viết về bản nháp, trong khi người đọc công khai chỉ thấy nội dung đã xuất bản.
+- **Chỉ số tương tác người đọc** — Mỗi bài viết ghi lại số lượt xem đã loại bỏ trùng lặp theo phiên và hiển thị thời gian đọc ước tính.
+- **Nguồn tin RSS** — Nguồn tin RSS có thể cấu hình sẽ xuất bản các bài viết gần đây dưới dạng nội dung đầy đủ hoặc trích dẫn, kèm theo siêu dữ liệu về tác giả và phân loại.
+- **Xuất bản theo lịch** — Một bài viết có thể được gán thời gian xuất bản trong tương lai đã được kiểm tra và sẽ được xuất bản tự động khi đến hạn.
+- **Chia sẻ tự động trên mạng xã hội** — Các tài khoản mạng xã hội đã kết nối sẽ tự động xuất bản mỗi bài viết mới với các liên kết được gắn thẻ chiến dịch, và các lượt chia sẻ sẽ được làm mới token và thử lại khi thất bại.
 - **Thông báo cửa hàng** — Hiển thị các thông báo đã kích hoạt trên cửa hàng, sắp xếp theo mức ưu tiên, với chế độ xoay vòng cuộn/lặp/tiêu mờ và tùy chọn đóng theo phiên.
-- **Blog Cửa Hàng & Khám Phá Bài Viết** — Khách truy cập duyệt, lọc và tìm kiếm các bài viết đã xuất bản, với số lượt xem và gợi ý bài viết liên quan.
 
 ## Thiết kế và cửa hàng trực tuyến
 
-- **Hành động theo dõi tự động** — Thực hiện các hành động có thứ tự sau mỗi lượt gửi — email thông báo, tự động trả lời người gửi và gửi webhook đến các hệ thống bên ngoài.
-- **Tùy biến thương hiệu** — Chỉnh sửa màu sắc, typography và khoảng cách mà không cần code, xem trước chúng trên nền giao diện hiện tại trước khi xuất bản.
-- **Logic có điều kiện** — Hiển thị, ẩn, yêu cầu hoặc đặt giá trị trường tự động dựa trên những gì khách truy cập nhập, sử dụng các quy tắc do nhân viên định nghĩa.
-- **Chế độ tối** — Tự động tạo CSS cho chế độ tối từ các token của giao diện dành cho khách truy cập thiết bị ưu tiên bảng màu tối.
-- **Trình tạo Header & Footer** — Lắp ráp các khu vực header và footer từ các bố cục và widget có sẵn, với tính năng xem trước từng widget trước khi xuất bản.
-- **Menu điều hướng** — Hiển thị hoặc ẩn các mục điều hướng cho từng khách truy cập bằng quy tắc hiển thị và cố định theo thị trường.
-- **Xuất phản hồi** — Xuất các phản hồi đã hoàn thành của biểu mẫu sang CSV với metadata và giá trị trường có thứ tự, các ô công thức bảng tính được vô hiệu hóa.
-- **Chống spam** — Chặn các lượt gửi spam phía máy chủ bằng kiểm tra honeypot và reCAPTCHA, giữ bí mật reCAPTCHA được mã hóa khi lưu trữ.
-- **Thành phần cửa hàng & Tính toàn vẹn** — Hiển thị các thành phần cửa hàng theo cấp độ từ các gói được ký mã hóa, với tính toàn vẹn được xác minh trước khi sử dụng.
-- **Lượt gửi và xác thực** — Thu thập các mục nhập biểu mẫu công khai với xác thực trường phía máy chủ, tải lên tệp và lưu bản nháp để tiếp tục sau.
-- **Không gian làm việc cho nhà phát triển giao diện** — Nhân viên có thể xây dựng và xác thực các gói giao diện trong không gian làm việc cô lập, có phạm vi token, với đồng bộ CSS trực tiếp và tải lại toàn bộ.
-- **Hệ thống giao diện** — Cài đặt, chuyển đổi và cập nhật các gói giao diện có phiên bản, thiết lập màu sắc, typography, khoảng cách và bố cục header/footer của cửa hàng.
-- **Trình tạo biểu mẫu trực quan** — Xây dựng biểu mẫu nhiều bước bằng cách tạo, sắp xếp lại và cấu hình các trường trong trình chỉnh sửa trực quan, sau đó nhân bản hoặc khôi phục chúng từ thùng rác.
+- **Tùy chỉnh thương hiệu** — Thay đổi màu sắc, kiểu chữ, khoảng cách và các token thiết kế khác mà không cần mã hóa và xem chúng được biên dịch thành stylesheet cửa hàng trực tuyến đang hoạt động với bản xem trước.
+- **Logic Có Điều Kiện** — Các quy tắc thay đổi tính bắt buộc, khả năng hiển thị, giá trị bắt buộc và việc bỏ qua bước dựa trên những gì khách truy cập nhập vào.
+- **Chế độ tối** — Các chủ đề có thể khai báo các token chế độ tối và nhận CSS tương ứng được tạo ra cho cài đặt prefers-color-scheme.
+- **Dãy token thiết kế** — Ghi đè các giá trị thiết kế ở cấp độ thương hiệu, chủ đề và thành phần với thứ tự ưu tiên được xác định, có thể chỉnh sửa từ trình xây dựng thương hiệu hoặc bên chủ đề.
+- **Trình Tạo Biểu Mẫu Kéo Thả** — Nhân viên xây dựng và sắp xếp lại biểu mẫu với các trường dữ liệu có kiểu, các phần nhiều bước và sao chép bằng một cú nhấp, sau đó hiển thị chúng trên cửa hàng.
+- **Trình xây dựng tiêu đề & chân trang** — Lắp ráp các khu vực tiêu đề và chân trang từ các bố cục và tiện ích có sẵn, với bản xem trước trực tiếp cho mỗi tiện ích trước khi xuất bản.
+- **Menu điều hướng** — Xây dựng menu điều hướng cho tiêu đề và chân trang, hiển thị hoặc ẩn các mục dựa trên quy tắc hiển thị thiết bị và phiên.
+- **Cấp độ bảo mật trang** — Quản lý các thành phần và tùy chỉnh được phép trên trang bằng cách kiểm tra quyền loại thành phần, cấp độ và vị trí.
+- **Mẫu trang & Thành phần** — Hiển thị trang từ các mẫu thành phần được lưu trữ và đăng ký, kết hợp nội dung phiên bản và trang để hiển thị.
+- **Quản Lý & Xuất Phản Hồi** — Nhân viên xuất các phản hồi đã hoàn thành sang CSV và khôi phục hoặc xóa vĩnh viễn các biểu mẫu đã bị xóa từ thùng rác.
+- **Bảo Vệ Chống Spam** — Kiểm tra Honeypot và reCAPTCHA âm thầm loại bỏ hoặc từ chối các lượt gửi spam trước khi chúng được lưu trữ.
+- **Hành Động & Thông Báo Gửi** — Mỗi lượt gửi có thể kích hoạt email thông báo cho nhân viên, email tự động trả lời theo mẫu và webhook có chữ ký đến các hệ thống bên ngoài.
+- **Thu Thập & Xác Thực Gửi** — Khách truy cập gửi biểu mẫu với các trường dữ liệu được xác thực phía máy chủ, tải lên tệp an toàn và bản nháp đã lưu cho việc hoàn thành một phần.
+- **Bộ công cụ Phát triển Chủ đề** — Người phát triển nhận được không gian làm việc token hóa, đồng bộ tệp chủ đề từ SDK hoặc ZIP, biên dịch CSS token và kiểm tra chủ đề trước khi phát hành.
+- **Hệ thống Chủ đề** — Duyệt, cài đặt và cập nhật chủ đề cửa hàng trực tuyến từ danh mục máy chủ cập nhật, với các mẫu tiêu đề/chân trang được tích hợp sẵn khi cài đặt.
+- **Loại tiện ích** — Đặt và xem trước các tiện ích cửa hàng như logo, tìm kiếm, giỏ hàng nhỏ, menu tài khoản và bộ chọn ngôn ngữ/người dùng.
 
 ## Trình xây dựng trang
 
-- **Trình tạo phần tử tùy chỉnh** — Tạo, cập nhật, sắp xếp và xóa các phần tử trình tạo trang có thể tái sử dụng từ một nơi duy nhất.
-- **Bản nháp & Lịch sử phiên bản** — Lưu các bản nháp đánh số, xuất bản một phiên bản trực tiếp duy nhất với bản ghi có nguồn gốc, và hoàn tác về bất kỳ bản sao lưu nào trước đó.
-- **Trình chỉnh sửa trang kéo-thả** — Xây dựng và sắp xếp các trang từ các phần tử có thể lồng nhau, thêm, chỉnh sửa, sắp xếp lại và sao chép chúng.
-- **Gắn kết dữ liệu động** — Ánh xạ các trường của phần tử với dữ liệu sản phẩm, đơn hàng hoặc khách hàng trực tiếp để nội dung được điền tự động.
-- **Quy tắc hiển thị phần tử** — Hiển thị, ẩn hoặc trì hoãn các phần tử riêng lẻ cho từng khách truy cập theo địa lý, ngôn ngữ, tiền tệ, thiết bị, trạng thái và thời gian.
-- **Xem trước & Hiển thị trực tiếp** — Xem trước một phần tử với bản ghi được chọn và hiển thị nó với dữ liệu đã được giải quyết trước khi đưa lên trực tiếp.
-- **Trang đa ngôn ngữ** — Đặt hàng đợi dịch nền cho các phần tử văn bản trang sang nhiều ngôn ngữ đích khác nhau.
-- **Mẫu trang & phần tử** — Bắt đầu các trang mới từ các mẫu đã lưu và sao chép toàn bộ trang hoặc các phần tử riêng lẻ để tái sử dụng, với hình thu nhỏ xem trước được chụp tự động.
-- **Cài đặt & SEO theo từng trang** — Đặt metadata SEO, giao diện, header/footer, thiết kế, xác thực và hành vi bộ nhớ đệm cho từng trang.
-- **Trình soạn thảo phần tử trực quan** — Xây dựng bố cục của một phần tử bằng cách thêm, lồng, sắp xếp lại và áp dụng các preset cột cho các phần con.
+- **Trình xây dựng Thành phần Tùy chỉnh** — Tạo các phần tử trang tái sử dụng từ các thành phần cơ bản trong trình soạn thảo cây, sử dụng các mẫu bố trí cột để sắp xếp các container con.
+- **Bản nháp, Xuất bản & Lịch sử Phiên bản** — Chỉnh sửa ở chế độ bản nháp, xuất bản một phiên bản trực tuyến duy nhất, xem trước bất kỳ bản ghi nào đã lưu và khôi phục trang về phiên bản trước đó.
+- **Gán dữ liệu Mô hình Thời gian thực** — Liên kết các trường nội dung phần tử với các trường của mô hình để các phần tử hiển thị dữ liệu bản ghi thực tế, bao gồm giá trị tính toán, hình thu nhỏ phương tiện, giá cả và ngày tháng.
+- **Xem trước Thời gian thực với Dữ liệu Bản ghi** — Xem trước và hiển thị một thành phần tùy chỉnh dựa trên một bản ghi thực tế được chọn trước khi xuất bản nó lên cửa hàng trực tuyến.
+- **Trang Đa ngôn ngữ** — Dịch nội dung trang và phần tử sang nhiều ngôn ngữ, ngay lập tức hoặc thông qua các nhiệm vụ nền, mặc định về ngôn ngữ cơ sở khi không có bản dịch chính xác.
+- **Mẫu Trang & Phần tử** — Bắt đầu một trang từ một mẫu đã lưu và tái sử dụng các trang hoặc phần tử hiện có bằng cách sao chép cấu trúc đầy đủ của chúng.
+- **Cài đặt Trang & SEO** — Thiết lập SEO, chủ đề, tiêu đề/chân trang, thiết kế, xác thực, bộ nhớ đệm và tùy chọn dịch thuật cho trang, cũng như hình ảnh thu nhỏ được chụp.
+- **Thư viện Phần tử Tái sử dụng** — Lưu, duyệt, tìm kiếm và lọc thư viện các phần tử tùy chỉnh theo tên, mô hình đích và trạng thái hoạt động.
+- **Quy tắc Hiển thị & Mục tiêu** — Hiển thị hoặc ẩn các phần tử dựa trên người dùng bằng các quy tắc địa lý, ngôn ngữ, tiền tệ, thời gian và lịch trình, với nội dung người dùng chỉ được hiển thị khi chuỗi quy tắc của nó được duyệt.
+- **Trình chỉnh sửa Trang Hình ảnh** — Xây dựng và sắp xếp trang từ các phần tử có thể lồng ghép, sau đó lưu, sắp xếp theo thứ tự, nhân bản hoặc xóa chúng với bản nháp trang được đồng bộ.
 
 ## Thư viện Media
 
-- **Thư Viện Phương Tiện & Tổ Chức** — Tải lên, tìm kiếm, gắn thẻ và tổ chức phương tiện vào các thư mục lồng nhau, với các thao tác hàng loạt và theo dõi mức độ sử dụng trên toàn cửa hàng.
-- **Thùng Rác Phương Tiện** — Xóa mềm phương tiện, xem xét các mục đã xóa, khôi phục những gì bạn cần và xóa vĩnh viễn phần còn lại.
-- **Giao Hình Ảnh Phản Hồi** — Hình ảnh cửa hàng được tối ưu hóa và phục vụ dưới dạng nguồn phản hồi AVIF/WebP với các hình thu nhỏ được tạo để tải trang nhanh hơn.
-- **Tải Lên Phương Tiện An Toàn** — Các tệp tải lên được sàng lọc để phát hiện các loại tệp nguy hiểm và các script ngụy trang trước khi bất kỳ tài sản nào được lưu.
-- **Video & Phương Tiện Giàu Định Dạng** — Tải lên video và tài sản 3D được chuyển mã sang định dạng web, được gán khung poster và phát trực tiếp với hỗ trợ tua.
+- **Thư viện phương tiện** — Tải lên, tổ chức vào các thư mục, gắn thẻ, chỉnh sửa hàng loạt và theo dõi vị trí sử dụng của mỗi hình ảnh hoặc video trên toàn bộ cửa hàng.
+- **Dịch phương tiện** — Các trường văn bản của tài nguyên như chú thích thay thế và chú thích có thể được dịch sang nhiều ngôn ngữ và được đánh dấu là đã xác minh.
+- **Thùng rác & Khôi phục tài nguyên** — Các tài nguyên đã xóa sẽ được chuyển đến thùng rác, nơi chúng có thể được khôi phục hoặc xóa vĩnh viễn, để không có gì bị mất do vô tình.
+- **Tối ưu hóa hình ảnh phản hồi** — Hình ảnh được chuyển đổi sang AVIF/WebP với nhiều kích thước thu nhỏ và được cung cấp dưới dạng nguồn hình ảnh phản hồi có kích thước phù hợp với từng thiết bị.
+- **Lưu trữ & Phát trực tiếp video** — Các video được tải lên sẽ được chuyển mã sang WebM/MP4, được cung cấp với hỗ trợ tua nhanh và một khung hình bìa cho các trang sản phẩm và nội dung.
 
 ## Tìm kiếm & Phát hiện
 
-- **Tìm kiếm tài liệu** — Chỉ mục và tìm kiếm văn bản trong các tệp PDF, Word, Excel và văn bản đã tải lên với các đoạn trích kết quả được tô sáng.
-- **Phân tích & Thông tin tìm kiếm** — Theo dõi khối lượng tìm kiếm, tỷ lệ không có kết quả, tỷ lệ nhấp, thời gian phản hồi, các truy vấn thịnh hành và xuất dữ liệu sang CSV.
-- **Tối ưu hóa tìm kiếm** — Nhà bán hàng điều hướng kết quả tìm kiếm bằng các quy tắc chuyển hướng và từ đồng nghĩa do nhà bán hàng định nghĩa, cùng với các gợi ý từ đồng nghĩa dựa trên dữ liệu.
-- **Tìm kiếm trên trang cửa hàng** — Khách hàng tìm kiếm sản phẩm, danh mục, thương hiệu và bài viết blog với khả năng khớp theo ngôn ngữ, mở rộng từ đồng nghĩa và kết quả chịu sai chính tả.
+- **Tìm Kiếm Tài Liệu** — Lập chỉ mục và tìm kiếm văn bản bên trong các tệp PDF, Word, Excel và văn bản thuần túy đã tải lên.
+- **Phân Tích Tìm Kiếm** — Xem các truy vấn đang thịnh hành và không có kết quả, tỷ lệ nhấp chuột và thống kê bảng điều khiển, kèm xuất CSV.
+- **Tự Động Hoàn Tất Tìm Kiếm** — Hiển thị các kết quả dự đoán khi người mua nhập liệu, được nhóm theo sản phẩm, danh mục, thương hiệu và bài viết blog.
+- **Định Hướng Lại Tìm Kiếm** — Định tuyến các từ khóa tìm kiếm cụ thể đến một URL được chọn bằng các quy tắc chính xác, chứa, tiền tố hoặc biểu thức chính quy.
+- **Tìm Kiếm Trên Trang Web** — Khách hàng tìm kiếm sản phẩm, danh mục, thương hiệu và bài viết blog với bộ lọc theo kiểu, giá và tồn kho, sắp xếp, phân trang và kết quả được địa phương hóa.
+- **Chịu Lỗi Chính Tả & Từ Đồng Nghĩa** — Các truy vấn gần đúng và sai chính tả vẫn trả về kết quả thông qua sửa lỗi chính tả, khớp mờ và mở rộng từ đồng nghĩa.
 
 ## Đa ngôn ngữ
 

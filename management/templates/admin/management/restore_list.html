@@ -29,6 +29,8 @@
             <p>{% trans "Select a backup to restore your system" %}</p>
         </div>
 
+        {% include "admin/management/includes/last_restore.html" %}
+
         <!-- Backup List -->
         <div class="backup-list">
             <div class="backup-list-header">
@@ -89,7 +91,7 @@
                             <i class="fas fa-upload"></i> {% trans "Restore" %}
                         </a>
                         {% if backup.local_path %}
-                        <a href="{{ backup.local_path }}" class="button default" download>
+                        <a href="{% url 'admin:management_full_backup_download' backup.id %}" class="button default">
                             <i class="fas fa-download"></i>
                         </a>
                         {% endif %}
@@ -109,22 +111,6 @@
             {% endif %}
         </div>
 
-        <!-- Upload Backup Section -->
-        <div class="upload-section">
-            <h3>
-                <i class="fas fa-file-upload"></i>
-                {% trans "Upload Backup File" %}
-            </h3>
-            <form id="upload-form" enctype="multipart/form-data">
-                {% csrf_token %}
-                <div class="upload-area" id="upload-area">
-                    <i class="fas fa-cloud-upload-alt"></i>
-                    <p>{% trans "Drag and drop a backup file here, or" %} <span class="browse-link">{% trans "browse" %}</span></p>
-                    <input type="file" name="backup_file" id="backup-file" accept=".tar.gz,.tar,.zip,.sql" hidden>
-                </div>
-            </form>
-        </div>
-
         <!-- Action Buttons -->
         <div class="action-buttons">
             <a href="{% url 'admin:management_system_dashboard' %}" class="button default">
@@ -137,11 +123,4 @@
     </div>
 </div>
 
-<div id="restore-config" class="mgmt-hidden"
-     data-upload-url="{% url 'admin:management_restore' %}"
-     data-msg-upload-confirm="{% trans 'Upload backup file' %}"
-     data-msg-uploading="{% trans 'Uploading...' %}"
-     data-msg-upload-failed="{% trans 'Upload failed' %}"
-     data-msg-unknown="{% trans 'Unknown error' %}"></div>
-<script src="{% static 'management/js/restore.js' %}"></script>
 {% endblock %}

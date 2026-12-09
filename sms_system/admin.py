@@ -360,12 +360,12 @@ class SMSOutboxAdmin(admin.ModelAdmin):
     change_list_template = "admin/sms_system/smsoutbox/change_list.html"
     list_display = ["phone", "message_type", "status_badge", "created_at", "sent_at"]
     list_filter = ["message_type", "status", "created_at"]
-    search_fields = ["phone", "message", "provider_message_id"]
+    search_fields = ["phone", "provider_message_id"]
     readonly_fields = [
         "account",
         "template",
         "phone",
-        "message",
+        "message_display",
         "message_type",
         "status",
         "provider_message_id",
@@ -378,6 +378,13 @@ class SMSOutboxAdmin(admin.ModelAdmin):
     ]
     date_hierarchy = "created_at"
     list_per_page = 50
+
+    def get_fields(self, request, obj=None):
+        return self.readonly_fields
+
+    @admin.display(description=_("Message"))
+    def message_display(self, obj):
+        return obj.message_without_codes
 
     def has_add_permission(self, request):
         return False

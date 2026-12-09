@@ -1000,11 +1000,11 @@
     <!-- Form Builder JavaScript -->
     <!-- JSON data islands for CSP compliance -->
     <script type="application/json" id="fb-csrf-token">"{{ csrf_token }}"</script>
-    <script type="application/json" id="fb-form-data">{{ form_data_json|safe }}</script>
-    <script type="application/json" id="fb-fields-data">{{ fields_data_json|safe }}</script>
-    <script type="application/json" id="fb-steps-data">{{ steps_data_json|safe }}</script>
-    <script type="application/json" id="fb-rules-data">{{ rules_data_json|safe }}</script>
-    <script type="application/json" id="fb-languages">{{ languages_json|safe }}</script>
+    {{ form_data|json_script:"fb-form-data" }}
+    {{ fields_data|json_script:"fb-fields-data" }}
+    {{ steps_data|json_script:"fb-steps-data" }}
+    {{ rules_data|json_script:"fb-rules-data" }}
+    {{ languages|json_script:"fb-languages" }}
     <script type="application/json" id="fb-primary-language">{"code": "{{ primary_language|escapejs }}", "name": "{{ primary_language_name|escapejs }}"}</script>
     <script type="application/json" id="fb-lock-endpoint">"{% url 'translations_api:toggle_lock' %}"</script>
     <script type="application/json" id="fb-field-types">{

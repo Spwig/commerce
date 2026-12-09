@@ -5,6 +5,14 @@ Custom permission classes for API endpoints
 
 from rest_framework import permissions
 
+from staff_roles.permissions import staff_has_category
+
+
+def _is_shipping_staff(request):
+    """Staff whose role covers shipping: "view" to read, "full" to change."""
+    level = "view" if request.method in permissions.SAFE_METHODS else "full"
+    return staff_has_category(request.user, "orders", level=level)
+
 
 class IsShipmentOwner(permissions.BasePermission):
     """
@@ -15,7 +23,7 @@ class IsShipmentOwner(permissions.BasePermission):
     def has_object_permission(self, request, view, obj):
         """Check if user owns the shipment"""
         # Staff can access all shipments
-        if request.user and request.user.is_staff:
+        if _is_shipping_staff(request):
             return True
 
         # Check if shipment belongs to user's order
@@ -42,7 +50,7 @@ class IsStaffOrReadOnly(permissions.BasePermission):
             return request.user and request.user.is_authenticated
 
         # Write permissions only for staff
-        return request.user and request.user.is_staff
+        return _is_shipping_staff(request)
 
 
 class IsProviderOwner(permissions.BasePermission):
@@ -61,13 +69,13 @@ class IsProviderOwner(permissions.BasePermission):
         defer to ``has_object_permission`` (and the viewset's queryset scoping).
         """
         if getattr(view, "action", None) == "create":
-            return bool(request.user and request.user.is_staff)
+            return _is_shipping_staff(request)
         return True
 
     def has_object_permission(self, request, view, obj):
         """Check if user owns the provider account"""
         # Staff can access all provider accounts
-        if request.user and request.user.is_staff:
+        if _is_shipping_staff(request):
             return True
 
         # Check if provider account belongs to user
@@ -92,4 +100,4 @@ class IsAuthenticatedOrStaffReadOnly(permissions.BasePermission):
             return True
 
         # Unsafe methods only for staff
-        return request.user.is_staff
+        return _is_shipping_staff(request)

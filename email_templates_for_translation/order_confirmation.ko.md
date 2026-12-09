@@ -45,21 +45,25 @@ category: Core E-commerce
       </mj-column>
     </mj-section>
 
+    {% if estimated_delivery_start %}
     <!-- Delivery Estimate -->
     <mj-section background-color="{{ theme.color.info_light|default:'#dbeafe' }}" padding="20px">
       <mj-column>
         <mj-text font-size="14px" color="{{ theme.color.text|default:'#1f2937' }}" align="center">
-          <strong>예상 배송일:</strong> {{ estimated_delivery_start }} - {{ estimated_delivery_end }}
+          <strong>예상 배송일:</strong> {{ estimated_delivery_start }}{% if estimated_delivery_end != estimated_delivery_start %} - {{ estimated_delivery_end }}{% endif %}
         </mj-text>
       </mj-column>
     </mj-section>
+    {% endif %}
 
+    {% if shipping_address %}
     <!-- Shipping Address -->
     <mj-section background-color="{{ theme.color.background|default:'#ffffff' }}" padding="20px">
       <mj-column>
         {% include 'email_system/mjml_components/address_block.mjml' with address=shipping_address title="Shipping Address" %}
       </mj-column>
     </mj-section>
+    {% endif %}
 
     <!-- CTA Button -->
     {% include 'email_system/mjml_components/cta_button.mjml' with url=order_url text="View Order Status" %}
@@ -90,22 +94,23 @@ category: Core E-commerce
 주문 #{{ order_number }}
 {{ order_date }}
 
-예상 배송일: {{ estimated_delivery_start }} - {{ estimated_delivery_end }}
+{% if estimated_delivery_start %}예상 배송일: {{ estimated_delivery_start }}{% if estimated_delivery_end != estimated_delivery_start %} - {{ estimated_delivery_end }}{% endif %}
 
-주문 항목:
+{% endif %}주문 항목:
 {% for item in items %}
 - {{ item.name }} (수량: {{ item.quantity }}) - {{ item.subtotal }}
 {% endfor %}
 
 소계: {{ subtotal }}
-배송비: {{ shipping }}
+{% if discount %}할인: -{{ discount }}
+{% endif %}배송비: {{ shipping }}
 세금: {{ tax }}
 총액: {{ total }}
 
-배송 주소:
+{% if shipping_address %}배송 주소:
 {{ shipping_address.full_address }}
 
-주문 상태 확인: {{ order_url }}
+{% endif %}주문 상태 확인: {{ order_url }}
 {% if activation_url %}
 
 계정 생성

@@ -138,6 +138,16 @@ def _compute_badges():
         logger.debug("Badge computation failed for returns_pending", exc_info=True)
 
     try:
+        from orders.models import Refund
+
+        # Staff have to finish these, for example because a provider did not answer
+        refunds_count = Refund.objects.filter(status="processing").count()
+        if refunds_count > 0:
+            badges["refunds_waiting"] = refunds_count
+    except Exception:
+        logger.debug("Badge computation failed for refunds_waiting", exc_info=True)
+
+    try:
         from admin_api.models import CustomerMessage
 
         unread_count = CustomerMessage.objects.filter(status="unread").count()

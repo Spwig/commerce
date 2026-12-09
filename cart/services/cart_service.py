@@ -2,6 +2,7 @@
 Cart Service - Business logic for cart operations
 """
 
+import json
 import logging
 from decimal import Decimal
 from typing import Any
@@ -9,7 +10,13 @@ from typing import Any
 from django.db import transaction
 from django.utils.translation import gettext_lazy as _
 
-from catalog.models import CompatibilityRule, Product, ProductVariant
+from catalog.models import (
+    BundleItem,
+    CompatibilityRule,
+    ConfigurationSlotOption,
+    Product,
+    ProductVariant,
+)
 from catalog.services.stock_reservation import StockReservationService
 from core.utils import get_default_currency
 
@@ -27,6 +34,19 @@ class CartService:
         if user and hasattr(user, "sales_region"):
             return user.sales_region
         return None
+
+    @staticmethod
+    def _lock_checkout(cart) -> None:
+        """
+        Wait until no order is being placed from this cart. Call it before changing it.
+
+        Placing an order locks the checkout session, prices the cart and then copies its
+        lines. A line added in between would be in the order without being in its total.
+        It also comes first because placing an order locks stock after it.
+        """
+        from ..models import CheckoutSession
+
+        list(CheckoutSession.objects.select_for_update(of=("self",)).filter(cart=cart))
 
     @staticmethod
     def _sync_checkout_session(cart: Cart):
@@ -330,7 +350,7 @@ class CartService:
 
                 own_reserved = sum(
                     r.quantity for r in StockReservation.objects.filter(cart_item=cart_item)
-                )
+                ) + fulfillment_service.held_by_own_order(cart_item)
                 if own_reserved > 0:
                     effective_qty = quantity - own_reserved
                     if effective_qty <= 0:
@@ -376,7 +396,6 @@ class CartService:
         Returns:
             Tuple of (success: bool, message: str, cart_item: CartItem)
         """
-        from catalog.models import BundleItem
 
         # Normalize keys to int (JSON dict keys are always strings)
         variant_selections = {int(k): v for k, v in (variant_selections or {}).items()}
@@ -481,73 +500,60 @@ class CartService:
         if excluded_optional_items:
             bundle_customizations["_bundle_excluded_items"] = excluded_optional_items
 
+        # JSON keys are strings. Compare what the database will return.
+        bundle_customizations = json.loads(json.dumps(bundle_customizations, default=str))
+
+        # The same bundle with other choices is another line
+        for item in cart.items.filter(product=product, variant=None, parent_bundle=None):
+            if item.customizations == bundle_customizations:
+                updated, message = CartService.update_item(item, quantity=item.quantity + quantity)
+                if not updated:
+                    return False, message, None
+                return True, _("Bundle quantity updated in cart"), item
+
         # Create parent cart item for the bundle
-        parent_item, created = CartItem.objects.get_or_create(
+        parent_item = CartItem.objects.create(
             cart=cart,
             product=product,
             variant=None,
-            parent_bundle=None,  # Ensure it's a parent item
-            defaults={
-                "quantity": quantity,
-                "unit_price": bundle_price,
-                "customizations": bundle_customizations,
-                "notes": notes,
-            },
+            quantity=quantity,
+            unit_price=bundle_price,
+            customizations=bundle_customizations,
+            notes=notes,
+            parent_bundle=None,
         )
 
-        if not created:
-            # Update existing bundle
-            parent_item.quantity += quantity
-            parent_item.save()
+        # Create new component cart items
+        for bundle_item in bundle_components:
+            # Skip excluded optional items
+            if bundle_item.id in excluded_optional_items:
+                continue
 
-            # Update component quantities
-            for component_item in parent_item.component_items.all():
-                # Find the corresponding bundle item to get the multiplier
-                try:
-                    bundle_item = bundle_components.get(
-                        component_product=component_item.product,
-                        component_variant=component_item.variant,
-                    )
-                    component_item.quantity = parent_item.quantity * bundle_item.quantity
-                    component_item.save()
-                except BundleItem.DoesNotExist:
-                    # Component may have customer-selected variant
-                    pass
+            # Determine the variant to use (customer-selected or pre-configured)
+            if bundle_item.allow_variant_selection and bundle_item.id in variant_selections:
+                variant = ProductVariant.objects.get(id=variant_selections[bundle_item.id])
+                # Use variant price for customer-selected variants
+                component_price = variant.get_price()
+            else:
+                variant = bundle_item.component_variant
+                component_price = bundle_item.get_component_price()
 
-            message = _("Bundle quantity updated in cart")
-        else:
-            # Create new component cart items
-            for bundle_item in bundle_components:
-                # Skip excluded optional items
-                if bundle_item.id in excluded_optional_items:
-                    continue
+            CartItem.objects.create(
+                cart=cart,
+                product=bundle_item.component_product,
+                variant=variant,
+                quantity=bundle_item.quantity * quantity,
+                unit_price=component_price,
+                parent_bundle=parent_item,
+                customizations={},
+                notes="",
+            )
 
-                # Determine the variant to use (customer-selected or pre-configured)
-                if bundle_item.allow_variant_selection and bundle_item.id in variant_selections:
-                    variant = ProductVariant.objects.get(id=variant_selections[bundle_item.id])
-                    # Use variant price for customer-selected variants
-                    component_price = variant.get_price()
-                else:
-                    variant = bundle_item.component_variant
-                    component_price = bundle_item.get_component_price()
-
-                component_quantity = bundle_item.quantity * quantity
-
-                CartItem.objects.create(
-                    cart=cart,
-                    product=bundle_item.component_product,
-                    variant=variant,
-                    quantity=component_quantity,
-                    unit_price=component_price,
-                    parent_bundle=parent_item,
-                    customizations={},
-                    notes="",
-                )
-
-            message = _("Bundle added to cart")
+        message = _("Bundle added to cart")
 
         # Recalculate voucher and gift card discounts if any
         cart.recalculate_voucher_discounts()
+        CartService._sync_checkout_session(cart)
 
         return True, message, parent_item
 
@@ -826,6 +832,7 @@ class CartService:
 
         # Recalculate voucher and gift card discounts
         cart.recalculate_voucher_discounts()
+        CartService._sync_checkout_session(cart)
 
         return True, _("Configured product added to cart"), parent_item
 
@@ -851,10 +858,8 @@ class CartService:
             # create duplicates of the regular cart — guard with
             # select_for_update + atomic, and self-heal if any exist.
             with transaction.atomic():
-                carts = list(
-                    Cart.objects.select_for_update()
-                    .filter(user=user, session_key__isnull=True)
-                    .order_by("-updated_at", "-id")
+                carts = CartService._lock_carts(
+                    Cart.objects.filter(user=user, session_key__isnull=True)
                 )
                 if not carts:
                     cart = Cart.objects.create(user=user, session_key=None)
@@ -871,10 +876,8 @@ class CartService:
             from django.db import IntegrityError
 
             with transaction.atomic():
-                carts = list(
-                    Cart.objects.select_for_update()
-                    .filter(session_key=session_key, user=None)
-                    .order_by("-updated_at", "-id")
+                carts = CartService._lock_carts(
+                    Cart.objects.filter(session_key=session_key, user=None)
                 )
                 if not carts:
                     # select_for_update cannot lock a row that does not exist
@@ -910,6 +913,21 @@ class CartService:
 
         CartService.sync_cart_currency(cart)
         return cart
+
+    @staticmethod
+    def find_cart(request) -> Cart | None:
+        """
+        Find the cart get_or_create_cart uses for this visitor, without creating one.
+
+        Looked up any other way, a checkout step can get another of the visitor's carts.
+        """
+        if request.user.is_authenticated:
+            carts = Cart.objects.filter(user=request.user, session_key__isnull=True)
+        elif request.session.session_key:
+            carts = Cart.objects.filter(user=None, session_key=request.session.session_key)
+        else:
+            return None
+        return carts.order_by("-updated_at", "-id").first()
 
     @staticmethod
     def sync_cart_currency(cart: Cart) -> bool:
@@ -952,6 +970,7 @@ class CartService:
         service = ExchangeRateService()
         repriced = False
         with transaction.atomic():
+            CartService._lock_checkout(cart)
             # Lock item rows so concurrent currency switches serialise
             # (of="self": FOR UPDATE can't target the nullable variant join)
             items = list(
@@ -1054,6 +1073,37 @@ class CartService:
         return changed
 
     @staticmethod
+    def _lock_carts(carts) -> list[Cart]:
+        """Lock a visitor's carts, newest first. If there are several, they will be merged."""
+        ids = list(carts.values_list("pk", flat=True))
+        if len(ids) > 1:
+            # Merging changes them, so this comes first. See _lock_checkout.
+            from ..models import CheckoutSession
+
+            sessions = CheckoutSession.objects.filter(cart__in=ids)
+            list(sessions.select_for_update(of=("self",)).order_by("pk"))
+        return list(carts.select_for_update().order_by("-updated_at", "-id"))
+
+    @staticmethod
+    def _merge_lines(line: CartItem, into: CartItem) -> None:
+        """Add a cart line to an equal one, with its components and reserved units."""
+        pairs = [(line, into)]
+        for part in line.component_items.all():
+            same = into.component_items.filter(product=part.product, variant=part.variant).first()
+            if same:
+                pairs.append((part, same))
+        for source, target in pairs:
+            StockReservationService.release_reservation(source)
+            target.quantity += source.quantity
+            target.save(update_fields=["quantity", "updated_at"])
+        line.delete()  # CASCADEs to its components
+        for _source, target in pairs:
+            try:
+                StockReservationService.reserve_stock(target, target.quantity)
+            except Exception:
+                logger.exception("Could not reserve stock for cart item %s", target.pk)
+
+    @staticmethod
     def _merge_duplicate_carts(carts: list[Cart]) -> Cart:
         """
         Merge a list of duplicate Cart rows into one keeper.
@@ -1073,18 +1123,20 @@ class CartService:
                     # Children follow their parent on cart= reassignment
                     continue
                 match = None
-                for existing in keeper.items.filter(
-                    product=item.product,
-                    variant=item.variant,
-                    parent_bundle__isnull=True,
-                ):
-                    if existing.customizations == item.customizations:
-                        match = existing
-                        break
+                # Each gift card has its own recipient, and each booking its own time
+                if item.product.product_type != "gift_card" and not item.booking_data:
+                    for existing in keeper.items.filter(
+                        product=item.product,
+                        variant=item.variant,
+                        parent_bundle__isnull=True,
+                        is_subscription=item.is_subscription,
+                        subscription_plan=item.subscription_plan,
+                    ):
+                        if existing.customizations == item.customizations:
+                            match = existing
+                            break
                 if match:
-                    match.quantity += item.quantity
-                    match.save(update_fields=["quantity", "updated_at"])
-                    item.delete()  # CASCADEs to its bundle children
+                    CartService._merge_lines(item, match)
                 else:
                     # Move parent and any children to keeper
                     CartItem.objects.filter(parent_bundle=item).update(cart=keeper)
@@ -1150,6 +1202,8 @@ class CartService:
         Returns:
             Tuple of (success: bool, message: str, cart_item: CartItem)
         """
+        CartService._lock_checkout(cart)
+
         try:
             product = Product.objects.get(id=product_id)
         except Product.DoesNotExist:
@@ -1326,8 +1380,6 @@ class CartService:
                         product, _start, _end, _resource_id, _persons
                     )
                 )
-                import json
-
                 from djmoney.money import Money
 
                 booking_unit_price = Money(calc_total, unit_price.currency)
@@ -1349,6 +1401,7 @@ class CartService:
                 booking_data=enriched_booking_data,
             )
             cart.recalculate_voucher_discounts()
+            CartService._sync_checkout_session(cart)
             return True, _("Booking added to cart"), cart_item
 
         # Gift card lines are never merged either, for the same reason bookings
@@ -1380,6 +1433,7 @@ class CartService:
                 gift_card_data=CartService._json_safe_gift_card_data(gift_card_data or {}),
             )
             cart.recalculate_voucher_discounts()
+            CartService._sync_checkout_session(cart)
             return True, _("Gift card added to cart"), cart_item
 
         # Check if identical item (same product, variant, AND customizations) already exists in cart
@@ -1488,27 +1542,19 @@ class CartService:
         Returns:
             Tuple of (success: bool, message: str)
         """
+        CartService._lock_checkout(cart_item.cart_id)
+
         # Guard: reject direct updates on child/component items
         if quantity is not None and cart_item.parent_bundle is not None:
             return False, _(
                 "Component quantities cannot be changed directly. Update the parent product instead."
             )
 
+        components = []  # with their new quantities
+
         if quantity is not None:
             if quantity == 0:
-                try:
-                    StockReservationService.release_reservation(cart_item)
-                except Exception:
-                    pass
-                cart = cart_item.cart
-                cart_item.delete()
-                cascade_removed = CartService._cascade_dependency_removals(cart)
-                if cascade_removed:
-                    names = ", ".join(cascade_removed)
-                    return True, _(
-                        "Item removed from cart. Also removed %(names)s (required product no longer in cart)."
-                    ) % {"names": names}
-                return True, _("Item removed from cart")
+                return CartService.remove_item(cart_item)
 
             # Check stock using multi-location inventory
             # Skip parent stock check for configurable/bundle products — their
@@ -1523,6 +1569,24 @@ class CartService:
                 )
                 if not is_available:
                     return False, error_msg
+
+            # The parts of a bundle or configured product change with it. Check all of them
+            # before anything is saved, or the cart has new sets with the old parts.
+            for child in cart_item.component_items.select_related("product", "variant"):
+                per_set = CartService._component_quantity_per_set(child, cart_item)
+                is_available, _error = CartService._check_stock_availability(
+                    product=child.product,
+                    quantity=per_set * quantity,
+                    variant=child.variant,
+                    user=cart_item.cart.user,
+                    cart_item=child,
+                )
+                if not is_available:
+                    return False, _("Insufficient stock for component: {name}").format(
+                        name=child.product.name
+                    )
+                child.quantity = per_set * quantity
+                components.append(child)
 
             cart_item.quantity = quantity
 
@@ -1553,44 +1617,17 @@ class CartService:
             except Exception:
                 pass
 
-            # Cascade quantity to child component items (configurable/bundle)
-            children = cart_item.component_items.select_related("product", "variant").all()
-            if children.exists():
-                config_meta = cart_item.customizations or {}
-                configuration = config_meta.get("_configuration", {})
-
-                for child in children:
-                    base_qty = CartService._get_component_base_quantity(
-                        child, configuration, cart_item.product.product_type
-                    )
-                    new_child_qty = base_qty * quantity
-
-                    # Check stock for each child component
-                    is_available, stock_error = CartService._check_stock_availability(
-                        product=child.product,
-                        quantity=new_child_qty,
-                        variant=child.variant,
-                        user=cart_item.cart.user,
-                        cart_item=child,
-                    )
-                    if not is_available:
-                        return False, _("Insufficient stock for component: {name}").format(
-                            name=child.product.name
-                        )
-
-                    child.quantity = new_child_qty
-                    child.save(update_fields=["quantity"])
-
-                    # Update reservation for child
-                    try:
-                        StockReservationService.reserve_stock(
-                            cart_item=child,
-                            quantity=new_child_qty,
-                            channel=channel,
-                            region=CartService._get_user_region(cart_item.cart.user),
-                        )
-                    except Exception:
-                        pass
+        for child in components:
+            child.save(update_fields=["quantity"])
+            try:
+                StockReservationService.reserve_stock(
+                    cart_item=child,
+                    quantity=child.quantity,
+                    channel=channel,
+                    region=CartService._get_user_region(cart_item.cart.user),
+                )
+            except Exception:
+                pass
 
         # Recalculate voucher and gift card discounts
         cart_item.cart.recalculate_voucher_discounts()
@@ -1601,46 +1638,35 @@ class CartService:
         return True, _("Cart item updated")
 
     @staticmethod
-    def _get_component_base_quantity(child_item, configuration, product_type):
+    def _component_quantity_per_set(child, parent) -> int:
         """
-        Get the per-unit base quantity for a component from its source model.
+        Return how many units of a component one bundle or configured product contains.
 
-        For configurable products: looks up ConfigurationSlotOption.quantity
-        For bundle products: looks up BundleItem.quantity
-        Falls back to 1 if lookup fails.
+        Asks the product. If the component has changed there, or can't be told apart from
+        another one, the cart answers: it has the parts for the quantity it holds now.
         """
-        if product_type == "configurable" and configuration:
-            try:
-                from catalog.models import ConfigurationSlotOption
-
-                for _slot_id, option_ids in configuration.items():
-                    if not isinstance(option_ids, list):
-                        continue
-                    for opt_id in option_ids:
-                        try:
-                            opt = ConfigurationSlotOption.objects.get(pk=opt_id)
-                            if (
-                                opt.option_product_id == child_item.product_id
-                                and opt.option_variant_id == child_item.variant_id
-                            ):
-                                return opt.quantity
-                        except ConfigurationSlotOption.DoesNotExist:
-                            continue
-            except Exception:
-                pass
-        elif product_type == "bundle":
-            try:
-                from catalog.models import BundleItem
-
-                bundle_item = BundleItem.objects.filter(
-                    bundle=child_item.parent_bundle.product,
-                    product=child_item.product,
-                ).first()
-                if bundle_item:
-                    return bundle_item.quantity
-            except Exception:
-                pass
-        return 1
+        if parent.product.product_type == "bundle":
+            options = [
+                (option.component_variant_id, option.quantity)
+                for option in BundleItem.objects.filter(
+                    bundle=parent.product_id, component_product=child.product_id
+                )
+            ]
+        else:
+            chosen = (parent.customizations or {}).get("_configuration", {}).values()
+            option_ids = [pk for ids in chosen if isinstance(ids, list) for pk in ids]
+            options = [
+                (option.option_variant_id, option.quantity)
+                for option in ConfigurationSlotOption.objects.filter(
+                    pk__in=option_ids, option_product=child.product_id
+                )
+            ]
+        # A variant the customer chose is not on the bundle itself
+        same_variant = [option for option in options if option[0] == child.variant_id]
+        quantities = {quantity for _variant, quantity in same_variant or options}
+        if len(quantities) == 1:
+            return quantities.pop()
+        return max(1, child.quantity // parent.quantity)
 
     @staticmethod
     @transaction.atomic
@@ -1661,6 +1687,7 @@ class CartService:
             )
 
         cart = cart_item.cart
+        CartService._lock_checkout(cart)
 
         # Release reservations for child components first
         for child in cart_item.component_items.all():
@@ -1733,6 +1760,7 @@ class CartService:
         Returns:
             Tuple of (success: bool, message: str)
         """
+        CartService._lock_checkout(cart)
         try:
             StockReservationService.release_cart_reservations(cart)
         except Exception:
@@ -1760,6 +1788,7 @@ class CartService:
         Returns:
             Tuple of (success: bool, message: str, discount_amount: Decimal)
         """
+        CartService._lock_checkout(cart)
         result = cart.apply_voucher(voucher_code, user)
         if result[0]:  # success
             CartService._sync_checkout_session(cart)
@@ -1778,6 +1807,7 @@ class CartService:
         Returns:
             Tuple of (success: bool, message: str)
         """
+        CartService._lock_checkout(cart)
         removed = cart.remove_voucher(voucher_code)
         if removed:
             CartService._sync_checkout_session(cart)
@@ -1797,6 +1827,8 @@ class CartService:
         Returns:
             Tuple of (success: bool, message: str)
         """
+        for cart in sorted((source_cart, target_cart), key=lambda cart: cart.pk):
+            CartService._lock_checkout(cart)
         items_merged = 0
 
         for item in source_cart.items.all():
@@ -1891,5 +1923,8 @@ class CartService:
             "grand_total": to_float(cart.grand_total),
             "requires_shipping": cart.requires_shipping,
             "total_weight": float(cart.total_weight),
-            "applied_vouchers": cart.get_voucher_summary(),
+            "applied_vouchers": [
+                {**voucher, "discount_amount": to_float(voucher["discount_amount"])}
+                for voucher in cart.get_voucher_summary()
+            ],
         }

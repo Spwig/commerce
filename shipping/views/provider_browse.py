@@ -17,9 +17,11 @@ from packaging import version
 from component_updates.models import ComponentRegistry
 from providers_common.utils import get_translated_provider_fields
 from shipping.services import ProviderService
+from staff_roles.decorators import requires_category
 
 
 @method_decorator(staff_member_required, name="dispatch")
+@method_decorator(requires_category("orders", "view"), name="dispatch")
 class ProviderBrowseView(View):
     """
     Browse and install shipping providers from update server.
@@ -189,6 +191,7 @@ class ProviderBrowseView(View):
 
 
 @staff_member_required
+@requires_category("orders", "full", ajax=True)
 def install_provider_ajax(request, provider_slug):
     """
     AJAX endpoint to install a provider.
@@ -332,6 +335,7 @@ def install_provider_ajax(request, provider_slug):
 
 
 @staff_member_required
+@requires_category("orders", "full", ajax=True)
 def update_provider_ajax(request, provider_slug):
     """
     AJAX endpoint to update a provider.

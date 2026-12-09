@@ -32,7 +32,7 @@
                     <label>{% trans "Available Locations" %}</label>
                     <select id="available-locations" class="dual-select" multiple size="8">
                         {% for location in all_pickup_locations %}
-                            {% if location.id|stringformat:"s" not in method_data.pickup_locations %}
+                            {% if not method_data.pickup_locations or location.id|stringformat:"s" not in method_data.pickup_locations %}
                                 <option value="{{ location.id }}">
                                     {{ location.name }} - {{ location.address }}
                                 </option>
@@ -117,20 +117,6 @@
             <p class="help-text">
                 <i class="fas fa-info-circle"></i>
                 {% trans "Ensure your carrier API credentials are configured in the shipping provider settings." %}
-            </p>
-        </div>
-
-        <div class="form-group">
-            <label class="checkbox-label">
-                <input type="checkbox"
-                       id="id_enable_rate_caching"
-                       name="enable_rate_caching"
-                       {% if method_data.enable_rate_caching or method_data.enable_rate_caching is None %}checked{% endif %}>
-                {% trans "Enable Rate Caching" %}
-            </label>
-            <p class="help-text">
-                <i class="fas fa-info-circle"></i>
-                {% trans "Cache carrier rates for 15 minutes to improve performance and reduce API calls" %}
             </p>
         </div>
     </div>

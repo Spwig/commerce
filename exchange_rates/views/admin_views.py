@@ -19,11 +19,13 @@ from django.views.decorators.http import require_GET, require_POST
 from exchange_rates.models import ExchangeRateProviderAccount, ManualExchangeRate
 from exchange_rates.providers.registry import ProviderRegistry
 from exchange_rates.utils.encryption import decrypt_credentials
+from staff_roles.decorators import requires_category_access
 
 logger = logging.getLogger(__name__)
 
 
 @staff_member_required
+@requires_category_access("payments", "settings")
 @require_GET
 def filter_exchange_rate_providers(request):
     """
@@ -97,6 +99,7 @@ def filter_exchange_rate_providers(request):
 
 
 @staff_member_required
+@requires_category_access("payments", "settings")
 @require_POST
 def toggle_provider_active(request, provider_id):
     """Toggle provider account active status via AJAX"""
@@ -125,6 +128,7 @@ def toggle_provider_active(request, provider_id):
 
 
 @staff_member_required
+@requires_category_access("payments", "settings")
 @require_POST
 def set_provider_primary(request, provider_id):
     """Set provider account as primary via AJAX"""
@@ -160,6 +164,7 @@ def set_provider_primary(request, provider_id):
 
 
 @staff_member_required
+@requires_category_access("payments", "settings")
 @require_POST
 def sync_provider_rates(request, provider_id):
     """Sync exchange rates from provider via AJAX"""
@@ -298,6 +303,7 @@ def sync_provider_rates(request, provider_id):
 
 
 @staff_member_required
+@requires_category_access("payments", "settings")
 @require_POST
 def delete_provider(request, provider_id):
     """Delete provider account via AJAX"""
@@ -322,6 +328,7 @@ def delete_provider(request, provider_id):
 
 
 @staff_member_required
+@requires_category_access("payments", "settings")
 @require_POST
 def provider_bulk_action(request):
     """Handle bulk actions on provider accounts via AJAX"""
@@ -426,6 +433,7 @@ def provider_bulk_action(request):
 
 
 @staff_member_required
+@requires_category_access("payments", "settings")
 @require_POST
 def toggle_manual_rate_active(request, rate_id):
     """Toggle manual exchange rate active status via AJAX"""
@@ -461,6 +469,7 @@ def toggle_manual_rate_active(request, rate_id):
 
 
 @staff_member_required
+@requires_category_access("payments", "settings")
 @require_POST
 def toggle_manual_rate_locked(request, rate_id):
     """Toggle the exclude_from_auto_sync flag on a manual exchange rate via AJAX"""
@@ -490,6 +499,7 @@ def toggle_manual_rate_locked(request, rate_id):
 
 
 @staff_member_required
+@requires_category_access("payments", "settings")
 @require_POST
 def sync_from_provider(request):
     """

@@ -7,17 +7,20 @@ from decimal import Decimal
 
 from django.contrib import messages
 from django.contrib.admin.views.decorators import staff_member_required
+from django.db import transaction
 from django.shortcuts import redirect
 from django.utils.decorators import method_decorator
 from django.utils.translation import gettext_lazy as _
 from django.views.generic import TemplateView
 
-from cart.forms import ShippingMethodWizardStep1Form
+from cart.forms import ShippingMethodWizardStep1Form, ShippingMethodWizardStep4Form
 from cart.models import ShippingMethod
 from shipping.models import Location, ShippingZone
+from staff_roles.decorators import requires_category_access
 
 
 @method_decorator(staff_member_required, name="dispatch")
+@method_decorator(requires_category_access("orders"), name="dispatch")
 class MethodWizardStep1View(TemplateView):
     """
     Step 1: Method Basics
@@ -75,10 +78,19 @@ class MethodWizardStep1View(TemplateView):
 
         # Conditional fields based on method_type
         method_type = cleaned.get("method_type", "")
+
+        # Flat-rate cost must always reflect the submitted value: use
+        # ``is not None`` (not truthiness) so a returning user who clears or
+        # zeroes the cost overwrites a previously stored value, and drop it
+        # entirely whenever the method is no longer a flat-rate one.
         if method_type == "flat_rate":
             flat_rate_cost = cleaned.get("flat_rate_cost")
-            if flat_rate_cost:
+            if flat_rate_cost is not None:
                 wizard_data["flat_rate_cost"] = str(flat_rate_cost)
+            else:
+                wizard_data.pop("flat_rate_cost", None)
+        else:
+            wizard_data.pop("flat_rate_cost", None)
 
         if method_type == "real_time":
             wizard_data["carrier"] = cleaned.get("carrier", "")
@@ -91,6 +103,7 @@ class MethodWizardStep1View(TemplateView):
 
 
 @method_decorator(staff_member_required, name="dispatch")
+@method_decorator(requires_category_access("orders"), name="dispatch")
 class MethodWizardStep2View(TemplateView):
     """
     Step 2: Additional Options
@@ -115,22 +128,13 @@ class MethodWizardStep2View(TemplateView):
         return context
 
     def post(self, request, *args, **kwargs):
-        # Store step 2 data in session
-        wizard_data = request.session.get("method_wizard_data", {})
-
-        wizard_data.update(
-            {
-                "requires_shipping_address": request.POST.get("requires_shipping_address") == "on",
-            }
-        )
-
-        request.session["method_wizard_data"] = wizard_data
-
-        # Redirect to step 3
+        # Step 2 currently carries no persisted options; simply advance once
+        # the earlier steps have been completed.
         return redirect("cart:method_wizard_step3")
 
 
 @method_decorator(staff_member_required, name="dispatch")
+@method_decorator(requires_category_access("orders"), name="dispatch")
 class MethodWizardStep3View(TemplateView):
     """
     Step 3: Geographic Coverage
@@ -178,6 +182,7 @@ class MethodWizardStep3View(TemplateView):
 
 
 @method_decorator(staff_member_required, name="dispatch")
+@method_decorator(requires_category_access("orders"), name="dispatch")
 class MethodWizardStep4View(TemplateView):
     """
     Step 4: Method Features
@@ -201,11 +206,12 @@ class MethodWizardStep4View(TemplateView):
         method_data = self.request.session.get("method_wizard_data", {})
         context["method_data"] = method_data
 
-        # Pickup locations (for local_pickup type)
+        # Pickup locations (for local_pickup type). Only operational locations
+        # that actually accept pickups may be offered.
         if method_data.get("method_type") == "local_pickup":
-            context["all_pickup_locations"] = Location.objects.filter(accepts_pickup=True).order_by(
-                "name"
-            )
+            context["all_pickup_locations"] = Location.objects.filter(
+                is_active=True, accepts_pickup=True
+            ).order_by("name")
 
         return context
 
@@ -213,35 +219,47 @@ class MethodWizardStep4View(TemplateView):
         # Store step 4 data in session
         wizard_data = request.session.get("method_wizard_data", {})
 
-        # Pickup locations (for local_pickup). Location's primary key is a UUID,
-        # so keep the raw string PKs — .set() accepts them directly.
-        if wizard_data.get("method_type") == "local_pickup":
-            pickup_locations = request.POST.getlist("pickup_locations")
-            wizard_data["pickup_locations"] = pickup_locations if pickup_locations else []
+        # Validate the numeric inputs through a form so malformed values can
+        # never raise an uncaught ValueError and an invalid delivery range is
+        # rejected before it reaches the database.
+        form = ShippingMethodWizardStep4Form(request.POST)
+        if not form.is_valid():
+            for error in form.errors.values():
+                messages.error(request, "; ".join(error))
+            # Show what was entered, so only the mistake has to be corrected.
+            context = self.get_context_data(**kwargs)
+            context["method_data"] = {
+                **wizard_data,
+                **{name: request.POST.get(name, "") for name in form.fields},
+                "pickup_locations": request.POST.getlist("pickup_locations"),
+            }
+            return self.render_to_response(context)
 
-        # Delivery time (for non-local-pickup methods)
-        if wizard_data.get("method_type") != "local_pickup":
-            wizard_data.update(
-                {
-                    "min_delivery_days": int(request.POST.get("min_delivery_days") or 1),
-                    "max_delivery_days": int(request.POST.get("max_delivery_days") or 5),
-                }
-            )
+        cleaned = form.cleaned_data
+        is_local_pickup = wizard_data.get("method_type") == "local_pickup"
+
+        if is_local_pickup:
+            # Keep only the raw string UUID PKs that match a currently
+            # operational, pickup-accepting location — the same queryset the
+            # step offers — so a stale or tampered ID cannot be assigned.
+            valid_ids = {
+                str(pk)
+                for pk in Location.objects.filter(is_active=True, accepts_pickup=True).values_list(
+                    "id", flat=True
+                )
+            }
+            submitted = request.POST.getlist("pickup_locations")
+            wizard_data["pickup_locations"] = [pk for pk in submitted if pk in valid_ids]
+
+            # Local pickup has no delivery time.
+            wizard_data["min_delivery_days"] = 0
+            wizard_data["max_delivery_days"] = 0
         else:
-            # Local pickup has no delivery time
-            wizard_data.update(
-                {
-                    "min_delivery_days": 0,
-                    "max_delivery_days": 0,
-                }
-            )
+            wizard_data["min_delivery_days"] = cleaned["min_delivery_days"]
+            wizard_data["max_delivery_days"] = cleaned["max_delivery_days"]
 
         # Display settings
-        wizard_data["sort_order"] = int(request.POST.get("sort_order") or 0)
-
-        # Real-time carrier options
-        if wizard_data.get("method_type") == "real_time":
-            wizard_data["enable_rate_caching"] = request.POST.get("enable_rate_caching") == "on"
+        wizard_data["sort_order"] = cleaned["sort_order"]
 
         request.session["method_wizard_data"] = wizard_data
 
@@ -250,6 +268,7 @@ class MethodWizardStep4View(TemplateView):
 
 
 @method_decorator(staff_member_required, name="dispatch")
+@method_decorator(requires_category_access("orders"), name="dispatch")
 class MethodWizardStep5View(TemplateView):
     """
     Step 5: Review & Create
@@ -296,6 +315,11 @@ class MethodWizardStep5View(TemplateView):
 
     def post(self, request, *args, **kwargs):
         wizard_data = request.session.get("method_wizard_data", {})
+        if not wizard_data.get("name"):
+            # Sent a second time, for example. The first one has cleared the data, and
+            # without it this would create a nameless method that is free worldwide.
+            messages.warning(request, _("Please complete the wizard steps"))
+            return redirect("cart:method_wizard_step1")
 
         try:
             from djmoney.money import Money
@@ -321,28 +345,47 @@ class MethodWizardStep5View(TemplateView):
                 except MediaAsset.DoesNotExist:
                     pass
 
-            # Create the shipping method
-            method = ShippingMethod.objects.create(
-                name=wizard_data.get("name", ""),
-                description=wizard_data.get("description", ""),
-                method_type=wizard_data.get("method_type", "flat_rate"),
-                is_active=wizard_data.get("is_active", True),
-                icon=wizard_data.get("icon", ""),
-                image=image,
-                flat_rate_cost=flat_rate_cost,
-                carrier=wizard_data.get("carrier", ""),
-                carrier_service_code=wizard_data.get("carrier_service_code", ""),
-                min_delivery_days=wizard_data.get("min_delivery_days", 1),
-                max_delivery_days=wizard_data.get("max_delivery_days", 5),
-                sort_order=wizard_data.get("sort_order", 0),
+            # Resolve the referenced zones and pickup locations up front so a
+            # stale or malformed ID is validated away before anything is
+            # written — pickup locations must still be operational and accept
+            # pickups.
+            zones = list(ShippingZone.objects.filter(id__in=wizard_data.get("zones") or []))
+            if len(zones) < len(set(wizard_data.get("zones") or [])):
+                # No zones means worldwide, so a deleted one can't just be left out.
+                messages.error(request, _("Please select the shipping zones again."))
+                return redirect("cart:method_wizard_step3")
+            pickup_locations = list(
+                Location.objects.filter(
+                    id__in=wizard_data.get("pickup_locations") or [],
+                    is_active=True,
+                    accepts_pickup=True,
+                )
             )
 
-            # Set many-to-many relationships
-            if wizard_data.get("zones"):
-                method.zones.set(wizard_data["zones"])
+            # Create the method and its many-to-many relationships atomically so
+            # a failure after creation cannot leave an orphaned, partially
+            # configured method behind for the user to duplicate on retry.
+            with transaction.atomic():
+                method = ShippingMethod.objects.create(
+                    name=wizard_data.get("name", ""),
+                    description=wizard_data.get("description", ""),
+                    method_type=wizard_data.get("method_type", "flat_rate"),
+                    is_active=wizard_data.get("is_active", True),
+                    icon=wizard_data.get("icon", ""),
+                    image=image,
+                    flat_rate_cost=flat_rate_cost,
+                    carrier=wizard_data.get("carrier", ""),
+                    carrier_service_code=wizard_data.get("carrier_service_code", ""),
+                    min_delivery_days=wizard_data.get("min_delivery_days", 1),
+                    max_delivery_days=wizard_data.get("max_delivery_days", 5),
+                    sort_order=wizard_data.get("sort_order", 0),
+                )
 
-            if wizard_data.get("pickup_locations"):
-                method.pickup_locations.set(wizard_data["pickup_locations"])
+                if zones:
+                    method.zones.set(zones)
+
+                if pickup_locations:
+                    method.pickup_locations.set(pickup_locations)
 
             # Clear wizard data from session
             if "method_wizard_data" in request.session:

@@ -1,10 +1,10 @@
 # Spwig Features
 
-> 275 fonctionnalités · 20 catégories. Chaque entrée est dérivée de capacités vérifiées par le code. Généré automatiquement à partir du code source de Spwig.
+> 280 fonctionnalités · 20 catégories. Chaque entrée est dérivée de capacités vérifiées par le code. Généré automatiquement à partir du code source de Spwig.
 
 ## Catégories
 
-- [Catalogue de produits](#catalogue-de-produits) (17)
+- [Catalogue de produits](#catalogue-de-produits) (18)
 - [Configurateur de produit 3D](#configurateur-de-produit-3d) (2)
 - [Panier et règlement](#panier-et-règlement) (17)
 - [Paiements](#paiements) (13)
@@ -13,13 +13,13 @@
 - [Point de vente](#point-de-vente) (24)
 - [Abonnements et récurrences](#abonnements-et-récurrences) (7)
 - [Analyse des clients](#analyse-des-clients) (13)
-- [Marketing et croissance](#marketing-et-croissance) (43)
+- [Marketing et croissance](#marketing-et-croissance) (42)
 - [Courriel et communications](#courriel-et-communications) (12)
 - [Blog et contenu](#blog-et-contenu) (12)
-- [Conception et présentation](#conception-et-présentation) (13)
+- [Conception et présentation](#conception-et-présentation) (16)
 - [Générateur de pages](#générateur-de-pages) (10)
 - [Bibliothèque multimédia](#bibliothèque-multimédia) (5)
-- [Recherche et découverte](#recherche-et-découverte) (4)
+- [Recherche et découverte](#recherche-et-découverte) (6)
 - [Internationalisation](#internationalisation) (17)
 - [Commerce agissant](#commerce-agissant) (8)
 - [Entreprise et sécurité](#entreprise-et-sécurité) (7)
@@ -30,9 +30,7 @@
 - **Alertes de réapprovisionnement** — Les clients s'abonnent aux articles en rupture de stock et sont notifiés une fois lorsque l'article est de nouveau disponible.
 - **Produits de réservation** — Vendez des rendez-vous, des cours, des locations et des événements avec vérification de disponibilité, réservation de créneaux, reprogrammation, annulation, transitions d'état et listes d'attente.
 - **Conceptions personnalisées dans le panier et le paiement** — Un brouillon de conception validé conserve son prix calculé dans le panier et expire automatiquement s'il n'est pas acheté.
-- **API des champs personnalisés** — Une API en lecture seule authentifiée permet aux intégrations externes de découvrir et de lire les définitions des champs personnalisés.
-- **Corbeille des champs personnalisés** — Les champs et groupes personnalisés supprimés sont conservés pour récupération, peuvent être restaurés ou définitivement supprimés.
-- **Champs personnalisés** — Ajoutez des champs de données supplémentaires aux produits, catégories, commandes et profils clients, avec valeurs par défaut, validation, ordre et affichage sur la boutique.
+- **Champs personnalisés** — Définissez et organisez des champs de données supplémentaires, groupés par type d'enregistrement, sur les produits, catégories, commandes et profils clients.
 - **Configuration des produits personnalisés** — Le personnel configure les produits personnalisables, leurs surfaces d'impression, les options de l'éditeur, les modèles de départ et les taux de frais de conception.
 - **Tarification des frais de conception** — Les frais par conception sont calculés automatiquement en fonction des surfaces utilisées, des images téléversées, des éléments graphiques et des objets texte.
 - **Téléchargements numériques** — Livrez les fichiers numériques achetés via des liens de téléchargement signés et limités dans le temps.
@@ -42,8 +40,11 @@
 - **Fichiers d'exécution prêts pour l'impression** — À la commande, chaque conception personnalisée est verrouillée dans un instantané immuable et composée en fichiers prêts pour l'impression destinés à la production.
 - **Dépendances de produits** — Exigez qu'un client possède déjà ou achète un produit prérequis avant qu'un produit dépendant puisse être acheté.
 - **Éditeur de conception de produits** — Les clients personnalisent les produits dans un éditeur de canevas à l'aide de texte, d'images téléversées, d'éléments graphiques et de polices sur plusieurs surfaces.
+- **Corbeille et restauration** — Les champs et groupes supprimés sont déplacés dans une corbeille où ils peuvent être restaurés ou définitivement supprimés s'ils ne sont plus nécessaires.
 - **Conceptions enregistrées** — Les clients connectés peuvent enregistrer, recharger, mettre à jour et supprimer leurs propres conceptions de produits avec des vignettes par surface.
 - **Réservation de stock** — Les réservations temporaires de stock au niveau du panier empêchent la survente entre l'ajout au panier et le paiement.
+- **Affichage des champs en boutique** — Affichez les champs personnalisés sélectionnés aux acheteurs, groupés et formatés pour l'affichage, avec un contrôle de visibilité par groupe et par champ.
+- **Saisie de champs validée** — Les valeurs saisies sont converties et vérifiées selon le type et les règles de chaque champ, avec application de la valeur par défaut de la définition si aucune valeur n'est définie.
 
 ## Configurateur de produit 3D
 
@@ -172,9 +173,8 @@
 - **Inscription et approbation des affiliés** — Les affiliés s'inscrivent et postulent aux programmes, et le personnel les approuve, rejette, suspend ou réactive avec des notifications automatiques.
 - **Examen et approbation de l'attribution** — Les attributions de parrainage en attente sont validées par rapport aux règles d'éligibilité et approuvées, rejetées ou expirées automatiquement avant le versement des récompenses.
 - **Synchronisation automatique des flux** — Régénérer et diffuser les flux selon un horaire horaire, quotidien ou hebdomadaire, pousser les mises à jour vers les fournisseurs qui le supportent et supprimer les fichiers de flux en cache obsolètes.
+- **Remplissage SEO automatique et par lot** — Remplit automatiquement les titres et descriptions meta manquants lors de l'enregistrement ou en masse sur les types de contenu choisis, sans écraser les valeurs existantes.
 - **Inscription automatique** — Les nouveaux clients sont inscrits comme membres fidèles lors de l'inscription et reçoivent la prime d'inscription configurée.
-- **Remplissage SEO automatique** — Remplit automatiquement le titre et la description méta vides lors de l'enregistrement de contenus optés-in.
-- **Génération SEO en masse** — Génère les champs SEO pour de nombreux articles à la fois depuis l'administration ou une commande, ciblant les articles sans métadonnées.
 - **Gestion en masse des bons** — Générer jusqu'à 1 000 codes à la fois et activer, désactiver ou cloner des bons en masse depuis l'administration.
 - **Gestion des commissions** — Les commissions sont calculées sur les commandes éligibles, approuvées ou rejetées par le personnel, et automatiquement annulées en cas de remboursement ou d'annulation, avec un e-mail envoyé à l'affilié à chaque étape.
 - **Activité de partage client** — Un client connecté peut consulter son nombre total de partages, le détail par plateforme et ses événements de partage les plus récents.
@@ -196,9 +196,9 @@
 - **Suivi de l'entonnoir de parrainage** — Les clics, les inscriptions et les premières commandes de chaque lien de parrainage sont enregistrés et agrégés en compteurs par parrain.
 - **Liens et invitations de parrainage** — Chaque client obtient un lien de parrainage unique qu'il peut partager sous forme d'URL, de code QR ou d'e-mail d'invitation personnalisé.
 - **Récompenses et rachat** — Les membres dépensent leurs points pour des récompenses et des remises, avec le cycle de vie complet du rachat géré : racheter, confirmer, exécuter, annuler, expirer et rembourser.
-- **Rapport de couverture SEO** — Affiche la part de contenus avec des champs SEO renseignés, signale les problèmes de longueur et de qualité, et liste les articles toujours sans métadonnées.
-- **Génération de métadonnées SEO** — Génère un titre méta, une description méta et des mots-clés pour un produit, une catégorie ou tout autre élément de contenu.
-- **Intégrations de fournisseurs SEO** — Connecte, installe et met à jour des fournisseurs SEO externes avec des identifiants chiffrés, en utilisant par défaut un générateur intégré.
+- **Générateur de contenu SEO** — Génère les titres meta, descriptions meta et mots-clés pour un produit, une catégorie ou tout autre objet de contenu à partir de ses champs existants.
+- **Tableau de bord de couverture SEO** — Affiche la complétude SEO du site, les indicateurs d'état par élément et les objets encore dépourvus de métadonnées, avec des liens pour les modifier.
+- **Configuration des fournisseurs SEO** — Connecte, teste, installe et met à jour les fournisseurs de génération SEO avec des identifiants chiffrés, en basculant sur un fournisseur intégré en cas d'échec.
 - **Suivi et comptage des partages** — Chaque partage effectué par un acheteur connecté ou invité est validé et enregistré, avec un suivi des totaux par plateforme exposé publiquement sur la boutique.
 - **Récompenses Partage pour Gagner** — Les membres du programme de fidélité obtiennent automatiquement des badges d'accomplissement lorsqu'ils partagent, via les critères de badge social_share.
 - **Analytique des partages** — Le personnel dispose d'un tableau de bord présentant les totaux de partages, les tendances, la répartition par plateforme, les contenus et les partageurs les plus populaires, ainsi que des rapports filtrables sur les comptages et événements de partage.
@@ -229,59 +229,64 @@
 - **Liens d'annonces** — Associer une annonce à un produit, une catégorie, un article de blog, une page ou une URL personnalisée en tant que destination cliquable.
 - **Gestion et planification des annonces** — Le personnel crée, modifie, recherche, priorise, active et définit l'expiration des annonces, et peut attacher des groupes de règles de visibilité.
 - **Pop-ups d'annonces** — Ouvrir une annonce modale avec un contenu complet et une image affichée en bannière ou en arrière-plan superposé.
-- **Catégories et étiquettes** — Organisez les articles avec des catégories hiérarchiques et des étiquettes plates, et affichez automatiquement les articles liés.
-- **Abonnés par e-mail** — Les lecteurs s'inscrivent avec une double confirmation et reçoivent des notifications immédiates, hebdomadaires ou mensuelles sur les articles, qu'ils peuvent gérer.
+- **Découverte et recherche de blog** — Les lecteurs peuvent parcourir, paginer, rechercher par texte et filtrer les articles publiés par catégorie, tag et sélection en vedette.
+- **Abonnés par e-mail** — Les lecteurs s'abonnent avec une double confirmation et reçoivent des e-mails immédiats, hebdomadaires ou mensuels sur les nouveaux articles, filtrés par catégorie, avec une gestion autonome des préférences et du désabonnement.
 - **Annonces multilingues** — Fournir des traductions par langue du titre, du corps et du texte du lien des annonces en fonction de la langue du visiteur.
-- **Rédaction d'articles et contenu double** — Rédigez des articles en texte riche ou avec le constructeur de pages complet, avec estimation automatique du temps de lecture.
-- **Flux RSS** — Publiez un flux RSS des articles récents avec un nombre configurable et un mode contenu complet ou extrait uniquement.
-- **Publication planifiée** — Publiez des articles maintenant, planifiez-les pour une date future ou revenez-en à l'état de brouillon.
-- **Partage automatique sur les réseaux sociaux** — Connectez vos comptes sociaux et partagez automatiquement les nouveaux articles avec des liens balisés UTM, renouvellement de jeton et nouvelles tentatives.
+- **Rédaction et publication d'articles** — Le personnel peut créer, modifier, supprimer définitivement, publier et rétablir les articles en brouillon, tandis que les lecteurs publics ne voient que le contenu publié.
+- **Métriques d'engagement des lecteurs** — Chaque article enregistre un nombre de vues dédupliqué par session et affiche un temps de lecture estimé.
+- **Flux RSS** — Un flux RSS configurable publie les articles récents en contenu complet ou en extraits, avec les métadonnées de l'auteur et de la taxonomie.
+- **Publication planifiée** — Un article peut se voir attribuer une heure de publication future validée et est publié automatiquement à l'échéance.
+- **Partage automatique sur les réseaux sociaux** — Les comptes sociaux connectés publient automatiquement chaque nouvel article avec des liens étiquetés campagne, et les partages sont actualisés par jeton et réessayés en cas d'échec.
 - **Annonces de la boutique** — Afficher les annonces activées dans la boutique, ordonnées par priorité, avec une rotation par défilement, cycle ou fondu, et une fermeture par session.
-- **Blog de la boutique et découverte d'articles** — Les visiteurs parcourent, filtrent et recherchent les articles publiés, avec nombre de vues et suggestions d'articles liés.
 
 ## Conception et présentation
 
-- **Suivis automatisés** — Exécute des actions ordonnées après chaque soumission : e-mails de notification, réponses automatiques aux soumissionnaires et envois webhook vers des systèmes externes.
-- **Personnalisation de la marque** — Modifiez les couleurs, la typographie et les jetons d'espacement sans code et prévisualisez-les superposés au thème actif avant publication.
-- **Logique conditionnelle** — Affiche, masque, rend obligatoire ou définit automatiquement les valeurs des champs en fonction des saisies du visiteur, à l'aide de règles définies par le personnel.
-- **Mode sombre** — Génère automatiquement le CSS du mode sombre à partir des jetons du thème pour les visiteurs dont l'appareil privilégie un schéma de couleurs sombre.
-- **Constructeur d'en-tête et de pied de page** — Assemblez les zones d'en-tête et de pied de page à partir de mises en page et de widgets prédéfinis, avec des aperçus par widget avant publication.
-- **Menus de navigation** — Affichez ou masquez les éléments de navigation par visiteur à l'aide de règles de visibilité et d'épinglage par marché.
-- **Export des réponses** — Exporte les réponses complétées d'un formulaire au format CSV avec métadonnées et valeurs de champs ordonnées, en neutralisant les cellules de formules de tableur.
-- **Protection anti-spam** — Bloque les soumissions de spam côté serveur avec des vérifications honeypot et reCAPTCHA, en gardant la clé secrète reCAPTCHA chiffrée au repos.
-- **Composants de la boutique et intégrité** — Rend les composants de la boutique soumis à des niveaux d'accès à partir de packages signés cryptographiquement dont l'intégrité est vérifiée avant utilisation.
-- **Soumissions et validation** — Collecte les entrées publiques de formulaires avec validation des champs côté serveur, téléversement de fichiers et brouillons à sauvegarder et reprendre.
-- **Espace de travail du développeur de thème** — Le personnel peut créer et valider des packages de thème dans un espace de travail isolé et limité par jetons, avec synchronisation CSS en direct et rechargement complet.
-- **Système de thèmes** — Installez, basculez et mettez à jour des packages de thèmes versionnés qui définissent les couleurs, la typographie, l'espacement et les mises en page d'en-tête/pied de page de la vitrine.
-- **Constructeur de formulaires visuel** — Créez des formulaires multi-étapes en créant, réordonnant et configurant des champs dans un éditeur visuel, puis dupliquez-les ou restaurez-les depuis une corbeille.
+- **Personnalisation de la marque** — Changer les couleurs, la typographie, les espacements et d'autres jetons de conception sans code et les voir compilés dans le feuille de style du magasin en direct avec un aperçu.
+- **Logique conditionnelle** — Des règles modifient l'obligation, la visibilité, les valeurs forcées et le saut d'étapes des champs en fonction des saisies du visiteur.
+- **Mode sombre** — Les thèmes peuvent déclarer des jetons en mode sombre et obtenir un CSS correspondant généré pour le paramètre prefers-color-scheme.
+- **Cascade des jetons de conception** — Remplacer les valeurs de conception au niveau de la marque, du thème et du composant avec un ordre de priorité défini, éditable à partir du constructeur de marque ou du côté thème.
+- **Constructeur de formulaires par glisser-déposer** — Le personnel crée et réorganise des formulaires avec des champs typés, des sections multi-étapes et une duplication en un clic, puis les affiche sur la boutique.
+- **Constructeur d'en-tête et de pied de page** — Assembler les zones d'en-tête et de pied de page à partir de modèles prédéfinis et de widgets, avec un aperçu en direct de chaque widget avant la publication.
+- **Menus de navigation** — Créer des menus d'en-tête et de pied de page qui affichent ou masquent les éléments selon l'utilisateur, en fonction des règles de visibilité par appareil et session.
+- **Niveaux de sécurité des pages** — Contrôler quels composants et personnalisations sont autorisés sur une page en validant les autorisations de type de composant, de niveau et de placement.
+- **Modèles de page et composants** — Afficher des pages à partir de modèles de composant enregistrés et versionnés avec le contexte de l'instance et de la page fusionnés pour l'affichage.
+- **Gestion et export des réponses** — Le personnel exporte les réponses complétées au format CSV et récupère ou supprime définitivement les formulaires supprimés depuis la corbeille.
+- **Protection anti-spam** — Les vérifications Honeypot et reCAPTCHA éliminent ou rejettent silencieusement les soumissions de spam avant leur stockage.
+- **Actions et notifications de soumission** — Chaque soumission peut déclencher des e-mails de notification au personnel, des réponses automatiques modélisées et des webhooks signés vers des systèmes externes.
+- **Capture et validation des soumissions** — Les visiteurs soumettent des formulaires avec des champs validés côté serveur, des téléversements de fichiers sécurisés et des brouillons enregistrés pour une complétion partielle.
+- **Ensemble d'outils pour développeurs de thèmes** — Les développeurs obtiennent un espace de travail tokenisé qui synchronise les fichiers de thème depuis un SDK ou un ZIP, compile le CSS des jetons et valide le thème avant la mise en ligne.
+- **Système de thème** — Parcourir, installer et maintenir à jour les thèmes du magasin à partir du catalogue du serveur de mise à jour, avec des modèles d'en-tête/pied de page intégrés appliqués lors de l'installation.
+- **Types de widgets** — Insérer et apercevoir des widgets du magasin tels que le logo, la recherche, le panier miniature, le menu de compte, et les sélecteurs de langue/monnaie.
 
 ## Générateur de pages
 
-- **Constructeur d'éléments personnalisés** — Créez, mettez à jour, organisez et supprimez des éléments de créateur de pages réutilisables depuis un seul endroit.
-- **Brouillons et historique des versions** — Enregistrez des brouillons numérotés, publiez une seule version en ligne avec un enregistrement attribué et revenez à n'importe quel instantané antérieur.
-- **Éditeur de pages par glisser-déposer** — Construisez et organisez des pages à partir d'éléments imbriquables, en les ajoutant, modifiant, réordonnant et copiant.
-- **Liaison de données dynamique** — Associez les champs des éléments aux données en direct des produits, commandes ou clients pour que le contenu se remplisse automatiquement.
-- **Règles de visibilité des éléments** — Affichez, masquez ou différez des éléments individuels par visiteur selon la géographie, la langue, la devise, l'appareil, le statut et l'heure.
-- **Aperçu en direct et rendu** — Prévisualisez un élément par rapport à un enregistrement choisi et rendez-le avec des données résolues avant sa mise en ligne.
-- **Pages multilingues** — Mettez en file d'attente la traduction en arrière-plan des éléments de texte des pages vers plusieurs langues cibles.
-- **Modèles de pages et d'éléments** — Commencez de nouvelles pages à partir de modèles stockés et dupliquez des pages entières ou des éléments individuels pour réutilisation, avec des miniatures d'aperçu capturées automatiquement.
-- **Paramètres et SEO par page** — Définissez les métadonnées SEO, le thème, l'en-tête/pied de page, la conception, l'authentification et le comportement de cache de chaque page.
-- **Compositeur visuel d'éléments** — Construisez la mise en page d'un élément en ajoutant, imbriquant, réordonnant et en appliquant des préréglages de colonnes aux parties enfants.
+- **Constructeur d'éléments personnalisés** — Composer des éléments de page réutilisables à partir de primitives dans un éditeur arborescent, en utilisant des modèles de mise en page en colonnes pour organiser les conteneurs enfants.
+- **Brouillon, publication et historique des versions** — Éditer en brouillon, publier une seule version en ligne, apercevoir n'importe quelle sauvegarde, et revenir à une version antérieure de la page.
+- **liaison de données en temps réel** — Mapper les champs de contenu d'élément aux champs d'un modèle afin que les éléments affichent des données réelles, y compris des valeurs calculées, des miniatures, des prix et des dates.
+- **Aperçu en direct avec des enregistrements réels** — Apercevoir et afficher un élément personnalisé contre un enregistrement réel sélectionné avant de le publier sur le magasin.
+- **Pages multilingues** — Traduire le contenu des pages et éléments en plusieurs langues, immédiatement ou via des tâches en arrière-plan planifiées, en cas de non-disponibilité de traduction exacte, revenir à la langue de base.
+- **Modèles de page et d'élément** — Commencer une page à partir d'un modèle enregistré et réutiliser des pages ou éléments existants en dupliquant leur structure complète.
+- **Paramètres de page & SEO** — Configurer le SEO, le thème, l'en-tête/pied de page, la conception, l'authentification, le cache et les options de traduction d'une page, ainsi qu'une miniature d'aperçu capturée.
+- **Bibliothèque d'éléments réutilisables** — Enregistrer, parcourir, chercher et filtrer une bibliothèque d'éléments personnalisés par nom, modèle cible et statut actif.
+- **Règles de visibilité et de ciblage** — Afficher ou masquer les éléments selon l'utilisateur en utilisant des règles géo, langue, devise, heure et emploi du temps, avec un contenu personnalisé affiché uniquement lorsqu'une règle est satisfaite.
+- **Éditeur visuel de page** — Créer et organiser des pages à partir d'éléments imbriqués, puis les sauvegarder, les réorganiser, les dupliquer ou les supprimer avec le brouillon de page synchronisé.
 
 ## Bibliothèque multimédia
 
-- **Bibliothèque multimédia et organisation** — Téléversez, recherchez, étiquetez et organisez les médias dans des dossiers imbriqués, avec des actions groupées et un suivi de l'utilisation dans toute la boutique.
-- **Corbeille des médias** — Supprimez les médias de manière douce, consultez les éléments supprimés, restaurez ce dont vous avez besoin et purgez définitivement le reste.
-- **Livraison d'images responsives** — Les images de la boutique sont optimisées et servies en sources responsives AVIF/WebP avec des vignettes générées pour des chargements de pages plus rapides.
-- **Téléversements de médias sécurisés** — Les téléversements sont examinés pour détecter les types de fichiers dangereux et les scripts déguisés avant que tout actif ne soit enregistré.
-- **Vidéos et médias riches** — Téléversez des vidéos et des actifs 3D qui sont transcodés en formats web, dotés d'images d'affiche et diffusés avec prise en charge de la navigation.
+- **Bibliothèque multimédia** — Téléversez, organisez en dossiers, étiquetez, modifiez en masse et suivez l'utilisation de chaque image ou vidéo dans toute la boutique.
+- **Traduction des médias** — Les champs de texte des ressources, tels que le texte alternatif et les légendes, peuvent être traduits dans plusieurs langues et marqués comme vérifiés.
+- **Corbeille et récupération des ressources** — Les ressources supprimées sont placées dans une corbeille où elles peuvent être restaurées ou purgées définitivement, afin que rien ne soit perdu par accident.
+- **Optimisation d'images responsive** — Les images sont converties en AVIF/WebP avec plusieurs tailles de vignettes et servies comme sources d'images responsive adaptées à chaque appareil.
+- **Hébergement et streaming vidéo** — Les vidéos téléversées sont transcodées en WebM/MP4, servies avec prise en charge du positionnement et une image d'affiche pour les pages produits et contenu.
 
 ## Recherche et découverte
 
-- **Recherche de documents** — Indexe et recherche le texte des fichiers PDF, Word, Excel et texte téléversés, avec des extraits de résultats surlignés.
-- **Analytique et insights de recherche** — Suit le volume de recherche, les taux de résultats nuls, le taux de clic, les temps de réponse, les requêtes tendance et exporte les données au format CSV.
-- **Merchandising de recherche** — Les marchands orientent les résultats de recherche avec des règles de redirection et des synonymes définis par le marchand, ainsi que des suggestions de synonymes basées sur les données.
-- **Recherche sur le site de la boutique** — Les acheteurs recherchent des produits, des catégories, des marques et des articles de blog avec un appariement sensible à la langue, une expansion des synonymes et des résultats tolérants aux fautes de frappe.
+- **Recherche dans les documents** — Indexe et recherche le texte à l'intérieur des fichiers PDF, Word, Excel et texte brut téléversés.
+- **Analytique de recherche** — Consultez les requêtes tendance et sans résultat, les taux de clic et les statistiques du tableau de bord, avec export CSV.
+- **Autocomplétion de recherche** — Affiche des correspondances prédictives pendant la saisie du client, regroupées par produits, catégories, marques et articles de blog.
+- **Redirections de recherche** — Redirige des termes de recherche spécifiques vers une URL choisie à l'aide de règles exactes, de contenu, de préfixe ou d'expressions régulières.
+- **Recherche du site** — Les clients recherchent des produits, catégories, marques et articles de blog avec des filtres par type, prix et stock, un tri, une pagination et des résultats localisés.
+- **Tolérance aux fautes et synonymes** — Les requêtes approximatives ou mal orthographiées renvoient toujours des résultats grâce à la correction orthographique, à l'appariement flou et à l'expansion des synonymes.
 
 ## Internationalisation
 

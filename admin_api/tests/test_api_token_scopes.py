@@ -120,7 +120,7 @@ def test_has_scope_levels():
 
 
 def test_traffic_with_scope_returns_200():
-    staff = UserFactory(is_staff=True)
+    staff = _grant_category(UserFactory(is_staff=True), analytics="view")
     token = _token(staff, scopes={"analytics.traffic": "read"})
     resp = _client(token).get(TRAFFIC_URL, {"period": "30_days"})
     assert resp.status_code == 200
@@ -137,25 +137,42 @@ def test_traffic_with_scope_returns_200():
 
 
 def test_traffic_without_scope_returns_403():
-    staff = UserFactory(is_staff=True)
+    # The category is granted, so the missing token SCOPE is what refuses.
+    staff = _grant_category(UserFactory(is_staff=True), analytics="view")
     token = _token(staff, scopes={"orders": "read"})  # wrong scope
     resp = _client(token).get(TRAFFIC_URL)
     assert resp.status_code == 403
 
 
+def test_traffic_scope_does_not_exceed_the_token_owners_role():
+    # A token acts as its owner: the scope alone must not open what the owner's
+    # own role does not cover.
+    staff = _grant_category(UserFactory(is_staff=True), content="full")
+    token = _token(staff, scopes={"analytics.traffic": "read"})
+    resp = _client(token).get(TRAFFIC_URL, {"period": "30_days"})
+    assert resp.status_code == 403
+
+
 def test_traffic_bad_period_returns_400():
-    staff = UserFactory(is_staff=True)
+    staff = _grant_category(UserFactory(is_staff=True), analytics="view")
     token = _token(staff, scopes={"analytics.traffic": "read"})
     resp = _client(token).get(TRAFFIC_URL, {"period": "nonsense"})
     assert resp.status_code == 400
 
 
 def test_session_staff_reaches_traffic_without_token():
-    staff = UserFactory(is_staff=True, password="pw12345")
+    staff = _grant_category(UserFactory(is_staff=True, password="pw12345"), analytics="view")
     client = APIClient()
     client.force_authenticate(user=staff)
     resp = client.get(TRAFFIC_URL, {"period": "7_days"})
     assert resp.status_code == 200
+
+
+def test_session_staff_without_the_analytics_category_cannot_reach_traffic():
+    client = APIClient()
+    client.force_authenticate(user=UserFactory(is_staff=True))
+    resp = client.get(TRAFFIC_URL, {"period": "7_days"})
+    assert resp.status_code == 403
 
 
 # --------------------------------------------------------------------------- #
@@ -189,14 +206,15 @@ def test_write_scope_passes_scope_gate_on_write_method():
 
 
 def test_scope_does_not_leak_across_resources():
-    staff = UserFactory(is_staff=True)
+    # The role covers both, so the missing token SCOPE is what refuses.
+    staff = _grant_category(UserFactory(is_staff=True), orders="view", catalog="view")
     token = _token(staff, scopes={"orders": "read"})
     # An orders token cannot read products.
     assert _client(token).get("/api/admin/products/").status_code == 403
 
 
 def test_write_scope_implies_read():
-    staff = UserFactory(is_staff=True)
+    staff = _grant_category(UserFactory(is_staff=True), orders="full")
     token = _token(staff, scopes={"orders": "write"})
     # A write grant also satisfies GET.
     assert _client(token).get(ORDERS_LIST).status_code == 200

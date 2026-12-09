@@ -22,7 +22,7 @@ from rest_framework.decorators import api_view, permission_classes, throttle_cla
 from rest_framework.response import Response
 
 from admin_api.models import CustomerMessage, MessageReadReceipt, MessageReply
-from admin_api.permissions import IsStaffWithWritePermission, category_permission
+from admin_api.permissions import category_permission
 from admin_api.serializers.auth import ErrorResponseSerializer
 from admin_api.serializers.messages import (
     MessageFilterSerializer,
@@ -34,6 +34,7 @@ from admin_api.serializers.messages import (
 )
 from admin_api.throttling import AdminAPIThrottle
 from orders.models import OrderNote
+from staff_roles.permissions import category_access_permission
 
 
 def generate_error_reference():
@@ -344,7 +345,7 @@ def _transform_order_note_detail(note):
     },
 )
 @api_view(["GET"])
-@permission_classes([IsStaffWithWritePermission])
+@permission_classes([category_access_permission("customers")])
 @throttle_classes([AdminAPIThrottle])
 def message_list(request):
     """
@@ -501,7 +502,7 @@ def message_list(request):
     },
 )
 @api_view(["GET"])
-@permission_classes([IsStaffWithWritePermission])
+@permission_classes([category_access_permission("customers")])
 @throttle_classes([AdminAPIThrottle])
 def message_detail(request, source, message_id):
     """
@@ -770,7 +771,7 @@ def update_message_status(request, source, message_id):
     },
 )
 @api_view(["GET"])
-@permission_classes([IsStaffWithWritePermission])
+@permission_classes([category_access_permission("customers")])
 @throttle_classes([AdminAPIThrottle])
 def unread_count(request):
     """
@@ -837,7 +838,7 @@ def unread_count(request):
     },
 )
 @api_view(["GET"])
-@permission_classes([IsStaffWithWritePermission])
+@permission_classes([category_access_permission("customers")])
 @throttle_classes([AdminAPIThrottle])
 def message_counts(request):
     """

@@ -11,11 +11,11 @@ from django.contrib.auth.password_validation import validate_password
 from django.contrib.auth.tokens import default_token_generator
 from django.core.exceptions import ValidationError
 from django.db import transaction
-from django.utils.encoding import force_bytes
-from django.utils.http import urlsafe_base64_decode, urlsafe_base64_encode
+from django.utils.http import urlsafe_base64_decode
 from django.utils.translation import gettext_lazy as _
 from drf_spectacular.utils import OpenApiResponse, extend_schema, extend_schema_view
 from rest_framework import status, viewsets
+from rest_framework.authentication import SessionAuthentication
 from rest_framework.authtoken.models import Token
 from rest_framework.decorators import (
     action,
@@ -32,6 +32,11 @@ from core.api.api_descriptions import (
 )
 from core.api.authentication import HeadlessAPIMixin
 from core.api.throttling import PublicWriteThrottle
+from core.services.mfa_session import (
+    complete_session_mfa,
+    mfa_code_attempts_exhausted,
+    user_has_mfa,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -47,14 +52,31 @@ from .serializers import (
     CustomerProfileSerializer,
     CustomerProfileUpdateSerializer,
     DashboardPreferencesSerializer,
+    MFALoginSerializer,
     PasswordResetConfirmSerializer,
     PasswordResetSerializer,
     PreferenceUpdateSerializer,
     UserLoginSerializer,
     UserRegistrationSerializer,
 )
+from .services.headless_login import (
+    CHALLENGE_MAX_AGE,
+    ChallengeError,
+    consume_mfa_login_challenge,
+    get_authenticate_form_class,
+    issue_mfa_login_challenge,
+    mfa_login_methods,
+    resolve_mfa_login_challenge,
+)
+from .services.password_reset_links import build_password_reset_url
 
 User = get_user_model()
+
+# Signing in, registering and resetting a password must work for a client that
+# still sends an old API token: token authentication would answer "Invalid token"
+# before the view runs, and tokens are revoked when an account turns 2FA on.
+# Session authentication stays so signed-in browsers keep their CSRF check.
+SIGN_IN_AUTHENTICATION = [SessionAuthentication]
 
 
 def preference_center_required(view_func):
@@ -98,7 +120,7 @@ def preference_center_required(view_func):
     },
 )
 @api_view(["POST"])
-@authentication_classes(HeadlessAPIMixin.authentication_classes)
+@authentication_classes(SIGN_IN_AUTHENTICATION)
 @permission_classes([AllowAny])
 def register(request):
     """
@@ -113,8 +135,9 @@ def register(request):
         # Create auth token
         token, created = Token.objects.get_or_create(user=user)
 
-        # Log the user in
-        login(request, user)
+        # Log the user in. Several auth backends are configured (SSO, model,
+        # allauth), so the one that owns this password account must be named.
+        login(request, user, backend="django.contrib.auth.backends.ModelBackend")
 
         # Get profile data
         profile = user.profile
@@ -139,16 +162,34 @@ def register(request):
     tags=["Accounts"],
     summary=_("User login"),
     description=_(
-        "Authenticate user with email and password. Returns user profile and authentication token for API access."
+        "Authenticate user with email and password. Returns user profile and authentication token for API access.\n\n"
+        "**Two-factor authentication:** if the account has 2FA turned on, the password alone does not sign in. "
+        'The response is 403 with `code: "mfa_required"`, an `mfa_token` valid for `expires_in` seconds, and '
+        "the code types the account can use (`methods`: `totp`, `recovery_codes`). Send the token and a code to "
+        "`POST /api/accounts/login/2fa/` to finish signing in."
     ),
     request=UserLoginSerializer,
     responses={
         200: OpenApiResponse(description=_("Login successful, returns user data and auth token")),
         400: OpenApiResponse(description=_("Invalid credentials or account inactive")),
+        403: OpenApiResponse(
+            description=_("Password accepted; the account has 2FA, so a code is required"),
+            response={
+                "type": "object",
+                "properties": {
+                    "success": {"type": "boolean"},
+                    "code": {"type": "string", "enum": ["mfa_required"]},
+                    "message": {"type": "string"},
+                    "mfa_token": {"type": "string"},
+                    "methods": {"type": "array", "items": {"type": "string"}},
+                    "expires_in": {"type": "integer"},
+                },
+            },
+        ),
     },
 )
 @api_view(["POST"])
-@authentication_classes(HeadlessAPIMixin.authentication_classes)
+@authentication_classes(SIGN_IN_AUTHENTICATION)
 @permission_classes([AllowAny])
 def user_login(request):
     """
@@ -160,29 +201,133 @@ def user_login(request):
     if serializer.is_valid():
         user = serializer.validated_data["user"]
 
-        # Create or get auth token
-        token, created = Token.objects.get_or_create(user=user)
+        # A password alone never signs in an account with 2FA: hand back a
+        # challenge for the second step instead of a session and token.
+        if user_has_mfa(user):
+            return _mfa_required_response(user)
 
-        # Log the user in
-        login(request, user)
-
-        # Get profile data
-        profile = CustomerProfile.get_or_create_for_user(user)
-        profile_serializer = CustomerProfileSerializer(profile)
-
-        return Response(
-            {
-                "success": True,
-                "message": _("Login successful."),
-                "data": {"user": profile_serializer.data, "token": token.key},
-            },
-            status=status.HTTP_200_OK,
-        )
+        return _complete_login(request, user)
 
     return Response(
         {"success": False, "message": _("Login failed."), "errors": serializer.errors},
         status=status.HTTP_400_BAD_REQUEST,
     )
+
+
+def _mfa_required_response(user):
+    return Response(
+        {
+            "success": False,
+            "code": "mfa_required",
+            "message": _("Enter the code from your authenticator app to finish signing in."),
+            "mfa_token": issue_mfa_login_challenge(user),
+            "methods": mfa_login_methods(user),
+            "expires_in": CHALLENGE_MAX_AGE,
+        },
+        status=status.HTTP_403_FORBIDDEN,
+    )
+
+
+def _complete_login(request, user, *, mfa_verified=False):
+    """Sign ``user`` in on this request and return the login response with their API token."""
+    token, _created = Token.objects.get_or_create(user=user)
+    login(request, user, backend="django.contrib.auth.backends.ModelBackend")
+    if mfa_verified:
+        complete_session_mfa(request)
+
+    profile = CustomerProfile.get_or_create_for_user(user)
+    profile_serializer = CustomerProfileSerializer(profile)
+    return Response(
+        {
+            "success": True,
+            "message": _("Login successful."),
+            "data": {"user": profile_serializer.data, "token": token.key},
+        },
+        status=status.HTTP_200_OK,
+    )
+
+
+@extend_schema(
+    tags=["Accounts"],
+    summary=_("Finish login with a 2FA code"),
+    description=_(
+        "Second step of signing in to an account with two-factor authentication. Send the `mfa_token` "
+        "from `POST /api/accounts/login/` and a code from the authenticator app (or a recovery code). "
+        "Returns the same user data and auth token as a normal login.\n\n"
+        "The token expires after 5 minutes, stops working if the password changes, and finishes at most "
+        "one sign-in. A wrong code can be retried with the same token. Code attempts are limited per "
+        "account (5 per 5 minutes); past the limit the response is 429."
+    ),
+    request=MFALoginSerializer,
+    responses={
+        200: OpenApiResponse(description=_("Login successful, returns user data and auth token")),
+        400: OpenApiResponse(
+            description=_(
+                'Missing fields (`errors`), wrong code (`code: "invalid_code"`), or an invalid, '
+                'expired or already used token (`code: "mfa_token_invalid"`)'
+            )
+        ),
+        429: OpenApiResponse(description=_("Too many code attempts for this account")),
+    },
+)
+@api_view(["POST"])
+@authentication_classes(SIGN_IN_AUTHENTICATION)
+@permission_classes([AllowAny])
+def user_login_2fa(request):
+    """
+    Finish a headless login with a 2FA code
+    POST /api/accounts/login/2fa/
+    """
+    serializer = MFALoginSerializer(data=request.data)
+    if not serializer.is_valid():
+        return Response(
+            {"success": False, "message": _("Login failed."), "errors": serializer.errors},
+            status=status.HTTP_400_BAD_REQUEST,
+        )
+
+    invalid_token = Response(
+        {
+            "success": False,
+            "code": "mfa_token_invalid",
+            "message": _("This sign-in has expired. Please sign in again."),
+        },
+        status=status.HTTP_400_BAD_REQUEST,
+    )
+    try:
+        user, nonce = resolve_mfa_login_challenge(serializer.validated_data["mfa_token"])
+    except ChallengeError:
+        return invalid_token
+
+    too_many_attempts = Response(
+        {
+            "success": False,
+            "code": "too_many_attempts",
+            "message": _("Too many attempts. Please wait a few minutes and try again."),
+        },
+        status=status.HTTP_429_TOO_MANY_REQUESTS,
+    )
+    if mfa_code_attempts_exhausted(request._request, user):
+        return too_many_attempts
+
+    form = get_authenticate_form_class()(
+        user=user, data={"code": serializer.validated_data["code"]}
+    )
+    if not form.is_valid():
+        if form.has_error("code", code="too_many_login_attempts"):  # allauth's own limit
+            return too_many_attempts
+        return Response(
+            {"success": False, "code": "invalid_code", "message": _("Incorrect code.")},
+            status=status.HTTP_400_BAD_REQUEST,
+        )
+
+    if not consume_mfa_login_challenge(nonce):
+        return invalid_token
+
+    response = _complete_login(request, user, mfa_verified=True)
+    # Records the 2FA sign-in the way allauth's own 2FA step does (authenticator
+    # last-used time, "mfa" in the session's authentication methods).
+    form.save()
+    return response
 
 
 @extend_schema(
@@ -227,7 +372,10 @@ def user_logout(request):
     tags=["Accounts"],
     summary=_("Request password reset"),
     description=_(
-        "Request a password reset email. Sends reset link to email if account exists. Always returns success to prevent email enumeration. Rate limited to 20 requests per hour."
+        "Request a password reset email. Sends reset link to email if account exists. Always returns success to prevent email enumeration. Rate limited to 20 requests per hour.\n\n"
+        "The link opens `/reset-password/{uidb64}/{token}/` on the headless storefront set in Site Settings, "
+        "which finishes with `POST /api/accounts/password-reset-confirm/{uidb64}/{token}/`. If none is set, it "
+        "opens the store's own reset page."
     ),
     request=PasswordResetSerializer,
     responses={
@@ -239,7 +387,7 @@ def user_logout(request):
     },
 )
 @api_view(["POST"])
-@authentication_classes(HeadlessAPIMixin.authentication_classes)
+@authentication_classes(SIGN_IN_AUTHENTICATION)
 @permission_classes([AllowAny])
 @throttle_classes([PublicWriteThrottle])
 def password_reset_request(request):
@@ -256,17 +404,12 @@ def password_reset_request(request):
         users = User.objects.filter(email=email, is_active=True)
 
         for user in users:
-            # Generate password reset token
-            token = default_token_generator.make_token(user)
-            uid = urlsafe_base64_encode(force_bytes(user.pk))
-
-            # Create reset URL (frontend will handle this)
-            reset_url = f"{settings.FRONTEND_URL}/reset-password/{uid}/{token}/"
-
-            # Send email via template system
             from email_system.services.email_sender import EmailSendingService
 
+            # Any failure is logged, never surfaced: a 500 for known emails
+            # (and 200 for unknown ones) would reveal which accounts exist.
             try:
+                reset_url = build_password_reset_url(user)
                 EmailSendingService.send_template_email(
                     to_email=user.email,
                     template_type="password_reset",
@@ -276,8 +419,8 @@ def password_reset_request(request):
                         "expiry_hours": getattr(settings, "PASSWORD_RESET_TIMEOUT", 259200) // 3600,
                     },
                 )
-            except Exception as e:
-                logger.error(f"Failed to send password reset email to {user.email}: {e}")
+            except Exception:
+                logger.exception("Failed to send password reset email to user %s", user.pk)
 
         # Always return success to prevent email enumeration
         return Response(
@@ -309,7 +452,7 @@ def password_reset_request(request):
     },
 )
 @api_view(["POST"])
-@authentication_classes(HeadlessAPIMixin.authentication_classes)
+@authentication_classes(SIGN_IN_AUTHENTICATION)
 @permission_classes([AllowAny])
 def password_reset_confirm(request, uidb64, token):
     """

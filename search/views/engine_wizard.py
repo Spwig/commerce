@@ -13,6 +13,7 @@ from django.utils.translation import gettext_lazy as _
 from django.views.generic import TemplateView
 
 from search.models import SearchEngine
+from staff_roles.decorators import requires_category_access
 
 # Content type choices for the wizard
 CONTENT_TYPE_CHOICES = [
@@ -78,6 +79,7 @@ class WizardSessionMixin:
 
 
 @method_decorator(staff_member_required, name="dispatch")
+@method_decorator(requires_category_access("search"), name="dispatch")
 class EngineWizardStep1View(WizardSessionMixin, TemplateView):
     """
     Step 1: Basic Information
@@ -133,6 +135,7 @@ class EngineWizardStep1View(WizardSessionMixin, TemplateView):
 
 
 @method_decorator(staff_member_required, name="dispatch")
+@method_decorator(requires_category_access("search"), name="dispatch")
 class EngineWizardStep2View(WizardSessionMixin, TemplateView):
     """
     Step 2: Content Types
@@ -170,6 +173,7 @@ class EngineWizardStep2View(WizardSessionMixin, TemplateView):
 
 
 @method_decorator(staff_member_required, name="dispatch")
+@method_decorator(requires_category_access("search"), name="dispatch")
 class EngineWizardStep3View(WizardSessionMixin, TemplateView):
     """
     Step 3: Weight Configuration (Optional)
@@ -220,6 +224,7 @@ class EngineWizardStep3View(WizardSessionMixin, TemplateView):
 
 
 @method_decorator(staff_member_required, name="dispatch")
+@method_decorator(requires_category_access("search"), name="dispatch")
 class EngineWizardStep4View(WizardSessionMixin, TemplateView):
     """
     Step 4: Review & Create

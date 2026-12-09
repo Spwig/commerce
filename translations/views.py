@@ -14,6 +14,8 @@ from django.utils import timezone
 from django.utils.translation import gettext as _
 from django.views.decorators.http import require_http_methods
 
+from staff_roles.decorators import requires_category_access
+
 logger = logging.getLogger(__name__)
 
 
@@ -84,6 +86,7 @@ def get_quantization_friendly_name(quantization, model_id=None):
 
 
 @staff_member_required
+@requires_category_access("translations")
 def dashboard_view(request):
     """Main translation service dashboard"""
 
@@ -314,6 +317,7 @@ def sync_models_with_service_data(service_models, system_info):
 
 
 @staff_member_required
+@requires_category_access("translations")
 def local_service_view(request):
     """Local translation service management - returns template immediately for progressive loading"""
     if _is_shared_fleet():
@@ -333,6 +337,7 @@ def local_service_view(request):
 
 
 @staff_member_required
+@requires_category_access("translations")
 def local_service_data_api(request):
     """API endpoint for local service data - returns JSON for progressive loading"""
 
@@ -545,6 +550,7 @@ def local_service_data_api(request):
 
 
 @staff_member_required
+@requires_category_access("translations")
 @require_http_methods(["POST"])
 def quick_translate_view(request):
     """Quick translation test endpoint"""
@@ -576,6 +582,7 @@ def quick_translate_view(request):
 
 
 @staff_member_required
+@requires_category_access("translations")
 @require_http_methods(["POST"])
 def run_benchmark_view(request):
     """Run translation benchmark"""
@@ -595,6 +602,7 @@ def run_benchmark_view(request):
 
 
 @staff_member_required
+@requires_category_access("translations")
 @require_http_methods(["GET"])
 def download_status_view(request):
     """Get model download status"""
@@ -609,6 +617,7 @@ def download_status_view(request):
 
 
 @staff_member_required
+@requires_category_access("translations")
 @shared_fleet_blocked
 @require_http_methods(["POST"])
 def start_download_view(request):
@@ -641,6 +650,7 @@ def start_download_view(request):
 
 
 @staff_member_required
+@requires_category_access("translations")
 @shared_fleet_blocked
 @require_http_methods(["POST"])
 def toggle_translation_service_view(request):
@@ -666,6 +676,7 @@ def toggle_translation_service_view(request):
 
 
 @staff_member_required
+@requires_category_access("translations")
 @shared_fleet_blocked
 @require_http_methods(["GET"])
 def docker_status_view(request):
@@ -689,6 +700,7 @@ def docker_status_view(request):
 
 
 @staff_member_required
+@requires_category_access("translations")
 @shared_fleet_blocked
 @require_http_methods(["POST"])
 def docker_start_view(request):
@@ -705,6 +717,7 @@ def docker_start_view(request):
 
 
 @staff_member_required
+@requires_category_access("translations")
 @shared_fleet_blocked
 @require_http_methods(["POST"])
 def docker_stop_view(request):
@@ -721,6 +734,7 @@ def docker_stop_view(request):
 
 
 @staff_member_required
+@requires_category_access("translations")
 @shared_fleet_blocked
 @require_http_methods(["POST"])
 def docker_restart_view(request):
@@ -737,6 +751,7 @@ def docker_restart_view(request):
 
 
 @staff_member_required
+@requires_category_access("translations")
 @shared_fleet_blocked
 @require_http_methods(["GET"])
 def docker_logs_view(request):
@@ -749,6 +764,7 @@ def docker_logs_view(request):
 
 
 @staff_member_required
+@requires_category_access("translations")
 @shared_fleet_blocked
 @require_http_methods(["POST"])
 def docker_pull_view(request):
@@ -768,6 +784,7 @@ def docker_pull_view(request):
 
 
 @staff_member_required
+@requires_category_access("translations")
 @require_http_methods(["GET"])
 def quantization_list_view(request):
     """List available quantization levels"""
@@ -805,6 +822,7 @@ def quantization_list_view(request):
 
 
 @staff_member_required
+@requires_category_access("translations")
 @shared_fleet_blocked
 @require_http_methods(["POST"])
 def quantization_set_view(request):
@@ -858,6 +876,7 @@ def quantization_set_view(request):
 
 
 @staff_member_required
+@requires_category_access("translations")
 @shared_fleet_blocked
 @require_http_methods(["POST"])
 def quantization_download_view(request):
@@ -901,6 +920,7 @@ def quantization_download_view(request):
 
 # Language Management Views
 @staff_member_required
+@requires_category_access("translations")
 def language_management_view(request):
     """Language management interface"""
 
@@ -938,6 +958,7 @@ def language_management_view(request):
 
 
 @staff_member_required
+@requires_category_access("translations")
 @require_http_methods(["GET"])
 def languages_list_api(request):
     """API endpoint to get all languages with their status"""
@@ -975,6 +996,7 @@ def languages_list_api(request):
 
 
 @staff_member_required
+@requires_category_access("translations")
 @require_http_methods(["POST"])
 def language_activate_api(request):
     """Activate or deactivate a language"""
@@ -1013,6 +1035,7 @@ def language_activate_api(request):
 
 
 @staff_member_required
+@requires_category_access("translations")
 @require_http_methods(["POST"])
 def languages_reorder_api(request):
     """Reorder languages"""
@@ -1031,6 +1054,7 @@ def languages_reorder_api(request):
 
 
 @staff_member_required
+@requires_category_access("translations")
 @require_http_methods(["POST"])
 def languages_bulk_update_api(request):
     """Bulk update language activation status"""
@@ -1940,6 +1964,7 @@ def toggle_provider_api(request, account_id):
 
 
 @staff_member_required
+@requires_category_access("translations")
 @login_required
 def translation_jobs_redirect(request):
     """Redirect from old Django admin URL to new interface"""
@@ -1951,6 +1976,7 @@ def translation_jobs_redirect(request):
 
 
 @staff_member_required
+@requires_category_access("translations")
 @login_required
 def translation_jobs_view(request):
     """Main view for translation job management"""
@@ -2050,6 +2076,7 @@ def translation_jobs_view(request):
 
 
 @staff_member_required
+@requires_category_access("translations")
 @require_http_methods(["GET"])
 def jobs_list_api(request):
     """API endpoint to list translation jobs with filtering and pagination"""
@@ -2114,6 +2141,7 @@ def jobs_list_api(request):
 
 
 @staff_member_required
+@requires_category_access("translations")
 @require_http_methods(["POST"])
 def create_job_api(request):
     """API endpoint to create a new translation job"""
@@ -2164,6 +2192,7 @@ def create_job_api(request):
 
 
 @staff_member_required
+@requires_category_access("translations")
 @require_http_methods(["GET"])
 def job_detail_api(request, job_id):
     """API endpoint to get translation job details"""
@@ -2221,6 +2250,7 @@ def job_detail_api(request, job_id):
 
 
 @staff_member_required
+@requires_category_access("translations")
 @require_http_methods(["PATCH"])
 def update_job_api(request, job_id):
     """API endpoint to update a translation job"""
@@ -2255,6 +2285,7 @@ def update_job_api(request, job_id):
 
 
 @staff_member_required
+@requires_category_access("translations")
 @require_http_methods(["DELETE"])
 def cancel_job_api(request, job_id):
     """API endpoint to cancel a translation job"""
@@ -2290,6 +2321,7 @@ def cancel_job_api(request, job_id):
 
 
 @staff_member_required
+@requires_category_access("translations")
 @require_http_methods(["POST"])
 def retry_job_api(request, job_id):
     """API endpoint to retry a failed translation job"""
@@ -2336,6 +2368,7 @@ def retry_job_api(request, job_id):
 
 
 @staff_member_required
+@requires_category_access("translations")
 @require_http_methods(["POST"])
 def start_job_api(request, job_id):
     """API endpoint to manually start a translation job"""
@@ -2369,6 +2402,7 @@ def start_job_api(request, job_id):
 
 
 @staff_member_required
+@requires_category_access("translations")
 @require_http_methods(["GET"])
 def queue_status_api(request):
     """API endpoint to get translation queue statistics"""
@@ -2414,6 +2448,7 @@ def queue_status_api(request):
 
 
 @staff_member_required
+@requires_category_access("translations")
 @require_http_methods(["POST"])
 def bulk_create_jobs_api(request):
     """API endpoint to create multiple translation jobs"""
@@ -2459,6 +2494,7 @@ def bulk_create_jobs_api(request):
 
 
 @staff_member_required
+@requires_category_access("translations")
 def ui_translations_editor_view(request):
     """UI Translation editor — main view."""
     from translations.coverage_service import TranslationCoverageService
@@ -2518,6 +2554,7 @@ def ui_translations_editor_view(request):
 
 
 @staff_member_required
+@requires_category_access("translations")
 @require_http_methods(["GET"])
 def ui_translations_api(request, language_code):
     """Get all UI strings with translations for a specific language."""
@@ -2610,6 +2647,7 @@ def ui_translations_api(request, language_code):
 
 
 @staff_member_required
+@requires_category_access("translations")
 @require_http_methods(["POST"])
 def ui_translations_save_api(request, language_code):
     """Save UI translations for a specific language."""
@@ -2702,6 +2740,7 @@ def ui_translations_save_api(request, language_code):
 
 
 @staff_member_required
+@requires_category_access("translations")
 @require_http_methods(["POST"])
 def ui_translations_auto_translate_api(request, language_code):
     """Trigger auto-translation for a specific language."""
@@ -2725,6 +2764,7 @@ def ui_translations_auto_translate_api(request, language_code):
 
 
 @staff_member_required
+@requires_category_access("translations")
 @require_http_methods(["GET"])
 def ui_translations_export_api(request, language_code):
     """Export UI translations for a language as a downloadable JSON file."""
@@ -2837,6 +2877,7 @@ def _validate_import_file(request, language_code):
 
 
 @staff_member_required
+@requires_category_access("translations")
 @require_http_methods(["POST"])
 def ui_translations_import_preview_api(request, language_code):
     """Validate an import file and return a preview summary without applying."""
@@ -2891,6 +2932,7 @@ def ui_translations_import_preview_api(request, language_code):
 
 
 @staff_member_required
+@requires_category_access("translations")
 @require_http_methods(["POST"])
 def ui_translations_import_apply_api(request, language_code):
     """Apply an imported translation pack to the language."""
@@ -2949,6 +2991,7 @@ def ui_translations_import_apply_api(request, language_code):
 
 
 @staff_member_required
+@requires_category_access("translations")
 @require_http_methods(["POST"])
 def ui_translations_translate_string_api(request, language_code):
     """Translate a single UI string on-demand using the AI translation service."""
@@ -3006,6 +3049,7 @@ def ui_translations_translate_string_api(request, language_code):
 
 
 @staff_member_required
+@requires_category_access("translations")
 def coverage_detail_view(request):
     """Translation coverage detail page."""
     from .coverage_service import TranslationCoverageService
@@ -3054,6 +3098,7 @@ def coverage_detail_view(request):
 
 
 @staff_member_required
+@requires_category_access("translations")
 @require_http_methods(["GET"])
 def coverage_api(request):
     """API endpoint returning coverage data as JSON."""
@@ -3068,6 +3113,7 @@ def coverage_api(request):
 
 
 @staff_member_required
+@requires_category_access("translations")
 @require_http_methods(["POST"])
 def coverage_refresh_api(request):
     """Invalidate coverage cache and return fresh data."""
@@ -3088,6 +3134,7 @@ def coverage_refresh_api(request):
 
 
 @staff_member_required
+@requires_category_access("translations")
 @require_http_methods(["GET"])
 def translate_all_estimate_api(request):
     """Estimate the scope of a translate-all operation."""
@@ -3158,6 +3205,7 @@ def translate_all_estimate_api(request):
 
 
 @staff_member_required
+@requires_category_access("translations")
 @require_http_methods(["POST"])
 def translate_all_api(request):
     """Create translation jobs for all missing content."""
@@ -3303,6 +3351,7 @@ def translate_all_api(request):
 
 
 @staff_member_required
+@requires_category_access("translations")
 @require_http_methods(["GET"])
 def translate_all_status_api(request):
     """Poll status of translate-all jobs."""
@@ -3353,6 +3402,7 @@ def translate_all_status_api(request):
 
 
 @staff_member_required
+@requires_category_access("translations")
 @require_http_methods(["POST"])
 def toggle_translation_lock_api(request):
     """Toggle lock on a model-field translation."""
@@ -3383,6 +3433,7 @@ def toggle_translation_lock_api(request):
 
 
 @staff_member_required
+@requires_category_access("translations")
 @require_http_methods(["POST"])
 def ui_translation_lock_api(request, language_code):
     """Toggle lock on a UI string translation."""
@@ -3429,6 +3480,7 @@ def ui_translation_lock_api(request, language_code):
 
 
 @staff_member_required
+@requires_category_access("translations")
 @require_http_methods(["POST"])
 def bulk_job_action_api(request):
     """Handle bulk actions on translation jobs via AJAX"""

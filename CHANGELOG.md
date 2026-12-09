@@ -5,6 +5,375 @@ All notable changes to the Spwig eCommerce Platform will be documented in this f
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.9.1] - 2026-12-08
+
+A security release. We recommend that every store upgrades, especially stores
+with more than one staff account or with customer accounts switched on.
+
+**Check after upgrading.** Staff roles are now enforced on every admin screen and
+action. If a staff member relied on a screen their role never covered, they will
+now be refused. Give their role the matching category under Users & Roles. Store
+owner accounts are not affected.
+
+**Check before upgrading: your backup schedule.** The built-in backups did not work
+before this release. If a schedule is switched on, it starts making real backups after
+the upgrade. A full backup needs about as much disk space as your media files, for
+every day you keep. See *Backups and restores* below.
+
+**Check after upgrading: your stock.** Spwig now takes goods out of stock when you ship an
+order. Until now they stayed in the **on hand** number, and allocated, for good. The upgrade
+corrects this for your existing orders once: both numbers go down together, so you can sell at
+least as many as before. The stock movements called "Shipped with earlier orders" show what was
+changed. If you have counted or corrected the stock of a product since you shipped its orders,
+its **on hand** number may be too low after the upgrade. Count those products again.
+
+### Security
+
+- **Customers can no longer reach the media library.** The media library's API
+  accepted any signed-in customer, who could change or permanently delete the
+  store's images. It is now for staff only: uploading needs full access to an area
+  that uses images, and editing or deleting needs full access to Media.
+- **Reward redemption lists need a staff login.** Three loyalty lists and one design
+  list in the admin could be opened without signing in. The redemption list showed
+  reward codes with customer names and email addresses.
+- **Only staff can manage affiliate programs.** A signed-in customer could create an
+  affiliate program with its own commission rate, and affiliates could change their
+  own approval status and edit their payouts. Affiliates can still apply, update
+  their own details, create links and request payouts.
+- **Staff roles are enforced everywhere.** Many admin screens, background actions
+  and API endpoints checked only that someone was a staff member, not what their
+  role allows. Orders, shipping, payments, customers, catalog, gift cards, wallets
+  and the rest now check the role: "View" to look, "Full" to change.
+- **Staff can't make themselves the owner.** Any staff member could assign
+  themselves a role, and someone managing staff accounts could make themselves a
+  store owner or edit the owner's account. Assigning roles now needs full access to
+  Users & Roles, and owner accounts can only be changed by an owner.
+- **Sign-in emails and codes are hidden from staff.** The email outbox showed staff
+  the links in password resets and invitations, which was enough to take over an
+  account. Those messages, and codes in text messages, are no longer readable there.
+- **What you paid for a product is private.** Everyone could read the **Cost** of a product
+  through the storefront's product API, without signing in. This was so in every version up to
+  1.9.0. If you fill in costs, your margins could be read. The API no longer returns
+  `cost_amount`.
+- **Reviews never show email addresses.** The API for product reviews returned the customer's
+  user name. For customers who had ordered as a guest and then created an account, that is their
+  email address. It now returns the name they chose, or for example "Jane D.". The store's own
+  pages did the same for customers without a name.
+- **The address of your warehouse is private.** The product API told everyone the street, phone
+  number and position of every active warehouse. Now it does that only for places where customers
+  can collect their order, and for shops. For others, it only says the city and the country.
+- **Customers only see vouchers issued to them.** Any signed-in customer could list
+  every active code through the API. They can still check a code they have.
+- **Addresses on packing slips and invoices are only text.** A customer could make your server
+  load pictures from other servers, or from its own disk, when one of these documents was
+  created. This is fixed in 1.9.1. Customers also no longer see technical details if a document
+  can't be created.
+- **Database backups are kept out of the public media folder.** Visitors who knew or
+  guessed a file's name could download it. The first start after upgrading moves
+  existing backups to a private folder, or closes the old one if there is nowhere to
+  move them. **If your store ever had files in `media/backups`, treat what is in them
+  as exposed.** They hold your customers' details. Change the staff passwords and
+  the payment, email and API keys your store used at the time.
+- **Downloadable products are private from the first upload.** Some files were saved to
+  the public media folder, where anyone with the address could open them, and the
+  customer's own download link failed. Files already there are moved within about an
+  hour of upgrading. Their old addresses were public.
+- **Stores installed from the source code are closed to the network.** With our
+  `docker-compose.yml`, anyone who could reach the server's ports could open the database,
+  Redis and file storage with no or default passwords, download the files of digital
+  products, and take over the store. These ports now answer only on the server itself.
+  **If you installed with `git clone`:** get the new file and run `docker compose up -d`.
+  If the server was reachable from the internet, change all passwords and keys. Stores set
+  up with our installer were not affected.
+- **App notifications follow staff roles.** New-order, stock and customer-message alerts
+  in the Merchant app went to every staff member's phone. They now go only to staff
+  whose role covers orders, the catalog or customers.
+- **Order details need access to Orders.** Any staff account could open or cancel any
+  order through the customer API, and the dashboard showed sales figures and customer
+  messages to every staff member.
+- **Bulk actions need "Full" access.** Actions on admin lists, such as marking orders
+  paid or approving payouts, ran for anyone who could view the list.
+- **API tokens are shown only to the person who created them** and to store owners.
+- **POS access is checked on every request,** not only when signing in to the POS.
+- **Owner-only tools are owner-only.** The database browser and query runner,
+  backups and backup destinations, the file manager, system logs, data migration,
+  store sync and the update server address now open only for store owner accounts.
+- **One payment pays for one order.** A shopper with technical knowledge could reuse a
+  payment for a second order with the same total. **Check after upgrading:** look for
+  paid orders that share a payment ID with another order.
+- **Guests can only pay for their own checkout.** A visitor could start a payment for
+  someone else's checkout and then open that order's confirmation page.
+- **An order contains only what was paid for.** A customer could cover their cart with a
+  gift card, then add a bundle or a much larger gift card, and get it without paying for
+  it. **Check after upgrading:** look for paid orders whose items add up to more than their
+  subtotal, above all orders with gift cards in them.
+- **Subscriptions and paid memberships start when they are paid.** A customer with technical
+  knowledge could place the order without paying and have an active membership. With bank
+  transfer or cash, they now start when you mark the order as paid. **Check after upgrading:**
+  filter your active subscriptions by *First order: Never paid*. Not all of them are wrong: a
+  bank transfer may have arrived without the order being marked as paid. A refund does not end
+  a subscription, so cancel it as well.
+- **Licence keys wait for the payment.** Products set to create the key with the order sent
+  key and download before an online payment had gone through. **Check after upgrading:**
+  look for keys that belong to unpaid or cancelled orders.
+- **A new account doesn't come with someone else's orders.** In stores that offer an
+  account before or during checkout, anyone who typed the email address of an earlier
+  guest and chose a password got that guest's orders and addresses. Guests can still
+  turn their orders into an account with a link sent to their email address. Contact
+  messages and gift cards sent to an address are also shown only once it is confirmed.
+- **Messages about affiliate payouts must come from the payout provider.** If your PayPal
+  payout account had no Webhook ID, or the store had no active payout account, someone who
+  knew a payout's PayPal batch number could mark it as completed or failed. No money moved.
+  Such messages are now ignored, and Spwig keeps asking PayPal for the status every hour.
+  Genuine messages from PayPal and Airwallex, which were always rejected if the account had a
+  Webhook ID or secret, now work. **Check after upgrading:** compare your completed PayPal
+  payouts with PayPal.
+- **Text in a form can't run as a script** on the form builder page.
+- **Accounts with two-factor authentication always need a code.** A password alone
+  no longer signs them in anywhere, including through the headless storefront API.
+
+### Added
+
+- **Headless storefront address.** Set the address of a separate storefront in Site
+  Settings, so that links in account emails point to it.
+- **Backups and restores.** A full backup holds the database, media files and
+  downloadable products. Before this release every backup failed and the Restore button
+  did nothing.
+  - **A restore can be undone.** The store closes for a few minutes, makes a safety
+    backup first, and switches to the restored data only once all of it has loaded.
+  - **Charges and messages wait for you.** After a restore, subscription payments,
+    payouts, scheduled emails and similar jobs stay paused until a store owner has
+    checked the store and resumes them. Every admin page says so until then.
+    Subscriptions keep their newest state, so customers who have paid, paused or
+    cancelled since the backup are not charged again.
+  - **Encrypted backups** also hold the server's settings and keys. Add
+    `BACKUP_PASSPHRASE` to the `.env` file and keep a copy somewhere else. Then run
+    `docker compose up -d && docker compose restart nginx` in the same folder. Only
+    restarting the store is not enough. A schedule with encryption switched on fails
+    until this is done.
+  - **Moving to a new server:** use the commands `restore_backup` and
+    `resume_automation`.
+  - **If you wrote your own compose file,** shop and celery need a volume at
+    `/app/backups` or `/app/logs`. Without one, backups stop with a message that says
+    so. Stores set up with our installer need nothing.
+  - **Known limits.** Media files stored in S3 are not included: such stores should
+    choose *Database Only*. Orders and payments made after the backup are not in the
+    restored store, only in the safety backup. A few emails can go out twice. If a
+    customer changed their card or add-ons after the backup, check their subscription
+    before you resume.
+
+### Changed
+
+- **Affiliates earn on the sale value.** A percentage commission is now calculated after
+  vouchers, as it already was after sale prices. With a 50% voucher it was twice as high as it
+  should be. Existing commissions don't change. **Tell your affiliates** if this matters to them.
+- **Online orders that are never paid are cancelled after about 24 hours,** once the payment
+  provider confirms that they can no longer be paid. Their items and voucher codes are then
+  free again. This applies only to orders placed after the upgrade, and never to cash or
+  bank transfer orders.
+
+### Fixed
+
+- **Affiliates earn only on customers they sent.** If anyone had clicked an affiliate link in
+  the last weeks, every delivered order earned that affiliate a commission. Now the customer's
+  own click is recorded when they order. **Check before you pay commissions out:** filter the
+  pending ones by *Customer's own click: Not recorded* and reject those the affiliate did not
+  earn. Orders placed before the upgrade have no recorded click, real referrals included. They
+  earn nothing when they are delivered later, so add the real ones by hand. If you mark orders
+  as delivered in bulk, or your carrier reports them, the commission follows only when the
+  order is saved again.
+- **Products can be saved in every admin language.** In languages other than English, parts of
+  the product form were missing, and saving could fail. Details of images, customers, stock
+  and subscriptions were missing too.
+- **Guests keep their cart when they start to pay.** Once the payment form had opened, a
+  reload, a step back or another try after a declined card showed an empty cart. The
+  same happened to customers who created an account during checkout.
+- **The order is what the customer last saw.** If they started to pay, went back and
+  changed the address, their contact details, the size or the product at the same total,
+  the paid order still had the old details.
+- **Vouchers keep their discount when the cart changes.** If a customer had started to pay
+  and then changed the cart, a single-use code took nothing off and was used up anyway.
+- **Once-per-customer vouchers work once per customer.** A guest who created an account
+  could use the same code again.
+- **Custom designs stay with the order** if the customer changes something before paying.
+- **Customers can try again after a declined payment.** Their own first try could block a
+  single-use voucher or the last item in stock. They can also switch to another payment
+  method.
+- **One order has one open payment.** Starting to pay twice could leave two payments open,
+  and a customer who finished both was charged twice. Earlier payments are now cancelled
+  with the payment provider first. Square payment links and Razorpay payments can't be
+  cancelled. If one of those arrives late, the order gets a private note.
+- **Cancelling an unpaid order frees everything it held.** The payment is cancelled with the
+  payment provider, and stock, gift cards and voucher codes can be used again. Before, a
+  single-use code was lost, and the customer could still pay for the cancelled order.
+- **Items are no longer sold twice** if a cart's reservation runs out at the moment the
+  customer pays.
+- **Only what was paid for leaves the cart.** If a customer added something while their
+  payment was on its way, it disappeared from the cart, and a subscription added then was
+  started without being paid for. Items now leave the cart as soon as they are ordered, also
+  with a bank debit, bank transfer or cash, so that nobody orders them twice by mistake.
+- **Order confirmations are sent when the order is paid,** not when the payment form opens.
+  Customers got one for every try, even if they never paid. The email now lists the items,
+  the delivery address and the discount. Orders paid in cash or by bank transfer are
+  confirmed right away.
+- **Bank debits that fail are noticed.** The order is cancelled, its items and voucher are free
+  again, and the customer gets an email. Debits that go through are noticed too if the payment
+  provider's message gets lost.
+- **Customers are told about refunds.** Refunds made in the admin or the Merchant app, and
+  partial refunds at the till, sent no email. It now says how much was refunded and where to.
+- **Orders you accept in bulk are confirmed too.** The same goes for orders you buy a shipping
+  label for.
+- **Links for guests work.** The links to create an account, in the order email and in the
+  invitations you send, and the link to look up orders led to a page that doesn't exist.
+- **Orders show the shipping method the customer chose.** You could only see what it
+  cost, so local pickup and free delivery looked the same.
+- **Bundles stay complete when their quantity changes.** If a bundle has two or more of a
+  part, customers who changed the quantity in the cart paid for complete sets and some parts
+  were missing from the order. The same bundle in another size is now a line of its own.
+  **Check after upgrading:** compare the parts of open bundle orders with the bundle.
+- **Signing in with a full cart keeps it right.** If the same product, gift card or bundle was
+  in both carts, stock stayed reserved for good, a gift card lost its recipient, or parts of
+  the bundle were missing.
+- **The number on the cart icon stays** when a voucher is applied.
+- **Several guests on the same network can check out at once.** They shared a limit of 60
+  requests a minute, and a page waiting for a payment uses half of that. Cart, checkout and
+  reading the catalog on a headless storefront now have higher limits. Voucher and gift card
+  codes can't be tried any faster.
+- **Paid orders no longer stay unpaid.** Payments without card digits, such as GrabPay
+  and PayPal, could not be recorded, so the customer was charged and the order stayed
+  unpaid. The same happened when a customer paid with Stripe and nothing checked the
+  payment afterwards. The confirmation page and Stripe's webhooks now do. **Check after
+  upgrading:** compare the successful payments in your payment provider's dashboard with
+  your unpaid orders.
+- **Successful payments are no longer marked as failed.** This could happen when a
+  headless storefront confirmed a payment that was already complete, when the payment
+  provider could not be reached for a moment, or when a message about an earlier
+  declined attempt arrived late.
+- **A payment that went through can't be cancelled.** It is recorded instead. If money
+  arrives for an order that was already cancelled, the order gets a private note.
+- **Gift cards and store credit are collected for the right order.** If a customer
+  changed their cart after starting to pay, the gift card lowered the price but was never
+  charged. Orders that are only partly paid now say so, with a note about what is owed.
+  When you have collected the rest, use **Mark as Paid** on the order.
+- **Paid and refunded amounts show the right currency.** In stores that don't sell in US
+  dollars, orders listed them as USD. The figures were right. Existing orders are
+  corrected when you upgrade.
+- **Gift cards are released when a payment is abandoned or cancelled.** Their balance
+  could stay reserved for good.
+- **Update the Stripe component to 1.5.3, PayPal to 1.3.2 and Razorpay to 1.0.1** to get all
+  payment fixes, including Stripe's hosted checkout page and refunds of PayPal orders.
+  With Stripe 1.5.3, one payment method that Stripe refuses no longer blocks the whole
+  checkout.
+- **Shipped goods leave your stock.** Marking an order as Shipped or Delivered lowers the **on
+  hand** and allocated numbers and records the movement, in the admin, the merchant app and the
+  API. If you set an order back to Processing, its goods are put back.
+- **Editing an open order keeps your stock right.** If you change the quantity of an item, or
+  add or remove one, the allocated number follows. Simple products that track stock can be added
+  and changed again: the order page always said that 0 were available. For variants it did not
+  check the stock at all.
+- **Editing an open order keeps its tax and discounts right.** Spwig added 10% tax to orders that
+  had none, dropped the voucher the customer had used, charged the parts of a bundle on top of it,
+  and forgot what a customer's choices cost, for example an engraving. Now it calculates like at
+  checkout. Adding a voucher to an order works again. **Check your orders:** look at open orders
+  that you have edited, and at tax that your store doesn't charge.
+- **Cancelling a paid order frees its stock.** Its goods stayed allocated and could not be sold
+  again. If you set a cancelled order back, its goods are reserved again. The upgrade doesn't free
+  the goods of orders you cancelled earlier, because you may have corrected that stock already. If
+  a product has more units allocated than your open orders need, lower that number on its stock
+  page.
+- **Refunding an online order at the till** no longer adds goods to your stock that never left it.
+- **Packing slips, pick lists and customs forms** leave out units that were refunded before shipping.
+- **Sales velocity and reorder suggestions work.** Every product was shown as selling 0 a day,
+  and the suggested quantity was 0. They are now calculated from your orders, including earlier
+  and imported ones and sales at the till.
+- **Old visitor records are cleaned up faster** in stores with very many of them.
+- **The last items in stock can be bought.** Checkout refused them, because it counted
+  the items in the shopper's own cart as taken.
+- **The till refunds each item once.** It accepted negative quantities and could refund
+  the same item again and again.
+- **The till never pays back more than is left.** If a part of a sale had been refunded before,
+  a full refund or voiding the sale paid back the whole total again, counted it in the shift and
+  returned all items to stock again. The items of a discounted sale could be refunded for more
+  than was paid, and a second tap could refund a sale twice. The cashier now sees how much is
+  left, and confirms again to refund exactly that. Partly refunded sales can't be voided.
+  **Check your shifts:** look at sales that were refunded more than once.
+- **Refunds never add up to more than was paid.** The admin forgot cash that the till had paid
+  back, so an order could be refunded twice without anyone noticing. The till could also pay out
+  orders that were never paid. Every refund now counts all earlier ones, also if two people refund
+  the same order at the same moment. **Check your refunds:** look at orders that were refunded both
+  at the till and in the admin or the Merchant app. Before 1.7.0, setting a refund to Completed in
+  the admin paid nothing, so such refunds don't count. If you paid one of them yourself, record it
+  in the list of refunds.
+- **The till only says that money went back if it did.** Refunds to a card that was used on a
+  connected card terminal, and refunds to a gift card, were only recorded. Now they are paid. If
+  that isn't possible, the cashier is told. **Check your sales:** customers whose refund at the
+  till went to a card terminal or a gift card may still be waiting for the money.
+- **Refunds whose payment provider doesn't answer stay open.** Before, such a refund could be paid
+  and not recorded, or paid again on the next try. Refund the same amount again to finish it, or
+  look in the provider's dashboard and choose in the list of refunds whether it was paid.
+- **You can record refunds that you have paid yourself,** for example in cash or on a card
+  terminal. Add one in the list of refunds with the status **Completed**. Refund online payments
+  in Spwig and not in the dashboard of your payment provider: Spwig doesn't see refunds made there, or a
+  refund that the provider accepts and cancels days later.
+- **Orders that are refunded in full before shipping are closed,** and their goods can be sold
+  again.
+- **Gift cards bought with an order are no longer valid after a full refund,** unless they have
+  been used. Before, this only happened if you set the order to Refunded yourself. **Check your
+  gift cards:** look for cards from orders that were refunded at the till or in the Merchant app.
+- **Mark as Paid counts gift cards and store credit once.** For orders that were partly paid with
+  them, the paid amount was too high.
+- **Voided sales are counted once.** They lowered the sales of a shift and counted as a refund too.
+- **Orders with refunds can't be marked as paid, unpaid or pending,** which hid the refund.
+- **The order list records who changed orders.** Each order gets a private note if you mark
+  several as Processing, Shipped or Delivered at once.
+- **Site Settings can be saved after a sale at the till.** Spwig took sales without a recorded
+  currency for orders in a foreign one, and refused every change with "Cannot disable
+  multi-currency". Imported orders could cause it too.
+- **Print files for customized products are created again.** Saving them failed, so orders
+  with a customer's own design had nothing to print. New orders get them automatically. **For
+  open orders:** go to *Customizable Products > Design Snapshots*, select the designs and run
+  *Create missing print files*. The files appear in the Media Library. Saving a thumbnail in
+  the design editor works too.
+- **Testing a shipping provider's connection** no longer ends in an error when the connection
+  works.
+- **Cloning a voucher keeps its product and category limits.** The copy was valid for every
+  product. **If you have cloned such vouchers, check the copies.** A cloned voucher with "days
+  valid" now starts on the day you clone it.
+- **The shipping method wizard lets you choose pickup locations.** The list was empty on the
+  first visit. Sending the last page twice no longer creates a second method that is free
+  worldwide, and wrong delivery times show a message instead of an error page. Two options
+  that never did anything are gone: *Requires Shipping Address* and *Enable Rate Caching*.
+- **The form builder saves a form completely or not at all.** New fields never reuse the name
+  of another field, and a rule can't lose the field it acts on.
+- **Subscription lists load faster** in stores with many subscriptions.
+- **"Continue with Google" and "Continue with Microsoft" work.** Since 1.0.0, the store's
+  security policy stopped the step to the provider in every browser. The same fault kept you
+  from connecting email accounts, cloud storage for backups and social networks, and stopped
+  search terms that lead to another website.
+- **Admin pages that failed open again:** a single licence key, gift card transaction or page
+  tier, the domain settings of a store without a domain, and duplicating a newsletter. Revoking
+  licence keys also ends them on the customer's devices. Pages with an icon chooser, for example
+  menu items, could stop a server process.
+- **Adjusting stock in the Merchant app** can load the list of warehouses again.
+- **Exporting analytics to CSV and PDF** works.
+- **More than one affiliate program** can be created through the API.
+- **Each visitor's own IP address is used behind the web server,** so rate limits
+  and security logs apply to the right person.
+- **Creating an API token in the admin works again.** New tokens were saved without a
+  value, and creating a second one failed.
+- **Searching reward redemptions** no longer fails with an error.
+- **Three daily jobs work again.** Deleting old visitor records could use up the server's
+  memory in stores with many visitors. Clearing expired trusted devices ended with an error,
+  and the usage of Spwig's hosted services was not updated.
+- **The customer account API works again.** The dashboard, statistics, insights,
+  lifetime value, loyalty status and favorites returned an error for customers on a
+  headless storefront.
+- **Loyalty progress works again,** and counts the same orders as tier upgrades do.
+
+Thanks to Axel1899, who reported the missing role checks on orders, shipping and
+Domain & SSL, the unchecked payout messages, and the voucher and referral issues fixed
+in 1.9.0.
+
 ## [1.9.0] - 2026-12-06
 
 Introduces **Members** — a built-in members club. A store can offer member-only

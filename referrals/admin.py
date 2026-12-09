@@ -254,7 +254,7 @@ class ReferralProgramAdmin(admin.ModelAdmin):
 
     def has_add_permission(self, request):
         """Prevent adding more than one program (singleton)."""
-        return ReferralProgram.objects.count() == 0
+        return super().has_add_permission(request) and not ReferralProgram.objects.exists()
 
     def has_delete_permission(self, request, obj=None):
         """Prevent deletion of the singleton instance."""

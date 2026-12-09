@@ -16,7 +16,6 @@ from drf_spectacular.utils import (
 )
 from rest_framework import status, viewsets
 from rest_framework.decorators import action
-from rest_framework.permissions import IsAdminUser
 from rest_framework.response import Response
 
 from core.api.api_descriptions import (
@@ -28,6 +27,7 @@ from exchange_rates.serializers import (
     ManualExchangeRateListSerializer,
     ManualExchangeRateSerializer,
 )
+from staff_roles.permissions import category_access_permission
 
 logger = logging.getLogger(__name__)
 
@@ -116,7 +116,7 @@ class ManualExchangeRateViewSet(viewsets.ModelViewSet):
     # during `spectacular` runs, and on a fresh database (CI) it raised,
     # silently degrading the documented {id} parameter to a string.
     queryset = ManualExchangeRate.objects.all()
-    permission_classes = [IsAdminUser]
+    permission_classes = [category_access_permission("payments", "settings")]
 
     def get_serializer_class(self):
         if self.action == "list":

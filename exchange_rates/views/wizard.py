@@ -23,6 +23,7 @@ from exchange_rates.models import ExchangeRateProviderAccount
 from exchange_rates.providers.registry import ProviderRegistry
 from exchange_rates.utils.encryption import encrypt_credentials
 from providers_common.utils import load_manifest_translations, validate_credential_fields
+from staff_roles.decorators import requires_category_access
 
 logger = logging.getLogger(__name__)
 
@@ -63,6 +64,7 @@ class WizardSessionMixin:
 
 
 @method_decorator(staff_member_required, name="dispatch")
+@method_decorator(requires_category_access("payments", "settings"), name="dispatch")
 class ProviderWizardStep1View(WizardSessionMixin, View):
     """
     Step 1: Select Provider
@@ -185,6 +187,7 @@ class ProviderWizardStep1View(WizardSessionMixin, View):
 
 
 @method_decorator(staff_member_required, name="dispatch")
+@method_decorator(requires_category_access("payments", "settings"), name="dispatch")
 class ProviderWizardStep2View(WizardSessionMixin, View):
     """
     Step 2: Setup Instructions
@@ -265,6 +268,7 @@ class ProviderWizardStep2View(WizardSessionMixin, View):
 
 
 @method_decorator(staff_member_required, name="dispatch")
+@method_decorator(requires_category_access("payments", "settings"), name="dispatch")
 class ProviderWizardStep3View(WizardSessionMixin, View):
     """
     Step 3: Enter Credentials
@@ -356,6 +360,7 @@ class ProviderWizardStep3View(WizardSessionMixin, View):
 
 
 @method_decorator(staff_member_required, name="dispatch")
+@method_decorator(requires_category_access("payments", "settings"), name="dispatch")
 class ProviderWizardStep4View(WizardSessionMixin, View):
     """
     Step 4: Test Connection & Save

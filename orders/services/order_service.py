@@ -11,8 +11,11 @@ from django.utils import timezone
 from django.utils.translation import gettext_lazy as _
 
 from core.utils import get_default_currency
+from staff_roles.permissions import staff_has_category
 
 from ..models import Order
+from .order_release import UNPAID, release_stock_of_order, release_unpaid_order
+from .order_shipping import choose_status
 
 if TYPE_CHECKING:
     from cart.models import Cart
@@ -58,13 +61,15 @@ class OrderService:
         return queryset
 
     @staticmethod
-    def get_order_detail(order_number: str, user) -> Order | None:
+    def get_order_detail(order_number: str, user, level: str = "view") -> Order | None:
         """
         Get detailed order information
 
         Args:
             order_number: Order number
             user: User instance (for permission check)
+            level: Orders access staff need for someone else's order. Pass "full"
+                when the caller is about to change it.
 
         Returns:
             Order instance or None
@@ -77,7 +82,7 @@ class OrderService:
             )
 
             # Check permission - user must own the order or be staff
-            if order.user != user and not user.is_staff:
+            if order.user != user and not staff_has_category(user, "orders", level=level):
                 return None
 
             return order
@@ -146,12 +151,14 @@ class OrderService:
         }
 
     @staticmethod
-    @transaction.atomic
     def cancel_order(
         order: Order, user, reason: str = "", restore_stock: bool = True
     ) -> tuple[bool, str]:
         """
         Cancel an order
+
+        An unpaid order is closed at the payment provider first, so that the customer
+        cannot pay for it any more.
 
         Args:
             order: Order instance
@@ -162,87 +169,105 @@ class OrderService:
         Returns:
             Tuple of (success: bool, message: str)
         """
-        # Lock and refresh the order for the duration of this transaction so two
-        # concurrent cancellations can't both pass the status check and release
-        # the same stock allocation twice. Refresh the caller's own instance in
-        # place (rather than rebinding to a fresh object) so the mutations we
-        # persist below are visible to the caller after we return.
-        order.refresh_from_db(from_queryset=Order.objects.select_for_update())
+        refused = OrderService._cannot_cancel(order, user)
+        if refused:
+            return False, refused
 
-        # Check permission
-        if order.user != user and not user.is_staff:
-            return False, _("You don't have permission to cancel this order")
+        with transaction.atomic():
+            payment_closed, just_paid = OrderService._close_and_lock(order)
+            if just_paid:
+                return False, _(
+                    "This order has just been paid. Check it before you decide to cancel it."
+                )
+            refused = OrderService._cannot_cancel(order, user)
+            if refused:
+                return False, refused
 
-        # Check if order can be cancelled
-        if order.status not in OrderService.CANCELABLE_STATUSES:
-            return False, _("Order cannot be cancelled in current status: {status}").format(
-                status=order.get_status_display()
-            )
+            if order.payment_status in UNPAID:
+                release_unpaid_order(order, payment_closed=payment_closed, stock=restore_stock)
+            elif restore_stock:
+                release_stock_of_order(order)
+            order.status = "cancelled"
 
-        # Check cancellation time window (only for customers, not staff)
-        if not user.is_staff:
-            time_since_order = timezone.now() - order.created_at
-            if time_since_order > timedelta(hours=OrderService.CANCELLATION_WINDOW_HOURS):
-                return False, _("Cancellation window has expired. Please contact support.")
+            # Store cancellation reason in notes
+            if reason:
+                cancellation_note = (
+                    f"\n\n[Cancelled by {user.username} on {timezone.now()}]\nReason: {reason}"
+                )
+                order.notes += cancellation_note
 
-        # Restore stock if requested - use multi-location inventory system
-        if restore_stock:
-            import logging
-
-            from catalog.services import fulfillment_service
-
-            logger = logging.getLogger(__name__)
-
-            # Lock the item rows too, so their stock_allocated flags are read and
-            # decremented under the same lock that guards the order.
-            for item in order.items.select_for_update():
-                # If stock was allocated but not yet fulfilled, release it
-                if item.stock_allocated and not item.stock_fulfilled and item.warehouse:
-                    try:
-                        fulfillment_service.release_stock(order_item=item, warehouse=item.warehouse)
-                        # Mark as no longer allocated
-                        item.stock_allocated = False
-                        item.save(update_fields=["stock_allocated"])
-                        logger.info(
-                            f"Released stock for {item.sku} at {item.warehouse.code} "
-                            f"(Order: {order.order_number})"
-                        )
-                    except Exception:
-                        # Re-raise so the atomic transaction rolls back: the item
-                        # must stay stock_allocated and the order must not be
-                        # marked cancelled while inventory is still reserved.
-                        logger.exception(
-                            f"Failed to release stock for {item.sku} at {item.warehouse.code}"
-                        )
-                        raise
-                elif item.stock_fulfilled:
-                    # Stock already fulfilled (shipped) - cannot automatically restore
-                    # This would need manual inventory adjustment
-                    logger.warning(
-                        f"Cannot auto-restore stock for {item.sku} - already fulfilled/shipped. "
-                        f"Manual inventory adjustment may be required."
-                    )
-                elif not item.warehouse:
-                    # No warehouse assigned - this shouldn't happen in multi-location inventory
-                    # Log a warning but continue with cancellation
-                    logger.warning(
-                        f"Order item {item.id} has no warehouse assigned. "
-                        f"Cannot restore stock for {item.sku}. Manual adjustment may be required."
-                    )
-
-        # Update order status
-        order.status = "cancelled"
-
-        # Store cancellation reason in notes
-        if reason:
-            cancellation_note = (
-                f"\n\n[Cancelled by {user.username} on {timezone.now()}]\nReason: {reason}"
-            )
-            order.notes += cancellation_note
-
-        order.save()
+            order.save()
 
         return True, _("Order cancelled successfully")
+
+    @staticmethod
+    def cancel_by_staff(order: Order, note: str = "") -> bool:
+        """
+        Cancel an order from the admin, and free its stock.
+
+        An unpaid order also gives back everything else it holds. A paid one is for staff to
+        refund.
+
+        Returns:
+            False if the order turned out to have been paid just now. It is not cancelled.
+        """
+        with transaction.atomic():
+            payment_closed, just_paid = OrderService._close_and_lock(order)
+            if just_paid:
+                return False
+            if order.payment_status in UNPAID:
+                release_unpaid_order(order, payment_closed=payment_closed)
+            else:
+                release_stock_of_order(order)
+            order.status = "cancelled"
+            if note:
+                order.notes = f"{order.notes}\n\n{note}".strip()
+            order.save()
+        return True
+
+    @staticmethod
+    def _close_and_lock(order: Order) -> tuple[bool, bool]:
+        """
+        Close an unpaid order's payments, then lock and refresh the order.
+
+        Call it in the transaction that cancels the order. The caller's own instance is
+        refreshed in place, so that what it saves is based on the current order. Two
+        cancellations cannot both release the same stock.
+
+        Returns:
+            Whether the order can no longer be paid, and whether it has been paid since
+            the caller read it
+        """
+        from payment_providers.services import checkout_attempts
+
+        was_unpaid = order.payment_status in UNPAID
+        payment_closed = False
+        if was_unpaid:
+            checkout_attempts.lock_checkout_of(order)
+            # Settles the order if it turns out to be paid
+            closing = checkout_attempts.close_order_payments(order, undo_authorization=True)
+            payment_closed = closing is checkout_attempts.Closing.CLOSED
+        order.refresh_from_db(from_queryset=Order.objects.select_for_update())
+        just_paid = was_unpaid and order.payment_status not in (*UNPAID, "cancelled")
+        return payment_closed, just_paid
+
+    @staticmethod
+    def _cannot_cancel(order: Order, user) -> str:
+        """Return why ``user`` may not cancel the order, or an empty string."""
+        is_staff = staff_has_category(user, "orders", level="full")
+        if order.user != user and not is_staff:
+            return _("You don't have permission to cancel this order")
+        if order.status not in OrderService.CANCELABLE_STATUSES:
+            return _("Order cannot be cancelled in current status: {status}").format(
+                status=order.get_status_display()
+            )
+        # The time window is for customers only
+        time_since_order = timezone.now() - order.created_at
+        if not is_staff and time_since_order > timedelta(
+            hours=OrderService.CANCELLATION_WINDOW_HOURS
+        ):
+            return _("Cancellation window has expired. Please contact support.")
+        return ""
 
     @staticmethod
     @transaction.atomic
@@ -260,7 +285,7 @@ class OrderService:
         from cart.services import CartService
 
         # Check permission
-        if order.user != user and not user.is_staff:
+        if order.user != user and not staff_has_category(user, "orders", level="full"):
             return False, _("You don't have permission to reorder this order"), None
 
         # Get or create cart for user
@@ -350,7 +375,7 @@ class OrderService:
             Tuple of (success: bool, message: str)
         """
         # Check permission - must be staff
-        if not user.is_staff:
+        if not staff_has_category(user, "orders", level="full"):
             return False, _("Only staff can update order status")
 
         # Validate status
@@ -359,7 +384,7 @@ class OrderService:
             return False, _("Invalid order status")
 
         old_status = order.status
-        order.status = new_status
+        choose_status(order, new_status)
 
         # Update tracking number if provided
         if tracking_number:
@@ -387,7 +412,7 @@ class OrderService:
             Dict with tracking info or None
         """
         # Check permission
-        if order.user != user and not user.is_staff:
+        if order.user != user and not staff_has_category(user, "orders"):
             return None
 
         # Use the order's stored estimated delivery date if available
@@ -445,7 +470,7 @@ class OrderService:
             Tuple of (can_cancel: bool, reason: str)
         """
         # Check permission
-        if order.user != user and not user.is_staff:
+        if order.user != user and not staff_has_category(user, "orders", level="full"):
             return False, _("You don't have permission to cancel this order")
 
         # Check status
@@ -453,7 +478,7 @@ class OrderService:
             return False, _("Order cannot be cancelled in current status")
 
         # Check time window (only for customers)
-        if not user.is_staff:
+        if not staff_has_category(user, "orders", level="full"):
             time_since_order = timezone.now() - order.created_at
             if time_since_order > timedelta(hours=OrderService.CANCELLATION_WINDOW_HOURS):
                 return False, _("Cancellation window has expired")

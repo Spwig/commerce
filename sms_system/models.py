@@ -4,6 +4,8 @@ SMS System Models.
 Provides SMS/WhatsApp provider accounts, message templates, and delivery tracking.
 """
 
+import re
+
 from django.contrib.sites.models import Site
 from django.db import models
 from django.utils import timezone
@@ -379,6 +381,15 @@ class SMSOutbox(models.Model):
             models.Index(fields=["phone"]),
             models.Index(fields=["provider_message_id"]),
         ]
+
+    @property
+    def message_without_codes(self):
+        """The message as staff may see it, with sign-in and verification codes masked."""
+        carries_code = self.template is None or self.template.template_type in (
+            "password_reset",
+            "verification_code",
+        )
+        return re.sub(r"\d{4,8}", "••••", self.message) if carries_code else self.message
 
     def __str__(self):
         return f"{self.message_type.upper()} to {self.phone} ({self.status})"

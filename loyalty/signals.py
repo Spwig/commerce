@@ -13,7 +13,8 @@ from django.dispatch import receiver
 from loyalty.models import LoyaltyMember
 from loyalty.services.badge_awarding_service import BadgeAwardingService
 from loyalty.services.points_engine import points_engine
-from orders.models import Order
+from orders.models import Order, OrderPlacement
+from orders.services.placement import order_placed
 
 User = get_user_model()
 logger = logging.getLogger(__name__)
@@ -240,20 +241,50 @@ def create_loyalty_member_on_signup(sender, instance, created, **kwargs):
 # ============================================================================
 
 
-@receiver(post_save, sender=Order)
-def trigger_campaigns_on_order(sender, instance, created, **kwargs):
-    """
-    Trigger campaigns when order events occur.
+@receiver(order_placed, dispatch_uid="loyalty_campaigns_order_placed")
+def trigger_campaigns_on_order_placed(sender, order, **kwargs):
+    """Trigger order_placed campaigns, once for each order."""
+    from loyalty.models import LoyaltyCampaign
 
-    Events:
-    - order_placed: When order is created
-    - order_refunded: When order is refunded
-    - order_cancelled: When order is cancelled
+    _trigger_order_campaigns(LoyaltyCampaign.EVENT_ORDER_PLACED, order)
+
+
+@receiver(pre_save, sender=Order)
+def remember_order_status(sender, instance, **kwargs):
+    """Remember the saved status, so that only a change of status triggers campaigns."""
+    instance._status_before_save = (
+        Order.objects.filter(pk=instance.pk).values_list("status", flat=True).first()
+        if instance.pk
+        else None
+    )
+
+
+@receiver(post_save, sender=Order)
+def trigger_campaigns_on_order_status(sender, instance, created, **kwargs):
+    """
+    Trigger order_cancelled and order_refunded campaigns when an order gets that status.
+
+    An order that was never placed is an attempt to pay that the customer gave up or
+    replaced. They did not order anything, so nothing is cancelled for them either.
     """
     from loyalty.models import LoyaltyCampaign
-    from loyalty.services.campaign_orchestrator import CampaignOrchestrator
 
-    order = instance
+    events = {
+        "cancelled": LoyaltyCampaign.EVENT_ORDER_CANCELLED,
+        "refunded": LoyaltyCampaign.EVENT_ORDER_REFUNDED,
+    }
+    if created or instance.status not in events:
+        return
+    if instance._status_before_save == instance.status:
+        return
+    if not OrderPlacement.objects.filter(order=instance).exists():
+        return
+    _trigger_order_campaigns(events[instance.status], instance)
+
+
+def _trigger_order_campaigns(event, order):
+    """Trigger the campaigns of an event for the customer of an order."""
+    from loyalty.services.campaign_orchestrator import CampaignOrchestrator
 
     # Guest orders have no user - skip campaign triggers
     if not order.user:
@@ -290,23 +321,6 @@ def trigger_campaigns_on_order(sender, instance, created, **kwargs):
         )
     except Exception as e:
         logger.warning(f"Could not extract order items data: {e}")
-
-    # Determine event based on order status
-    if created:
-        # New order - trigger order_placed
-        event = LoyaltyCampaign.EVENT_ORDER_PLACED
-        logger.debug(f"Triggering order_placed campaigns for order {order.order_number}")
-    elif instance.status == "refunded":
-        # Order refunded
-        event = LoyaltyCampaign.EVENT_ORDER_REFUNDED
-        logger.debug(f"Triggering order_refunded campaigns for order {order.order_number}")
-    elif instance.status == "cancelled":
-        # Order cancelled
-        event = LoyaltyCampaign.EVENT_ORDER_CANCELLED
-        logger.debug(f"Triggering order_cancelled campaigns for order {order.order_number}")
-    else:
-        # Status change but not a trigger event
-        return
 
     # Trigger campaigns
     try:

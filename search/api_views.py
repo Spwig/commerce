@@ -12,6 +12,7 @@ from rest_framework.response import Response
 from rest_framework.views import APIView
 
 from core.api.authentication import HeadlessAPIMixin
+from core.api.throttling import BrowsingThrottleMixin
 
 from .models import SearchEngine, SearchQuery, SearchSettings
 from .serializers import (
@@ -70,7 +71,7 @@ def click_is_authorized(search_query, user, session_key: str) -> bool:
     return bool(session_key) and search_query.session_key == session_key
 
 
-class AutocompleteAPIView(HeadlessAPIMixin, APIView):
+class AutocompleteAPIView(BrowsingThrottleMixin, HeadlessAPIMixin, APIView):
     """
     Fast autocomplete endpoint for predictive search.
 
@@ -151,7 +152,7 @@ class AutocompleteAPIView(HeadlessAPIMixin, APIView):
         return Response(results)
 
 
-class SearchResultsAPIView(HeadlessAPIMixin, APIView):
+class SearchResultsAPIView(BrowsingThrottleMixin, HeadlessAPIMixin, APIView):
     """
     Full search results with pagination and facets.
 
@@ -314,7 +315,7 @@ class SearchResultsAPIView(HeadlessAPIMixin, APIView):
         return Response(results)
 
 
-class TrendingSearchesAPIView(HeadlessAPIMixin, APIView):
+class TrendingSearchesAPIView(BrowsingThrottleMixin, HeadlessAPIMixin, APIView):
     """
     Get trending/popular search queries.
     """
@@ -368,7 +369,7 @@ class TrendingSearchesAPIView(HeadlessAPIMixin, APIView):
         )
 
 
-class SearchSettingsAPIView(HeadlessAPIMixin, APIView):
+class SearchSettingsAPIView(BrowsingThrottleMixin, HeadlessAPIMixin, APIView):
     """
     Get public search settings for frontend configuration.
     """
@@ -432,7 +433,7 @@ class TrackClickAPIView(HeadlessAPIMixin, APIView):
         return Response({"success": success})
 
 
-class SuggestCorrectionsAPIView(HeadlessAPIMixin, APIView):
+class SuggestCorrectionsAPIView(BrowsingThrottleMixin, HeadlessAPIMixin, APIView):
     """
     Get spelling correction suggestions for a query.
     """
@@ -478,7 +479,7 @@ class SuggestCorrectionsAPIView(HeadlessAPIMixin, APIView):
         )
 
 
-class SearchEnginesAPIView(HeadlessAPIMixin, APIView):
+class SearchEnginesAPIView(BrowsingThrottleMixin, HeadlessAPIMixin, APIView):
     """
     List available search engines.
     """

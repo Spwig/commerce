@@ -22,9 +22,16 @@ category: Core E-commerce
         <mj-text>
           <strong>จำนวนเงินคืน:</strong> {{ refund_amount }}
         </mj-text>
+        {% if refund_parts %}
+        <mj-text>
+          <strong>คืนเงินไปที่:</strong>{% for part in refund_parts %}<br />{{ part.method }}: {{ part.amount }}{% endfor %}
+        </mj-text>
+        {% endif %}
+        {% if refund_days %}
         <mj-text>
           จำนวนเงินคืนจะปรากฏในบัญชีของคุณภายใน {{ refund_days }} วันทำการ
         </mj-text>
+        {% endif %}
       </mj-column>
     </mj-section>
   </mj-body>
@@ -37,4 +44,7 @@ category: Core E-commerce
 
 จำนวนเงินคืน: {{ refund_amount }}
 
-จำนวนเงินคืนจะปรากฏในบัญชีของคุณภายใน {{ refund_days }} วันทำการ
+{% if refund_parts %}คืนเงินไปที่:
+{% for part in refund_parts %}- {{ part.method }}: {{ part.amount }}
+{% endfor %}
+{% endif %}{% if refund_days %}จำนวนเงินคืนจะปรากฏในบัญชีของคุณภายใน {{ refund_days }} วันทำการ{% endif %}

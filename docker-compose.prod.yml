@@ -96,6 +96,7 @@ services:
         condition: service_healthy
     volumes:
       - prod_media:/app/media
+      - prod_backups:/app/backups
       - prod_components:/app/components_data
       - prod_hotfixes:/app/hotfixes
       - /var/run/docker.sock:/var/run/docker.sock:ro  # For log viewer
@@ -120,6 +121,8 @@ services:
       - PGBOUNCER_PORT=6432
       - DB_NAME_BG=spwig_prod_bg
     volumes:
+      - prod_media:/app/media
+      - prod_backups:/app/backups
       - prod_components:/app/components_data
       - prod_hotfixes:/app/hotfixes
       - /var/run/docker.sock:/var/run/docker.sock:ro  # For log collection task

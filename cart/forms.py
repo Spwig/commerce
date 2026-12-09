@@ -206,3 +206,43 @@ class ShippingMethodWizardStep1Form(forms.Form):
             logger.error(f"Error fetching provider accounts: {e}")
 
         return choices
+
+
+class ShippingMethodWizardStep4Form(forms.Form):
+    """Validate Step 4 (Method Features) of the shipping method wizard.
+
+    Parses the delivery estimate and display order as non-negative integers so
+    malformed input is rejected cleanly instead of raising an uncaught
+    ValueError, and enforces that the minimum delivery time does not exceed the
+    maximum.
+    """
+
+    DEFAULT_MIN_DELIVERY_DAYS = 1
+    DEFAULT_MAX_DELIVERY_DAYS = 5
+
+    # A date that far away can't be calculated, and checkout would fail.
+    min_delivery_days = forms.IntegerField(required=False, min_value=0, max_value=3650)
+    max_delivery_days = forms.IntegerField(required=False, min_value=0, max_value=3650)
+    sort_order = forms.IntegerField(required=False, min_value=0)
+
+    def clean_min_delivery_days(self):
+        value = self.cleaned_data.get("min_delivery_days")
+        return self.DEFAULT_MIN_DELIVERY_DAYS if value is None else value
+
+    def clean_max_delivery_days(self):
+        value = self.cleaned_data.get("max_delivery_days")
+        return self.DEFAULT_MAX_DELIVERY_DAYS if value is None else value
+
+    def clean_sort_order(self):
+        value = self.cleaned_data.get("sort_order")
+        return 0 if value is None else value
+
+    def clean(self):
+        cleaned = super().clean()
+        min_days = cleaned.get("min_delivery_days")
+        max_days = cleaned.get("max_delivery_days")
+        if min_days is not None and max_days is not None and min_days > max_days:
+            raise forms.ValidationError(
+                _("Minimum delivery days cannot be greater than maximum delivery days.")
+            )
+        return cleaned

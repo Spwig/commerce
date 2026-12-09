@@ -19,7 +19,7 @@ from rest_framework.decorators import api_view, parser_classes, permission_class
 from rest_framework.parsers import FormParser, MultiPartParser
 from rest_framework.response import Response
 
-from admin_api.permissions import IsStaffWithWritePermission, category_permission
+from admin_api.permissions import category_permission
 from admin_api.serializers.auth import ErrorResponseSerializer
 from admin_api.serializers.categories import (
     AdminCategoryDetailSerializer,
@@ -35,6 +35,7 @@ from admin_api.throttling import AdminAPIThrottle, AdminSensitiveOperationThrott
 from catalog.models import Category, Product
 from media_library.models import MediaAsset, MediaThumbnail
 from media_library.services import ImageProcessor
+from staff_roles.permissions import category_access_permission
 
 logger = logging.getLogger(__name__)
 
@@ -90,7 +91,7 @@ def _generate_unique_slug(name, exclude_id=None):
     responses={200: AdminCategoryListSerializer(many=True), 400: ErrorResponseSerializer},
 )
 @api_view(["GET"])
-@permission_classes([IsStaffWithWritePermission])
+@permission_classes([category_access_permission("catalog")])
 @throttle_classes([AdminAPIThrottle])
 def category_list(request):
     """Get a paginated list of categories."""
@@ -179,7 +180,7 @@ def category_list(request):
     responses={200: AdminCategoryDetailSerializer, 404: ErrorResponseSerializer},
 )
 @api_view(["GET"])
-@permission_classes([IsStaffWithWritePermission])
+@permission_classes([category_access_permission("catalog")])
 @throttle_classes([AdminAPIThrottle])
 def category_detail(request, category_id):
     """Get full details for a category."""

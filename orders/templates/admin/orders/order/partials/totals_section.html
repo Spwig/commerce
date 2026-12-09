@@ -45,7 +45,7 @@
     </div>
 
     <div class="total-row">
-        <span class="total-label">{% trans "Shipping:" %}</span>
+        <span class="total-label">{% trans "Shipping:" %}{% if order.shipping_method_name %} {{ order.shipping_method_name }}{% endif %}</span>
         <span class="total-value">
             {{ order.shipping_cost }}
             {% if order.customer_currency and order.customer_currency != order.base_currency and order.shipping_cost_base %}

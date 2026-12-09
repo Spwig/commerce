@@ -6,6 +6,7 @@ Tests REST API endpoints for shipping functionality
 from decimal import Decimal
 
 from django.contrib.auth import get_user_model
+from django.contrib.auth.models import Group
 from django.test import TestCase
 from django.utils import timezone
 from rest_framework import status
@@ -13,8 +14,22 @@ from rest_framework.test import APIClient
 
 from orders.models import Order
 from shipping.models import CarrierPreset, Shipment, TrackingEvent
+from staff_roles.models import StaffRole
+from staff_roles.services import invalidate_user_cache
 
 User = get_user_model()
+
+
+def _create_staff(username, **categories):
+    """Create a staff user whose role grants the named permission categories."""
+    user = User.objects.create_user(
+        username=username, email=f"{username}@example.com", password="testpass123", is_staff=True
+    )
+    group = Group.objects.create(name=f"role-{username}")
+    StaffRole.objects.create(group=group, display_name=username, permission_categories=categories)
+    user.groups.add(group)
+    invalidate_user_cache(user)
+    return user
 
 
 class ShippingAPITestCase(TestCase):
@@ -29,9 +44,9 @@ class ShippingAPITestCase(TestCase):
         self.user2 = User.objects.create_user(
             username="user2", email="user2@example.com", password="testpass123"
         )
-        self.staff_user = User.objects.create_user(
-            username="staff", email="staff@example.com", password="testpass123", is_staff=True
-        )
+        # Shipments belong to the "orders" permission category.
+        self.staff_user = _create_staff("staff", orders="full")
+        self.other_staff_user = _create_staff("content-staff", content="full")
 
         # Create carrier preset (or get existing one)
         self.carrier, _ = CarrierPreset.objects.get_or_create(
@@ -149,6 +164,14 @@ class ShipmentAPITests(ShippingAPITestCase):
 
         self.assertEqual(response.status_code, status.HTTP_200_OK)
         self.assertEqual(len(response.data["results"]), 2)
+
+    def test_list_staff_without_orders_access_sees_no_shipments(self):
+        """Being staff is not enough to see other people's shipments"""
+        self.client.force_authenticate(user=self.other_staff_user)
+        response = self.client.get("/api/shipping/shipments/")
+
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        self.assertEqual(response.data["results"], [])
 
     def test_retrieve_own_shipment(self):
         """Test retrieving user's own shipment"""
@@ -319,6 +342,18 @@ class PermissionTests(ShippingAPITestCase):
         self.assertEqual(response.status_code, status.HTTP_200_OK)
         self.assertEqual(response.data["status"], "delivered")
 
+    def test_staff_without_orders_access_cannot_modify_shipments(self):
+        """Being staff is not enough to update shipments"""
+        self.client.force_authenticate(user=self.other_staff_user)
+
+        response = self.client.patch(
+            f"/api/shipping/shipments/{self.shipment1.id}/", {"status": "delivered"}, format="json"
+        )
+
+        self.assertEqual(response.status_code, status.HTTP_403_FORBIDDEN)
+        self.shipment1.refresh_from_db()
+        self.assertEqual(self.shipment1.status, "in_transit")
+
     def test_regular_user_cannot_modify_others_shipment(self):
         """Test regular users cannot modify other users' shipments"""
         self.client.force_authenticate(user=self.user2)
@@ -328,8 +363,8 @@ class PermissionTests(ShippingAPITestCase):
             f"/api/shipping/shipments/{self.shipment1.id}/", data, format="json"
         )
 
-        # Shipment mutations are staff-only (IsAdminUser), enforced at the view
-        # level, so a non-staff user is denied at check_permissions with 403
+        # Shipment mutations need "full" orders access, enforced at the view
+        # level, so a customer is denied at check_permissions with 403
         # before the object is even looked up. The 403 is uniform for any
         # shipment id, so existence is not leaked. See PR #425, which
         # restricted update/partial_update/destroy to staff.

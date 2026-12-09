@@ -22,9 +22,16 @@ Reembolso Processado - Pedido #{{ order_number }}
         <mj-text>
           <strong>Valor do Reembolso:</strong> {{ refund_amount }}
         </mj-text>
+        {% if refund_parts %}
+        <mj-text>
+          <strong>Reembolsado para:</strong>{% for part in refund_parts %}<br />{{ part.method }}: {{ part.amount }}{% endfor %}
+        </mj-text>
+        {% endif %}
+        {% if refund_days %}
         <mj-text>
           O reembolso aparecerá em sua conta dentro de {{ refund_days }} dias úteis.
         </mj-text>
+        {% endif %}
       </mj-column>
     </mj-section>
   </mj-body>
@@ -37,4 +44,7 @@ Um reembolso foi processado para o pedido #{{ order_number }}.
 
 Valor do Reembolso: {{ refund_amount }}
 
-O reembolso aparecerá em sua conta dentro de {{ refund_days }} dias úteis.
+{% if refund_parts %}Reembolsado para:
+{% for part in refund_parts %}- {{ part.method }}: {{ part.amount }}
+{% endfor %}
+{% endif %}{% if refund_days %}O reembolso aparecerá em sua conta dentro de {{ refund_days }} dias úteis.{% endif %}

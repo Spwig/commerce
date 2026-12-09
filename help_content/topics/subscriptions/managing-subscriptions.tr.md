@@ -2,159 +2,164 @@
 title: Müşteri Aboneliklerini Yönetme
 ---
 
-Müşteri abonelikleri bölümü, mağazanızdaki tüm aktif, duraklatılmış ve iptal edilmiş tekrarlayan abonelikler hakkında tam bir görünüm sunar. Buradan faturalandırma sağlığını izleyebilir, bireysel abonelik detaylarını görüntüleyebilir ve sorunlar oluştuğunda eylem alabilirsiniz.
+Müşteri abonelikleri bölümü, mağazanızdaki tüm aktif, duraklatılmış ve iptal edilmiş tekrarlayan abonelikleri tam olarak görmenizi sağlar. Buradan faturalandırma sağlığını izleyebilir, bireysel abonelik detaylarını görüntüleyebilir ve sorunlar olduğunda eylem alabilirsiniz.
 
 ## Müşteri aboneliklerini görüntüleme
 
-**Abonelikler > Müşteri Abonelikleri**'ne giderek tüm müşteriler arasındaki aboneliklerin tamamını görebilirsiniz.
+**Abonelikler > Müşteri Abonelikleri**'ne gitmek, tüm müşteriler arasında aboneliklerin tamamını görmenizi sağlar.
 
 ![Müşteri abonelikleri listesi](/static/core/admin/img/help/managing-subscriptions/subscription-list.webp)
 
-Liste, her abonelik için müşteri, plan adı, mevcut durum, bir sonraki faturalandırma tarihi ve tamamlanan faturalandırma döngüsünün sayısını gösterir.
+Liste, her abonelik için müşteri, plan adı, mevcut durum, bir sonraki faturalandırma tarihi ve tamamlanan faturalandırma döngüsü sayısını gösterir.
 
 ### Filtreleme ve arama
 
-Sağdaki filtre panelini kullanarak abonelikleri şu şekilde daraltabilirsiniz:
+Aşağıdakileri içeren abonelikleri daraltmak için sağdaki filtre panelini kullanın:
 
-- **Durum** — Aktif, Deneme, Vadesi Doldu, Duraklatılmış, İptal Edildi veya Süresi Doldu olarak filtreleme
+- **Durum** — Aktif, Deneme, Vadesi Doldurulmamış, Duraklatılmış, İptal Edilmiş veya Süresi Doldurulmuş olmak üzere filtreleme
 - **Plan** — Belirli bir plan için abonelikleri görüntüleme
 - **Sağlayıcı Modu** — Özgün (Stripe/PayPal tarafından yönetilen) veya Geri Dönüş (iç faturalandırma)
+- **İlk Sipariş: Hiç Ödenmedi** — İlk siparişleri ödenmemiş veya iptal edilmiş abonelikler
 
-Arama çubuğunu kullanarak müşteri e-posta adresine göre abonelikleri arayabilirsiniz.
+Abonelikler, ilk siparişleri ödenmiş olduğunda başlar. Banka transferi veya nakit için, siparişi ödenmiş olarak işaretlersiniz. 1.9.1 versiyonundan önce bir abonelik ödeme olmadan başlayabilir. Güncellemeyi bir kez **Aktif** olanlarla birlikte **İlk Sipariş: Hiç Ödenmedi** olarak inceleyin. Para gelmişse, örneğin banka transferiyle, siparişi ödenmiş olarak işaretleyin. Aksi takdirde aboneliği iptal edin, aksi takdirde bir sonraki yenileme müşteriye ait karttan alınır.
+
+Bir siparişin iadesi veya iptali, zaten başlamış bir aboneliği sona erdirmez. Başlamışsa aboneliği de iptal edin.
+
+Müşteri e-posta adresine göre abonelikleri aramak için arama çubuğunu kullanın.
 
 ## Abonelik durumları
 
-Her durumun ne anlama geldiğini anlamak, dikkat edilmesi gereken abonelikleri belirlemek için size yardımcı olur:
+Her durumun ne anlama geldiğini anlamak, dikkat çeken abonelikleri tespit etmenize yardımcı olur:
 
-| Durum | Ne anlama gelir |
+| Durum | Ne Anlama Gelir |
 |--------|----------------|
-| **Deneme** | Müşteri, ücretsiz ya da indirimli fiyatlı deneme dönemindeler |
+| **Deneme** | Müşteri, ücretsiz veya indirimli fiyatlı deneme dönemindedir |
 | **Aktif** | Abonelik sağlıklıdır — faturalandırma güncel ve erişim aktiftir |
-| **Vadesi Doldu** | Bir ödeme denemesi başarısız oldu — sistem yeniden denemektedir. Müşteri, geçim süresi boyunca erişimine devam eder |
-| **Duraklatılmış** | Abonelik geçici olarak duraklatılmıştır — faturalandırma yapılmaz, erişim yok |
-| **İptal Edildi** | İptal talebi yapılmıştır. Müşteri, dönem sonuna kadar erişimine devam edebilir |
-| **Süresi Doldu** | Abonelik tamamen sona erdi — deneme süresi doldu, maksimum faturalandırma döngüsü eklendi veya iptal süresi geçti |
+| **Vadesi Doldurulmamış** | Bir ödeme denemesi başarısız oldu — sistem yeniden denemektedir. Müşteri, geçim süresi boyunca erişimine devam eder |
+| **Duraklatılmış** | Abonelik geçici olarak askıya alınmıştır — faturalandırma yapılmaz, erişim yok |
+| **İptal Edilmiş** | İptal talebi yapılmıştır. Müşteri, dönem sonuna kadar erişimine devam edebilir |
+| **Süresi Doldurulmuş** | Abonelik tamamen sona ermiştir — deneme süresi doldu, maksimum faturalandırma döngüsü eklendi veya iptal süresi geçti |
 
-**Vadesi Doldu** olan abonelikler, en çok dikkat etmeniz gerekenlerdir — ödeme devam ederse ve geçim süresi biterse, abonelik duraklatılacaktır.
+**Vadesi Doldurulmamış** olan abonelikler, en çok dikkat çekenlerdir — ödeme devam ederse ve geçim süresi biterse, abonelik askıya alınır.
 
-## Bir aboneliğin detaylarını görüntüleme
+## Aboneliğin detaylarını görüntüleme
 
-Herhangi bir aboneliğe tıklayarak detay görünümünü açabilirsiniz. Bunu gösterir:
+Herhangi bir aboneliğe tıklayarak detay görünümünü açın. Bunu gösterir:
 
 ### Şu anki faturalandırma dönemi
 
 - **Şu anki Dönem Başlangıç / Bitiş** — Aktif faturalandırma penceresinin tarihleri
-- **Bir Sonraki Faturalandırma Tarihi** — Bir sonraki tahsilatın yapılması beklenen tarih
+- **Bir Sonraki Faturalandırma Tarihi** — Bir sonraki tahsilatın yapılacağı tarih
 - **Son Faturalandırma Tarihi** ve **Son Faturalandırma Durumu** — En son faturalandırma denemesinin sonucu
-- **Faturalandırma Döngüsü Sayısı** — Tamamlanan başarılı faturalandırma döngüsünün sayısı
+- **Faturalandırma Döngüsü Sayısı** — Tamamlanan başarılı faturalandırma döngüsü sayısı
 
 ### Abonelik bilgisi
 
-- **Plan** ve **Faturalandırma Seviyesi** — Müşterinin hangi plan ve faturalandırma sıklığı üzerinde olduğuna dair bilgi
+- **Plan** ve **Faturalandırma Seviyesi** — Müşterinin hangi plan ve faturalandırma sıklığına sahip olduğu
 - **Ürün / Variant** — Bu abonelikle ilişkili olan katalog ürününü (varsa)
-- **Miktar** — Kullanım hakkı veya birim sayısı (miktar temelli planlar için)
+- **Miktar** — Koltuk veya birim sayısı (miktar temelli planlar için)
 - **Ödeme Tokenı** — Tekrarlayan faturalandırma için kullanılan saklı ödeme yöntemi
 
 ### Deneme detayları
 
-Abonelik deneme aşamasındaysa, **Deneme Bitiş Tarihi**, müşterinin denemenin bittiğini ve tam faturalandırmanın başladığını gösterer.
+Abonelik deneme aşamasındaysa, **Deneme Bitiş Tarihi** müşteri denemesinin ne zaman sona ereceğini ve tam faturalandırmanın başlayacağını gösterir.
 
 ### İptal detayları
 
 İptal edilmiş abonelikler için şunları görebilirsiniz:
 
-- **İptal Türü** — İptal, dönem sonuna kadar ya da planlanmış mı
-- **İptal Edildiğinde** — İptalin istendiği tarih
+- **İptal Türü** — İptalin anında, dönem sonunda mı yoksa planlı mı olduğu
+- **İptal Edilme Zamanı** — İptal talebinin yapıldığı zaman
 - **İptal Nedeni** — Müşterinin iptal nedeniyle notlar (varsa)
-- **Yeniden Aktivasyon Süresi** — Müşterinin tamamen yeniden abone olmadan önce yeniden aktif hale gelebileceği son tarih
+- **Yeniden Aktivasyon Süresi** — Müşterinin yeniden abone olmadan önce aktarım yapabileceği son tarih
 
 ### Geçim süresi ve taahhütler
 
-- **Geçim Süresi Bitiş Tarihi** — Bir ödeme başarısız olursa, erişimin askıya alınmadan önceki son tarih
-- **Minimum Taahhüt Bitiş Tarihi** — Minimum taahhütleri olan planlar için, en erken iptal tarihi
+Tüm markdown formatını, resim yollarını, kod bloklarını ve teknik terimleri koruyun.
+
+- **Gecikme Süresi Bitiş Tarihi** — Bir ödeme başarısız olduysa, erişimin askıya alınmasından önceki son tarihi gösterir
+- **Minimum Taahhüt Bitiş Tarihi** — Minimum taahhüt içeren planlar için, en erken iptal tarihi
 
 ## Bir aboneliği duraklatma
 
-Bir abonelik, geçici olarak faturalandırma yapmayı ve erişimi askıya almayı durdurur. Bu, tamamen iptal etmek yerine bir süre durmak isteyen müşteriler için yararlıdır.
+Duraklatılmış bir abonelik, erişimi askıya alırken faturalandırmayı geçici olarak durdurur. Bu, tamamen iptal etmeden bir mola vermek isteyen müşteriler için kullanışlıdır.
 
-Duraklatılmış abonelikleri görüntülemek için **Durum: Duraklatılmış**'a göre filtreleme yapabilirsiniz. Detay görünümü şunları gösterir:
+Duraklatılmış abonelikleri görüntülemek için **Durum: Duraklatıldı** filtresini kullanın. Detay görünümü şunları gösterir:
 
-- **Duraklatma Zamanı** — Duraklatmanın başladığı tarih
-- **Duraklatma Nedeni** — Nedeniyle duraklatıldığını belirten notlar
-- **Otomatik Olarak Devam Etme Tarihi** — Ayarlandıysa, aboneliğin faturalandırma ve erişim açısından otomatik olarak devam edeceği tarih
+- **Duraklatılma Zamanı** — Duraklatmanın ne zaman başladığı
+- **Duraklatma Nedeni** — Neden duraklatıldığına dair notlar
+- **Otomatik Devam Tarihi** — Ayarlandıysa, aboneliğin faturalandırmayı ve erişimi otomatik olarak yeniden başlatacağı tarih
 
-Abonelikler, otomatik devam tarihi veya müşteri tarafından elle yeniden başlatıldığında devam eder.
+Abonelikler, otomatik devam tarihinde veya müşteri manuel olarak yeniden etkinleştirdiğinde devam eder.
 
-## Faturalandırma döngüsü kayıtları
+## Faturalandırma döngüsü günlükleri
 
-Her faturalandırma denemesi — başarılı ya da başarısız olsa da — faturalandırma döngüsü loguna kaydedilir. Bu tarihi görüntülemek için **Abonelikler > Faturalandırma Döngüsü Kayıtları**'na gidin.
+Her faturalandırma denemesi — başarılı veya başarısız — faturalandırma döngüsü günlüğüne kaydedilir. Bu geçmişi görüntülemek için **Abonelikler > Faturalandırma Döngüsü Günlükleri** bölümüne gidin.
 
-![Faturalandırma döngüsü logu listesi](/static/core/admin/img/help/managing-subscriptions/billing-cycle-log.webp)
+![Faturalandırma döngüsü günlüğü listesi](/static/core/admin/img/help/managing-subscriptions/billing-cycle-log.webp)
 
-### Bir faturalandırma döngüsü logu girişini okuma
+### Bir faturalandırma döngüsü günlüğü girdisini okuma
 
-Her log girişi şunları kaydeder:
+Her günlük girdisi şunları kaydeder:
 
-- **Abonelik** — Bu faturalandırma denemesinin hangi müşteri aboneliğine ait olduğunu belirtir
-- **Döngü Numarası** — Sıralı faturalandırma döngüsü (Döngü 1 = deneme sonrası ilk ödeme)
-- **Faturalandırma Tarihi** — Ödemenin yapıldığı tarih
-- **Durum** — Bekleme, İşleme, Başarılı, Başarısız veya Tekrarlama
-- **Tutar analizi**:
-  - **Temel Tutar** — Herhangi bir düzeltme yapılmadan önce plan fiyatını belirtir
-  - **Miktar Tutarı** — Koltuk/birim miktarı için ekstra ödeme
-  - **Ekstra Tutarı** — Etkin ekstra eklerin toplam maliyeti
+- **Abonelik** — Bu faturalandırma denemesinin hangi müşteri aboneliğine ait olduğu
+- **Döngü Numarası** — Sıralı faturalandırma döngüsü (Döngü 1 = deneme sonrası ilk tahsilat)
+- **Faturalandırma Tarihi** — Tahsilatın ne zaman denendiği
+- **Durum** — Beklemede, İşleniyor, Başarılı, Başarısız veya Yeniden Deneniyor
+- **Tutar dökümü**:
+  - **Taban Tutar** — Herhangi bir ayarlama öncesi plan fiyatı
+  - **Miktar Tutarı** — Koltuk/birim miktarı için ek ücret
+  - **Eklentiler Tutarı** — Aktif eklentilerin toplam maliyeti
   - **İndirim Tutarı** — Uygulanan toplam indirimler
-  - **Toplam Tutar** — Sonuçta tahsil edilen (ya da denenen) tutar
-- **Ödeme Yöntemi** — Kullanılan karta ya da ödeme yöntemine ait bilgi
-- **Sağlayıcı İşlem Kimliği** — Ödeme sağlayıcısının referans numarası (iade sorguları için yararlıdır)
-- **Başarısızlık Nedeni** — Faturalandırma başarısız olursa, nedeninin ne olduğu (örneğin, kart reddedildi, yetersiz bakiye)
+  - **Toplam Tutar** — Tahsil edilen (veya denenen) nihai tutar
+- **Ödeme Yöntemi** — Kullanılan kart veya ödeme yöntemi
+- **Sağlayıcı İşlem Kimliği** — Ödeme sağlayıcısının referans numarası (iade aramaları için faydalıdır)
+- **Başarısızlık Nedeni** — Faturalandırma başarısız olduysa, neden başarısız olduğu (örn., kart reddedildi, yetersiz bakiye)
 
-### Ödeme hatalarının tanılanması
+### Ödeme başarısızlıklarını teşhis etme
 
-Bir müşteri, faturalandırma sorunu hakkında size ulaşırsa, aboneliğini bul ve faturalandırma döngüsü kayıtlarını kontrol et. **Başarısızlık Nedeni** alanı neyin yanlış gittiğini açıklar. Sık karşılaşılan başarısızlık nedenleri şunlardır:
+Bir müşteri faturalandırma sorunu hakkında size ulaşırsa, aboneliğini bulun ve faturalandırma döngüsü günlüklerini kontrol edin. **Başarısızlık Nedeni** alanı, neyin yanlış gittiğini açıklar. Yaygın başarısızlık nedenleri şunlardır:
 
-- **Kart reddedildi** — Müşteri kartı bankası tarafından reddedildi
-- **Yetersiz bakiye** — Faturalandırma anında hesap bakiyesi yetersiz
-- **Kart süresi doldu** — Kayıtlı ödeme yöntemi süresi doldu
-- **Ağ hatası** — Ödeme sağlayıcısıyla olan geçici bir bağlantı problemi — genellikle tekrar denemede çözülür
+- **Kart reddedildi** — Müşterinin kartı bankası tarafından reddedildi
+- **Yetersiz bakiye** — Faturalandırma sırasında hesap bakiyesi çok düşüktü
+- **Kartın süresi doldu** — Kayıtlı ödeme yönteminin süresi doldu
+- **Ağ hatası** — Ödeme sağlayıcısıyla geçici bir bağlantı sorunu — genellikle yeniden denemede çözülür
 
-Sürekli başarısızlıklar için, müşteriye hesap ayarlarında ödeme yöntemini günclemesini önerin.
+Süregelen başarısızlıklar için, müşteriyi hesap ayarlarında ödeme yöntemini güncellemeye yönlendirin.
 
-## Yeniden doğrulanmanın nasıl yerine getirildiğine dair
+## Yenilemelerin nasıl yerine getirildiği
 
-Her başarılı yeniden doğrulanma ödemesi, bu faturalandırma döngüsü için yeni bir ödeme siparişi oluşturur — sadece bir ödeme kaydı değildir. Bu sipariş, alışveriş yaparken yapılan bir siparişle aynı şekilde normal teslimat sürecine girer:
+Her başarılı yenileme tahsilatı, o faturalandırma döngüsü için yepyeni bir ücretli sipariş oluşturur — bu sadece bir ödeme kaydı değildir. O sipariş, tıpkı ödeme sırasında verilen bir sipariş gibi normal yerine getirme sürecinizden geçer:
 
-- **Fiziksel ürünler** — Yeniden doğrulanma siparişi, abonelik ile başlayan siparişin sevkiyat ve faturalandırma bilgilerini kopyalar. Bu nedenle, kartın hemen ardından stoktan ayrılmaz, bu nedenle geçici stok eksikliği, zaten başarılı olan bir ödemeyi engellemez — yine de siparişi görür ve stok miktarına göre teslim edebilirsiniz.
-- **Dijital ürünler** — Yeniden doğrulanma siparişi oluşturulduğunda, ilk kez satın alındığı gibi, indirme linkleri, lisans anahtarları gibi erişim otomatik olarak yeniden verilir.
+- **Fiziksel ürünler** — Yenileme siparişi, toplama, paketleme ve gönderim için normal yerine getirme kuyruğunuza girer. Kart tahsil edildiği anda otomatik olarak stok tahsisi yapılmaz, bu nedenle geçici bir stok eksikliği zaten başarılı olmuş bir tahsilatı asla engellemez — siparişi yine de göreceksiniz ve stok elverdiği sürece yerine getirebilirsiniz.
+- **Dijital ürünler** — Erişim (indirme bağlantıları, lisans anahtarları), ilk satın alma sırasında olduğu gibi, yenileme siparişi oluşturulduğu anda otomatik olarak yeniden sağlanır.
 
-Yeniden doğrulanma siparişleri, aboneliği başlatan siparişin sevkiyat ve faturalandırma bilgilerini kopyalar, bu nedenle bir şeyi tekrar girmek gerekmez. **Siparişler** listesinde özel bir nişangah taşımayabilir, ancak herhangi bir döngüyü o siparişe izleyebilirsiniz. **Abonelikler > Faturalandırma Döngüsü Kayıtları**'na açın, bu döngü için log girişi üzerine tıklayın ve **Sipariş** alanındaki bağlantı doğrudan ona gider.
+Yenileme siparişleri, aboneliği başlatan siparişten kargo ve fatura bilgilerini kopyalar, bu nedenle hiçbir şeyi yeniden girmenize gerek yoktur. **Siparişler** listenizde özel bir rozet taşımazlar, ancak belirli bir döngüyü her zaman siparişine geri izleyebilirsiniz: **Abonelikler > Faturalandırma Döngüsü Günlükleri** bölümünü açın, o döngüye ait günlük girdisine tıklayın ve **Sipariş** alanı doğrudan o siparişe bağlanır.
 
 ## Otomatik abonelik e-postaları
 
-Spwig, abonelik yaşam döngüsü e-postalarını otomatik olarak gönderir — bunları manuel olarak tetiklemek gerekmez. İş sahiplerinin en çok sorduğu e-postalar:
+Spwig, abonelik yaşam döngüsü e-postalarını otomatik olarak gönderir — bunları manuel olarak tetiklemenize gerek yoktur. Satıcıların en sık sorduğu e-postalar:
 
-| E-posta | Ne zaman gönderildiği |
+| Email | When it sends |
 |-------|----------------|
-| **Yeniden doğrulama hatırlatması** | Bir sonraki yeniden doğrulama ödemesinden önce |
-| **Deneme bitiyor** | Ücretsiz ya da indirimli deneme süresinin tamamlayıcı faturalandırma ile dönüştüğüne dair |
-| **Ödeme başarısızlığı** | Yeniden doğrulama ödemesi başarısız olduğunda hemen sonra, ve grace periodunun biteceği zaman son bir uyarı olarak |
-| **İptal onayı** | Abonelik iptal edildiğinde |
+| **Yenileme hatırlatması** | Bir sonraki yenileme ücretlendirme işlemi öncesinde |
+| **Deneme süresi sona eriyor** | Ücretsiz ya da indirimli bir deneme süresinin tamamlayıcı faturalandırma ile başlayacağından önce |
+| **Ödeme başarısız** | Bir yenileme ücretlendirme işleminin başarısız olduğunda hemen sonra, ve kurtarma süresi sona ermek üzereyken bir son kez bildirim olarak |
+| **İptal onayı** | Bir aboneliğin iptal edildiğinde |
 
-Spwig, ilgili abonelik yaşam döngüsünde noktalarda konuk, ödeme başarılı, duraklatma/devam, sona erme, yeniden başlatma, plan değişikliği ve ödeme yöntemi sona erme e-postalarını da gönderir.
-
-Tüm markdown formatını, resim yollarını, kod bloklarını ve teknik terimleri koruyun.
-
-Bunların hepsi sıradan bir e-posta şablonudur — içeriklerini inceleyip özelleştirmek ve bunların etkin olduğundan emin olmak için [E-posta Şablonları](/help/email-templates)'na bakın.
+Spwig, aboneliğin yaşam döngüsünde ilgili noktalarda hoşgeldiniz, ödeme başarılı, duraklatma/devam ettirme, sona erme, yeniden başlatma, plan değişikliği ve ödeme yöntemi sona eren e-postaları da gönderir. Bütün bunlar, sadece e-posta şablonlarıdır — içeriklerini inceleyin veya özelleştirin ve etkin olduklarını onaylayın.
 
 ## Müşteri tarafından kendi kendine hizmet
 
-Müşteriler, sıradan bir abonelik değişikliği için sana ulaşmak zorunda kalmaz — hesaplarında bulunan aboneliklerini, detayları ve fatura tarihçesi, duraklatma, devam ettirme, iptal etme ve dosyadaki ödeme yöntemini güncelleme gibi işlemleri kendi hesaplarından yönetebilirler. Bu, destek kuyruğuna gelenlerin çoğu için yeterli olur. Bir müşteri aboneliği hakkında sana ulaşır ise, onun hesap sayfasını denediğini kontrol etmek için önce senin onlar için değişikliği yapman gerekir.
+Müşteriler, rutin abonelik değişiklikleri için sizi aramak zorunda kalmazlar — hesaplarında bulunan aboneliklerini yönetebilirler: detayları ve faturalandırma tarihlerini görüntüleyin, duraklatın, devam ettirin, iptal edin ve dosyadaki ödeme yöntemini güncelleyin. Bu, destek kuyruğuna gelenlerin çoğu için yeterli olur. Bir müşteri aboneliği hakkında sizi ararsa, değişikliği admin'de yapmadan önce önce onun hesap sayfasını deneyip denemediğini kontrol etmek önemlidir.
 
 ## İpuçları
 
-- Aboneliklerin çerez riski taşıyıp taşımadığını kontrol etmek için **Gecikmiş** filtresini haftada bir kez kontrol edin. Müşteriye kısa bir e-posta atmak, kurtarma süresi dolmadan önce ödeme sorunlarını çözebilir.
-- Faturalandırma döngüsü logları sadece okunur olup, otomatik olarak oluşturulur ve değiştirilemez. Bunu, güvenilir bir denetim izi sağlar.
-- Bir müşterinin aboneliği **Gecikmiş** olarak görünürse ve zaten ödeme yöntemini güncellediyse, bir sonraki otomatik tekrar denemesi yeni kartı alır. Tekrarlar, plan içinde yapılandırılan kurtarma süresi planına göre gerçekleşir.
-- **Süresi dolduğu** abonelikler silinmez — raporlama için görünür kalır. Şu anki aktif aboneliklere odaklanmak için tarih filtrelerini kullanın.
-- **Deneme** aşamasındaki abonelikler için **Deneme Bitiş Tarihi**'ni kontrol ederek yakında gelecek ilk ödeme ve ödeme yöntemi sorunlarını önceden tahmin edin.
-- Bir müşteri, fiziksel bir yenilemenin "hiç gönderilmediğini" söylüyorsa, abonelik kaydına değil, normal teslimat kuyruğuna bakın — yeniden yapılan abonelikler, diğer tüm siparişler gibi aynı şekilde işlenir ve kuyruğu atlar.
+- Haftada bir kez **Vadesi Geçmiş** filtresini kontrol ederek, çekişmaya açık abonelikleri yakalayın. Müşteriye kısa bir e-posta atmak, kurtarma süresi sona ermeden önce ödeme sorunlarını çözmeye yeterli olabilir.
+- Faturalandırma döngüsü kayıtları sadece okunur olur — otomatik olarak oluşturulur ve değiştirilemez. Bunu yapmak, güvenilir bir denetim izi sağlar.
+- Eğer bir müşterinin aboneliği **Vadesi Geçmiş** olsa da zaten ödeme yöntemini güncellediğini, bir sonraki otomatik tekrar denemesi yeni kartı alır. Tekrar denemeleri, plan içinde yapılandırılan kurtarma süresi planına göre gerçekleşir.
+- **Süresi Doldurulmuş** abonelikler silinmez — raporlama için görünür kalır. Şu anki aktif aboneliklere odaklanmak için tarih filtrelerini kullanın.
+- **Deneme** durumdaki abonelikler için, önümüzdeki ilk faturalandırma işlemini öngörmek ve ödeme yöntemi sorunlarını proaktif olarak çözmek için **Deneme Bitiş Tarihi**'ni kontrol edin.
+- Eğer bir müşteri, fiziksel bir yenilemenin "hiç gönderilmediğini" söylüyorsa, abonelik kaydına değil, normal teslimat kuyruğuna bakın — yenileme siparişleri, diğer siparişlerle aynı şekilde işlenir ve kuyruğu atlamaz.
+
+Tüm markdown formatlamalarını, resim yollarını, kod bloklarını ve teknik terimleri koruyun.

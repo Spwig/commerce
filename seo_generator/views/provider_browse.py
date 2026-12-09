@@ -15,6 +15,8 @@ from django.utils.translation import gettext as _
 from django.views import View
 from django.views.decorators.http import require_POST
 
+from staff_roles.decorators import requires_category_access
+
 logger = logging.getLogger(__name__)
 
 from component_updates.models import ComponentRegistry
@@ -22,6 +24,7 @@ from providers_common.utils import get_translated_provider_fields
 
 
 @method_decorator(staff_member_required, name="dispatch")
+@method_decorator(requires_category_access("marketing"), name="dispatch")
 class ProviderBrowseView(View):
     """
     Browse SEO generation providers.
@@ -140,6 +143,7 @@ class ProviderBrowseView(View):
 
 
 @staff_member_required
+@requires_category_access("marketing")
 @require_POST
 def install_provider_ajax(request, provider_slug):
     """
@@ -265,6 +269,7 @@ def install_provider_ajax(request, provider_slug):
 
 
 @staff_member_required
+@requires_category_access("marketing")
 @require_POST
 def update_provider_ajax(request, provider_slug):
     """

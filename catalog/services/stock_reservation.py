@@ -4,6 +4,11 @@ Stock Reservation Service
 Manages temporary stock reservations tied to cart items.
 Reservations hold allocated stock while a customer shops,
 preventing overselling between add-to-cart and checkout.
+
+Every method locks the reservation before it touches the stock it holds. Without the
+lock, the expiry job could give units back that a checkout was just buying. Always in
+that order: checkout keeps its locks while it waits for the payment provider, so a stock
+row locked first would make other shoppers wait for it, or end in a deadlock.
 """
 
 import logging
@@ -25,6 +30,15 @@ RESERVATION_TTL = {
 
 class StockReservationService:
     """Service for managing cart-level stock reservations."""
+
+    @staticmethod
+    def _lock(reservations) -> list[StockReservation]:
+        """Lock reservations until the transaction ends, always in the same order."""
+        return list(
+            reservations.select_for_update(of=("self",))
+            .select_related("stock_item", "warehouse")
+            .order_by("stock_item_id", "pk")
+        )
 
     @staticmethod
     @transaction.atomic
@@ -58,15 +72,12 @@ class StockReservationService:
         if not product.track_inventory:
             return True, "Product does not track inventory", None
 
+        held = StockReservationService._lock(StockReservation.objects.filter(cart_item=cart_item))
+
         if warehouse is None:
             # Re-use warehouse from existing reservation if one exists
-            existing_res = (
-                StockReservation.objects.filter(cart_item=cart_item)
-                .select_related("warehouse")
-                .first()
-            )
-            if existing_res:
-                warehouse = existing_res.warehouse
+            if held:
+                warehouse = held[0].warehouse
             else:
                 warehouse = StockReservationService._select_best_warehouse(
                     product, variant, quantity, region=region
@@ -92,10 +103,7 @@ class StockReservationService:
         ttl = RESERVATION_TTL.get(channel, RESERVATION_TTL["web"])
 
         # Check for existing reservation on this cart_item + stock_item
-        existing = StockReservation.objects.filter(
-            cart_item=cart_item,
-            stock_item=stock_item,
-        ).first()
+        existing = next((res for res in held if res.stock_item_id == stock_item.pk), None)
 
         if existing:
             delta = quantity - existing.quantity
@@ -129,10 +137,7 @@ class StockReservationService:
             )
 
         # Release any reservation at a different warehouse for this cart_item
-        old_reservations = StockReservation.objects.filter(cart_item=cart_item).select_related(
-            "stock_item"
-        )
-        for old_res in old_reservations:
+        for old_res in held:
             StockItem.objects.select_for_update().filter(pk=old_res.stock_item_id).update(
                 allocated=F("allocated") - old_res.quantity
             )
@@ -164,8 +169,8 @@ class StockReservationService:
         Release all reservations for a cart item.
         Decrements allocated on StockItem.
         """
-        reservations = StockReservation.objects.filter(cart_item=cart_item).select_related(
-            "stock_item"
+        reservations = StockReservationService._lock(
+            StockReservation.objects.filter(cart_item=cart_item)
         )
 
         released = False
@@ -187,8 +192,8 @@ class StockReservationService:
     @transaction.atomic
     def release_cart_reservations(cart) -> int:
         """Release all reservations for all items in a cart."""
-        reservations = StockReservation.objects.filter(cart_item__cart=cart).select_related(
-            "stock_item"
+        reservations = StockReservationService._lock(
+            StockReservation.objects.filter(cart_item__cart=cart)
         )
 
         count = 0
@@ -216,19 +221,15 @@ class StockReservationService:
         If reservation is at the same warehouse: delete it (allocated stays,
         now counts as order-level). Returns True.
 
-        If different warehouse: release old reservation, return False so
-        the caller does a fresh allocate_stock() at the new warehouse.
+        If it is at a different warehouse, or not for the quantity in the cart:
+        release it, return False so the caller does a fresh allocate_stock().
         """
-        reservation = (
-            StockReservation.objects.filter(cart_item=cart_item)
-            .select_related("stock_item")
-            .first()
-        )
-
-        if not reservation:
+        held = StockReservationService._lock(StockReservation.objects.filter(cart_item=cart_item))
+        if not held:
             return False
+        reservation = held[0]
 
-        if reservation.warehouse_id == warehouse.id:
+        if reservation.warehouse_id == warehouse.id and reservation.quantity == cart_item.quantity:
             reservation.delete()
             logger.info(
                 f"Converted reservation for cart_item {cart_item.id} "
@@ -259,14 +260,10 @@ class StockReservationService:
         Net: allocated returns to pre-reservation level, on_hand decreases
         (item physically removed from warehouse).
         """
-        reservation = (
-            StockReservation.objects.filter(cart_item=cart_item)
-            .select_related("stock_item")
-            .first()
-        )
-
-        if not reservation:
+        held = StockReservationService._lock(StockReservation.objects.filter(cart_item=cart_item))
+        if not held:
             return False
+        reservation = held[0]
 
         qty = reservation.quantity
 
@@ -295,9 +292,11 @@ class StockReservationService:
         for res_id in expired_ids:
             try:
                 with transaction.atomic():
+                    # Again by its date: the shopper may have extended it by now. One
+                    # that is locked is being bought or changed, so it is left alone.
                     reservation = (
-                        StockReservation.objects.select_related("stock_item")
-                        .filter(pk=res_id)
+                        StockReservation.objects.select_for_update(skip_locked=True)
+                        .filter(pk=res_id, expires_at__lte=now)
                         .first()
                     )
                     if not reservation:

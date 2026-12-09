@@ -9,6 +9,7 @@ from django.http import JsonResponse
 from django.template.loader import render_to_string
 
 from affiliate.models import Affiliate, AffiliateProgramMembership, Commission, Payout, Program
+from staff_roles.decorators import requires_category_access, requires_permission
 
 # Whitelisted order_by fields per model to prevent arbitrary field enumeration
 COMMISSION_ORDER_FIELDS = {
@@ -53,9 +54,6 @@ PAYOUT_ORDER_FIELDS = {
 }
 
 
-from staff_roles.decorators import requires_permission
-
-
 def _safe_int(value):
     """Return integer or None for ID filter parameters."""
     try:
@@ -75,6 +73,7 @@ def filter_commissions(request):
     - status: pending, approved, paid, rejected, reversed
     - affiliate: Affiliate ID
     - program: Program ID
+    - own-click: "yes" or "no", whether the customer's own click was recorded
     """
     if request.headers.get("X-Requested-With") != "XMLHttpRequest":
         return JsonResponse({"error": "Invalid request"}, status=400)
@@ -82,6 +81,7 @@ def filter_commissions(request):
     # Get filter parameters
     search = request.GET.get("search", "").strip()
     status = request.GET.get("status", "").strip()
+    own_click = request.GET.get("own-click", "").strip()
     affiliate_id = request.GET.get("affiliate", "").strip()
     program_id = request.GET.get("program", "").strip()
 
@@ -111,6 +111,9 @@ def filter_commissions(request):
         pid = _safe_int(program_id)
         if pid:
             commissions = commissions.filter(program__id=pid)
+
+    if own_click in ("yes", "no"):
+        commissions = commissions.filter(order__affiliate_referral__isnull=own_click == "no")
 
     # Render results
     html = render_to_string(
@@ -183,6 +186,7 @@ def filter_affiliates(request):
 
 
 @staff_member_required
+@requires_category_access("marketing")
 def filter_programs(request):
     """AJAX endpoint for filtering affiliate programs."""
     if request.headers.get("X-Requested-With") != "XMLHttpRequest":
@@ -226,6 +230,7 @@ def filter_programs(request):
 
 
 @staff_member_required
+@requires_category_access("marketing")
 def filter_memberships(request):
     """AJAX endpoint for filtering affiliate program memberships."""
     if request.headers.get("X-Requested-With") != "XMLHttpRequest":

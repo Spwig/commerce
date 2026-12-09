@@ -9,3 +9,10 @@ class StaffRolesConfig(AppConfig):
 
     def ready(self):
         from staff_roles import signals  # noqa: F401
+        from staff_roles.admin_gates import (
+            block_secret_lookups,
+            require_change_permission_for_actions,
+        )
+
+        require_change_permission_for_actions()
+        block_secret_lookups()

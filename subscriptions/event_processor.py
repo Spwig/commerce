@@ -225,7 +225,8 @@ class SubscriptionEventProcessor:
         # they don't change subscription state, just trigger notifications via signal.
 
         if update_fields:
-            subscription.save(update_fields=update_fields)
+            # A restore compares the dates to see which copy is newer.
+            subscription.save(update_fields=[*update_fields, "updated_at"])
 
         # Native renewal fulfilment: a successful provider charge should create a
         # paid Order so recurring stock/shipping + digital-licence fulfilment run,
