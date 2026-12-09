@@ -14,7 +14,9 @@ Tests the full guest checkout user lifecycle:
 """
 
 from pathlib import Path
+from unittest import mock
 from unittest.mock import MagicMock, patch
+from urllib.parse import urlsplit
 
 import pytest
 from django.contrib.auth import get_user_model
@@ -25,6 +27,8 @@ from django.urls import reverse
 from django.utils.encoding import force_bytes
 from django.utils.http import urlsafe_base64_encode
 
+from accounts.models import CustomerProfile
+from accounts.services.email_ownership import confirm_email, owns_email
 from tests.factories import (
     AddressFactory,
     OrderFactory,
@@ -513,8 +517,8 @@ class TestCreateAccountDuringCheckout:
         assert not user.username.startswith("guest_")
         assert user.has_usable_password()
 
-    def test_converts_existing_guest(self):
-        """If a guest exists with the same email, it is converted instead of creating a new user."""
+    def test_does_not_take_over_an_existing_guest(self):
+        """The email isn't proven to be theirs, so a past guest's orders stay with the guest."""
         from accounts.services.account_creation_service import AccountCreationService
 
         guest = _make_guest("existing@example.com", "Guest", "User")
@@ -529,11 +533,12 @@ class TestCreateAccountDuringCheckout:
         )
 
         assert success is True
-        assert user.pk == guest.pk  # Same user, converted
-        user.refresh_from_db()
-        assert not user.username.startswith("guest_")
-        assert user.first_name == "Real"
-        assert user.orders.count() == 1
+        assert user.pk != guest.pk
+        assert user.orders.count() == 0
+        guest.refresh_from_db()
+        assert guest.username.startswith("guest_")
+        assert not guest.has_usable_password()
+        assert guest.orders.count() == 1
 
     def test_rejects_duplicate_registered_email(self):
         """Fails if a registered (non-guest) user already has that email."""
@@ -562,7 +567,7 @@ class TestCreateAccountDuringCheckout:
             send_confirmation=False,
         )
 
-        # Should succeed by converting the guest
+        # Should succeed with a user of its own
         assert success is True
         assert user is not None
 
@@ -1390,3 +1395,80 @@ class TestEdgeCases:
         user = AccountCreationService.create_guest_user("user+tag@example.com")
         assert user.email == "user+tag@example.com"
         assert user.username.startswith("guest_")
+
+
+# ============================================================
+# Links in emails to guests
+# ============================================================
+
+
+@pytest.fixture
+def sent_links(monkeypatch):
+    """The links in the emails that are sent during the test."""
+    links = []
+
+    def send(*args, context, **kwargs):
+        links.append(context.get("activation_url") or context.get("reset_url"))
+        return mock.Mock(status="sent")
+
+    monkeypatch.setattr(
+        "email_system.services.email_sender.EmailSendingService.send_template_email", send
+    )
+    return links
+
+
+def _path(link):
+    return urlsplit(link).path
+
+
+def _invite_one(admin_client, guest):
+    profile = CustomerProfile.objects.get_or_create(user=guest)[0]
+    admin_client.post(
+        f"/en/admin/customers/profile/{profile.pk}/actions/",
+        {"action": "send_account_invitation"},
+        headers={"X-Requested-With": "XMLHttpRequest"},
+    )
+
+
+def _invite_in_bulk(admin_client, guest):
+    profile = CustomerProfile.objects.get_or_create(user=guest)[0]
+    admin_client.post(
+        reverse("admin:accounts_customerprofile_changelist"),
+        {"action": "send_activation_invitations", "_selected_action": [profile.pk]},
+    )
+
+
+def _look_up_orders(admin_client, guest):
+    Client().post(reverse("accounts:guest_order_lookup"), {"email": guest.email})
+
+
+@pytest.mark.parametrize("send", [_invite_one, _invite_in_bulk, _look_up_orders])
+def test_links_sent_to_guests_open_and_confirm_the_address(
+    django_site, guest_view_settings, admin_user, sent_links, send
+):
+    """They pointed to a page that doesn't exist."""
+    guest = _make_guest("links@example.com", "Link", "Guest")
+    OrderFactory(user=guest)
+    admin_client = Client()
+    admin_client.force_login(admin_user, backend="django.contrib.auth.backends.ModelBackend")
+
+    send(admin_client, guest)
+
+    assert len(sent_links) == 1
+    browser = Client()
+    assert browser.get(_path(sent_links[0])).status_code == 200
+    password = {"password": "strongpass123", "password_confirm": "strongpass123"}
+    browser.post(_path(sent_links[0]), password)
+    guest.refresh_from_db()
+    assert guest.has_usable_password()
+    assert owns_email(guest)
+
+
+def test_address_confirmed_by_another_account_stays_theirs(db):
+    owner, guest = UserFactory(email="one@example.com"), _make_guest("one@example.com")
+    confirm_email(owner)
+
+    confirm_email(guest)
+
+    assert owns_email(owner)
+    assert not owns_email(guest)

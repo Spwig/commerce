@@ -98,6 +98,11 @@ class StaffInvitationAdmin(admin.ModelAdmin):
     readonly_fields = ["token", "invited_by", "is_accepted", "accepted_at", "created_at"]
     list_per_page = 25
 
+    def get_fields(self, request, obj=None):
+        # Whoever holds the token can accept the invitation and get its roles.
+        fields = super().get_fields(request, obj)
+        return fields if request.user.is_superuser else [f for f in fields if f != "token"]
+
     def status_badge(self, obj):
         if obj.is_accepted:
             return mark_safe('<span class="status-badge-success">Accepted</span>')

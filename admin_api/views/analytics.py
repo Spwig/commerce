@@ -12,10 +12,15 @@ from django.utils import timezone
 from django.utils.translation import gettext_lazy as _
 from drf_spectacular.utils import OpenApiParameter, OpenApiResponse, extend_schema
 from rest_framework import status
-from rest_framework.decorators import api_view, permission_classes, throttle_classes
+from rest_framework.decorators import (
+    api_view,
+    permission_classes,
+    renderer_classes,
+    throttle_classes,
+)
+from rest_framework.renderers import JSONRenderer
 from rest_framework.response import Response
 
-from admin_api.permissions import IsStaffWithWritePermission
 from admin_api.serializers.analytics import (
     DailyStatsSerializer,
     DashboardAnalyticsSerializer,
@@ -30,6 +35,7 @@ from admin_api.services.analytics_export_service import AnalyticsExportService
 from admin_api.services.analytics_service import AnalyticsService
 from admin_api.throttling import AdminAPIThrottle
 from core.api.api_descriptions import AUTH_REQUIRED, PERMISSION_DENIED, RATE_LIMIT_EXCEEDED
+from staff_roles.permissions import category_access_permission
 
 
 # ------------------------------------------------------------------ #
@@ -134,7 +140,7 @@ def _bad_request(message):
     },
 )
 @api_view(["GET"])
-@permission_classes([IsStaffWithWritePermission])
+@permission_classes([category_access_permission("analytics", "orders")])
 @throttle_classes([AdminAPIThrottle])
 def dashboard_analytics(request):
     """
@@ -192,7 +198,7 @@ def dashboard_analytics(request):
     },
 )
 @api_view(["GET"])
-@permission_classes([IsStaffWithWritePermission])
+@permission_classes([category_access_permission("analytics", "orders")])
 @throttle_classes([AdminAPIThrottle])
 def quick_stats(request):
     """
@@ -245,7 +251,7 @@ def quick_stats(request):
     },
 )
 @api_view(["GET"])
-@permission_classes([IsStaffWithWritePermission])
+@permission_classes([category_access_permission("analytics")])
 @throttle_classes([AdminAPIThrottle])
 def sales_kpi(request):
     """
@@ -309,7 +315,7 @@ def sales_kpi(request):
     },
 )
 @api_view(["GET"])
-@permission_classes([IsStaffWithWritePermission])
+@permission_classes([category_access_permission("analytics")])
 @throttle_classes([AdminAPIThrottle])
 def top_products(request):
     """
@@ -372,7 +378,7 @@ def top_products(request):
     },
 )
 @api_view(["GET"])
-@permission_classes([IsStaffWithWritePermission])
+@permission_classes([category_access_permission("analytics")])
 @throttle_classes([AdminAPIThrottle])
 def sales_comparison(request):
     """
@@ -429,7 +435,7 @@ def sales_comparison(request):
     },
 )
 @api_view(["GET"])
-@permission_classes([IsStaffWithWritePermission])
+@permission_classes([category_access_permission("analytics")])
 @throttle_classes([AdminAPIThrottle])
 def daily_stats(request):
     """
@@ -488,7 +494,7 @@ def daily_stats(request):
     },
 )
 @api_view(["GET"])
-@permission_classes([IsStaffWithWritePermission])
+@permission_classes([category_access_permission("analytics")])
 @throttle_classes([AdminAPIThrottle])
 def hourly_sales(request):
     """
@@ -605,7 +611,7 @@ def hourly_sales(request):
     },
 )
 @api_view(["GET"])
-@permission_classes([IsStaffWithWritePermission])
+@permission_classes([category_access_permission("analytics")])
 @throttle_classes([AdminAPIThrottle])
 def product_analytics(request):
     """
@@ -767,7 +773,7 @@ def product_analytics(request):
     },
 )
 @api_view(["GET"])
-@permission_classes([IsStaffWithWritePermission])
+@permission_classes([category_access_permission("analytics")])
 @throttle_classes([AdminAPIThrottle])
 def customer_analytics(request):
     """
@@ -889,7 +895,7 @@ def customer_analytics(request):
     },
 )
 @api_view(["GET"])
-@permission_classes([IsStaffWithWritePermission])
+@permission_classes([category_access_permission("analytics")])
 @throttle_classes([AdminAPIThrottle])
 def category_analytics(request):
     """
@@ -994,7 +1000,7 @@ def category_analytics(request):
     },
 )
 @api_view(["GET"])
-@permission_classes([IsStaffWithWritePermission])
+@permission_classes([category_access_permission("analytics")])
 @throttle_classes([AdminAPIThrottle])
 def brand_analytics(request):
     """
@@ -1116,7 +1122,7 @@ def brand_analytics(request):
     },
 )
 @api_view(["GET"])
-@permission_classes([IsStaffWithWritePermission])
+@permission_classes([category_access_permission("analytics")])
 @throttle_classes([AdminAPIThrottle])
 def analytics_comparison(request):
     """
@@ -1176,6 +1182,21 @@ def analytics_comparison(request):
 # ================================================================== #
 
 
+class _CsvFormat(JSONRenderer):
+    """Lets ``?format=csv`` reach analytics_export.
+
+    REST framework reads ``format`` as the name of a renderer and answers 404 when
+    none matches. The file itself is returned as a plain HttpResponse; only error
+    bodies are rendered, and those stay JSON.
+    """
+
+    format = "csv"
+
+
+class _PdfFormat(_CsvFormat):
+    format = "pdf"
+
+
 @extend_schema(
     tags=["Admin - Analytics"],
     summary=_("Export analytics report"),
@@ -1229,7 +1250,8 @@ def analytics_comparison(request):
     },
 )
 @api_view(["GET"])
-@permission_classes([IsStaffWithWritePermission])
+@renderer_classes([JSONRenderer, _CsvFormat, _PdfFormat])
+@permission_classes([category_access_permission("analytics")])
 @throttle_classes([AdminAPIThrottle])
 def analytics_export(request):
     """

@@ -22,9 +22,16 @@ Rimborso Processato - Ordine #{{ order_number }}
         <mj-text>
           <strong>Importo del Rimborso:</strong> {{ refund_amount }}
         </mj-text>
+        {% if refund_parts %}
+        <mj-text>
+          <strong>Rimborsato su:</strong>{% for part in refund_parts %}<br />{{ part.method }}: {{ part.amount }}{% endfor %}
+        </mj-text>
+        {% endif %}
+        {% if refund_days %}
         <mj-text>
           L'importo del rimborso apparirà nel tuo account entro {{ refund_days }} giorni lavorativi.
         </mj-text>
+        {% endif %}
       </mj-column>
     </mj-section>
   </mj-body>
@@ -37,4 +44,7 @@ Rimborso Processato
 
 Importo del Rimborso: {{ refund_amount }}
 
-L'importo del rimborso apparirà nel tuo account entro {{ refund_days }} giorni lavorativi.
+{% if refund_parts %}Rimborsato su:
+{% for part in refund_parts %}- {{ part.method }}: {{ part.amount }}
+{% endfor %}
+{% endif %}{% if refund_days %}L'importo del rimborso apparirà nel tuo account entro {{ refund_days }} giorni lavorativi.{% endif %}

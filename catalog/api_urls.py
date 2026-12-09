@@ -56,7 +56,7 @@ urlpatterns = [
     path("licenses/validate/", license_api_views.validate_license, name="license-validate"),
     path("licenses/activate/", license_api_views.activate_license, name="license-activate"),
     path("licenses/deactivate/", license_api_views.deactivate_license, name="license-deactivate"),
-    path("licenses/<str:key>/info/", license_api_views.get_license_info, name="license-info"),
+    path("licenses/info/", license_api_views.get_license_info, name="license-info"),
     # License Pool endpoints (admin only)
     path("license-pools/", license_api_views.list_license_pools, name="license-pools-list"),
     path(

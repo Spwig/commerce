@@ -72,7 +72,9 @@ class TestNoDrift:
         with patch(CREATE_ORDER, return_value=(True, "created", SENTINEL_ORDER)) as m:
             result = OrderPlacementService.place_order(PlacementRequest(session=priced_session))
 
-        m.assert_called_once_with(priced_session, clear_session=True, channel="web")
+        m.assert_called_once_with(
+            priced_session, clear_session=True, channel="web", earlier_attempts_closed=False
+        )
         assert result.ok is True
         assert result.order is SENTINEL_ORDER
         assert result.quote.total_amount.amount == Decimal("25.00")
@@ -82,14 +84,25 @@ class TestNoDrift:
             OrderPlacementService.place_order(
                 PlacementRequest(session=priced_session, clear_session=False)
             )
-        m.assert_called_once_with(priced_session, clear_session=False, channel="web")
+        m.assert_called_once_with(
+            priced_session, clear_session=False, channel="web", earlier_attempts_closed=False
+        )
 
     def test_channel_is_forwarded_to_create_order(self, priced_session):
         with patch(CREATE_ORDER, return_value=(True, "created", SENTINEL_ORDER)) as m:
             OrderPlacementService.place_order(
                 PlacementRequest(session=priced_session, channel="agent")
             )
-        m.assert_called_once_with(priced_session, clear_session=True, channel="agent")
+        m.assert_called_once_with(
+            priced_session, clear_session=True, channel="agent", earlier_attempts_closed=False
+        )
+
+    def test_closed_earlier_attempts_are_not_closed_again(self, priced_session):
+        with patch(CREATE_ORDER, return_value=(True, "created", SENTINEL_ORDER)) as m:
+            OrderPlacementService.place_order(
+                PlacementRequest(session=priced_session, earlier_attempts_closed=True)
+            )
+        assert m.call_args.kwargs["earlier_attempts_closed"] is True
 
 
 class TestStoredVsFreshDrift:

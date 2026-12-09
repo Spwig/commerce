@@ -13,13 +13,15 @@ from django.utils.html import format_html
 from django.utils.safestring import mark_safe
 from django.utils.translation import gettext_lazy as _
 
+from staff_roles.admin_gates import GatedAdminViewMixin
+
 from .models import PayoutProviderAccount, PayoutWebhookLog
 
 logger = logging.getLogger(__name__)
 
 
 @admin.register(PayoutProviderAccount)
-class PayoutProviderAccountAdmin(admin.ModelAdmin):
+class PayoutProviderAccountAdmin(GatedAdminViewMixin, admin.ModelAdmin):
     """Admin interface for payout provider accounts"""
 
     list_display = (
@@ -191,17 +193,17 @@ class PayoutProviderAccountAdmin(admin.ModelAdmin):
         custom_urls = [
             path(
                 "<int:provider_id>/toggle-active/",
-                self.admin_site.admin_view(self.toggle_active_view),
+                self.gated_view(self.toggle_active_view, "change"),
                 name="payout_providers_payoutprovideraccount_toggle_active",
             ),
             path(
                 "<int:provider_id>/set-default/",
-                self.admin_site.admin_view(self.set_default_view),
+                self.gated_view(self.set_default_view, "change"),
                 name="payout_providers_payoutprovideraccount_set_default",
             ),
             path(
                 "<int:provider_id>/test-connection/",
-                self.admin_site.admin_view(self.test_connection_view),
+                self.gated_view(self.test_connection_view, "change"),
                 name="payout_providers_payoutprovideraccount_test_connection",
             ),
             path(

@@ -10,6 +10,7 @@ Signal handlers for core functionality including:
 import logging
 
 from django.db.models.signals import post_delete, post_save, pre_save
+from django.utils import timezone
 
 logger = logging.getLogger(__name__)
 
@@ -112,6 +113,47 @@ def revoke_trusted_devices_on_mfa_removed(sender, request, user, authenticator, 
             )
     except Exception as e:
         logger.error(f"Error revoking trusted devices on MFA removal: {e}")
+
+
+def mark_session_verified_on_mfa_added(sender, request=None, user=None, **kwargs):
+    """
+    Count the session that turns 2FA on as having finished 2FA.
+
+    Setting 2FA up means entering a code from the new authenticator, which
+    proves the user holds it. Without this, MFASessionGateMiddleware would sign
+    them out of the very session they used to set 2FA up.
+    """
+    if request is None or user is None or not hasattr(request, "session"):
+        return
+    if getattr(getattr(request, "user", None), "pk", None) != user.pk:
+        return
+    from core.services.mfa_session import complete_session_mfa
+
+    complete_session_mfa(request)
+
+
+def revoke_api_tokens_on_mfa_added(sender, instance, created, **kwargs):
+    """
+    Revoke the account's API tokens when it gets a TOTP app or security key.
+
+    Headless and mobile app tokens issued until now needed only the password, and
+    the mobile app's can be refreshed indefinitely. The account signs in again
+    there with a code. POS tokens stay: they only work on the POS API.
+    """
+    if not created:
+        return
+    from core.services.mfa_session import code_authenticator_types
+
+    if instance.type not in code_authenticator_types():
+        return
+    from rest_framework.authtoken.models import Token
+
+    from admin_api.models import MobileAuthToken
+
+    Token.objects.filter(user_id=instance.user_id).delete()
+    MobileAuthToken.objects.filter(user_id=instance.user_id, is_revoked=False).exclude(
+        device_id__startswith=MobileAuthToken.POS_DEVICE_PREFIX
+    ).update(is_revoked=True, revoked_at=timezone.now(), revoked_reason="2FA turned on")
 
 
 # =============================================================================
@@ -242,6 +284,21 @@ def connect_signals():
         logger.debug("Connected MFA removal signal handler")
     except ImportError:
         logger.warning("allauth.mfa.signals not available, MFA removal handler not connected")
+
+    # 2FA turned on: the setting-up session counts as verified, and any API
+    # token issued for the password alone is revoked.
+    from allauth.mfa.models import Authenticator
+    from allauth.mfa.signals import authenticator_added
+
+    authenticator_added.connect(
+        mark_session_verified_on_mfa_added,
+        dispatch_uid="core_mark_session_verified_on_mfa_added",
+    )
+    post_save.connect(
+        revoke_api_tokens_on_mfa_added,
+        sender=Authenticator,
+        dispatch_uid="core_revoke_api_tokens_on_mfa_added",
+    )
 
     # Connect maintenance cache invalidation signal
     from core.models import SiteSettings

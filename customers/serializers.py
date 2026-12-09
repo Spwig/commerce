@@ -2,9 +2,28 @@
 Serializers for Customer-Facing APIs
 """
 
+from datetime import datetime
+
+from django.utils import timezone
 from rest_framework import serializers
 
 from .models import CustomerMetrics, CustomerSegment
+
+
+class MoneyAmountField(serializers.DecimalField):
+    """A decimal field that also takes a Money value, and returns its amount."""
+
+    def to_representation(self, value):
+        return super().to_representation(getattr(value, "amount", value))
+
+
+class LocalDateField(serializers.DateField):
+    """A date field that also takes a date and time, and returns the store's local date."""
+
+    def to_representation(self, value):
+        if isinstance(value, datetime):
+            value = timezone.localdate(value) if timezone.is_aware(value) else value.date()
+        return super().to_representation(value)
 
 
 class CustomerDashboardSerializer(serializers.Serializer):
@@ -17,8 +36,8 @@ class CustomerDashboardSerializer(serializers.Serializer):
 
     # Quick Stats
     total_orders = serializers.IntegerField(read_only=True)
-    total_spent = serializers.DecimalField(max_digits=10, decimal_places=2, read_only=True)
-    total_saved = serializers.DecimalField(max_digits=10, decimal_places=2, read_only=True)
+    total_spent = MoneyAmountField(max_digits=10, decimal_places=2, read_only=True)
+    total_saved = MoneyAmountField(max_digits=10, decimal_places=2, read_only=True)
     loyalty_points = serializers.IntegerField(read_only=True)
 
     # Loyalty Status
@@ -45,7 +64,7 @@ class CustomerStatsSerializer(serializers.Serializer):
     total_orders = serializers.IntegerField(read_only=True)
     completed_orders = serializers.IntegerField(read_only=True)
     cancelled_orders = serializers.IntegerField(read_only=True)
-    average_order_value = serializers.DecimalField(max_digits=10, decimal_places=2, read_only=True)
+    average_order_value = MoneyAmountField(max_digits=10, decimal_places=2, read_only=True)
 
     # Purchase Behavior
     total_items_purchased = serializers.IntegerField(read_only=True)
@@ -72,12 +91,10 @@ class CustomerInsightsSerializer(serializers.Serializer):
     """Serializer for customer spending insights and trends"""
 
     # Spending Overview
-    total_lifetime_spent = serializers.DecimalField(max_digits=10, decimal_places=2, read_only=True)
-    average_monthly_spend = serializers.DecimalField(
-        max_digits=10, decimal_places=2, read_only=True
-    )
-    highest_month_spend = serializers.DecimalField(max_digits=10, decimal_places=2, read_only=True)
-    lowest_month_spend = serializers.DecimalField(max_digits=10, decimal_places=2, read_only=True)
+    total_lifetime_spent = MoneyAmountField(max_digits=10, decimal_places=2, read_only=True)
+    average_monthly_spend = MoneyAmountField(max_digits=10, decimal_places=2, read_only=True)
+    highest_month_spend = MoneyAmountField(max_digits=10, decimal_places=2, read_only=True)
+    lowest_month_spend = MoneyAmountField(max_digits=10, decimal_places=2, read_only=True)
 
     # Spending Trends (last 12 months)
     monthly_spending = serializers.ListField(read_only=True)
@@ -94,7 +111,7 @@ class CustomerInsightsSerializer(serializers.Serializer):
     # Shopping Patterns
     peak_shopping_day = serializers.CharField(read_only=True)
     peak_shopping_hour = serializers.IntegerField(read_only=True)
-    average_cart_size = serializers.DecimalField(max_digits=10, decimal_places=2, read_only=True)
+    average_cart_size = MoneyAmountField(max_digits=10, decimal_places=2, read_only=True)
 
     # Discount Usage
     orders_with_discounts = serializers.IntegerField(read_only=True)
@@ -109,8 +126,8 @@ class CustomerRecommendationSerializer(serializers.Serializer):
     product_name = serializers.CharField(read_only=True)
     product_slug = serializers.CharField(read_only=True)
     product_image = serializers.CharField(read_only=True, allow_null=True)
-    price = serializers.DecimalField(max_digits=10, decimal_places=2, read_only=True)
-    discount_price = serializers.DecimalField(
+    price = MoneyAmountField(max_digits=10, decimal_places=2, read_only=True)
+    discount_price = MoneyAmountField(
         max_digits=10, decimal_places=2, read_only=True, allow_null=True
     )
     reason = serializers.CharField(
@@ -136,12 +153,12 @@ class CustomerLifetimeValueSerializer(serializers.Serializer):
     """Serializer for customer lifetime value metrics"""
 
     # Current Value
-    total_revenue = serializers.DecimalField(max_digits=10, decimal_places=2, read_only=True)
+    total_revenue = MoneyAmountField(max_digits=10, decimal_places=2, read_only=True)
     total_orders = serializers.IntegerField(read_only=True)
-    average_order_value = serializers.DecimalField(max_digits=10, decimal_places=2, read_only=True)
+    average_order_value = MoneyAmountField(max_digits=10, decimal_places=2, read_only=True)
 
     # Projected Value
-    predicted_ltv = serializers.DecimalField(max_digits=10, decimal_places=2, read_only=True)
+    predicted_ltv = MoneyAmountField(max_digits=10, decimal_places=2, read_only=True)
     confidence_level = serializers.CharField(read_only=True)  # 'high', 'medium', 'low'
 
     # Value Tier
@@ -153,9 +170,9 @@ class CustomerLifetimeValueSerializer(serializers.Serializer):
     churn_risk = serializers.CharField(read_only=True)  # 'low', 'medium', 'high'
 
     # Timeline
-    customer_since = serializers.DateField(read_only=True)
+    customer_since = LocalDateField(read_only=True)
     months_active = serializers.IntegerField(read_only=True)
-    last_purchase_date = serializers.DateField(read_only=True)
+    last_purchase_date = LocalDateField(read_only=True)
     days_since_last_purchase = serializers.IntegerField(read_only=True)
 
 
@@ -181,25 +198,23 @@ class CustomerLoyaltyStatusSerializer(serializers.Serializer):
     next_milestone = serializers.CharField(read_only=True, allow_null=True)
 
     # Statistics
-    total_spent = serializers.DecimalField(max_digits=10, decimal_places=2, read_only=True)
+    total_spent = MoneyAmountField(max_digits=10, decimal_places=2, read_only=True)
     orders_count = serializers.IntegerField(read_only=True)
-    member_since = serializers.DateField(read_only=True)
+    member_since = LocalDateField(read_only=True)
 
 
 class CustomerSavingsSerializer(serializers.Serializer):
     """Serializer for customer savings history"""
 
     # Total Savings
-    total_saved = serializers.DecimalField(max_digits=10, decimal_places=2, read_only=True)
+    total_saved = MoneyAmountField(max_digits=10, decimal_places=2, read_only=True)
     total_orders_with_savings = serializers.IntegerField(read_only=True)
-    average_savings_per_order = serializers.DecimalField(
-        max_digits=10, decimal_places=2, read_only=True
-    )
+    average_savings_per_order = MoneyAmountField(max_digits=10, decimal_places=2, read_only=True)
 
     # Savings Breakdown
-    voucher_savings = serializers.DecimalField(max_digits=10, decimal_places=2, read_only=True)
-    sale_savings = serializers.DecimalField(max_digits=10, decimal_places=2, read_only=True)
-    loyalty_savings = serializers.DecimalField(max_digits=10, decimal_places=2, read_only=True)
+    voucher_savings = MoneyAmountField(max_digits=10, decimal_places=2, read_only=True)
+    sale_savings = MoneyAmountField(max_digits=10, decimal_places=2, read_only=True)
+    loyalty_savings = MoneyAmountField(max_digits=10, decimal_places=2, read_only=True)
 
     # Recent Savings
     recent_savings = serializers.ListField(read_only=True)
@@ -217,9 +232,9 @@ class CustomerFavoriteProductSerializer(serializers.Serializer):
     product_slug = serializers.CharField(read_only=True)
     product_image = serializers.CharField(read_only=True, allow_null=True)
     times_purchased = serializers.IntegerField(read_only=True)
-    total_spent = serializers.DecimalField(max_digits=10, decimal_places=2, read_only=True)
-    last_purchased = serializers.DateField(read_only=True)
-    current_price = serializers.DecimalField(max_digits=10, decimal_places=2, read_only=True)
+    total_spent = MoneyAmountField(max_digits=10, decimal_places=2, read_only=True)
+    last_purchased = LocalDateField(read_only=True)
+    current_price = MoneyAmountField(max_digits=10, decimal_places=2, read_only=True)
     is_on_sale = serializers.BooleanField(read_only=True)
 
 
@@ -244,7 +259,7 @@ class CustomerFavoritesSerializer(serializers.Serializer):
 
     # Wishlist Summary
     wishlist_count = serializers.IntegerField(read_only=True)
-    wishlist_value = serializers.DecimalField(max_digits=10, decimal_places=2, read_only=True)
+    wishlist_value = MoneyAmountField(max_digits=10, decimal_places=2, read_only=True)
 
 
 class CustomerMetricsSerializer(serializers.ModelSerializer):

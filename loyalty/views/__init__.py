@@ -33,9 +33,11 @@ from loyalty.models import (
     LoyaltyTransaction,
 )
 from loyalty.services.redemption_engine import RedemptionEngine
+from staff_roles.decorators import requires_category_access
 
 
 @staff_member_required
+@requires_category_access("marketing")
 def loyalty_dashboard(request):
     """
     Main loyalty program dashboard showing KPIs and analytics.
@@ -642,6 +644,7 @@ def customer_badges(request):
 
 
 @staff_member_required
+@requires_category_access("marketing")
 def filter_members(request):
     """
     AJAX endpoint for filtering loyalty members.
@@ -698,6 +701,7 @@ def filter_members(request):
 
 
 @staff_member_required
+@requires_category_access("marketing")
 def filter_transactions(request):
     """
     AJAX endpoint for filtering loyalty transactions.
@@ -761,6 +765,7 @@ def filter_transactions(request):
 
 
 @staff_member_required
+@requires_category_access("marketing")
 def filter_rewards(request):
     """
     AJAX endpoint for filtering loyalty rewards.
@@ -843,6 +848,8 @@ def filter_rewards(request):
     return JsonResponse({"html": html, "count": rewards.count()})
 
 
+@staff_member_required
+@requires_category_access("marketing")
 def filter_redemptions(request):
     """
     AJAX endpoint for filtering loyalty redemptions.
@@ -877,7 +884,7 @@ def filter_redemptions(request):
             | Q(member__customer__first_name__icontains=search)
             | Q(member__customer__last_name__icontains=search)
             | Q(member__customer__username__icontains=search)
-            | Q(member__email__icontains=search)
+            | Q(member__customer__email__icontains=search)
             | Q(reward__name__icontains=search)
         )
 
@@ -937,6 +944,8 @@ def filter_redemptions(request):
     return JsonResponse({"html": html, "count": redemptions.count()})
 
 
+@staff_member_required
+@requires_category_access("marketing")
 def filter_tiers(request):
     """
     AJAX endpoint for filtering loyalty tiers.
@@ -982,6 +991,8 @@ def filter_tiers(request):
     return JsonResponse({"html": html, "count": tiers.count()})
 
 
+@staff_member_required
+@requires_category_access("marketing")
 def filter_badges(request):
     """
     AJAX endpoint for filtering loyalty badges.
@@ -1044,6 +1055,7 @@ def filter_badges(request):
 
 
 @staff_member_required
+@requires_category_access("marketing")
 def filter_rules(request):
     """
     AJAX endpoint for filtering loyalty rules.
@@ -1100,6 +1112,7 @@ def filter_rules(request):
 
 
 @staff_member_required
+@requires_category_access("marketing")
 def toggle_rule_status(request, rule_id, action=None):
     """
     AJAX endpoint for activating or deactivating a rule.
@@ -1135,6 +1148,7 @@ def toggle_rule_status(request, rule_id, action=None):
 
 
 @staff_member_required
+@requires_category_access("marketing")
 def filter_segments(request):
     """
     AJAX endpoint for filtering loyalty segments.
@@ -1186,6 +1200,7 @@ def filter_segments(request):
 
 
 @staff_member_required
+@requires_category_access("marketing")
 def refresh_segment(request, segment_id):
     """
     AJAX endpoint for refreshing a segment's membership.
@@ -1222,6 +1237,7 @@ def refresh_segment(request, segment_id):
 
 
 @staff_member_required
+@requires_category_access("marketing")
 def filter_campaigns(request):
     """
     AJAX endpoint for filtering loyalty campaigns.
@@ -1283,6 +1299,7 @@ def filter_campaigns(request):
 
 
 @staff_member_required
+@requires_category_access("marketing")
 def toggle_campaign_status(request, campaign_id, action=None):
     """
     AJAX endpoint for activating or deactivating (pausing) a campaign.
@@ -1345,6 +1362,7 @@ def toggle_campaign_status(request, campaign_id, action=None):
 
 
 @staff_member_required
+@requires_category_access("marketing")
 def campaign_wizard(request):
     """
     Multi-step wizard for creating loyalty campaigns.

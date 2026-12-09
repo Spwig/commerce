@@ -10,6 +10,8 @@ from django.urls import reverse
 from django.utils.decorators import method_decorator
 from django.views import View
 
+from staff_roles.decorators import requires_category_access
+
 from .header_footer_models import FooterTemplate, HeaderTemplate
 from .theme_models import ThemeBranding
 from .theme_utils import get_active_theme
@@ -34,6 +36,7 @@ def _get_or_create_default_template(model, *, slug, user, **defaults):
 
 
 @method_decorator(staff_member_required, name="dispatch")
+@method_decorator(requires_category_access("design"), name="dispatch")
 class HeaderBuilderView(View):
     """Visual builder for header templates"""
 
@@ -90,6 +93,7 @@ class HeaderBuilderView(View):
 
 
 @method_decorator(staff_member_required, name="dispatch")
+@method_decorator(requires_category_access("design"), name="dispatch")
 class FooterBuilderView(View):
     """Visual builder for footer templates"""
 

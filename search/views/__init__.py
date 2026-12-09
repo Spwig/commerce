@@ -3,9 +3,11 @@ Frontend views for search results page.
 """
 
 from django.shortcuts import redirect
+from django.utils.http import url_has_allowed_host_and_scheme
 from django.utils.translation import get_language
 from django.views.generic import TemplateView
 
+from core.off_site import continue_to
 from search.models import SearchSettings
 from search.services import SearchService
 
@@ -43,6 +45,9 @@ class SearchResultsView(TemplateView):
                 # Perform the redirect
                 redirect_type = redirect_info.get("type", "temporary")
                 url = redirect_info.get("url", "/")
+
+                if not url_has_allowed_host_and_scheme(url, allowed_hosts={request.get_host()}):
+                    return continue_to(url)  # the search box is a form
 
                 if redirect_type == "permanent":
                     return redirect(url, permanent=True)

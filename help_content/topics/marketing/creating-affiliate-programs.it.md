@@ -2,176 +2,183 @@
 title: Creazione di programmi di affiliazione
 ---
 
-I programmi di affiliazione definiscono come i tuoi partner guadagnano commissioni quando riferiscono clienti al tuo negozio. Ogni programma ha la propria struttura delle commissioni, le proprie regole di tracciamento e i propri limiti di pagamento. Puoi creare diversi programmi per servire diverse segmentazioni di affiliati — ad esempio, influencer, creatori di contenuti o partner di riferimento di massa.
+I programmi di affiliazione definiscono come i tuoi partner guadagnano commissioni quando inviano clienti al tuo negozio. Ogni programma ha la sua struttura di commissione, regole di tracciamento e soglie di pagamento. Puoi creare più programmi per servire diversi segmenti di affiliazione - ad esempio, influencer, creatori di contenuti o partner di riferimento di grandi quantità.
 
-![Elenco dei programmi](/static/core/admin/img/help/creating-affiliate-programs/programs-list.webp)
+![Elenchi di programmi](/static/core/admin/img/help/creating-affiliate-programs/programs-list.webp)
 
 ## Componenti del programma
 
-Ogni programma di affiliazione è composto da:
+Ogni programma di affiliazione include:
 
-- **Nome e descrizione** — Identifica il programma e spiega agli affiliati
-- **Struttura delle commissioni** — Quanto guadagnano gli affiliati per ogni vendita (percentuale o importo fisso)
-- **Durata della cookie** — Quanto dura il tracciamento dei riferimenti dopo un clic (1-365 giorni)
-- **Approvazione automatica** — Se i nuovi affiliati si uniscono automaticamente o richiedono una revisione manuale
-- **Limite minimo di pagamento** — Quanto devono guadagnare gli affiliati prima di richiedere un pagamento
-- **Stato** — Attivo, sospeso o archiviato
+- **Nome e descrizione** - Identifica il programma e spiega ai partner
+- **Struttura della commissione** - Quanto guadagnano i partner per vendita (percentuale o importo fisso)
+- **Durata del cookie** - Per quanto tempo il tracciamento del riferimento rimane attivo dopo un clic (1-365 giorni)
+- **Approvazione automatica** - Se i nuovi partner si iscrivono automaticamente o richiedono una revisione manuale
+- **Soglia di pagamento minima** - Quanto devono guadagnare i partner prima di richiedere un pagamento
+- **Stato** - Attivo, in pausa o archiviato
 
-## Tipi di commissioni
+## Tipi di commissione
 
-Scegli tra due modelli di commissioni quando crei il tuo programma:
+Scegli tra due modelli di commissione quando crei il tuo programma:
 
-| Tipo | Funzionamento | Quando utilizzarlo | Calcolo di esempio |
-|------|-------------|-------------|---------------------|
-| **Percentuale** | L'affiliato guadagna una percentuale del sottototale dell'ordine | Premi scalabili che crescono con il valore dell'ordine | 10% di un ordine da 150 $ = 15 $ di commissione |
-| **Importo fisso** | L'affiliato guadagna un importo fisso per ogni vendita | Costi prevedibili; ideale per prodotti ad alto volume e basso margine | 25 $ per vendita, indipendentemente dal valore dell'ordine |
+| Tipo | Come funziona | Quando utilizzarlo | Calcolo esempio |
+|------|----------------|------------------|------------------|
+| **Percentuale** | Il partner guadagna una percentuale di quanto ha pagato il cliente per i prodotti, dopo tutti gli sconti | Ricompense scalabili che crescono con il valore dell'ordine | 10% dell'ordine da $150 = $15 di commissione |
+| **Importo fisso** | Il partner guadagna un importo fisso per vendita | Costi prevedibili; ideale per prodotti ad alto volume e basso margine | $25 per vendita, indipendentemente dal valore dell'ordine |
 
-**Le commissioni in percentuale** si scalano naturalmente — gli affiliati guadagnano di più quando riferiscono clienti ad alto valore. Questo allinea i loro incentivi con i tuoi e è il modello più comune (tipicamente 5–15%).
+**Commissioni in percentuale** si evolvono naturalmente - i partner guadagnano di più quando inviano clienti con alto valore. Questo allinea gli incentivi con i tuoi e costituisce il modello più comune (tipicamente 5-15%);
 
-**Le commissioni fisse** funzionano bene per servizi, abbonamenti o programmi di riferimento di massa dove desideri costi prevedibili per vendita. Sono facili da comprendere e da pianificare, ma potrebbero non compensare adeguatamente gli affiliati che portano ordini di grandi dimensioni.
+La percentuale viene calcolata sul valore della vendita, non sul prezzo di listino: dopo i prezzi di vendita, i prezzi per i membri e i buoni, e senza spese di spedizione, tasse e buoni regalo nell'ordine. Ad esempio, un cliente acquista prodotti per $150 con un buono del 50%. Una commissione del 10% corrisponderà a $7,50. Pagare con un buono regalo o credito negozio non cambia la commissione.
+
+**Commissioni fisse** funzionano bene per servizi, sottoscrizioni o programmi di riferimento di grandi quantità in cui si desidera costi prevedibili per vendita. Sono facili da capire e budgetare, ma potrebbero non compensare adeguatamente i partner che portano ordini di grandi dimensioni.
 
 ## Creazione di un programma
 
-Naviga a **Marketing > Programmi di affiliazione** e fai clic su **+ Aggiungi programma**.
+Vai a **Marketing > Programmi di affiliazione** e clicca su **+ Aggiungi programma**.
 
 ### Configurazione passo dopo passo
 
 1. **Nome del programma**
-   Inserisci un nome descrittivo visibile agli affiliati (es. "Programma Partner" o "Livello Influencer").
+   Inserisci un nome descrittivo visibile ai partner (es. "Programma Partner" o "Livello Influencer").
 
 2. **Slug**
-   Un identificatore amico degli URL generato automaticamente dal nome. Utilizzato negli URL e nelle referenze interne. Puoi personalizzarlo se necessario.
+   Un identificatore amichevole per le URL generato automaticamente dal nome. Utilizzato in URL e riferimenti interni. Puoi personalizzarlo se necessario.
 
 3. **Descrizione**
-   Testo opzionale che spiega i vantaggi e i termini del programma. Gli affiliati lo vedono quando esaminano i programmi a cui possono aderire.
+   Testo opzionale che spiega i benefici e le condizioni del programma. I partner lo vedranno quando esaminano i programmi a cui possono iscriversi.
 
 4. **Tipo di commissione**
    Seleziona **Percentuale** o **Importo fisso**.
 
 5. **Valore della commissione**
-   - Per percentuale: inserisci un valore compreso tra 0 e 100 (es. `10` per 10%)
-   - Per importo fisso: inserisci l'importo in dollari per vendita (es. `25.00` per 25 $)
+   - Per la percentuale: Inserisci un valore tra 0 e 100 (es. `10` per il 10%)
+   - Per l'importo fisso: Inserisci l'importo dollaro per vendita (es. `25.00` per $25)
 
-6. **Durata della cookie in giorni**
-   Quanti giorni dura il cookie di tracciamento (1–365). Vedi la sezione sottostante per le linee guida.
+6. **Giorni della durata del cookie**
+   Quanti giorni rimane attivo il cookie di tracciamento (1-365). Vedi la sezione seguente per i consigli.
 
-7. **Approvazione automatica degli affiliati**
-   - **Selezionato** — I nuovi affiliati si uniscono automaticamente
-   - **Non selezionato** — Devi revisionare manualmente e approvare ogni candidatura
+7. **Approvazione automatica dei partner**
+   - **Spuntato** - I nuovi partner si iscrivono automaticamente
+   - **Non spuntato** - Approvi manualmente ogni domanda
 
 8. **Pagamento minimo**
-   L'importo minimo che un affiliato deve accumulare prima di richiedere un pagamento (es. `50.00` per 50 $).
+   Il saldo minimo che deve accumulare un partner prima di richiedere un pagamento (es. `50.00` per $50).
 
 9. **Stato**
-   Impostalo su **Attivo** per accettare nuovi affiliati e tracciare i riferimenti.
+   Imposta su **Attivo** per accettare nuovi partner e tracciare i riferimenti.
 
 10. **Salva** il programma.
 
-## Spiegazione della durata della cookie
+## Spiegazione della durata del cookie
 
-La durata della cookie determina quanto tempo Spwig ricorda che un cliente ha cliccato su un link di riferimento di un affiliato.
+La durata del cookie determina per quanto tempo Spwig ricorda che un cliente ha cliccato sul collegamento di un partner.
 
-### Funzionamento
+### Come funziona
 
-1. Un cliente clicca su un link di un affiliato
-2. Spwig imposta un cookie di tracciamento nel browser del cliente
-3. Se il cliente completa un acquisto **entro la durata della cookie**, l'ordine è attribuito all'affiliato
-4. Se il cookie scade prima dell'acquisto, l'affiliato non guadagna una commissione
+1.
+Un cliente clicca sul collegamento di un partner
+2.
+Spwig imposta un cookie di tracciamento nel browser del cliente
+3.
+Se il cliente completa un acquisto **all'interno della durata del cookie**, l'ordine viene attribuito al partner
+4.
 
-### Scegliere una durata
+Se il cookie scade prima dell'acquisto, l'affiliato non guadagna alcuna commissione
 
-| Durata | Caso d'uso | Scenario tipico |
+### Scelta della Durata
+
+| Durata | Caso d'uso | Scenario Tipico |
 |----------|----------|------------------|
-| **1–7 giorni** | Acquisti impulsivi, offerte flash | Prodotti di consumo rapido, offerte a tempo limitato |
-| **30 giorni** | E-commerce standard | Retail online generale, raccomandazione predefinita |
-| **60–90 giorni** | Acquisti ponderati | Articoli ad alto prezzo, B2B, servizi |
-| **180+ giorni** | Cicli di vendita lunghi | Software per aziende, abbonamenti, prodotti di lusso |
+| **1–7 giorni** | Acquisti d'impulso, vendite flash | Beni di consumo rapido, offerte a tempo limitato |
+| **30 giorni** | E-commerce standard | Commercio al dettaglio online generale, raccomandazione predefinita |
+| **60–90 giorni** | Acquisti ponderati | Articoli di fascia alta, B2B, servizi |
+| **180+ giorni** | Cicli di vendita lunghi | Software aziendale, abbonamenti, beni di lusso |
 
-**Lo standard dell'industria è 30 giorni.** Questo equilibra l'attribuzione equa per gli affiliati con i limiti pratici di tracciamento. Le durate più brevi favoriscono i clienti che si convertono rapidamente; le durate più lunghe danno ai clienti tempo per cercare e tornare a completare l'acquisto.
+**Lo standard del settore è di 30 giorni.** Questo bilancia l'attribuzione equa per gli affiliati con i limiti pratici di tracciamento. Durate più brevi favoriscono i clienti che convertono rapidamente; durate più lunghe danno ai clienti il tempo di fare ricerche e tornare per completare l'acquisto.
 
-### Nota tecnica
+### Nota Tecnica
 
-La durata della cookie influisce solo sull'**attribuzione**. Le commissioni approvate rimangono valide in modo permanente — la durata della cookie determina solo se un ordine è attribuito all'affiliato in primo luogo.
+La durata del cookie influisce solo sull'**attribuzione**. Le commissioni approvate rimangono valide indefinitamente — la durata del cookie determina semplicemente se un ordine viene accreditato all'affiliato in primo luogo.
 
-## Impostazioni di approvazione automatica
+## Impostazioni di Approvazione Automatica
 
-L'impostazione di approvazione automatica controlla se le nuove candidature degli affiliati richiedono una revisione manuale.
+L'impostazione di approvazione automatica controlla se le nuove richieste di affiliazione richiedono una revisione manuale.
 
-### Quando abilitare l'approvazione automatica
+### Quando Attivare l'Approvazione Automatica
 
-- **Programmi pubblici** — Desideri espandere rapidamente la tua base di affiliati senza colloqui
-- **Prodotti a basso rischio** — Il rischio di frode o di marchio è minimo
-- **Programmi ad alto volume** — Prevedi molte candidature e non puoi revisionarle manualmente una per una
+- **Programmi pubblici** — Si desidera far crescere rapidamente la base di affiliati senza colli di bottiglia
+- **Prodotti a basso rischio** — Il rischio di frode o per il marchio è minimo
+- **Programmi ad alto volume** — Ci si aspetta molte richieste e non è possibile revisionarle manualmente una per una
 
-### Quando richiedere una revisione manuale
+### Quando Richiedere una Revisione Manuale
 
-- **Programmi su invito** — Accetti solo partner già verificati
-- **Programmi premium** — Alte commissioni o benefici esclusivi
-- **Prodotti sensibili al marchio** — Devi assicurarti che gli affiliati siano allineati ai valori del tuo marchio
-- **Prevenzione della frode** — Desideri verificare gli account sospetti
+- **Programmi solo su invito** — Si accettano solo partner pre-selezionati
+- **Programmi premium** — Tassi di commissione elevati o vantaggi esclusivi
+- **Prodotti sensibili al marchio** — È necessario garantire che gli affiliati siano in linea con i valori del proprio marchio
+- **Prevenzione delle frodi** — Si desidera screening per individuare account sospetti
 
-### Considerazioni sulla sicurezza
+### Considerazioni sulla Sicurezza
 
 La revisione manuale degli affiliati aiuta a prevenire:
 - Schemi di auto-riferimento (affiliati che creano account falsi per guadagnare commissioni)
-- Violazioni del marchio (affiliati che fanno offerte per i termini del tuo marchio in ricerca pagata)
-- Mismatch del marchio (affiliati che promuovono i tuoi prodotti in contesti inappropriati)
+- Violazioni dei marchi (affiliati che fanno offerte sui termini del proprio marchio nella ricerca a pagamento)
+- Disallineamento del marchio (affiliati che promuovono i propri prodotti in contesti inappropriati)
 
-Per la maggior parte dei negozi, iniziare con **approvazione manuale** è più sicuro. Puoi sempre abilitare l'approvazione automatica in seguito una volta che hai stabilito i modelli di fiducia.
+Per la maggior parte degli store, iniziare con l'**approvazione manuale** è più sicuro. È sempre possibile attivare l'approvazione automatica in seguito, una volta stabiliti modelli di fiducia.
 
-## Limite minimo di pagamento
+## Soglia Minima di Pagamento
 
-Il limite minimo di pagamento previene l'eccessivo onere amministrativo derivante dal processare molti piccoli pagamenti.
+La soglia minima di pagamento impedisce che i costi amministrativi derivanti dall'elaborazione di molti piccoli pagamenti diventino eccessivi.
 
-### Perché impostare un limite minimo
+### Perché Impostare un Minimo
 
-- **Riduce le commissioni di transazione** — I processori di pagamento addebitano per transazione, quindi il raggruppamento dei pagamenti risparmia denaro
+- **Riduce le commissioni di transazione** — I processori di pagamento addebitano per transazione, quindi raggruppare i pagamenti fa risparmiare denaro
 - **Semplifica la contabilità** — Meno eventi di pagamento significano meno lavoro di riconciliazione
-- **Standard dell'industria** — La maggior parte dei programmi di affiliazione ha limiti (25 $–100 $)
+- **Standard del settore** — La maggior parte dei programmi di affiliazione ha minimi ($25–$100)
 
-### Limite tipico
+### Soglie Tipiche
 
-| Limite | Caso d'uso |
+| Soglia | Caso d'uso |
 |-----------|----------|
-| **25 $–50 $** | Programmi ad alto volume dove gli affiliati raggiungono rapidamente il limite minimo |
-| **50 $–100 $** | Limite standard per la maggior parte dei programmi |
-| **100 $–200 $** | Programmi premium o pagamenti internazionali con elevate commissioni di elaborazione |
+| **$25–$50** | Programmi ad alto volume in cui gli affiliati raggiungono il minimo rapidamente |
+| **$50–$100** | Soglia standard per la maggior parte dei programmi |
+| **$100–$200** | Programmi premium o pagamenti internazionali con elevate commissioni di elaborazione |
 
-### Equilibrio tra soddisfazione degli affiliati
+### Bilanciare la Soddisfazione degli Affiliati
 
-Impostare il limite **troppo alto** frustra gli affiliati che potrebbero dover aspettare mesi per ricevere il loro primo pagamento. Impostare il limite **troppo basso** crea un onere amministrativo e riduce i tuoi margini con le commissioni.
+Impostare la soglia **troppo alta** frustra gli affiliati che potrebbero aspettare mesi per ricevere il loro primo pagamento. Impostarla **troppo bassa** crea un onere amministrativo e erode i margini a causa delle commissioni.
 
-**Consiglio:** Inizia a 50 $. Questo è abbastanza basso che gli affiliati attivi raggiungono il limite nei loro primi pochi acquisti, ma sufficientemente alto per raggruppare i pagamenti in modo efficiente.
+**Raccomandazione:** Iniziare a $50. Questo è abbastanza basso da permettere agli affiliati attivi di raggiungerlo entro le prime vendite, ma abbastanza alto da raggruppare i pagamenti in modo efficiente.
 
-### Nessun limite massimo
+### Nessun Massimo
 
-Non esiste un limite massimo — gli affiliati possono accumulare guadagni indefinitamente prima di richiedere un pagamento. Alcuni affiliati preferiscono raggruppare le richieste trimestralmente o annualmente per la pianificazione fiscale.
+Non esiste un saldo massimo — gli affiliati possono accumulare guadagni indefinitamente prima di richiedere un pagamento. Alcuni affiliati preferiscono raggruppare le proprie richieste trimestralmente o annualmente per la pianificazione fiscale.
 
-## Gestione dello stato del programma
+## Gestione dello Stato del Programma
 
-I programmi possono essere in uno dei tre stati:
+I programmi possono essere in uno di tre stati:
 
-| Stato | Descrizione | Comportamento |
+| Status | Descrizione | Comportamento |
 |--------|-------------|----------|
-| **Attivo** | Il programma è in esecuzione | Accetta nuovi affiliati, traccia i riferimenti, calcola le commissioni |
-| **Sospeso** | Disattivato temporaneamente | Gli affiliati esistenti rimangono ma non ci sono nuove iscrizioni; i cookie di riferimento esistenti funzionano comunque |
-| **Archiviato** | Chiuso definitivamente | Nessun nuovo affiliato, nessun nuovo riferimento tracciato; i dati storici vengono conservati per i report |
+| **Attivo** | Il programma è in esecuzione | Accetta nuovi affiliati, traccia le referenze, calcola le commissioni |
+| **In sospeso** | Disattivato temporaneamente | Gli affiliati esistenti rimangono, ma non ci sono nuovi iscrizioni; i cookie di referenza esistenti funzionano ancora |
+| **Archiviato** | Chiusura definitiva | Nessun nuovo affiliato, nessuna tracciatura di nuove referenze; i dati storici vengono conservati per i report |
 
 ### Quando sospendere un programma
 
-- Stai rivedendo le commissioni o i termini
-- Hai superato il budget per i pagamenti agli affiliati in questo trimestre
-- Stai testando una nuova struttura del programma e non vuoi che nuovi affiliati si uniscano a quella vecchia
+- Stai modificando i tassi di commissione o i termini
+- Sei al di sopra del budget per i pagamenti agli affiliati in questo trimestre
+- Stai testando una nuova struttura del programma e vuoi impedire ai nuovi affiliati di iscriversi a quello vecchio
 
-I programmi sospesi rispettano comunque i cookie di tracciamento esistenti e le commissioni in sospeso — stai solo impedendo a nuovi affiliati di unirsi.
+I programmi sospesi mantengono comunque i cookie di tracciamento esistenti e le commissioni in sospeso - semplicemente non permetti nuovi affiliati di iscriversi.
 
 ### Quando archiviare un programma
 
 - Hai sostituito il programma con una nuova struttura
-- Il programma era limitato nel tempo (es. campagna stagionale)
-- Stai consolidando diversi programmi in uno solo
+- Il programma era a tempo (es. campagna stagionale)
+- Stai semplificando più programmi in uno
 
-I programmi archiviati rimangono nel database per i report storici ma vengono rimossi dalle visualizzazioni attive.
+I programmi archiviati rimangono nel database per i report storici ma vengono rimossi dalle visualizzazioni di gestione attiva.
 
 ## Esempi di programmi
 
@@ -182,48 +189,46 @@ I programmi archiviati rimangono nel database per i report storici ma vengono ri
 | Nome | Programma per influencer |
 | Tipo di commissione | Percentuale |
 | Valore della commissione | 10 |
-| Durata della cookie in giorni | 30 |
-| Approvazione automatica | Non selezionato (revisione manuale) |
-| Limite minimo di pagamento | 50.00 |
+| Giorni della durata del cookie | 30 |
+| Approvazione automatica | Non selezionata (approvazione manuale) |
+| Pagamento minimo | 50.00 |
 | Stato | Attivo |
 
-**Caso d'uso:** Recruti influencer del social media e creatori di contenuti. La commissione del 10% si scala con il valore dell'ordine, premiando gli affiliati che attraggono clienti ad alto spendendo. L'approvazione manuale assicura che tu verifichi l'audience e l'allineamento del marchio di ogni influencer.
+**Caso d'uso:** Ricercare influencer su social media e creatori di contenuti. La commissione del 10% si adatta al valore dell'ordine, premiando gli affiliati che attraggono clienti con spesa elevata. L'approvazione manuale garantisce che tu verifichi l'audience di ogni influencer e l'allineamento con il marchio.
 
-### Esempio 2: Programma di riferimento di massa (Fisso)
+### Esempio 2: Programma di referral a pacchi (Importo fisso)
 
 | Campo | Valore |
 |-------|-------|
-| Nome | Programma per partner di riferimento |
+| Nome | Programma per partner di referral |
 | Tipo di commissione | Importo fisso |
 | Valore della commissione | 25.00 |
-| Durata della cookie in giorni | 7 |
-| Approvazione automatica | Selezionato |
-| Limite minimo di pagamento | 100.00 |
+| Giorni della durata del cookie | 7 |
+| Approvazione automatica | Selezionata |
+| Pagamento minimo | 100.00 |
 | Stato | Attivo |
 
-**Caso d'uso:** Collabora con siti di offerte, aggregatori di coupon e reti di riferimento che generano un alto volume. La commissione fissa di 25 $ mantiene i costi prevedibili, e la breve durata della cookie (7 giorni) si rivolge a clienti che si convertono rapidamente. L'approvazione automatica è abilitata poiché questi partner tipicamente si servono da soli.
+**Caso d'uso:** Collaborare con siti di offerte, aggregatori di coupon e reti di referral che portano un alto volume. La commissione fissa di $25 mantiene i costi prevedibili e la breve durata del cookie (7 giorni) mira a convertitori veloci. Abilitare l'approvazione automatica poiché questi partner di solito si servono da soli.
 
 ### Esempio 3: Partner premium (Alta percentuale)
 
 | Campo | Valore |
 |-------|-------|
-| Nome | Livello partner premium |
+| Nome | Livello Partner Premium |
 | Tipo di commissione | Percentuale |
 | Valore della commissione | 15 |
-| Durata della cookie in giorni | 90 |
-| Approvazione automatica | Non selezionato |
-| Limite minimo di pagamento | 200.00 |
+| Giorni della durata del cookie | 90 |
+| Approvazione automatica | Non selezionata |
+| Pagamento minimo | 200.00 |
 | Stato | Attivo |
 
-**Caso d'uso:** Programma esclusivo per affiliati ad alte prestazioni o partner strategici. Maggiore commissione (15%) premia il traffico di qualità, e la durata della cookie di 90 giorni si adatta a cicli di considerazione più lunghi. Approvazione manuale solo — è un livello su invito.
+**Caso d'uso:** Programma esclusivo per affiliati con alte prestazioni o partner strategici. Una commissione più alta (15%) premia il loro traffico di qualità, e la durata del cookie di 90 giorni accompagna cicli di considerazione più lunghi. Solo approvazione manuale - si tratta di un livello accesso riservato.
 
-## Consigli
+## Suggerimenti
 
-- Inizia con una **commissione in percentuale** (5–15%) per la maggior parte dei programmi — è più facile da spiegare agli affiliati e si scalano naturalmente con il valore dell'ordine.
-- Utilizza una **durata della cookie di 30 giorni** come base — è lo standard dell'industria e bilancia l'attribuzione equa con i limiti pratici di tracciamento.
-- Abilita inizialmente l'**approvazione manuale** per verificare gli affiliati, quindi passa all'approvazione automatica una volta che hai stabilito i modelli di fiducia e i controlli contro la frode.
-- Imposta il **limite minimo di pagamento** a 50–100 $ per bilanciare la soddisfazione degli affiliati (non troppo alto da raggiungere) con l'efficienza amministrativa (non troppi piccoli pagamenti).
-- Crea **programmi separati** per diverse segmentazioni di affiliati (influencer, siti di contenuti, aggregatori di offerte) in modo da poter tracciare le prestazioni e regolare le commissioni in modo indipendente.
-- Monitora regolarmente il **pannello di controllo delle analisi** per individuare gli affiliati ad alte prestazioni e regolare le commissioni per mantenere i partner top.
-
-Ricorda: Preserva tutti i formati markdown, i percorsi delle immagini, i blocchi di codice e i termini tecnici esattamente come mostrato nelle regole di conservazione.
+- Inizia con una **commissione a percentuale** (5-15%) per la maggior parte dei programmi - è più facile da spiegare agli affiliati e si adatta naturalmente al valore dell'ordine.
+- Usa una **durata del cookie di 30 giorni** come base - è lo standard dell'industria e equilibra l'attribuzione equa con i limiti pratici di tracciatura.
+- Attiva l'**approvazione manuale** all'inizio per verificare gli affiliati, quindi passa all'approvazione automatica una volta stabiliti i modelli di fiducia e i controlli sulle frodi.
+- Imposta il tuo **pagamento minimo** a $50-$100 per equilibrare la soddisfazione degli affiliati (non troppo alto da raggiungere) con l'efficienza amministrativa (non troppe piccole spese).
+- Crea **programmi separati** per diversi segmenti di affiliati (influencer, siti di contenuti, aggregatori di offerte) in modo da poter tracciare le prestazioni e regolare le commissioni in modo indipendente.
+- Monitora regolarmente il **pannello di analisi** per individuare gli affiliati con alte prestazioni e regolare i tassi di commissione per mantenere i partner di punta.

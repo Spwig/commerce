@@ -4,6 +4,7 @@ Management command to generate thumbnails and WebP versions for product images
 
 from django.core.management.base import BaseCommand
 from django.db import transaction
+from PIL import Image
 from tqdm import tqdm
 
 from catalog.models import ProductImage
@@ -67,6 +68,7 @@ class Command(BaseCommand):
                         )
 
                 # Generate thumbnails
+                asset_had_error = False
                 for preset in image_presets:
                     # Check if thumbnail already exists
                     existing = MediaThumbnail.objects.filter(
@@ -84,15 +86,21 @@ class Command(BaseCommand):
                             preset.height,
                             crop_mode=preset.crop_mode,
                             padding_color=preset.padding_color,
+                            quality=preset.quality,
                         )
 
                         if original_content:
-                            # A pad preset with transparent padding yields PNG bytes;
-                            # match the stored extension so Content-Type stays correct.
-                            is_transparent_pad = (
-                                preset.crop_mode == "pad" and preset.padding_color == "transparent"
-                            )
-                            extension = "png" if is_transparent_pad else "jpg"
+                            # Derive the extension from the bytes the processor
+                            # actually produced: a transparent "pad" preset yields
+                            # PNG, a "contain" preset can preserve the source format
+                            # (PNG/GIF/WebP), and everything else falls back to JPEG.
+                            # Naming the file after its real format keeps the stored
+                            # extension and served Content-Type in agreement with
+                            # the bytes.
+                            original_content.seek(0)
+                            image_format = (Image.open(original_content).format or "JPEG").upper()
+                            original_content.seek(0)
+                            extension = "jpg" if image_format == "JPEG" else image_format.lower()
 
                             # Build the replacement and persist its files before touching
                             # the database, then atomically swap it in. A corrupt original
@@ -118,6 +126,20 @@ class Command(BaseCommand):
                                 if existing:
                                     existing.delete()
                                 thumbnail.save()
+                        else:
+                            # generate_thumbnail() swallows decode/processing
+                            # errors and returns (None, None); treat that as a
+                            # failure instead of silently counting the asset as
+                            # processed.
+                            self.stdout.write(
+                                self.style.ERROR(
+                                    f"  Failed to generate {preset.slug} thumbnail "
+                                    f"for {asset.title}: image could not be processed"
+                                )
+                            )
+                            error_count += 1
+                            asset_had_error = True
+                            continue
 
                     except Exception as e:
                         self.stdout.write(
@@ -126,9 +148,13 @@ class Command(BaseCommand):
                             )
                         )
                         error_count += 1
+                        asset_had_error = True
                         continue
 
-                processed_count += 1
+                # Only count the asset as processed if every preset succeeded;
+                # a thumbnail failure above must not be tallied as success.
+                if not asset_had_error:
+                    processed_count += 1
 
             except Exception as e:
                 self.stdout.write(self.style.ERROR(f"Error processing asset {asset.id}: {e}"))

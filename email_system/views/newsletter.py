@@ -25,6 +25,7 @@ from django.utils.translation import gettext as _
 
 from customers.models import CustomerSegment
 from email_system.models import EmailOutbox, EmailTemplate
+from staff_roles.decorators import requires_category_access
 
 User = get_user_model()
 logger = logging.getLogger(__name__)
@@ -43,6 +44,7 @@ def _newsletter_tag(newsletter_id):
 
 
 @staff_member_required
+@requires_category_access("email", "marketing")
 def newsletter_list(request):
     """
     List all newsletters with filtering and search
@@ -114,6 +116,7 @@ def newsletter_list(request):
 
 
 @staff_member_required
+@requires_category_access("email", "marketing")
 def newsletter_create(request):
     """
     Create a new newsletter template and redirect to template editor
@@ -177,6 +180,7 @@ def newsletter_create(request):
 
 
 @staff_member_required
+@requires_category_access("email", "marketing")
 def newsletter_edit(request, newsletter_id):
     """
     Redirect to template editor for editing newsletter content
@@ -190,6 +194,7 @@ def newsletter_edit(request, newsletter_id):
 
 
 @staff_member_required
+@requires_category_access("email", "marketing")
 def newsletter_send(request, newsletter_id):
     """
     Send newsletter to selected recipients
@@ -317,6 +322,7 @@ def newsletter_send(request, newsletter_id):
 
 
 @staff_member_required
+@requires_category_access("email", "marketing")
 def newsletter_duplicate(request, newsletter_id):
     """
     Duplicate an existing newsletter
@@ -343,6 +349,7 @@ def newsletter_duplicate(request, newsletter_id):
 
 
 @staff_member_required
+@requires_category_access("email", "marketing")
 def newsletter_delete(request, newsletter_id):
     """
     Soft delete a newsletter

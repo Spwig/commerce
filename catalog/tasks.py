@@ -39,6 +39,10 @@ def issue_gift_cards_for_order(order_pk):
     except Order.DoesNotExist:
         logger.warning(f"Gift card issuance: order {order_pk} no longer exists")
         return None
+    # The job can be late, and even left over from before a backup was restored.
+    if order.payment_status not in ("paid", "partially_refunded"):
+        logger.warning(f"Gift card issuance: order {order_pk} is {order.payment_status}")
+        return None
 
     count, codes = GiftCardService.create_gift_cards_for_order(order)
     if count:
@@ -562,3 +566,11 @@ def send_back_in_stock_notifications(stock_item_id):
     if sent:
         logger.info("back_in_stock: sent %d notification(s) for %s", sent, stock_item.product)
     return sent
+
+
+@shared_task(name="catalog.move_public_digital_assets", ignore_result=True)
+def move_public_digital_assets():
+    """Move any digital product file found in public media to private storage."""
+    from catalog.services.digital_asset_storage import move_public_digital_assets as move
+
+    return move()

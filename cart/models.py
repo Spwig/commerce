@@ -594,7 +594,8 @@ class Cart(DesignMixin):
         # made checking out as a guest a one-click bypass of every per-customer
         # rule. can_be_used_by_customer treats a missing identity as failing
         # any rule that requires one.
-        can_use, message = voucher.can_be_used_by_customer(user)
+        own_uses = self.voucher_uses_held(voucher)
+        can_use, message = voucher.can_be_used_by_customer(user, own_uses=own_uses)
         if not can_use:
             return False, message, Decimal("0.00")
 
@@ -637,7 +638,9 @@ class Cart(DesignMixin):
             return False, "No eligible items for this voucher", Decimal("0.00")
 
         # Calculate discount
-        discount_amount = voucher.calculate_discount(self.total_amount, eligible_amount)
+        discount_amount = voucher.calculate_discount(
+            self.total_amount, eligible_amount, own_uses=own_uses
+        )
 
         if discount_amount == Money(0, discount_amount.currency):
             return False, "Voucher provides no discount", Decimal("0.00")
@@ -713,12 +716,25 @@ class Cart(DesignMixin):
 
         return eligible_amount
 
+    def voucher_uses_held(self, voucher):
+        """
+        Count the uses of a voucher that this cart's own unpaid order holds.
+
+        Starting to pay uses the voucher. If the customer then changes the cart, the next
+        order replaces that one and gets its uses, so they must not stand in its way.
+        """
+        from payment_providers.services.checkout_attempts import orders_being_paid
+
+        return voucher.uses.filter(order__in=orders_being_paid(self.pk)).count()
+
     def recalculate_voucher_discounts(self):
         """Recalculate all applied voucher discounts (useful after cart changes)"""
         for applied_voucher in self.applied_vouchers.all():
             voucher = applied_voucher.voucher
             eligible_amount = self._calculate_eligible_amount_for_voucher(voucher)
-            new_discount = voucher.calculate_discount(self.total_amount, eligible_amount)
+            new_discount = voucher.calculate_discount(
+                self.total_amount, eligible_amount, own_uses=self.voucher_uses_held(voucher)
+            )
 
             if new_discount != applied_voucher.discount_amount:
                 applied_voucher.discount_amount = new_discount

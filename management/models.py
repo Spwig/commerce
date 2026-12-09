@@ -538,6 +538,14 @@ class SystemStatus(models.Model):
     maintenance_mode = models.BooleanField(default=False)
     maintenance_reason = models.CharField(max_length=200, blank=True)
 
+    # Set by a restore. Until the owner resumes them, jobs that charge cards or send
+    # messages by themselves don't run: the restored store doesn't know what it has
+    # already done since the backup. See core.celery_utils.StoreTask.
+    automation_paused_at = models.DateTimeField(null=True, blank=True)
+    automation_note = models.TextField(blank=True)
+    # When this database took over from another one. Unlike the pause, it stays.
+    database_restored_at = models.DateTimeField(null=True, blank=True)
+
     # Disk usage
     disk_total = models.BigIntegerField(null=True, blank=True)
     disk_used = models.BigIntegerField(null=True, blank=True)

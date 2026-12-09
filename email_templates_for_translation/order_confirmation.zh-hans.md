@@ -45,21 +45,25 @@ category: Core E-commerce
       </mj-column>
     </mj-section>
 
+    {% if estimated_delivery_start %}
     <!-- Delivery Estimate -->
     <mj-section background-color="{{ theme.color.info_light|default:'#dbeafe' }}" padding="20px">
       <mj-column>
         <mj-text font-size="14px" color="{{ theme.color.text|default:'#1f2937' }}" align="center">
-          <strong>预计送达时间：</strong> {{ estimated_delivery_start }} - {{ estimated_delivery_end }}
+          <strong>预计送达时间：</strong> {{ estimated_delivery_start }}{% if estimated_delivery_end != estimated_delivery_start %} - {{ estimated_delivery_end }}{% endif %}
         </mj-text>
       </mj-column>
     </mj-section>
+    {% endif %}
 
+    {% if shipping_address %}
     <!-- Shipping Address -->
     <mj-section background-color="{{ theme.color.background|default:'#ffffff' }}" padding="20px">
       <mj-column>
         {% include 'email_system/mjml_components/address_block.mjml' with address=shipping_address title="Shipping Address" %}
       </mj-column>
     </mj-section>
+    {% endif %}
 
     <!-- CTA Button -->
     {% include 'email_system/mjml_components/cta_button.mjml' with url=order_url text="View Order Status" %}
@@ -90,22 +94,23 @@ category: Core E-commerce
 订单 #{{ order_number }}
 {{ order_date }}
 
-预计送达时间：{{ estimated_delivery_start }} - {{ estimated_delivery_end }}
+{% if estimated_delivery_start %}预计送达时间：{{ estimated_delivery_start }}{% if estimated_delivery_end != estimated_delivery_start %} - {{ estimated_delivery_end }}{% endif %}
 
-订单商品：
+{% endif %}订单商品：
 {% for item in items %}
 - {{ item.name }} (Qty: {{ item.quantity }}) - {{ item.subtotal }}
 {% endfor %}
 
 小计：{{ subtotal }}
-运费：{{ shipping }}
+{% if discount %}折扣：-{{ discount }}
+{% endif %}运费：{{ shipping }}
 税：{{ tax }}
 总计：{{ total }}
 
-送货地址：
+{% if shipping_address %}送货地址：
 {{ shipping_address.full_address }}
 
-查看订单状态：{{ order_url }}
+{% endif %}查看订单状态：{{ order_url }}
 {% if activation_url %}
 
 创建您的账户

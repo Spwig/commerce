@@ -15,7 +15,9 @@ from django.shortcuts import redirect
 from django.urls import reverse
 from django.utils.translation import gettext as _
 
+from core.off_site import continue_to
 from management.storage_providers.registry import StorageProviderRegistry
+from staff_roles.decorators import requires_permission
 
 logger = logging.getLogger(__name__)
 
@@ -23,6 +25,7 @@ WIZARD_SESSION_KEY = "remote_storage_wizard_data"
 
 
 @staff_member_required
+@requires_permission("management.change_remotestoragedestination")
 def storage_oauth_initiate(request):
     """
     Initiate OAuth flow for a storage provider.
@@ -87,7 +90,7 @@ def storage_oauth_initiate(request):
         auth_result = oauth_handler.get_authorization_url(state=state)
 
         logger.info("Initiating storage OAuth flow for %s", provider_type)
-        return redirect(auth_result["authorization_url"])
+        return continue_to(auth_result["authorization_url"])
 
     except Exception as e:
         logger.error("Error initiating storage OAuth for %s: %s", provider_type, e)
@@ -99,6 +102,7 @@ def storage_oauth_initiate(request):
 
 
 @staff_member_required
+@requires_permission("management.change_remotestoragedestination")
 def storage_oauth_callback(request):
     """
     Handle OAuth callback from storage provider.

@@ -50,7 +50,7 @@ class AttributionSettingsAdmin(admin.ModelAdmin):
 
     def has_add_permission(self, request):
         # Singleton — never more than one row.
-        return not AttributionSettings.objects.exists()
+        return super().has_add_permission(request) and not AttributionSettings.objects.exists()
 
     def has_delete_permission(self, request, obj=None):
         return False

@@ -392,7 +392,7 @@
         {% if to_field %}<input type="hidden" name="_to_field" value="{{ to_field }}">{% endif %}
 
         {% for fieldset in adminform %}
-            {% if 'tab-billing' not in fieldset.classes or fieldset.name == 'Billing Schedule' %}
+            {% trans 'Billing Schedule' as schedule %}{% if 'tab-billing' not in fieldset.classes or fieldset.name == schedule %}
             {% if 'tab-metadata' not in fieldset.classes %}
             <div class="form-card">
                 {% if fieldset.name %}

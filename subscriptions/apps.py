@@ -8,4 +8,7 @@ class SubscriptionsConfig(AppConfig):
     verbose_name = _("Subscriptions")
 
     def ready(self):
-        from . import email_notifications  # noqa: F401
+        from . import (
+            email_notifications,  # noqa: F401
+            order_subscriptions,  # noqa: F401
+        )

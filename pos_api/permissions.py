@@ -7,13 +7,25 @@ from rest_framework.response import Response
 
 class IsStaffUser(permissions.BasePermission):
     """
-    Only allow staff users to access POS endpoints.
+    Only allow staff whose role includes POS access.
+
+    Checked on every request, not only at POS login: the mobile token is shared
+    with the Merchant app, and a role can lose POS access mid-session.
     """
 
     message = _("POS access requires a staff account.")
 
     def has_permission(self, request, view):
-        return bool(request.user and request.user.is_authenticated and request.user.is_staff)
+        from staff_roles.services import can_access_pos
+
+        user = request.user
+        return bool(
+            user
+            and user.is_authenticated
+            and user.is_active
+            and user.is_staff
+            and can_access_pos(user)
+        )
 
 
 class IsPOSTerminalUser(permissions.BasePermission):

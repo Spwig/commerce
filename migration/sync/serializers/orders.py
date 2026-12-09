@@ -102,6 +102,9 @@ ORDER_ITEM_FIELDS = [
     "customizations",
     "stock_allocated",
     "stock_fulfilled",
+    "stock_taken",
+    "stock_refunded",
+    "stock_released",
 ]
 
 # MoneyFields on Order
@@ -374,6 +377,8 @@ class OrdersSerializer(CollectionSyncSerializer):
             if parsed:
                 order.estimated_delivery_date = parsed
 
+        # The customer was told about it by the store it comes from
+        order.copied_from_another_store = True
         order.save()
 
         # Import order items

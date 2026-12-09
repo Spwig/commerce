@@ -6,9 +6,17 @@ import json
 from decimal import Decimal, InvalidOperation
 
 from django import forms
+from django.core.validators import DecimalValidator
 from django.utils.translation import gettext_lazy as _
 
 from .models import ProductAttributeAssignment, ProductVariant
+
+# Gift card denominations are stored as a JSON list but are later purchased as
+# money amounts, so each entry must satisfy the same constraints as the
+# purchase-amount DecimalFields on the model (max_digits=10, decimal_places=2).
+# The validator rejects non-finite values (Infinity/NaN) and any excess
+# precision or magnitude, so a parsed Decimal is safe to convert to float.
+DENOMINATION_VALIDATOR = DecimalValidator(max_digits=10, decimal_places=2)
 
 
 class CommaSeparatedDecimalField(forms.CharField):
@@ -80,22 +88,37 @@ class CommaSeparatedDecimalField(forms.CharField):
                 continue
 
             try:
-                # Try to convert to Decimal first for precision
+                # Parse as Decimal first to preserve the merchant's exact input.
                 decimal_val = Decimal(part)
-                # Reject non-finite values (Infinity, NaN) that parse as Decimal
-                if not decimal_val.is_finite():
-                    raise InvalidOperation
-                # Convert to int if it's a whole number, otherwise float
-                if decimal_val == int(decimal_val):
-                    result.append(int(decimal_val))
-                else:
-                    result.append(float(decimal_val))
-            except (InvalidOperation, ValueError, OverflowError):
+            except (InvalidOperation, ValueError):
                 raise forms.ValidationError(
                     _('Invalid value "%(value)s". Please enter numbers only, separated by commas.'),
                     code="invalid",
                     params={"value": part},
                 )
+
+            # Validate the amount against the purchase constraints *before*
+            # converting to float. This rejects non-finite values (Infinity/NaN)
+            # and anything exceeding 10 digits or 2 decimal places, so the stored
+            # value can never silently differ from the input (e.g. 1.0000000000000001
+            # collapsing to 1.0) or become a non-finite float the database rejects.
+            try:
+                DENOMINATION_VALIDATOR(decimal_val)
+            except forms.ValidationError:
+                raise forms.ValidationError(
+                    _(
+                        'Invalid value "%(value)s". Amounts may have at most 10 digits '
+                        "and 2 decimal places."
+                    ),
+                    code="invalid",
+                    params={"value": part},
+                )
+
+            # The value is now finite and within range, so int()/float() are safe.
+            if decimal_val == int(decimal_val):
+                result.append(int(decimal_val))
+            else:
+                result.append(float(decimal_val))
 
         return result
 
@@ -131,22 +154,36 @@ class ProductVariantForm(forms.ModelForm):
         # Note: The actual queryset filtering is handled by ProductVariantInline.formfield_for_manytomany
         # This form primarily handles other customizations and validations
 
-        # Get product from instance (for existing variants)
-        product = None
-        if self.instance and self.instance.product_id:
-            product = self.instance.product
+        if "selected_attributes" not in self.fields:
+            return
 
-        # Update help text based on context
-        if product:
-            assigned_attrs = ProductAttributeAssignment.objects.filter(product=product).exists()
+        # All variant forms in an inline share one parent product, so the inline
+        # precomputes the product's attribute-assignment state once (see
+        # ProductVariantInline.get_formset) and stashes it on the form class.
+        # Reading it here avoids both dereferencing the product FK and repeating
+        # an identical existence query for every variant (an N+1 pattern).
+        if hasattr(self, "_product_has_assigned_attrs"):
+            product_known = self._parent_product is not None
+            has_assigned_attrs = self._product_has_assigned_attrs
+        else:
+            # Fallback when the form is used outside the inline: resolve from the
+            # already-loaded product_id without dereferencing the FK.
+            product_id = self.instance.product_id if self.instance else None
+            product_known = product_id is not None
+            has_assigned_attrs = product_known and (
+                ProductAttributeAssignment.objects.filter(product_id=product_id).exists()
+            )
 
-            if assigned_attrs:
-                self.fields["selected_attributes"].help_text = _(
-                    "Select attribute values for this variant. "
-                    "Only values for attributes assigned to this product are shown."
-                )
-            else:
-                self.fields["selected_attributes"].help_text = _(
-                    "No attributes assigned to this product yet. "
-                    "Add attributes in the 'Product Attributes & Variations' section above."
-                )
+        if not product_known:
+            return
+
+        if has_assigned_attrs:
+            self.fields["selected_attributes"].help_text = _(
+                "Select attribute values for this variant. "
+                "Only values for attributes assigned to this product are shown."
+            )
+        else:
+            self.fields["selected_attributes"].help_text = _(
+                "No attributes assigned to this product yet. "
+                "Add attributes in the 'Product Attributes & Variations' section above."
+            )

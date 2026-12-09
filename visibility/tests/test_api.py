@@ -6,13 +6,15 @@ is not enough; the caller must hold the target model's change permission.
 """
 
 from django.contrib.auth import get_user_model
-from django.contrib.auth.models import Permission
+from django.contrib.auth.models import Group
 from django.test import TestCase
 from django.urls import reverse
 from rest_framework.test import APIClient
 
 from design.header_footer_models import HeaderTemplate, Menu, MenuItem, Widget, WidgetPlacement
 from page_builder.models import Element, Page
+from staff_roles.models import StaffRole
+from staff_roles.services import invalidate_user_cache
 from visibility.models import RuleGroup, RuleGroupMember, VisibilityRule
 
 User = get_user_model()
@@ -25,6 +27,16 @@ def _rule_group(name="grp", rule_type="geo_region", value="NZ"):
     )
     RuleGroupMember.objects.create(rule_group=group, rule=rule, order=0)
     return group
+
+
+def _staff(username, categories):
+    """A staff user whose only role grants ``categories``."""
+    user = User.objects.create_user(username, f"{username}@example.com", "pw", is_staff=True)
+    group = Group.objects.create(name=f"visibility-{username}")
+    StaffRole.objects.create(group=group, display_name=username, permission_categories=categories)
+    user.groups.add(group)
+    invalidate_user_cache(user)
+    return user
 
 
 class VisibilityAttachApiTests(TestCase):
@@ -137,9 +149,9 @@ class VisibilityAttachApiTests(TestCase):
         self.assertIn(resp.status_code, (401, 403))
 
     def test_staff_without_change_perm_forbidden(self):
-        # is_staff alone must NOT be enough — the per-target change permission is
-        # the real gate (CLAUDE.md).
-        staff = User.objects.create_user("staff", "s@example.com", "pw", is_staff=True)
+        # is_staff alone must NOT be enough, nor may a role that covers the editor but
+        # not the target — the per-target change permission is the real gate (CLAUDE.md).
+        staff = _staff("staff", {"design": "full"})
         self.client.force_authenticate(staff)
         resp = self.client.post(
             reverse("visibility_api:attach"),
@@ -154,8 +166,7 @@ class VisibilityAttachApiTests(TestCase):
         self.assertEqual(self.element.visibility_rules.count(), 0)
 
     def test_staff_with_change_perm_allowed(self):
-        staff = User.objects.create_user("staff2", "s2@example.com", "pw", is_staff=True)
-        staff.user_permissions.add(Permission.objects.get(codename="change_element"))
+        staff = _staff("staff2", {"content": "full"})
         self.client.force_authenticate(staff)
         resp = self.client.post(
             reverse("visibility_api:attach"),

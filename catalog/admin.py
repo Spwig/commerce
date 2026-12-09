@@ -14,6 +14,8 @@ from django.utils.html import conditional_escape
 from django.utils.safestring import mark_safe
 from django.utils.translation import gettext_lazy as _
 
+from staff_roles.admin_gates import GatedAdminViewMixin
+
 logger = logging.getLogger(__name__)
 import json
 from datetime import UTC
@@ -240,6 +242,21 @@ class ProductVariantInline(admin.StackedInline):
 
     class Media:
         css = {"all": ["catalog/css/hide_selected_attributes_add.css"]}
+
+    def get_formset(self, request, obj=None, **kwargs):
+        """Precompute the parent product's attribute-assignment state once.
+
+        Every variant form shares the same parent product, so resolving whether
+        that product has assigned attributes here (one query) and stashing it on
+        the freshly built form class lets ProductVariantForm skip the per-form
+        product FK dereference and existence query (an N+1 pattern).
+        """
+        formset = super().get_formset(request, obj, **kwargs)
+        formset.form._parent_product = obj
+        formset.form._product_has_assigned_attrs = bool(
+            obj and ProductAttributeAssignment.objects.filter(product=obj).exists()
+        )
+        return formset
 
     def formfield_for_manytomany(self, db_field, request, **kwargs):
         """Filter selected_attributes to show only values for attributes assigned to this product."""
@@ -2705,6 +2722,7 @@ class ProductAdmin(
 
         return ready_count, missing
 
+    @admin.action(permissions=["view"])
     def export_customs_data(self, request, queryset):
         """Export customs data (HS code, origin, licence) for products as CSV."""
         import csv
@@ -3233,7 +3251,7 @@ class CollectionAdmin(TranslationAdmin):
 
 
 @admin.register(Promotion)
-class PromotionAdmin(admin.ModelAdmin):
+class PromotionAdmin(GatedAdminViewMixin, admin.ModelAdmin):
     # Use custom templates
     change_list_template = "admin/catalog/promotion/change_list.html"
     change_form_template = "admin/catalog/promotion/change_form.html"
@@ -3366,7 +3384,7 @@ class PromotionAdmin(admin.ModelAdmin):
             ),
             path(
                 "selector-data/<str:selector_type>/",
-                self.admin_site.admin_view(self.selector_data_view),
+                self.gated_view(self.selector_data_view),
                 name="catalog_promotion_selector_data",
             ),
         ]
@@ -4111,6 +4129,7 @@ class StockItemAdmin(admin.ModelAdmin):
 
     adjust_stock_action.short_description = _("Adjust stock levels")
 
+    @admin.action(permissions=["view"])
     def export_stock_report(self, request, queryset):
         """Export stock report to CSV"""
         import csv
@@ -4614,7 +4633,7 @@ class LicenseKeyAdmin(admin.ModelAdmin):
             },
         ),
         (_("Expiration"), {"fields": ("expires_at",), "classes": ("collapse",)}),
-        (_("Timestamps"), {"fields": ("created_at", "updated_at"), "classes": ("collapse",)}),
+        (_("Timestamps"), {"fields": ("issued_at",), "classes": ("collapse",)}),
     )
 
     def get_queryset(self, request):
@@ -4746,26 +4765,30 @@ class LicenseKeyAdmin(admin.ModelAdmin):
 
     def activation_list_display(self, obj):
         """Display list of device activations"""
-        from django.utils.html import format_html
+        from django.utils.html import format_html, format_html_join
 
         if obj.pk:
-            activations = obj.activations.filter(status="active").order_by("-activated_at")
+            activations = obj.activations.filter(is_active=True).order_by("-activated_at")
 
             if not activations.exists():
                 return format_html(
                     '<em style="color: #999;">{}</em>', _("No active device activations")
                 )
 
-            rows = []
-            for activation in activations:
-                rows.append(
-                    f"<tr>"
-                    f'<td style="padding: 6px 8px;">{activation.device_name or "Unknown Device"}</td>'
-                    f'<td style="padding: 6px 8px; font-size: 11px; color: #666;">'
-                    f"{activation.device_fingerprint[:16]}...</td>"
-                    f'<td style="padding: 6px 8px; font-size: 11px;">{activation.activated_at.strftime("%Y-%m-%d %H:%M")}</td>'
-                    f"</tr>"
-                )
+            rows = format_html_join(
+                "",
+                '<tr><td style="padding: 6px 8px;">{}</td>'
+                '<td style="padding: 6px 8px; font-size: 11px; color: #666;">{}...</td>'
+                '<td style="padding: 6px 8px; font-size: 11px;">{}</td></tr>',
+                (
+                    (
+                        activation.device_name or _("Unknown Device"),
+                        activation.device_identifier[:16],
+                        activation.activated_at.strftime("%Y-%m-%d %H:%M"),
+                    )
+                    for activation in activations
+                ),
+            )
 
             return format_html(
                 '<table style="width: 100%; border-collapse: collapse; font-size: 12px;">'
@@ -4776,7 +4799,7 @@ class LicenseKeyAdmin(admin.ModelAdmin):
                 "</tr></thead>"
                 "<tbody>{}</tbody>"
                 "</table>",
-                "".join(rows),
+                rows,
             )
         return "-"
 
@@ -4800,10 +4823,10 @@ class LicenseKeyAdmin(admin.ModelAdmin):
 
     def revoke_licenses(self, request, queryset):
         """Bulk revoke selected license keys"""
-        updated = queryset.update(status="revoked")
-        # Also deactivate all device activations
-        for license_key in queryset:
-            license_key.activations.filter(status="active").update(status="deactivated")
+        license_keys = list(queryset)
+        updated = len(license_keys)
+        for license_key in license_keys:
+            license_key.revoke()  # on all devices too
         self.message_user(
             request, _(f"{updated} license key(s) revoked and all device activations removed.")
         )
@@ -6177,6 +6200,7 @@ class DigitalAssetAdmin(admin.ModelAdmin):
 
     deactivate_assets.short_description = _("🚫 Deactivate selected assets")
 
+    @admin.action(permissions=["view"])
     def export_asset_report(self, request, queryset):
         """Export asset report to CSV"""
         import csv
@@ -6850,7 +6874,7 @@ class GiftCardTransactionAdmin(admin.ModelAdmin):
     fieldsets = [
         (
             _("Transaction Information"),
-            {"fields": ["gift_card", "transaction_type_badge", "amount", "balance_after"]},
+            {"fields": ["gift_card", "transaction_type", "amount", "balance_after"]},
         ),
         (_("Details"), {"fields": ["order", "notes", "created_at", "created_by"]}),
     ]
@@ -7098,7 +7122,7 @@ class StockDisplaySettingsAdmin(admin.ModelAdmin):
 
     def has_add_permission(self, request):
         """Only allow adding if no instance exists"""
-        return not StockDisplaySettings.objects.exists()
+        return super().has_add_permission(request) and not StockDisplaySettings.objects.exists()
 
     def has_delete_permission(self, request, obj=None):
         """Never allow deletion of stock settings"""

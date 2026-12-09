@@ -38,13 +38,25 @@ from decimal import Decimal
 
 from django.db import transaction as db_transaction
 from django.db.models import Sum
+from django.utils.translation import gettext_lazy as _
 from djmoney.money import Money
+
+from orders.services.refund_totals import (
+    lock_for_refund,
+    record_refunded,
+    refund_totals,
+    transactions_of,
+)
 
 logger = logging.getLogger(__name__)
 
 
 class RefundAllocationError(Exception):
     """The refund cannot be allocated against what was actually captured."""
+
+
+class RefundUnclear(Exception):
+    """The payment provider may have paid, or not. The refund is not finished."""
 
 
 class TenderRefundAllocator:
@@ -121,7 +133,7 @@ class TenderRefundAllocator:
         return Money(max(remaining, Decimal("0")), captured.currency)
 
     @classmethod
-    def plan(cls, order, amount):
+    def plan(cls, order, amount, skip=()):
         """
         Work out which tenders fund a refund of ``amount``.
 
@@ -134,9 +146,24 @@ class TenderRefundAllocator:
             raise RefundAllocationError("Refund amount must be greater than zero")
 
         captures = cls.captures_for(order)
+        if skip and not set(captures) - set(skip):
+            raise RefundAllocationError(_("No other payment is left for the rest."))
+        captures = [capture for capture in captures if capture not in skip]
+        if not captures and order.channel == "pos":
+            raise RefundAllocationError(_("This sale was paid at the till. Refund it there."))
         if not captures:
             raise RefundAllocationError(
-                f"Order {order.order_number} has no completed captures to refund against"
+                _(
+                    "Spwig has no online payment for this order. Pay the customer back yourself, "
+                    "and then set the order to Refunded."
+                )
+            )
+        # Cash that a till handed out is on none of the captures
+        left = refund_totals(order).left
+        if amount.amount > left:
+            raise RefundAllocationError(
+                f"Cannot refund {amount} against order {order.order_number}: only {left} of it "
+                f"is left to refund."
             )
 
         # Tender class first, then most-recent-first within a class.
@@ -197,6 +224,7 @@ class TenderRefundAllocator:
 
         Returns the list of refund PaymentTransactions created.
         """
+        from catalog.services.gift_card_tender_service import GiftCardTenderError
         from orders.models import Order
 
         # A refund identity is required. The gift-card leg keys its idempotency
@@ -212,45 +240,83 @@ class TenderRefundAllocator:
                 "call it through Refund.execute()."
             )
 
-        # The lock MUST be held across the money movement, not just the plan.
-        #
-        # A previous version closed the atomic block right after plan() and ran
-        # the legs unlocked. Because plan() derives capacity from the refund
-        # rows that already exist, two refunds on the same order could each lock,
-        # plan against the same free capacity, release, and then both pay out —
-        # the capacity a leg consumes is not visible to the other until its
-        # refund row commits. Two distinct Refund rows on one order (a
-        # double-tapped mobile button, or an admin + app race) is the concrete
-        # path. Holding the lock across the whole operation serialises them: the
-        # second refund blocks until the first commits, then re-plans against the
-        # first's now-committed rows.
-        #
-        # Residual, documented honestly: the gateway leg makes an irreversible
-        # provider call, and it runs inside this transaction. If a later leg
-        # raised, the outer rollback would discard the gateway refund ROW while
-        # the provider money had already moved. External legs run first and the
-        # only legs after them are local gift-card DB writes that plan() already
-        # validated, so this window is narrow — but a true two-phase (reserve
-        # pending, call provider, mark completed) is the correct long-term shape
-        # and is deferred. All-or-nothing under the lock is strictly safer than
-        # the released-lock over-refund it replaces.
-        with db_transaction.atomic():
-            locked = Order.objects.select_for_update().get(pk=order.pk)
-            legs = cls.plan(locked, amount)
+        order = Order.objects.get(pk=order.pk)
+        created = []
+        try:
+            # What an interrupted attempt has left. Finish that first.
+            for paid in transactions_of(refund).select_related("parent_transaction"):
+                if paid.status == "completed":
+                    created.append(paid)
+                elif paid.status == "pending":
+                    leg = {"capture": paid.parent_transaction, "amount": paid.settlement_amount}
+                    leg["tender_type"] = paid.tender_type
+                    created.append(cls._refund_leg(leg, reason=reason, refund=refund))
 
-            external = [leg for leg in legs if leg["tender_type"] not in ("gift_card", "wallet")]
+            done = sum((paid.settlement_amount.amount for paid in created), Decimal("0"))
+            rest = Money(amount.amount - done, amount.currency)
+            if rest.amount <= 0:
+                return created
+            # A refund can go back to each payment once
+            legs = cls.plan(order, rest, skip=[paid.parent_transaction for paid in created])
             internal = [leg for leg in legs if leg["tender_type"] in ("gift_card", "wallet")]
+            for leg in internal:
+                cls._check_internal(leg["capture"])
+            for leg in legs:
+                if leg not in internal:
+                    # Each is recorded before the next. The provider's money does not come back
+                    # if a later leg fails.
+                    created.append(cls._refund_leg(leg, reason=reason, refund=refund))
+            if internal:
+                created += cls._refund_internal(order, internal, reason, refund)
+            return created
+        except (RefundAllocationError, GiftCardTenderError) as exc:
+            if not created:
+                raise
+            paid = Money(
+                sum((paid.settlement_amount.amount for paid in created), Decimal("0")),
+                amount.currency,
+            )
+            raise RefundAllocationError(
+                _("{paid} was paid back, but not the rest: {error}").format(paid=paid, error=exc)
+            ) from exc
 
-            created = []
-            for leg in external + internal:
-                created.append(cls._refund_leg(leg, reason=reason, refund=refund))
+    @staticmethod
+    def _check_internal(capture):
+        """Refuse a gift card or store credit that takes no money, before a provider pays."""
+        card, wallet = capture.gift_card, capture.wallet
+        if card and not card.is_active:
+            raise RefundAllocationError(
+                _("Gift card {code} is deactivated. Refund this part by hand.").format(
+                    code=card.code
+                )
+            )
+        if card and card.is_expired and not (card.recipient_email or "").strip():
+            raise RefundAllocationError(
+                _("Gift card {code} has expired. Refund this part by hand.").format(code=card.code)
+            )
+        if wallet and not wallet.is_active:
+            raise RefundAllocationError(
+                _("The store credit of this customer is frozen. Refund this part by hand.")
+            )
 
-            cls._recompute_amount_refunded(locked)
+    @classmethod
+    def _refund_internal(cls, order, legs, reason, refund):
+        """Pay back to gift cards and store credit, all or nothing."""
+        with db_transaction.atomic():
+            locked = lock_for_refund(order.pk)
+            before = refund_totals(locked)
+            total = sum((leg["amount"].amount for leg in legs), Decimal("0"))
+            if total > before.left:
+                raise RefundAllocationError(f"Only {before.left} of this order is left to refund.")
+            created = [cls._refund_leg(leg, reason=reason, refund=refund) for leg in legs]
+            record_refunded(locked, before.refunded + total)
             return created
 
     @classmethod
     def _refund_leg(cls, leg, reason="", refund=None):
         """Dispatch one leg to whatever knows how to move that kind of money."""
+        from payment_providers.services.refund_service import RefundService
+
         capture = leg["capture"]
         tender = leg["tender_type"]
 
@@ -284,47 +350,15 @@ class TenderRefundAllocator:
                     f"Wallet refund of {leg['amount']} failed: {exc}"
                 ) from exc
 
-        from payment_providers.services.refund_service import RefundService
-
         success, txn, message = RefundService.create_refund(
             original_transaction=capture,
             refund_amount=leg["amount"].amount,
             reason=reason,
-            # Same idempotency stance as the gift-card and wallet legs above:
-            # key off the caller's refund identity so a retry reuses the refund
-            # row id (colliding on its unique constraint) and the PSP's own
-            # idempotency key, instead of paying the gateway a second time.
+            # Same idempotency stance as the gift-card and wallet legs above
             idempotency_key=getattr(refund, "pk", None),
         )
-        if not success:
-            raise RefundAllocationError(f"Gateway refund of {leg['amount']} failed: {message}")
-        return txn
-
-    @classmethod
-    def _recompute_amount_refunded(cls, order):
-        """
-        Derive the total from the ledger rather than incrementing it.
-
-        Incrementing drifts the moment any path writes a refund row without
-        going through here, and the whole point of the allocator is that the
-        rows are the truth.
-        """
-        from payment_providers.models import PaymentTransaction
-
-        total = PaymentTransaction.objects.filter(
-            order=order,
-            transaction_type="refund",
-            status="completed",
-        ).aggregate(total=Sum("amount"))["total"] or Decimal("0")
-
-        currency = order.amount_refunded.currency
-        order.amount_refunded = Money(total, currency)
-        order.payment_status = (
-            "refunded"
-            if total >= order.amount_paid.amount
-            else "partially_refunded"
-            if total > 0
-            else order.payment_status
-        )
-        order.save(update_fields=["amount_refunded", "payment_status", "updated_at"])
-        return order.amount_refunded
+        if success:
+            return txn
+        if txn:
+            raise RefundUnclear(message)
+        raise RefundAllocationError(f"Gateway refund of {leg['amount']} failed: {message}")

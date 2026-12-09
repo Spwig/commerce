@@ -50,6 +50,11 @@ class CampaignSignalIntegrationTestCase(TestCase):
             status="published",
         )
 
+    def _place_order(self, **fields):
+        """Create a paid order. Campaigns run when the order is committed."""
+        with self.captureOnCommitCallbacks(execute=True):
+            return Order.objects.create(status="pending", payment_status="paid", **fields)
+
     def test_order_placed_triggers_campaign(self):
         """Test that creating an order triggers order_placed campaigns"""
         # Create user (this automatically creates LoyaltyMember via signal)
@@ -87,10 +92,9 @@ class CampaignSignalIntegrationTestCase(TestCase):
         )
 
         # Create order (this should trigger the campaign)
-        order = Order.objects.create(
+        order = self._place_order(
             user=user,
             order_number="TEST-001",
-            status="pending",
             subtotal=Money(50.00, "USD"),
             total_amount=Money(50.00, "USD"),
         )
@@ -129,10 +133,9 @@ class CampaignSignalIntegrationTestCase(TestCase):
         )
 
         # Create small order
-        order = Order.objects.create(
+        order = self._place_order(
             user=user,
             order_number="TEST-002",
-            status="pending",
             subtotal=Money(25.00, "USD"),
             total_amount=Money(25.00, "USD"),
         )
@@ -258,10 +261,9 @@ class CampaignSignalIntegrationTestCase(TestCase):
         )
 
         # Create order
-        order = Order.objects.create(
+        order = self._place_order(
             user=user,
             order_number="TEST-003",
-            status="pending",
             subtotal=Money(100.00, "USD"),
             total_amount=Money(100.00, "USD"),
         )
@@ -299,10 +301,9 @@ class CampaignSignalIntegrationTestCase(TestCase):
         )
 
         # Create order
-        order = Order.objects.create(
+        order = self._place_order(
             user=user,
             order_number="TEST-004",
-            status="pending",
             subtotal=Money(50.00, "USD"),
             total_amount=Money(50.00, "USD"),
         )
@@ -353,19 +354,17 @@ class CampaignSignalIntegrationTestCase(TestCase):
         campaign.target_tiers.add(gold_tier)
 
         # Create order for Bronze member
-        bronze_order = Order.objects.create(
+        bronze_order = self._place_order(
             user=bronze_user,
             order_number="BRONZE-001",
-            status="pending",
             subtotal=Money(50.00, "USD"),
             total_amount=Money(50.00, "USD"),
         )
 
         # Create order for Gold member
-        gold_order = Order.objects.create(
+        gold_order = self._place_order(
             user=gold_user,
             order_number="GOLD-001",
-            status="pending",
             subtotal=Money(50.00, "USD"),
             total_amount=Money(50.00, "USD"),
         )

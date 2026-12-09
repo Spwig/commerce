@@ -10,8 +10,10 @@ services:
       POSTGRES_DB: ${DB_NAME:-shop_db}
       POSTGRES_USER: ${DB_USER:-shop_user}
       POSTGRES_PASSWORD: ${DB_PASSWORD:-changeme}
+    # Only the server itself can reach the database and the other internal services.
+    # Docker opens published ports past most firewalls. See .env.example to change it.
     ports:
-      - "${DB_PORT:-5432}:5432"
+      - "${INTERNAL_BIND_ADDRESS:-127.0.0.1}:${DB_PORT:-5432}:5432"
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U ${DB_USER:-shop_user}"]
       interval: 10s
@@ -25,7 +27,7 @@ services:
     volumes:
       - redis_data:/data
     ports:
-      - "${REDIS_PORT:-6379}:6379"
+      - "${INTERNAL_BIND_ADDRESS:-127.0.0.1}:${REDIS_PORT:-6379}:6379"
     healthcheck:
       test: ["CMD", "redis-cli", "ping"]
       interval: 10s
@@ -39,8 +41,8 @@ services:
     volumes:
       - minio_data:/data
     ports:
-      - "${MINIO_API_PORT:-9000}:9000"
-      - "${MINIO_CONSOLE_PORT:-9001}:9001"
+      - "${INTERNAL_BIND_ADDRESS:-127.0.0.1}:${MINIO_API_PORT:-9000}:9000"
+      - "${INTERNAL_BIND_ADDRESS:-127.0.0.1}:${MINIO_CONSOLE_PORT:-9001}:9001"
     environment:
       MINIO_ROOT_USER: ${MINIO_ROOT_USER:-minioadmin}
       MINIO_ROOT_PASSWORD: ${MINIO_ROOT_PASSWORD:-minioadmin}
@@ -65,7 +67,7 @@ services:
       /bin/sh -c "
       mc alias set spwigminio http://minio:9000 ${MINIO_ROOT_USER:-minioadmin} ${MINIO_ROOT_PASSWORD:-minioadmin};
       mc mb spwigminio/digital-assets --ignore-existing;
-      mc anonymous set download spwigminio/digital-assets;
+      mc anonymous set none spwigminio/digital-assets;
       mc mb spwigminio/media --ignore-existing;
       mc anonymous set download spwigminio/media;
       echo 'MinIO buckets created successfully';
@@ -79,6 +81,7 @@ services:
     restart: unless-stopped
     volumes:
       - ./media:/app/media
+      - backups:/app/backups
       - static_volume:/app/static
       - components_data:/app/components_data
       - /var/run/docker.sock:/var/run/docker.sock:ro  # For log viewer
@@ -98,6 +101,7 @@ services:
       
       # Spwig Platform
       SPWIG_SECRET_KEY: ${SPWIG_SECRET_KEY:-changeme-in-production}
+      BACKUP_PASSPHRASE: ${BACKUP_PASSPHRASE:-}  # for encrypted backups
       SPWIG_DEBUG: ${SPWIG_DEBUG:-False}
       SPWIG_ALLOWED_HOSTS: ${SPWIG_ALLOWED_HOSTS:-localhost,127.0.0.1}
 
@@ -138,6 +142,7 @@ services:
     command: celery -A core worker --loglevel=info --concurrency=4
     volumes:
       - ./media:/app/media
+      - backups:/app/backups
       - components_data:/app/components_data
       - /var/run/docker.sock:/var/run/docker.sock:ro  # For log collection task
     environment:
@@ -154,6 +159,7 @@ services:
 
       # Spwig Platform
       SPWIG_SECRET_KEY: ${SPWIG_SECRET_KEY:-changeme-in-production}
+      BACKUP_PASSPHRASE: ${BACKUP_PASSPHRASE:-}  # for encrypted backups
       SPWIG_DEBUG: ${SPWIG_DEBUG:-False}
 
       # Translator
@@ -246,7 +252,7 @@ services:
       CACHE_SIZE: ${TRANSLATOR_CACHE_SIZE:-1000}
       TRANSLATOR_API_KEY: ${TRANSLATOR_API_KEY:-}
     ports:
-      - "${TRANSLATOR_PORT:-8088}:8088"
+      - "${INTERNAL_BIND_ADDRESS:-127.0.0.1}:${TRANSLATOR_PORT:-8088}:8088"
     security_opt:
       - seccomp:unconfined
     healthcheck:
@@ -307,7 +313,7 @@ services:
       - ./.env:/config/.env
       - backups:/backups
     ports:
-      - "${UPGRADER_PORT:-8079}:8080"
+      - "${INTERNAL_BIND_ADDRESS:-127.0.0.1}:${UPGRADER_PORT:-8079}:8080"
     healthcheck:
       test: ["CMD", "curl", "-f", "http://localhost:8080/health"]
       interval: 30s

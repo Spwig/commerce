@@ -35,6 +35,11 @@ class _SignalBase(MarketingTestCase):
         self.add_edge(journey, send, exit_node)
         return journey
 
+    def _place_order(self, **fields):
+        """Create a paid order. Journeys start when the order is committed."""
+        with self.captureOnCommitCallbacks(execute=True):
+            return OrderFactory(user=None, payment_status="paid", **fields)
+
 
 class SignupSignalTests(_SignalBase):
     def test_new_customer_is_enrolled_in_a_signup_journey(self):
@@ -55,7 +60,7 @@ class OrderSignalTests(_SignalBase):
     def test_order_enrolls_the_buyer_in_an_order_placed_journey(self):
         journey = self._journey(Journey.TRIGGER_ORDER_PLACED)
 
-        OrderFactory(email="buyer@example.com", user=None)
+        self._place_order(email="buyer@example.com")
 
         sub = Subscriber.objects.get(email="buyer@example.com")
         self.assertTrue(JourneyEnrollment.objects.filter(journey=journey, subscriber=sub).exists())
@@ -63,7 +68,7 @@ class OrderSignalTests(_SignalBase):
     def test_first_order_also_enrolls_in_a_first_order_journey(self):
         first_journey = self._journey(Journey.TRIGGER_FIRST_ORDER)
 
-        OrderFactory(email="firsttimer@example.com", user=None)
+        self._place_order(email="firsttimer@example.com")
 
         sub = Subscriber.objects.get(email="firsttimer@example.com")
         self.assertTrue(
@@ -79,5 +84,5 @@ class NoJourneyNoOpTests(_SignalBase):
         self.assertFalse(Subscriber.objects.filter(email="lonely@example.com").exists())
 
     def test_order_without_a_journey_creates_no_subscriber(self):
-        OrderFactory(email="lonelybuyer@example.com", user=None)
+        self._place_order(email="lonelybuyer@example.com")
         self.assertFalse(Subscriber.objects.filter(email="lonelybuyer@example.com").exists())

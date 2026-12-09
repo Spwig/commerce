@@ -207,68 +207,8 @@ class DatabaseManager:
             return {"success": False, "error": str(e), "execution_time": time.time() - start_time}
 
     @staticmethod
-    def _find_db_container():
-        """Find the database Docker container name for docker exec fallback.
-
-        Uses the CONTAINER_PREFIX env var convention (matching DockerLogService):
-        container name = {CONTAINER_PREFIX}_db (e.g., spwig_db, spwig_my-store_db).
-        Falls back to scanning running containers if the convention doesn't match.
-        """
-        import shutil
-
-        if not shutil.which("docker"):
-            return None
-
-        def _has_pg_dump(container_name):
-            """Check if pg_dump exists in the given container."""
-            try:
-                check = subprocess.run(
-                    ["docker", "exec", container_name, "which", "pg_dump"],
-                    capture_output=True,
-                    text=True,
-                    timeout=5,
-                )
-                return check.returncode == 0
-            except Exception:
-                return False
-
-        # Strategy 1: Use CONTAINER_PREFIX convention (e.g., spwig_db)
-        prefix = os.environ.get("CONTAINER_PREFIX", "spwig")
-        expected_name = f"{prefix}_db"
-        try:
-            result = subprocess.run(
-                ["docker", "ps", "--filter", f"name=^/{expected_name}$", "--format", "{{.Names}}"],
-                capture_output=True,
-                text=True,
-                timeout=5,
-            )
-            if result.stdout.strip() and _has_pg_dump(expected_name):
-                return expected_name
-        except Exception:
-            pass
-
-        # Strategy 2: Fallback — scan running containers for any with 'db' and pg_dump
-        try:
-            result = subprocess.run(
-                ["docker", "ps", "--format", "{{.Names}}"],
-                capture_output=True,
-                text=True,
-                timeout=5,
-            )
-            for name in result.stdout.strip().split("\n"):
-                if name and "db" in name.lower() and "redis" not in name.lower():
-                    if _has_pg_dump(name):
-                        return name
-        except Exception:
-            pass
-
-        return None
-
-    @staticmethod
     def create_backup(backup_name, backup_type="full", compression="gzip"):
         """Create database backup using pg_dump"""
-        import shutil
-
         try:
             db_settings = settings.DATABASES["default"]
             timestamp = timezone.now().strftime("%Y%m%d_%H%M%S")
@@ -288,8 +228,11 @@ class DatabaseManager:
             if compression == "gzip":
                 filename += ".gz"
 
-            backups_dir = os.path.join(settings.MEDIA_ROOT, "backups")
-            os.makedirs(backups_dir, exist_ok=True)
+            from .services.backup_service import check_lasting
+
+            check_lasting(settings.BACKUP_DIR, "backups")
+            backups_dir = str(settings.BACKUP_DIR)
+            os.makedirs(backups_dir, mode=0o700, exist_ok=True)
 
             # Defence in depth: confirm the resolved destination stays inside the
             # backups directory even after symlink resolution.
@@ -300,58 +243,17 @@ class DatabaseManager:
                     "error": "Invalid backup name.",
                 }
 
-            # Determine how to run pg_dump
-            use_docker = False
-            docker_container = None
-
-            if not shutil.which("pg_dump"):
-                # pg_dump not available locally, try docker exec into db container
-                docker_container = DatabaseManager._find_db_container()
-                if not docker_container:
-                    return {
-                        "success": False,
-                        "error": "pg_dump is not installed and no database container found. "
-                        "Install postgresql-client or ensure the database container is running.",
-                    }
-                use_docker = True
-
-            # Build pg_dump arguments
-            pg_dump_args = []
-            if use_docker:
-                # When running inside the db container, connect locally
-                pg_dump_args = ["-U", db_settings["USER"], "-d", db_settings["NAME"]]
-            else:
-                pg_dump_args = [
-                    "-h",
-                    db_settings["HOST"],
-                    "-p",
-                    str(db_settings["PORT"]),
-                    "-U",
-                    db_settings["USER"],
-                    "-d",
-                    db_settings["NAME"],
-                ]
+            # Directly, not through PgBouncer, which pg_dump doesn't support.
+            pg_dump_args = ["-h", settings.DIRECT_DB_HOST, "-p", str(settings.DIRECT_DB_PORT)]
+            pg_dump_args += ["-U", db_settings["USER"], "-d", db_settings["NAME"]]
 
             if backup_type == "schema":
                 pg_dump_args.append("--schema-only")
             elif backup_type == "data":
                 pg_dump_args.append("--data-only")
 
-            # Build the full command
-            if use_docker:
-                cmd = [
-                    "docker",
-                    "exec",
-                    "-e",
-                    f"PGPASSWORD={db_settings['PASSWORD']}",
-                    docker_container,
-                    "pg_dump",
-                ] + pg_dump_args
-                cmd_env = os.environ.copy()
-            else:
-                cmd = ["pg_dump"] + pg_dump_args
-                cmd_env = os.environ.copy()
-                cmd_env["PGPASSWORD"] = db_settings["PASSWORD"]
+            cmd = ["pg_dump", *pg_dump_args]
+            cmd_env = {**os.environ, "PGPASSWORD": db_settings["PASSWORD"]}
 
             # Execute backup
             if compression == "gzip":

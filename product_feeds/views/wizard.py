@@ -24,6 +24,7 @@ from product_feeds.models import FeedProviderAccount
 from product_feeds.providers.registry import ProviderRegistry
 from product_feeds.utils.encryption import encrypt_credentials
 from providers_common.utils import load_manifest_translations
+from staff_roles.decorators import requires_category, requires_category_access
 
 
 def load_provider_manifest(provider_path: Path) -> dict:
@@ -92,6 +93,7 @@ class WizardSessionMixin:
 
 
 @method_decorator(staff_member_required, name="dispatch")
+@method_decorator(requires_category_access("marketing"), name="dispatch")
 class ProviderBrowseView(View):
     """
     Browse product feed providers.
@@ -275,6 +277,7 @@ class ProviderBrowseView(View):
 
 
 @method_decorator(staff_member_required, name="dispatch")
+@method_decorator(requires_category_access("marketing"), name="dispatch")
 class WizardStep1View(WizardSessionMixin, View):
     """
     Step 1: Select Provider
@@ -389,6 +392,7 @@ class WizardStep1View(WizardSessionMixin, View):
 
 
 @method_decorator(staff_member_required, name="dispatch")
+@method_decorator(requires_category_access("marketing"), name="dispatch")
 class WizardStep2View(WizardSessionMixin, View):
     """
     Step 2: Setup Instructions
@@ -468,6 +472,7 @@ class WizardStep2View(WizardSessionMixin, View):
 
 
 @method_decorator(staff_member_required, name="dispatch")
+@method_decorator(requires_category_access("marketing"), name="dispatch")
 class WizardStep3View(WizardSessionMixin, View):
     """
     Step 3: Configure Feed Settings
@@ -598,6 +603,7 @@ class WizardStep3View(WizardSessionMixin, View):
 
 
 @method_decorator(staff_member_required, name="dispatch")
+@method_decorator(requires_category_access("marketing"), name="dispatch")
 class WizardStep4View(WizardSessionMixin, View):
     """
     Step 4: Test Connection & Save
@@ -764,6 +770,7 @@ class WizardStep4View(WizardSessionMixin, View):
 
 
 @staff_member_required
+@requires_category_access("marketing")
 def sync_feed_ajax(request, account_id):
     """AJAX endpoint to trigger feed sync"""
     if request.method != "POST":
@@ -782,6 +789,7 @@ def sync_feed_ajax(request, account_id):
 
 
 @staff_member_required
+@requires_category_access("marketing")
 def download_feed(request, account_id):
     """Download the latest generated feed"""
     from django.http import HttpResponse
@@ -809,6 +817,7 @@ def download_feed(request, account_id):
 
 
 @staff_member_required
+@requires_category("marketing", "full", ajax=True)
 def test_connection_ajax(request, account_id):
     """AJAX endpoint to test provider connection"""
     account = get_object_or_404(FeedProviderAccount, id=account_id)
@@ -829,6 +838,7 @@ def test_connection_ajax(request, account_id):
 
 
 @staff_member_required
+@requires_category_access("marketing")
 def toggle_account_ajax(request, account_id):
     """AJAX endpoint to toggle account active status"""
     if request.method != "POST":
@@ -861,6 +871,7 @@ def toggle_account_ajax(request, account_id):
 
 
 @staff_member_required
+@requires_category_access("marketing")
 def set_primary_ajax(request, account_id):
     """AJAX endpoint to set account as primary"""
     if request.method != "POST":
@@ -882,6 +893,7 @@ def set_primary_ajax(request, account_id):
 
 
 @staff_member_required
+@requires_category_access("marketing")
 def delete_account_ajax(request, account_id):
     """AJAX endpoint to delete account"""
     if request.method != "POST":
@@ -898,6 +910,7 @@ def delete_account_ajax(request, account_id):
 
 
 @staff_member_required
+@requires_category_access("marketing")
 def bulk_action_ajax(request):
     """AJAX endpoint for bulk actions on accounts"""
     if request.method != "POST":
@@ -954,6 +967,7 @@ def bulk_action_ajax(request):
 
 
 @staff_member_required
+@requires_category_access("marketing")
 def install_provider_ajax(request, provider_slug):
     """
     AJAX endpoint to install a provider from update server.
@@ -1088,6 +1102,7 @@ def install_provider_ajax(request, provider_slug):
 
 
 @staff_member_required
+@requires_category_access("marketing")
 def update_provider_ajax(request, provider_slug):
     """
     Update an existing provider to the latest version
@@ -1222,6 +1237,7 @@ def update_provider_ajax(request, provider_slug):
 
 
 @staff_member_required
+@requires_category_access("marketing")
 def filter_sync_logs(request):
     """
     AJAX endpoint for filtering sync logs.

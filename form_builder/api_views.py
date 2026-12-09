@@ -12,7 +12,7 @@ from django.utils.translation import gettext_lazy as _
 from drf_spectacular.utils import OpenApiParameter, OpenApiResponse, extend_schema
 from rest_framework import status
 from rest_framework.parsers import FormParser, JSONParser, MultiPartParser
-from rest_framework.permissions import AllowAny, IsAdminUser
+from rest_framework.permissions import AllowAny
 from rest_framework.response import Response
 from rest_framework.throttling import ScopedRateThrottle
 from rest_framework.views import APIView
@@ -22,6 +22,7 @@ from core.api.api_descriptions import (
     STAFF_ACCESS_REQUIRED,
 )
 from core.api.authentication import HeadlessAPIMixin
+from staff_roles.permissions import category_access_permission
 
 from .models import Form, FormField, FormResponse
 
@@ -48,7 +49,7 @@ class FormListForSelectorView(APIView):
     Requires staff authentication.
     """
 
-    permission_classes = [IsAdminUser]
+    permission_classes = [category_access_permission("content", "design")]
 
     @extend_schema(
         tags=["Form Builder"],

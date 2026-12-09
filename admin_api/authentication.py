@@ -8,6 +8,14 @@ Supports access tokens with expiry and device tracking.
 from django.utils.translation import gettext_lazy as _
 from rest_framework import authentication, exceptions
 
+POS_API_PREFIX = "/api/pos/"
+
+
+def _is_pos_api_request(request):
+    """Whether ``request`` is for the POS API (path relative to any deployment subpath)."""
+    path = getattr(request, "path_info", None) if request is not None else None
+    return isinstance(path, str) and path.startswith(POS_API_PREFIX)
+
 
 class MobileTokenAuthentication(authentication.BaseAuthentication):
     """
@@ -98,6 +106,12 @@ class MobileTokenAuthentication(authentication.BaseAuthentication):
 
         if not token.user.is_staff:
             raise exceptions.AuthenticationFailed(_("Staff access required."))
+
+        # The POS signs staff in with a password alone (no 2FA), so its tokens
+        # only work on the POS API. The rest of the staff API needs a token from
+        # the admin app's sign-in, which asks for the 2FA code.
+        if token.device_id.startswith(model.POS_DEVICE_PREFIX) and not _is_pos_api_request(request):
+            raise exceptions.AuthenticationFailed(_("This token can only be used by the POS."))
 
         # Update last used timestamp
         ip_address = self._get_client_ip(request)

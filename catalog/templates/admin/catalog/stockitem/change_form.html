@@ -189,7 +189,7 @@
         <!-- Movements Tab -->
         <div class="admin-tab-content" id="tab-movements" role="tabpanel">
             {% for inline_admin_formset in inline_admin_formsets %}
-                {% if inline_admin_formset.opts.verbose_name|lower == 'stock movement' %}
+                {% if inline_admin_formset.formset.prefix == 'movements' %}
                 <div class="form-card">
                     <h2><i class="fas fa-exchange-alt"></i> {% trans "Stock Movement History" %}</h2>
                     <p class="form-card-description">{% trans "Audit trail of all stock changes for this item." %}</p>

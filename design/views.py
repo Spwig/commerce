@@ -15,6 +15,8 @@ from django.shortcuts import get_object_or_404
 from django.utils.decorators import method_decorator
 from django.views import View
 
+from staff_roles.decorators import requires_category_access
+
 from .theme_models import Theme, ThemeBranding
 from .theme_service import theme_service
 
@@ -133,6 +135,7 @@ class ThemePreviewView(View):
     """Preview theme with temporary branding tokens"""
 
     @method_decorator(staff_member_required)
+    @method_decorator(requires_category_access("design"))
     def post(self, request, theme_id):
         """Generate preview CSS with temporary tokens"""
         try:
@@ -153,6 +156,7 @@ class ThemeTokenDiffView(View):
     """Show token differences between theme and current branding"""
 
     @method_decorator(staff_member_required)
+    @method_decorator(requires_category_access("design"))
     def get(self, request, theme_id):
         """Get token diff for theme installation"""
         try:
@@ -208,6 +212,7 @@ class AdoptThemePaletteView(View):
     """Allow merchant to adopt theme's default palette"""
 
     @method_decorator(staff_member_required)
+    @method_decorator(requires_category_access("design"))
     def post(self, request, theme_id):
         """Replace brand tokens with theme defaults"""
         try:

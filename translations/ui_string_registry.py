@@ -198,6 +198,8 @@ UI_STRING_REGISTRY = {
     "product.secure_payment": gettext_noop("Secure Payment"),
     "product.you_may_also_like": gettext_noop("You May Also Like"),
     "product.verified_purchase": gettext_noop("Verified Purchase"),
+    # Instead of the name, for reviews by customers without one
+    "product.reviewer_without_name": gettext_noop("Customer"),
     "product.found_this_helpful": gettext_noop("found this helpful"),
     "product.no_reviews_yet": gettext_noop("No reviews yet. Be the first to review this product!"),
     "product.decrease_quantity": gettext_noop("Decrease quantity"),

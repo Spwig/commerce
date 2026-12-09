@@ -19,6 +19,7 @@ from providers_common.utils import load_manifest_translations
 from sms_system.models import SMSProviderAccount
 from sms_system.providers.registry import SMSProviderRegistry
 from sms_system.services.provider_service import SMSProviderService
+from staff_roles.decorators import requires_category_access
 
 logger = logging.getLogger(__name__)
 
@@ -50,6 +51,7 @@ class WizardSessionMixin:
 
 
 @method_decorator(staff_member_required, name="dispatch")
+@method_decorator(requires_category_access("email"), name="dispatch")
 class WizardStep1View(WizardSessionMixin, View):
     """
     Step 1: Select SMS Provider.
@@ -109,6 +111,7 @@ class WizardStep1View(WizardSessionMixin, View):
 
 
 @method_decorator(staff_member_required, name="dispatch")
+@method_decorator(requires_category_access("email"), name="dispatch")
 class WizardStep2View(WizardSessionMixin, View):
     """
     Step 2: Setup Instructions.
@@ -159,6 +162,7 @@ class WizardStep2View(WizardSessionMixin, View):
 
 
 @method_decorator(staff_member_required, name="dispatch")
+@method_decorator(requires_category_access("email"), name="dispatch")
 class WizardStep3View(WizardSessionMixin, View):
     """
     Step 3: Enter Credentials.
@@ -247,6 +251,7 @@ class WizardStep3View(WizardSessionMixin, View):
 
 
 @method_decorator(staff_member_required, name="dispatch")
+@method_decorator(requires_category_access("email"), name="dispatch")
 class WizardStep4View(WizardSessionMixin, View):
     """
     Step 4: Test Connection & Configure Defaults.
@@ -335,6 +340,7 @@ class WizardStep4View(WizardSessionMixin, View):
 
 
 @method_decorator(staff_member_required, name="dispatch")
+@method_decorator(requires_category_access("email"), name="dispatch")
 class WizardCompleteView(WizardSessionMixin, View):
     """
     Wizard Completion Page.
@@ -370,6 +376,7 @@ class WizardCompleteView(WizardSessionMixin, View):
 
 
 @method_decorator(staff_member_required, name="dispatch")
+@method_decorator(requires_category_access("email"), name="dispatch")
 class ProviderBrowseView(View):
     """
     Provider Browse View.
@@ -437,6 +444,7 @@ class ProviderBrowseView(View):
 
 
 @method_decorator(staff_member_required, name="dispatch")
+@method_decorator(requires_category_access("email"), name="dispatch")
 class TestConnectionView(View):
     """
     AJAX endpoint for testing provider connection.
@@ -477,6 +485,7 @@ class TestConnectionView(View):
 
 
 @method_decorator(staff_member_required, name="dispatch")
+@method_decorator(requires_category_access("email"), name="dispatch")
 class SetupInstructionsView(View):
     """
     AJAX endpoint for fetching setup instructions.
@@ -502,6 +511,7 @@ class SetupInstructionsView(View):
 
 
 @staff_member_required
+@requires_category_access("email")
 def install_provider_ajax(request, provider_slug):
     """
     AJAX endpoint to install an SMS provider from the update server.
@@ -645,6 +655,7 @@ def install_provider_ajax(request, provider_slug):
 
 
 @staff_member_required
+@requires_category_access("email")
 def update_provider_ajax(request, provider_slug):
     """
     AJAX endpoint to update an SMS provider to the latest version.

@@ -78,3 +78,21 @@ class POSReceiptSerializer(serializers.Serializer):
     change_given = serializers.DecimalField(max_digits=10, decimal_places=2, allow_null=True)
     date = serializers.DateTimeField()
     footer_text = serializers.CharField(allow_blank=True)
+
+
+class POSRefundRequestSerializer(serializers.Serializer):
+    """What a till sends to refund an order. All of it is checked before money is paid back."""
+
+    refund_type = serializers.ChoiceField(choices=["full", "partial"], default="full")
+    reason = serializers.CharField(max_length=30, allow_blank=True, default="customer_request")
+    notes = serializers.CharField(allow_blank=True, default="")
+    refund_method = serializers.RegexField(
+        r"^(cash|card|terminal_card|gift_card|provider_[\w-]+)?$",
+        max_length=50,
+        allow_blank=True,
+        default="",
+    )
+    refund_method_display = serializers.CharField(max_length=100, allow_blank=True, default="")
+    return_to_stock = serializers.BooleanField(default=False)
+    # The order lines and quantities are checked against the order
+    items = serializers.ListField(child=serializers.DictField(), default=list)

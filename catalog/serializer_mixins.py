@@ -108,14 +108,20 @@ class TranslationAwareSerializer:
         """
         Get the current language from the request or fallback to default.
 
-        Parses the Accept-Language header respecting quality weights, e.g.
-        ``en;q=0.5,fr;q=0.9`` correctly returns ``'fr'``.
+        Honors the language already resolved by Django's LocaleMiddleware
+        (``request.LANGUAGE_CODE``), which accounts for the ``lang`` cookie and
+        session as well as the header. Only when the request carries no resolved
+        language does it parse ``Accept-Language`` directly, respecting quality
+        weights, e.g. ``en;q=0.5,fr;q=0.9`` correctly returns ``'fr'``.
 
         Returns:
             Language code (e.g., 'en', 'es', 'ar')
         """
         request = self.context.get("request")
         if request:
+            resolved_lang = getattr(request, "LANGUAGE_CODE", None)
+            if resolved_lang:
+                return resolved_lang
             accept_lang = request.META.get("HTTP_ACCEPT_LANGUAGE")
             if accept_lang:
                 return _parse_accept_language(accept_lang)
@@ -157,15 +163,19 @@ def _parse_accept_language(header):
     Normalizes the complete tag against supported languages, preserving script
     subtags such as ``zh-Hans`` (``'zh-hans'``) and only falling back from a
     regional variant (``en-GB`` becomes ``'en'``) when the full tag has no match.
+    Candidates are ranked by descending quality and resolved in turn, so an
+    unsupported top preference (``xx;q=1, fr;q=0.9``) yields the next acceptable
+    supported language (``'fr'``) rather than the merchant's primary language.
     """
-    best_lang = None
-    best_q = -1
+    candidates = []
     for part in header.split(","):
         part = part.strip()
         if not part:
             continue
         pieces = part.split(";")
         lang = pieces[0].strip()
+        if not lang:
+            continue
         q = 1.0
         for param in pieces[1:]:
             param = param.strip()
@@ -174,12 +184,16 @@ def _parse_accept_language(header):
                     q = float(param[2:])
                 except ValueError:
                     pass
-        if q > best_q:
-            best_q = q
-            best_lang = lang
-    if best_lang:
+        if q <= 0:
+            continue
+        candidates.append((q, lang))
+
+    # Rank by descending quality (stable sort preserves header order on ties)
+    # and return the first candidate that resolves to a supported language.
+    candidates.sort(key=lambda candidate: candidate[0], reverse=True)
+    for _q, lang in candidates:
         try:
-            return get_supported_language_variant(best_lang)
+            return get_supported_language_variant(lang)
         except LookupError:
-            pass
+            continue
     return get_primary_language()

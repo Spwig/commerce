@@ -60,9 +60,10 @@ htmlcov/
 # -----------------------------------------------------------------------------
 # Local Configuration
 # -----------------------------------------------------------------------------
-.env
-.env.*
-!.env.example
+# With "**/", because a pattern without it only matches in the project's root
+**/.env
+**/.env.*
+!**/.env.example
 *.local
 local_settings.py
 license_acceptance.json
@@ -123,6 +124,10 @@ temp/
 # -----------------------------------------------------------------------------
 # Development Tools & Archive
 # -----------------------------------------------------------------------------
+# The image goes to every merchant, so nothing that is only for us may get into it
+internal_tools/
+test-results.xml
+console-errors.txt
 tools/
 .archive/
 sdks/
@@ -172,3 +177,6 @@ Makefile
 pytest.ini
 conftest.py
 # requirements-dev.txt  # Commented out - needed for Dockerfile.test
+
+# Store backups (customer data)
+backups/

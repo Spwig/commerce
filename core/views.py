@@ -25,10 +25,13 @@ from django.views.decorators.csrf import csrf_exempt, ensure_csrf_cookie
 from django.views.decorators.http import require_POST
 from django_ratelimit.decorators import ratelimit
 
+from staff_roles.decorators import any_staff, requires_category_access
+
 logger = logging.getLogger(__name__)
 
 
 @staff_member_required
+@any_staff
 @require_POST
 @ensure_csrf_cookie
 def switch_admin_theme(request):
@@ -784,6 +787,7 @@ def sso_redirect(request):
 
 
 @staff_member_required
+@any_staff
 def maintenance_preview(request):
     """
     Preview the maintenance page without enabling maintenance mode.
@@ -863,6 +867,7 @@ def maintenance_preview(request):
 
 
 @staff_member_required
+@requires_category_access("users")
 def filter_users(request):
     """
     AJAX endpoint for filtering users.
@@ -1197,6 +1202,7 @@ def cookie_consent_view(request):
 
 
 @staff_member_required
+@any_staff
 def admin_style_guide(request):
     """
     Visual style guide showing all classes from admin-base.css.

@@ -113,7 +113,7 @@
                 <div class="list-row-card-stat">
                     <span class="list-row-card-stat-label">{% trans "Total Paid" %}</span>
                     <span class="list-row-card-stat-value">
-                        {% with total=subscription.total_amount_paid %}
+                        {% with total=subscription.total_paid %}
                             {% if total %}
                                 ${{ total|floatformat:2 }}
                             {% else %}

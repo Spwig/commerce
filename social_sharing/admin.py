@@ -224,7 +224,7 @@ class SocialSharingSettingsAdmin(admin.ModelAdmin):
 
     def has_add_permission(self, request):
         """Only allow one settings instance"""
-        return not SocialSharingSettings.objects.exists()
+        return super().has_add_permission(request) and not SocialSharingSettings.objects.exists()
 
     def has_delete_permission(self, request, obj=None):
         """Prevent deletion of settings"""

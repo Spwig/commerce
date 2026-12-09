@@ -6,9 +6,11 @@ Order management endpoints for the merchant mobile app.
 
 import logging
 import secrets
+from datetime import timedelta
 
 from django.conf import settings
 from django.contrib.sites.models import Site
+from django.db import transaction
 from django.db.models import IntegerField, Prefetch, Q, Sum, Value
 from django.db.models.functions import Coalesce
 from django.utils import timezone
@@ -18,7 +20,7 @@ from rest_framework import status
 from rest_framework.decorators import api_view, permission_classes, throttle_classes
 from rest_framework.response import Response
 
-from admin_api.permissions import IsStaffWithWritePermission, category_permission
+from admin_api.permissions import category_permission
 from admin_api.serializers.auth import ErrorResponseSerializer
 from admin_api.serializers.orders import (
     AdminOrderDetailSerializer,
@@ -34,7 +36,11 @@ from admin_api.serializers.orders import (
 from admin_api.services.audit_service import AuditService
 from admin_api.throttling import AdminAPIThrottle, AdminSensitiveOperationThrottle
 from catalog.models import ProductImage, ProductVariantImage
-from orders.models import Order, OrderNote
+from orders.models import Order, OrderNote, OrderPlacement
+from orders.services.order_service import OrderService
+from orders.services.order_shipping import choose_status
+from orders.services.refund_totals import RefundInProgress, refund_totals, refunding
+from staff_roles.permissions import category_access_permission
 
 logger = logging.getLogger(__name__)
 
@@ -42,6 +48,21 @@ logger = logging.getLogger(__name__)
 def generate_error_reference():
     """Generate a unique error reference for debugging."""
     return f"ERR-{secrets.token_hex(3).upper()}"
+
+
+def _just_paid_response():
+    """Refuse to cancel an order whose payment arrived in the meantime."""
+    return Response(
+        {
+            "success": False,
+            "error": {
+                "code": 400,
+                "message": _("This order has just been paid, so it was not cancelled."),
+                "reference": generate_error_reference(),
+            },
+        },
+        status=status.HTTP_400_BAD_REQUEST,
+    )
 
 
 def order_detail_queryset():
@@ -173,7 +194,7 @@ def order_detail_queryset():
     },
 )
 @api_view(["GET"])
-@permission_classes([IsStaffWithWritePermission])
+@permission_classes([category_access_permission("orders")])
 @throttle_classes([AdminAPIThrottle])
 def order_list(request):
     """
@@ -295,7 +316,7 @@ def order_list(request):
     },
 )
 @api_view(["GET"])
-@permission_classes([IsStaffWithWritePermission])
+@permission_classes([category_access_permission("orders")])
 @throttle_classes([AdminAPIThrottle])
 def order_detail(request, order_number):
     """
@@ -336,7 +357,7 @@ def order_detail(request, order_number):
     },
 )
 @api_view(["GET"])
-@permission_classes([IsStaffWithWritePermission])
+@permission_classes([category_access_permission("orders")])
 @throttle_classes([AdminAPIThrottle])
 def order_notes(request, order_number):
     """
@@ -559,17 +580,20 @@ def update_order_status(request, order_number):
     notes = serializer.validated_data.get("notes", "")
 
     # Update order
-    order.status = new_status
-    if tracking_number:
-        order.tracking_number = tracking_number
-    if notes:
-        order.notes = f"{order.notes}\n\n[{timezone.now().strftime('%Y-%m-%d %H:%M')}] Status changed to {new_status}: {notes}".strip()
+    if new_status == "cancelled" and not OrderService.cancel_by_staff(order):
+        return _just_paid_response()
+    with transaction.atomic():
+        choose_status(order, new_status)
+        if tracking_number:
+            order.tracking_number = tracking_number
+        if notes:
+            order.notes = f"{order.notes}\n\n[{timezone.now().strftime('%Y-%m-%d %H:%M')}] Status changed to {new_status}: {notes}".strip()
 
-    # Handle special status updates
-    if new_status == "delivered" and not order.delivered_at:
-        order.delivered_at = timezone.now()
+        # Handle special status updates
+        if new_status == "delivered" and not order.delivered_at:
+            order.delivered_at = timezone.now()
 
-    order.save()
+        order.save()
 
     # Audit log
     AuditService.log_order_status_change(
@@ -747,10 +771,9 @@ def cancel_order(request, order_number):
     reason = serializer.validated_data.get("reason", "")
 
     # Update order
-    order.status = "cancelled"
-    if reason:
-        order.notes = f"{order.notes}\n\n[{timezone.now().strftime('%Y-%m-%d %H:%M')}] Cancelled: {reason}".strip()
-    order.save()
+    note = f"[{timezone.now().strftime('%Y-%m-%d %H:%M')}] Cancelled: {reason}" if reason else ""
+    if not OrderService.cancel_by_staff(order, note=note):
+        return _just_paid_response()
 
     # Audit log
     AuditService.log_order_status_change(
@@ -762,32 +785,13 @@ def cancel_order(request, order_number):
         notes=reason,
     )
 
-    # Send cancellation email if requested (defaults to True)
-    if serializer.validated_data.get("notify_customer", True):
-        try:
-            from email_system.services.email_sender import EmailSendingService
-            from email_system.utils.language import get_order_email_language
+    # Send cancellation email if requested (defaults to True). A customer who never got as
+    # far as placing the order is not told that it is cancelled.
+    was_placed = OrderPlacement.objects.filter(order=order).exists()
+    if was_placed and serializer.validated_data.get("notify_customer", True):
+        from email_system.signals import send_order_cancelled_email
 
-            site = Site.objects.get_current()
-            site_url = f"http://{site.domain}" if settings.DEBUG else f"https://{site.domain}"
-
-            EmailSendingService.send_template_email(
-                to_email=order.email,
-                template_type="order_cancelled",
-                context={
-                    "customer_name": order.shipping_name,
-                    "order_number": order.order_number,
-                    "order_url": f"{site_url}/orders/{order.order_number}/",
-                    "cancellation_reason": reason,
-                    "cancellation_date": timezone.now().strftime("%B %d, %Y"),
-                },
-                language=get_order_email_language(order),
-                enable_tracking=True,
-            )
-        except Exception as e:
-            logger.error(
-                f"Failed to send cancellation email for {order.order_number}: {e}", exc_info=True
-            )
+        send_order_cancelled_email(order, reason)
 
     return Response(
         {
@@ -797,6 +801,67 @@ def cancel_order(request, order_number):
         },
         status=status.HTTP_200_OK,
     )
+
+
+def _open_refund(order, refund_amount, reason, user):
+    """
+    Create the refund that the app asks for, or find the one that it continues.
+
+    Call it within ``refunding()``, so that nobody else finds it before it is paid.
+
+    Returns:
+        The refund, or None and why not
+    """
+    from djmoney.money import Money
+
+    from orders.models import Refund
+
+    # Create the Refund under the order lock, refusing if another one is in flight: a
+    # double-tapped refund button must not create two.
+    with transaction.atomic():
+        locked_order = Order.objects.select_for_update().get(pk=order.pk)
+        open_refunds = locked_order.refunds.filter(
+            status__in=("requested", "approved", "processing")
+        )
+        refund = open_refunds.first()
+        if refund and (refund.status, refund.total_amount.amount) != ("processing", refund_amount):
+            return None, _refund_refused(
+                _(
+                    "A refund of %(amount)s is already in progress for this order. Finish that "
+                    "one first."
+                )
+                % {"amount": refund.total_amount},
+                status.HTTP_409_CONFLICT,
+            )
+        a_moment_ago = timezone.now() - timedelta(seconds=10)
+        just_done = Q(completed_at__gt=a_moment_ago) | Q(processed_at__gt=a_moment_ago)
+        if not refund and locked_order.refunds.filter(
+            just_done, status="completed", total_amount=refund_amount
+        ):
+            return None, _refund_refused(
+                _(
+                    "This amount was refunded a moment ago. To refund it once more, wait ten seconds."
+                ),
+                status.HTTP_409_CONFLICT,
+            )
+        if not refund:
+            refund = Refund.objects.create(
+                order=locked_order,
+                refund_type="full"
+                if refund_amount >= refund_totals(locked_order).left
+                else "partial",
+                reason="customer_request",
+                status="processing",
+                total_amount=Money(refund_amount, locked_order.total_amount.currency),
+                processed_by=user,
+                staff_notes=reason or "",
+            )
+    return refund, None
+
+
+def _refund_refused(message, http_status=status.HTTP_400_BAD_REQUEST):
+    error = {"code": http_status, "message": message, "reference": generate_error_reference()}
+    return Response({"success": False, "error": error}, status=http_status)
 
 
 @extend_schema(
@@ -840,8 +905,16 @@ def initiate_refund(request, order_number):
             status=status.HTTP_404_NOT_FOUND,
         )
 
+    # The provider did not answer to this one, or Spwig could not finish it. Refunding the same
+    # amount again continues it.
+    unfinished = order.refunds.filter(status="processing").first()
+
     # Check if order can be refunded
-    if order.payment_status not in ["paid", "partially_refunded"]:
+    if not unfinished and order.payment_status not in [
+        "paid",
+        "partially_paid",
+        "partially_refunded",
+    ]:
         return Response(
             {
                 "success": False,
@@ -854,7 +927,10 @@ def initiate_refund(request, order_number):
             status=status.HTTP_400_BAD_REQUEST,
         )
 
-    serializer = OrderRefundSerializer(data=request.data, context={"order": order})
+    context = {"order": order}
+    if unfinished:
+        context["left"] = max(unfinished.total_amount.amount, refund_totals(order).left)
+    serializer = OrderRefundSerializer(data=request.data, context=context)
     if not serializer.is_valid():
         return Response(
             {
@@ -875,7 +951,9 @@ def initiate_refund(request, order_number):
 
     # If no amount provided, assume full refund
     if not refund_amount:
-        refund_amount = order.amount_paid.amount - order.amount_refunded.amount
+        refund_amount = unfinished.total_amount.amount if unfinished else refund_totals(order).left
+    if refund_amount <= 0:
+        return _refund_refused(_("Nothing of this order is left to refund."))
 
     # Actually refund the customer.
     #
@@ -888,108 +966,58 @@ def initiate_refund(request, order_number):
     # Refund.execute() splits across the tenders that paid (gift card before
     # gateway), writes the ledger rows, and recomputes amount_refunded from
     # those rows rather than incrementing a field.
-    from django.db import transaction as db_transaction
-    from djmoney.money import Money
+    from catalog.services.gift_card_tender_service import GiftCardTenderError
+    from orders.services.tender_refund_allocator import RefundAllocationError, RefundUnclear
 
-    from orders.models import Order as OrderModel
-    from orders.models import Refund
-    from orders.services.tender_refund_allocator import RefundAllocationError
+    old_amount = order.amount_refunded.amount
 
-    # Create the Refund under the order lock, refusing if one is already in
-    # flight. Without this, a double-tapped refund button creates two Refund
-    # rows, and two execute() calls can each plan against the same free capacity
-    # before the other's rows commit — an over-refund. The allocator now holds
-    # the lock across its own money movement too; this is the second layer, so a
-    # duplicate never reaches execution in the first place.
-    try:
-        with db_transaction.atomic():
-            locked_order = OrderModel.objects.select_for_update().get(pk=order.pk)
-            if locked_order.refunds.filter(
-                status__in=("requested", "approved", "processing")
-            ).exists():
-                return Response(
-                    {
-                        "success": False,
-                        "error": {
-                            "code": 409,
-                            "message": _("A refund is already in progress for this order."),
-                            "reference": generate_error_reference(),
-                        },
-                    },
-                    status=status.HTTP_409_CONFLICT,
-                )
-            refund = Refund.objects.create(
-                order=locked_order,
-                refund_type="full"
-                if refund_amount
-                >= (locked_order.amount_paid.amount - locked_order.amount_refunded.amount)
-                else "partial",
-                reason="customer_request",
-                status="processing",
-                total_amount=Money(refund_amount, locked_order.amount_paid.currency),
-                processed_by=request.user,
-                staff_notes=reason or "",
-            )
-    except OrderModel.DoesNotExist:
-        return Response(
-            {
-                "success": False,
-                "error": {
-                    "code": 404,
-                    "message": _("Order not found."),
-                    "reference": generate_error_reference(),
-                },
+    def log(action, **new_value):
+        order.refresh_from_db()
+        AuditService.log(
+            user=request.user,
+            action=action,
+            resource_type="order",
+            resource_id=order.order_number,
+            old_value={"status": old_status, "amount_refunded": str(old_amount)},
+            new_value={
+                "status": order.status,
+                "amount_refunded": str(order.amount_refunded.amount),
+                "refund_amount": str(refund_amount),
+                **new_value,
             },
-            status=status.HTTP_404_NOT_FOUND,
+            request=request,
         )
 
     try:
-        refund.execute(reason=reason)
-    except RefundAllocationError as exc:
-        return Response(
-            {
-                "success": False,
-                "error": {
-                    "code": 400,
-                    "message": str(exc),
-                    "reference": generate_error_reference(),
-                },
-            },
-            status=status.HTTP_400_BAD_REQUEST,
-        )
+        with refunding(order.pk):
+            refund, refusal = _open_refund(order, refund_amount, reason, request.user)
+            if refusal:
+                return refusal
+            refund.execute(reason=reason, locked=True)
+    except RefundInProgress as exc:
+        return _refund_refused(str(exc), status.HTTP_409_CONFLICT)
+    except RefundUnclear as exc:
+        log("order.refund", problem=str(exc))
+        return _refund_refused(str(exc), status.HTTP_409_CONFLICT)
+    except (RefundAllocationError, GiftCardTenderError) as exc:
+        log("order.refund", problem=str(exc))
+        return _refund_refused(str(exc))
 
-    order.refresh_from_db()
+    try:
+        log("order.refund")
+        if reason:
+            order.notes = f"{order.notes}\n\n[{timezone.now().strftime('%Y-%m-%d %H:%M')}] Refund initiated ({refund_amount}): {reason}".strip()
+            order.save(update_fields=["notes"])
+    except Exception:
+        # The money is out, so it would be wrong to say that something failed
+        logger.exception(f"Could not log the refund of order {order.order_number}")
 
-    if reason:
-        order.notes = f"{order.notes}\n\n[{timezone.now().strftime('%Y-%m-%d %H:%M')}] Refund initiated ({refund_amount}): {reason}".strip()
-        order.save(update_fields=["notes"])
-
-    # Audit log
-    AuditService.log(
-        user=request.user,
-        action="order.refund",
-        resource_type="order",
-        resource_id=order.order_number,
-        old_value={
-            "status": old_status,
-            "amount_refunded": str(order.amount_refunded.amount - refund_amount),
-        },
-        new_value={
-            "status": order.status,
-            "amount_refunded": str(order.amount_refunded.amount),
-            "refund_amount": str(refund_amount),
-        },
-        request=request,
-    )
-
-    return Response(
-        {
-            "success": True,
-            "message": _("Refund initiated successfully."),
-            "data": AdminOrderDetailSerializer(order_detail_queryset().get(pk=order.pk)).data,
-        },
-        status=status.HTTP_200_OK,
-    )
+    answer = {"success": True, "message": _("Refund initiated successfully.")}
+    try:
+        answer["data"] = AdminOrderDetailSerializer(order_detail_queryset().get(pk=order.pk)).data
+    except Exception:
+        logger.exception(f"Could not describe order {order.order_number} after its refund")
+    return Response(answer, status=status.HTTP_200_OK)
 
 
 @extend_schema(
@@ -1006,7 +1034,7 @@ def initiate_refund(request, order_number):
     },
 )
 @api_view(["GET"])
-@permission_classes([IsStaffWithWritePermission])
+@permission_classes([category_access_permission("orders")])
 @throttle_classes([AdminAPIThrottle])
 def order_counts(request):
     """

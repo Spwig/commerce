@@ -11,6 +11,7 @@ Also tests CustomerMessageForm and FollowUpMessageForm validation.
 """
 
 import pytest
+from allauth.account.models import EmailAddress
 from django.contrib.messages import get_messages
 from django.test import Client
 from django.urls import reverse
@@ -33,6 +34,14 @@ def other_user(db):
     return UserFactory(
         username="other_customer",
         email="other@test.spwig.com",
+    )
+
+
+@pytest.fixture
+def confirmed_email(customer_user):
+    """The customer has followed the link sent to their email address."""
+    return EmailAddress.objects.create(
+        user=customer_user, email=customer_user.email, verified=True, primary=True
     )
 
 
@@ -104,8 +113,10 @@ class TestMessageListView:
         messages_list = response.context["messages_list"]
         assert msg in messages_list
 
-    def test_shows_email_fallback_messages(self, customer_client, customer_user, anonymous_message):
-        """Message list includes anonymous messages matching user's email."""
+    def test_shows_email_fallback_messages(
+        self, customer_client, confirmed_email, anonymous_message
+    ):
+        """Message list includes anonymous messages matching user's confirmed email."""
         url = reverse("accounts:message_list")
         response = customer_client.get(url)
         messages_list = response.context["messages_list"]
@@ -184,8 +195,10 @@ class TestMessageDetailView:
         assert response.status_code == 302
         assert "/account/login/" in response.url or "/accounts/login/" in response.url
 
-    def test_accessible_via_email_fallback(self, customer_client, anonymous_message):
-        """Message detail allows access to anonymous messages matching user's email."""
+    def test_accessible_via_email_fallback(
+        self, customer_client, confirmed_email, anonymous_message
+    ):
+        """Message detail allows access to anonymous messages matching user's confirmed email."""
         url = reverse("accounts:message_detail", kwargs={"message_id": anonymous_message.pk})
         response = customer_client.get(url)
         assert response.status_code == 200
@@ -662,8 +675,10 @@ class TestDashboardUnreadReplyCount:
         response = customer_client.get(url)
         assert response.context["unread_reply_count"] == 2
 
-    def test_count_includes_email_fallback_messages(self, customer_client, customer_user):
-        """unread_reply_count includes anonymous replied messages matching user email."""
+    def test_count_includes_email_fallback_messages(
+        self, customer_client, customer_user, confirmed_email
+    ):
+        """unread_reply_count includes anonymous replied messages matching user's confirmed email."""
         # Replied anonymous message matching customer email
         CustomerMessageFactory(
             anonymous=True,

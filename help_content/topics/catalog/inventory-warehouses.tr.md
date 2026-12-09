@@ -1,8 +1,8 @@
 ---
-title: Stok & Depolar
+title: Envanter ve Depolar
 ---
 
-Depo sistemi, birden fazla konumda stok yönetmenizi, yerine getirme önceliklerini ayarlamanızı ve stok seviyelerini anlık olarak takip etmenizi sağlar. Depo konumlarınızı yönetmek için admin yan menüsündeki **Ürünler > Depolar** sayfasına gidin.
+Depo sistemi, envanteri birden fazla konumda yönetmenize, teslimat önceliklerini belirlemenize ve stok seviyelerini gerçek zamanlı olarak takip etmenize olanak tanır. Depo konumlarınızı yönetmek için yönetim kenar çubuğunda **Ürünler > Depolar** bölümüne gidin.
 
 ![Depo listesi](/static/core/admin/img/help/inventory-warehouses/warehouse-list.webp)
 
@@ -10,134 +10,153 @@ Depo sistemi, birden fazla konumda stok yönetmenizi, yerine getirme öncelikler
 
 ### Depo Listesi
 
-Depo sayfası, aşağıdaki bilgilerle tüm stok konumlarınızı kart şeklinde gösterir:
+Depo sayfası, tüm envanter konumlarınızı aşağıdaki bilgileri içeren kartlar halinde gösterir:
 
-- **İsim ve kod** — Depo tanımlayıcısı (örneğin, "Ana Depo", kod "ANA-DEPO")
+- **Ad ve kod** — Depo tanımlayıcısı (örn., "Ana Depo", kod "MAIN-WH")
 - **Satış bölgesi** — Coğrafi bölge ataması
-- **Durum etiketleri** — Aktif/pasif, perakende mağazası
-- **İstatistikler** — Stoktaki ürün sayısı, yerine getirme önceliği, stok yedekleme yüzdesi
+- **Durum rozetleri** — Aktif/pasif, perakende konumu
+- **İstatistikler** — Stoktaki ürünler, teslimat önceliği, stok tampon yüzdesi
 - **Konum** — Şehir ve ülke
-- **Son güncelleme** — Stok seviyelerinin son olarak değiştirilme tarihi
+- **Son güncelleme** — Stok seviyelerinin son değiştirildiği zaman
 
-### Bir depo oluşturma
+### Depo oluşturma
 
-1. **+ Depo Ekle** butonuna tıklayın
-2. **Temel Bilgileri** doldurun:
-   - **İsim** — Tanımlayıcı etiket (örneğin, "Kuzey Amerika Deposu")
-   - **Kod** — Kısa benzersiz tanımlayıcı (örneğin, "KUZEY-AMERİKA") — Tüm depolar arasında benzersiz olmalıdır
-   - **Satış Bölgesi** — Yerine getirme yönlendirme için coğrafi bölgeye atama yapın
-   - **Aktif** — Yerine getirme için dahil etmek için etkinleştirin
-3. Depo adresini tam olarak girin
-4. **Yerine Getirme Ayarlarını** yapılandırın:
-   - **Yerine Getirme Önceliği** — Yüksek sayılar = sipariş yerine getirme için daha yüksek öncelik
-   - **Stok Yedekleme Yüzdesi** — Online satış için rezerve edilecek stok yüzdesi (0-100)
-   - **Kargo Konumu** — Bu deponun müşteri toplama noktasına sahip olup olmadığına göre isteğe bağlı olarak bir toplama konumuna bağlanın
-5. **Müşteri Görsüni** ayarlarını yapılandırın (opsiyonel):
-   - **Gösterilen İsim** — Müşteriye açıklayan etiket (örneğin, "Avrupa'dan kargo") — Depo adını kullanmak için boş bırakın.
-   - **Frontend'de Göster** — Ürün sayfalarında müşterilere bu deponun originini gösterin
-6. **POS / Perakende Mağazası** ayarlarını yapılandırın (opsiyonel):
-   - **Perakende Konumu** — Bu deponun fiziksel bir mağaza olarak da işlev gördüğüne dair kontrol yapın
-   - **POS Gösterilen İsim** — POS arayüzünde gösterilen kısa isim
-   - **Mağaza Grubu** — Ayar kalıtımları için POS mağaza grubuna atama yapın
-7. Gerekirse **İletişim Bilgileri** ekleyin (isim, e-posta, telefon)
-8. **Kaydet**'e tıklayın
+1. **+ Depo Ekle** düğmesine tıklayın
+2. **Temel Bilgiler** bölümünü doldurun:
+   - **Ad** — Açıklayıcı etiket (örn., "ABD Doğu Deposu")
+   - **Kod** — Kısa benzersiz tanımlayıcı (örn., "US-EAST") — tüm depolar arasında benzersiz olmalıdır
+   - **Satış Bölgesi** — Teslimat yönlendirmesi için coğrafi bir bölgeye atayın
+   - **Aktif** — Teslimata dahil etmek için etkinleştirin
+3. **Adres** bölümünü tam depo adresiyle doldurun
+4. **Teslimat Ayarlarını** yapılandırın:
+   - **Teslimat Önceliği** — Daha yüksek sayılar = sipariş teslimatı için daha yüksek öncelik
+   - **Stok Tampon Yüzdesi** — Güvenlik tamponu olarak ayırmak için stok yüzdesi (0–100)
+   - **Sevkiyat Konumu** — Bu depo müşteri teslimatını destekliyorsa, bir teslimat noktasına isteğe bağlı olarak bağlayın
+5. **Müşteri Görünümünü** yapılandırın (isteğe bağlı):
+   - **Görünen Ad** — Müşteriye yönelik etiket (örn., "Avustralya'dan gönderilir"). Depo adını kullanmak için boş bırakın.
+   - **Ön Yüzde Göster** — Bu depoyun menşeini ürün sayfalarında müşterilere göster
+6. **POS / Perakende Mağaza** ayarlarını yapılandırın (isteğe bağlı):
+   - **Perakende Konumu** — Bu deponun POS terminalleri olan fiziksel bir mağaza olarak da hizmet verip vermediğini işaretleyin
+   - **POS Görünen Adı** — POS arayüzünde gösterilen kısa ad
+   - **Mağaza Grubu** — Ayarların devralınması için bir POS mağaza grubuna atayın
+7. Gerekirse **İletişim Bilgilerini** ekleyin (ad, e-posta, telefon)
+8. **Kaydet** düğmesine tıklayın
 
-### Yerine Getirme Önceliği
+### Teslimat Önceliği
 
-Bir sipariş geldiğinde sistem, en iyi depoyu aşağıdaki değerlere göre seçer:
+Bir sipariş geldiğinde, sistem en uygun depoyu aşağıdaki kriterlere göre seçer:
 
 1. **Öncelik değeri** — Daha yüksek öncelikli depolar tercih edilir
-2. **Stok mevcudiyeti** — Yeterli stok olmalıdır
-3. **Bölge eşleşmesi** — Müşteri bölgesine ait depolar tercih edilir
+2. **Stok mevcudiyeti** — Yeterli stoka sahip olmalıdır
+3. **Bölge eşleşmesi** — Müşterinin bölgesindeki depolar tercih edilir
 
-Örneğin, ABD deponuz (öncelik 100) ve Avrupa deponuz (öncelik 60) varsa, ABD siparişleri önce ABD deponuzdan yerine getirilir.
+Örneğin, bir ABD deposunuz (öncelik 100) ve bir AB deposunuz (öncelik 60) varsa, ABD siparişleri önce ABD deposundan karşılanır.
 
-### Stok Yedekleme
+### Stok Tamponu
 
-Stok yedeklemesi, online satış için satılmayacak envanterin bir yüzdesini korur. Bu, şu gibi durumlarda yararlıdır:
-- Fiziksel perakende mağazalarının zemin stoklarına ihtiyacı vardır
-- Overselling'i önlemek için güvenlik stokları
-- Toptancı siparişleri için rezerve envanter
+Stok tamponu, çevrimiçi olarak satılmayacak envanterin bir yüzdesini ayırır. Bu, aşağıdaki durumlar için faydalıdır:
+- Raf stoğuna ihtiyaç duyan fiziksel perakende mağazaları
+- Aşırı satışı önlemek için güvenlik stoğu
+- Toptan siparişler için ayrılmış envanter
 
-100 birimde %10'luk bir yedekleme, sadece 90 birim online siparişler için mevcut olur.
+100 birimlik stok üzerinde %10 tampon, çevrimiçi siparişler için yalnızca 90 birimin kullanılabilir olduğu anlamına gelir.
 
-## Stok Ürünleri
+## Stok Kalemleri
 
-Stok ürünleri, belirli bir ürünün belirli bir deponundaki gerçek envanterini temsil eder.
+Stok kalemleri, belirli bir ürünün belirli bir depodaki gerçek envanterini temsil eder.
 
-### Stok Seviyelerini Görme
+### Stok Seviyelerini Görüntüleme
 
-1. Herhangi bir deponun kartındaki **stok simgesine** tıklayın ve stok ürünlerini görün
-2. Veya bir ürünün **Envanter** tabını açın ve tüm depolar arasındaki envanteri görün
+1. Stok kalemlerini görmek için herhangi bir depo kartındaki **stok simgesine** tıklayın
+2. Veya tüm depolardaki stoku görmek için bir ürünün **Envanter** sekmesine gidin
 
-Her stok ürünü şunları gösterir:
-- **Ürün adı** ve (varsa) varyant
-- **Mevcut** — Toplam fiziksel envanter
-- **Atanmış** — Bekleyen siparişler için ayrılmış miktar
-- **Mevcut** — Mevcut - atanmış (satılabilir olan)
+Her stok kalemi şunları gösterir:
+- **Ürün adı** ve varyant (varsa)
+- **Elde mevcut** — Toplam fiziksel envanter
+- **Ayrılmış** — Bekleyen siparişler için ayrılan miktar
+- **Kullanılabilir** — Elde mevcut eksi ayrılmış (satılabilir miktar)
+
+### Siparişler stokunuzu nasıl değiştirir
+
+Spwig, bu sayıları her siparişin durumuyla uyumlu tutar:
+
+| Ne olur | Elde mevcut | Ayrılmış | Kullanılabilir |
+|---|---|---|---|
+| Bir müşteri sipariş verir | Aynı kalır | Artar | Azalır |
+| Siparişi Sevkedildi veya Teslim Edildi olarak işaretlersiniz | Azalır | Azalır | Aynı kalır |
+| Sevketmeden önce siparişi iptal edersiniz | Aynı kalır | Azalır | Artar |
+| Sevkedilmiş bir siparişi İşleniyor olarak geri ayarlarsınız | Artar | Artar | Aynı kalır |
+
+Siparişi kargolanmadan sonra iptal ederseniz, ürünler stokta geri alınmaz.
+
+Stoktaki ürünlerin tekrar alınması için kendiniz ekleyin.
+
+Stok sayısını sayarken, henüz kargalanmamış siparişlerin ürünlerini de sayın. Hâlâ **elde** varlar.
 
 ### Stok Ekleme
 
-1. **Ürünler > Stok Ürünleri**'ne gidin ve **+ Stok Ürünü Ekle**'ye tıklayın, veya
-2. Bir ürünün düzenleme formunu açın ve en alttaki **Stok Ürünleri** aralığını kullanın
-3. **Ürün** ve **Depo** seçin (değişken ürünler için isteğe bağlı olarak **Varyant** da seçin)
-4. **Mevcut** miktarını girin
-5. **Düşük Stok Eşiği**'ni ayarlayın — bu ürün için bu eşik, düşük stok uyarısı tetikler
+1. **Ürünler > Stok Ürünleri**'ne gidin ve **+ Stok Ürünü Ekle**'ye basın, veya
+2. Bir ürünün düzenleme formunu açın ve en alttaki **Stok Ürünleri** inline bölümünü kullanın
+3. **ürün** ve **depo** seçin (depolu ürünler için isteğe bağlı bir **varyant** seçimi)
+4. **elde** miktarını girin
+5. **stokta azalma eşiği**'ni ayarlayın — bu ürün için geçerli olan bu eşik, stok azalması uyarısı tetikler
 6. Kaydet
 
 ### Stok Hareketleri
 
-Envanterdeki her değişiklik bir **stok hareketi** olarak takip edilir.
+Stoktaki her değişim bir **stok hareketi** olarak kaydedilir:
 
 | Hareket Türü | Açıklama |
 |--------------|-------------|
-| **Giriş** | Satıcıdan alınan yeni stok |
+| **Alış** | Satıcıdan alınan yeni stok |
 | **Satış** | Tamamlanmış bir sipariş için stok azaltılması |
-| **İade** | Bir müşteriden dönen stok |
-| **Düzeltme** | Manuel düzeltme (sayım eksikliği) |
-| **Transfer** | Depolar arası hareket |
-| **Rezervasyon** | Aktif bir sepet için geçici olarak tutuldu |
-| **Hasar** | Hasarlı veya kaybolmuş olarak yazılmış |
-| **Yeniden Sayım** | Fiziksel stok sayımına göre düzeltilmiş |
+| **İade** | Bir müşteri tarafından stoka geri dönen stok |
+| **Düzeltme** | Manuel düzeltme (sayım tutarsızlığı) |
+| **Taşıma** | Depolar arası taşınım |
+| **Rezervasyon** | Aktif bir sepet için geçici olarak saklanan stok |
+| **Hasar** | Hasarlı veya kaybolmuş olarak kabul edilen stok |
+| **Yeniden Sayım** | Fiziksel stok sayımına göre düzeltilen stok |
 
-Stok hareketleri, envanter değişikliklerinin tam bir denetim izini sağlar. **Stok seviyelerini** eylemlemekten başka, Spwig, Stock Items listesinde çoklu eylemler sunar ve birçok ürün için aynı anda stok transferi, yazdırma ve yeniden sayım yapmanı sağlar — [Çoklu Stok Eylemleri](/help/stock-bulk-actions)"e bakınız.
+Stok hareketleri, stok değişimlerine dair tam bir denetim izi sunar. **Stok seviyelerini** ayarlamakla birlikte, Spwig, Stok Ürünleri listesindeki çoklu eylemleri destekler. Bu sayede birden fazla stok ürünü arasında stok taşınabilir, yazılabilir ve yeniden sayılabilir — [Çoklu Stok Eylemleri](/help/stock-bulk-actions) sayfasına bakın.
 
-## Ürünlerde Envanter Takibi
+## Ürünlerde Stok Takibi
 
-### Envanter takibini etkinleştirme
+### Stok takibini etkinleştirme
 
-Bir ürünün **Envanter** bölümünde:
+Bir ürünün **Stok** bölümünde:
 
-1. Bu ürün için stok yönetimi için **Envanteri Takip Et** kipini açın
-2. **Düşük Stok Eşiği**'ni ayarlayın — herhangi bir depoda stok bu seviyenin altında olduğunda panoda uyarılar oluşturur
-3. Stokta kalmadığında emri kabul etmek istiyorsanız **Gerçekleştirilebilir Siparişleri Aç** ayarını yapılandırın
-4. Bu ürün için site genelinde veya kategori davranışını geçersiz kılmak üzere isteğe bağlı olarak **Stokta Kalmadığında Eylemi** ayarlayabilirsiniz
+1. Bu ürün için stok yönetimi için **Stok Takibini Aç** butonunu kapatın
+2. Herhangi bir depoda stok seviyesi bu eşiğin altına düştüğünde dashboard uyarıları tetikleyecek **Stokta Azalma Eşiği**'ni ayarlayın
+3. Stokta kalmadığında sipariş almak istiyorsanız **Gerçekten Sipariş Al** ayarını yapılandırın
+4. Bu ürün için site genelinde veya kategori davranışını geçersiz kılacak şekilde isteğe bağlı bir **Stokta Kalmadığında Eylemi** ayarlayın
 
-Takip etmeyi etkinleştirdikten sonra, ürün formunun altındaki **Stock Items** inline bölümünü kullanarak gerçek stok miktarlarını yönetin, ya da **Ürünler > Stock Items** üzerinden yapın.
+Takip etkinleştirildikten sonra, ürün formunun en altındaki **Stok Ürünleri** inline bölümünü kullanarak gerçek stok miktarlarını yönetin, ya da **Ürünler > Stok Ürünleri**'ne gidin.
 
 ### Çoklu Depo Stokları
 
-Envanter takibi etkinleştirildiğinde, Envanter sekmesi tüm depolar arasındaki stok seviyelerini bir özet tablosunda gösterir:
+Stok takibi etkinleştirildiğinde, Stok sekmesi tüm depolar arasındaki stok seviyelerini gösterir:
 
-- Tüm konumlardaki toplam mevcut stok
-- Depo bazında bölünmüş stok
-- Rezervasyonlar ve tahsisler sonrası mevcut miktarlar
+- Tüm lokasyonlardaki toplam eldeki stok
+- Her depo için ayrı ayrı analiz
+- Rezervasyonlar ve tahsisler sonrası kalan miktarlar
 
-## Düşük Stok Uyarıları
+## Stokta Azalma Uyarıları
 
-Sistem, stok seviyelerini otomatik olarak takip eder ve şunlarda uyarılar verir:
-- Ürün **düşük stok eşiğinin** altına düştüğünde
-- Ürün **sıfır mevcut stok** seviyesine ulaştığında
+Sistem, stok seviyelerini otomatik olarak takip eder ve şunlarda uyarı verir:
 
-Düşük stok uyarıları şunlarda görünür:
-- **Mağaza Dashboard**'daki Eylem Gerektiren bölümde
+- Bir ürün **stokta azalma eşiğinin** altına düserse
+- Bir ürün **sıfır stok** seviyesine ulaşır.
+
+Stokta azalma uyarıları şunlarda görünür:
+
+- **Mağaza Dashboard**'ında Eylem Gerektirir bölümünde
 - Ürün listesinde görsel bir uyarı ile
 
 ## İpuçları
 
-- İşiniz büyüdükçe tek bir depo ile başlayın ve daha fazlasını ekleyin.
+- İşiniz büyüdükçe daha fazla depo eklemek için tek bir depodan başlayın.
 - Her bölgeye olan kargo hızı ve maliyetine göre tamamlama önceliklerini belirleyin.
-- Satış noktaları için stok buffer'ları kullanarak zemin stok mevcudiyetini sağlayın.
-- Stok hareketlerini düzenli olarak inceleyerek, çalınma veya eksiklikleri belirleyin.
-- Stok yeniden sipariş zamanınıza göre düşük stok eşikleri ayarlayın — 2 hafta içinde tedarik edilebiliyorsa, eşik 2 haftalık satışları kaplayacak şekilde ayarlanmalıdır.
-- Overselling olmaması için, etkinleştirmeden önce envanter takibini etkinleştirin.
+- Satış noktaları için stok yuvası kullanarak zemin stoklarının mevcut olduğundan emin olun.
+- Stok hareketlerini düzenli olarak inceleyerek, eksilme veya tutarsızlıkları belirleyin.
+- Stok seviyelerini yeniden sipariş süresine göre ayarlayın — 2 hafta içinde tedarik edilebiliyorsa, eşik 2 haftalık satışları kaplayacak şekilde ayarlayın.
+- Stok takibini etkinleştirmeyi unutmayın, eksik stok satışını önlemek için.

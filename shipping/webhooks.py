@@ -30,6 +30,7 @@ from shipping.jobs.tasks import process_webhook
 from shipping.models import WebhookLog
 from shipping.providers.registry import ProviderRegistry
 from shipping.utils.encryption import decrypt_credentials
+from staff_roles.decorators import requires_category
 
 logger = logging.getLogger(__name__)
 
@@ -325,6 +326,7 @@ def webhook_health_check(request):
 
 
 @staff_member_required
+@requires_category("orders", "view")
 def webhook_documentation(request):
     """
     Webhook endpoint documentation page.

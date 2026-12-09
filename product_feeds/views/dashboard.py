@@ -14,9 +14,11 @@ from django.utils import timezone
 from django.utils.translation import gettext as _
 
 from product_feeds.models import FeedProviderAccount, FeedSyncLog
+from staff_roles.decorators import requires_category_access
 
 
 @staff_member_required
+@requires_category_access("marketing")
 def product_feeds_dashboard(request):
     """
     Dashboard view for product feeds management.

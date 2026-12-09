@@ -18,9 +18,11 @@ from component_updates.models import ComponentRegistry
 from component_updates.services import UpdateManager
 from providers_common.utils import get_translated_provider_fields
 from shipping.models import ShippingCountry
+from staff_roles.decorators import requires_category_access
 
 
 @method_decorator(staff_member_required, name="dispatch")
+@method_decorator(requires_category_access("payments"), name="dispatch")
 class ProviderBrowseView(View):
     """
     Browse and install payment providers from update server.
@@ -259,6 +261,7 @@ class ProviderBrowseView(View):
 
 
 @staff_member_required
+@requires_category_access("payments")
 def install_provider_ajax(request, provider_slug):
     """
     AJAX endpoint to install a payment provider.
@@ -414,6 +417,7 @@ def install_provider_ajax(request, provider_slug):
 
 
 @staff_member_required
+@requires_category_access("payments")
 def update_provider_ajax(request, provider_slug):
     """
     AJAX endpoint to update a payment provider.

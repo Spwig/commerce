@@ -21,6 +21,7 @@ from seo_generator.services.coverage_service import (
     SEOCoverageService,
     invalidate_seo_coverage_cache,
 )
+from staff_roles.decorators import requires_category_access
 
 logger = logging.getLogger(__name__)
 
@@ -36,6 +37,7 @@ NAME_FIELD_MAP = {
 
 
 @staff_member_required
+@requires_category_access("marketing")
 def seo_dashboard_view(request):
     """SEO Dashboard - coverage overview and quick actions."""
     from seo_generator.models import SEOProviderAccount
@@ -86,6 +88,7 @@ def seo_dashboard_view(request):
 
 
 @staff_member_required
+@requires_category_access("marketing")
 @require_http_methods(["GET"])
 def seo_coverage_api(request):
     """JSON API for SEO coverage data."""
@@ -100,6 +103,7 @@ def seo_coverage_api(request):
 
 
 @staff_member_required
+@requires_category_access("marketing")
 @require_http_methods(["POST"])
 def seo_coverage_refresh_api(request):
     """Invalidate cache and return fresh coverage data."""
@@ -115,6 +119,7 @@ def seo_coverage_refresh_api(request):
 
 
 @staff_member_required
+@requires_category_access("marketing")
 @require_http_methods(["GET"])
 def seo_missing_items_api(request):
     """Return list of items missing SEO fields for frontend-driven batch processing."""
@@ -135,6 +140,7 @@ def seo_missing_items_api(request):
 
 
 @staff_member_required
+@requires_category_access("marketing")
 @require_http_methods(["GET"])
 def seo_items_api(request, content_type):
     """Return items for a content type with their SEO status for drill-down display."""

@@ -19,7 +19,7 @@ from rest_framework import status
 from rest_framework.decorators import api_view, permission_classes, throttle_classes
 from rest_framework.response import Response
 
-from admin_api.permissions import IsStaffWithWritePermission, category_permission
+from admin_api.permissions import category_permission
 from admin_api.serializers.auth import ErrorResponseSerializer
 from admin_api.serializers.products import (
     AdminProductDetailSerializer,
@@ -43,6 +43,7 @@ from catalog.models import Product, ProductImage, StockItem, Warehouse
 from core.utils import get_default_currency
 from media_library.models import MediaAsset
 from media_library.services import ImageProcessor
+from staff_roles.permissions import category_access_permission
 
 logger = logging.getLogger(__name__)
 
@@ -172,7 +173,7 @@ def _images_with_thumbnails_prefetch():
     },
 )
 @api_view(["GET"])
-@permission_classes([IsStaffWithWritePermission])
+@permission_classes([category_access_permission("catalog", "orders")])
 @throttle_classes([AdminAPIThrottle])
 def product_list(request):
     """
@@ -316,7 +317,7 @@ def product_list(request):
     },
 )
 @api_view(["GET"])
-@permission_classes([IsStaffWithWritePermission])
+@permission_classes([category_access_permission("catalog", "orders")])
 @throttle_classes([AdminAPIThrottle])
 def product_detail(request, product_id):
     """
@@ -372,7 +373,7 @@ def product_detail(request, product_id):
     },
 )
 @api_view(["GET"])
-@permission_classes([IsStaffWithWritePermission])
+@permission_classes([category_access_permission("catalog", "orders")])
 @throttle_classes([AdminAPIThrottle])
 def product_by_sku(request):
     """
@@ -656,7 +657,7 @@ def update_product_status(request, product_id):
     },
 )
 @api_view(["GET"])
-@permission_classes([IsStaffWithWritePermission])
+@permission_classes([category_access_permission("catalog", "orders")])
 @throttle_classes([AdminAPIThrottle])
 def low_stock_products(request):
     """
@@ -732,15 +733,21 @@ def low_stock_products(request):
     },
 )
 @api_view(["GET"])
-@permission_classes([IsStaffWithWritePermission])
+@permission_classes([category_access_permission("catalog", "orders")])
 @throttle_classes([AdminAPIThrottle])
 def warehouse_list(request):
     """
     Get list of active warehouses.
-    """
-    warehouses = Warehouse.objects.filter(is_active=True).values("id", "name", "code", "is_default")
 
-    return Response({"success": True, "data": list(warehouses)}, status=status.HTTP_200_OK)
+    ``is_default`` marks the one to preselect: the first in fulfilment order.
+    """
+    warehouses = Warehouse.objects.filter(is_active=True).order_by("-fulfillment_priority", "name")
+    data = [
+        {**warehouse, "is_default": position == 0}
+        for position, warehouse in enumerate(warehouses.values("id", "name", "code"))
+    ]
+
+    return Response({"success": True, "data": data}, status=status.HTTP_200_OK)
 
 
 @extend_schema(
@@ -763,7 +770,7 @@ def warehouse_list(request):
     },
 )
 @api_view(["GET"])
-@permission_classes([IsStaffWithWritePermission])
+@permission_classes([category_access_permission("catalog", "orders")])
 @throttle_classes([AdminAPIThrottle])
 def product_counts(request):
     """
@@ -1140,12 +1147,19 @@ def set_primary_image(request, product_id, image_id):
             status=status.HTTP_404_NOT_FOUND,
         )
 
-    # Unset all other primaries for this product
-    product.images.update(is_primary=False)
+    # Serialize primary-image changes for this product and apply them
+    # atomically so the product always has exactly one primary image, even
+    # against concurrent requests on this or the catalog image route (both
+    # lock the same Product row).
+    with transaction.atomic():
+        Product.objects.select_for_update().get(pk=product_id)
 
-    # Set this image as primary
-    product_image.is_primary = True
-    product_image.save()
+        # Unset all other primaries for this product
+        product.images.update(is_primary=False)
+
+        # Set this image as primary
+        product_image.is_primary = True
+        product_image.save(update_fields=["is_primary"])
 
     # Log the action
     AuditService.log(

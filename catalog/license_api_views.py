@@ -14,10 +14,11 @@ from django.views.decorators.csrf import csrf_exempt
 from drf_spectacular.utils import OpenApiResponse, extend_schema
 from rest_framework import status
 from rest_framework.decorators import api_view, permission_classes
-from rest_framework.permissions import AllowAny, IsAdminUser
+from rest_framework.permissions import AllowAny
 from rest_framework.response import Response
 
 from core.api.api_descriptions import INVALID_REQUEST
+from staff_roles.permissions import category_access_permission
 
 from .license_serializers import (
     BulkGenerateRequestSerializer,
@@ -27,6 +28,7 @@ from .license_serializers import (
     LicenseActivationSerializer,
     LicenseDeactivationRequestSerializer,
     LicenseDeactivationResponseSerializer,
+    LicenseInfoRequestSerializer,
     LicenseKeySerializer,
     LicensePoolSerializer,
     LicenseValidationRequestSerializer,
@@ -457,19 +459,35 @@ def deactivate_license(request):
 
     **Public endpoint** - no authentication required.
     """),
+    request=LicenseInfoRequestSerializer,
     responses={
         200: LicenseKeySerializer,
+        400: OpenApiResponse(description=INVALID_REQUEST),
         404: OpenApiResponse(description=_("License not found")),
     },
 )
-@api_view(["GET"])
+@api_view(["POST"])
 @permission_classes([AllowAny])
-def get_license_info(request, key):
+@csrf_exempt
+def get_license_info(request):
     """
     Get license information by key.
 
-    URL: /api/catalog/licenses/{key}/info/
+    Request body:
+    {
+        "key": "XXXX-XXXX-XXXX-XXXX"
+    }
     """
+    serializer = LicenseInfoRequestSerializer(data=request.data)
+
+    if not serializer.is_valid():
+        return Response(
+            {"error": "Invalid request", "errors": serializer.errors},
+            status=status.HTTP_400_BAD_REQUEST,
+        )
+
+    key = serializer.validated_data["key"]
+
     try:
         license_key = LicenseKey.objects.prefetch_related("activations").get(key=key)
         serializer = LicenseKeySerializer(license_key)
@@ -490,7 +508,7 @@ def get_license_info(request, key):
     description=_("List all license pools. **Admin only.**"),
 )
 @api_view(["GET"])
-@permission_classes([IsAdminUser])
+@permission_classes([category_access_permission("catalog")])
 def list_license_pools(request):
     """
     List all license pools with generation status.
@@ -506,7 +524,7 @@ def list_license_pools(request):
     description=_("Get details of a specific license pool. **Admin only.**"),
 )
 @api_view(["GET"])
-@permission_classes([IsAdminUser])
+@permission_classes([category_access_permission("catalog")])
 def get_license_pool(request, pool_id):
     """
     Get license pool details.
@@ -537,7 +555,7 @@ def get_license_pool(request, pool_id):
     },
 )
 @api_view(["POST"])
-@permission_classes([IsAdminUser])
+@permission_classes([category_access_permission("catalog")])
 def bulk_generate_licenses(request):
     """
     Bulk generate license keys for a pool.

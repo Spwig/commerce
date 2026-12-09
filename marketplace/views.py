@@ -20,6 +20,7 @@ from django.views.decorators.http import require_GET, require_POST
 from django_countries import countries as django_countries
 
 from providers_common.utils import get_translated_provider_fields
+from staff_roles.decorators import requires_category_access
 
 from .services import MarketplaceService
 
@@ -34,6 +35,7 @@ def _upgrade_server_origin():
 
 
 @method_decorator(staff_member_required, name="dispatch")
+@method_decorator(requires_category_access("system"), name="dispatch")
 class BrowseView(View):
     """Main marketplace browse page."""
 
@@ -57,6 +59,7 @@ class BrowseView(View):
 
 
 @method_decorator(staff_member_required, name="dispatch")
+@method_decorator(requires_category_access("system"), name="dispatch")
 class DetailView(View):
     """Full detail page for a single marketplace component."""
 
@@ -104,6 +107,7 @@ class DetailView(View):
 
 
 @staff_member_required
+@requires_category_access("system")
 def browse_api(request):
     """AJAX endpoint for marketplace browse with filters."""
     service = MarketplaceService()
@@ -119,6 +123,7 @@ def browse_api(request):
 
 
 @staff_member_required
+@requires_category_access("system")
 @require_POST
 def install_ajax(request):
     """AJAX endpoint to install a free component."""
@@ -151,6 +156,7 @@ def install_ajax(request):
 
 
 @staff_member_required
+@requires_category_access("system")
 @require_POST
 def review_ajax(request):
     """AJAX endpoint to submit a review."""
@@ -189,6 +195,7 @@ def review_ajax(request):
 
 
 @staff_member_required
+@requires_category_access("system")
 @require_GET
 def purchase_redirect(request, slug):
     """Redirect to spwig.com for purchasing a paid component."""

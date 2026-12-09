@@ -47,7 +47,13 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
     postfix \
     supervisor \
     curl \
+    gpg \
+    gpg-agent \
+    libreadline8t64 \
     && rm -rf /var/lib/apt/lists/*
+
+# Backup and restore tools, the same major version as the database server
+COPY --from=postgres:16-trixie /usr/lib/postgresql/16/bin/pg_dump /usr/lib/postgresql/16/bin/pg_restore /usr/lib/postgresql/16/bin/psql /usr/local/bin/
 
 # Configure Postfix for localhost relay (built-in SMTP server)
 RUN postconf -e "inet_interfaces = localhost" && \

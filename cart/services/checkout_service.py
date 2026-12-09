@@ -69,7 +69,10 @@ class CheckoutService:
     @transaction.atomic
     def ensure_checkout_user(session: "CheckoutSession", contact_data: dict) -> tuple[bool, str]:
         """
-        Ensure cart has a user based on account creation timing
+        Create the customer's account during checkout, if they give a password.
+
+        Guests get no user here. Their cart stays the browser's, and their order gets a
+        guest user when it is placed.
 
         Args:
             session: CheckoutSession instance
@@ -81,63 +84,30 @@ class CheckoutService:
         from accounts.services.account_creation_service import AccountCreationService
         from core.utils import get_site_settings
 
-        settings = get_site_settings()
+        timing = get_site_settings().account_creation_timing
         cart = session.cart
 
         # Already has full account
         if cart.user and not cart.user.username.startswith("guest_"):
             return True, "Account exists"
 
-        # Handle timing
-        if settings.account_creation_timing == "before_checkout":
-            if not contact_data.get("password"):
-                return False, _("Account creation required to proceed")
-            # Create full account
-            success, message, user = AccountCreationService.create_account_during_checkout(
-                email=contact_data["email"],
-                password=contact_data["password"],
-                first_name=contact_data.get("first_name", ""),
-                last_name=contact_data.get("last_name", ""),
-            )
-            if success:
-                cart.user = user
-                cart.save()
-            return success, message
-
-        elif settings.account_creation_timing == "during_checkout":
-            if contact_data.get("password"):
-                # User chose to create account
-                success, message, user = AccountCreationService.create_account_during_checkout(
-                    email=contact_data["email"],
-                    password=contact_data["password"],
-                    first_name=contact_data.get("first_name", ""),
-                    last_name=contact_data.get("last_name", ""),
-                )
-            else:
-                # Continue as guest
-                user = AccountCreationService.create_guest_user(
-                    email=contact_data["email"],
-                    first_name=contact_data.get("first_name", ""),
-                    last_name=contact_data.get("last_name", ""),
-                )
-                success = True
-                message = "Guest checkout"
-
-            if success:
-                cart.user = user
-                cart.save()
-            return success, message
-
-        else:  # post_purchase
-            # Create guest user
-            if not cart.user:
-                cart.user = AccountCreationService.create_guest_user(
-                    email=contact_data["email"],
-                    first_name=contact_data.get("first_name", ""),
-                    last_name=contact_data.get("last_name", ""),
-                )
-                cart.save()
+        if timing == "before_checkout" and not contact_data.get("password"):
+            return False, _("Account creation required to proceed")
+        if timing == "post_purchase" or not contact_data.get("password"):
             return True, "Guest checkout"
+
+        success, message, user = AccountCreationService.create_account_during_checkout(
+            email=contact_data["email"],
+            password=contact_data["password"],
+            first_name=contact_data.get("first_name", ""),
+            last_name=contact_data.get("last_name", ""),
+        )
+        if success:
+            # A signed-in customer's cart has no session key, and is not found with one
+            cart.user = user
+            cart.session_key = None
+            cart.save(update_fields=["user", "session_key", "updated_at"])
+        return success, message
 
     @staticmethod
     def grant_guest_order_access(request, order) -> None:
@@ -661,7 +631,11 @@ class CheckoutService:
                                 break
 
                 availability = fulfillment_service.check_stock_availability(
-                    product=product, quantity=item.quantity, region=region, variant=item.variant
+                    product=product,
+                    quantity=item.quantity,
+                    region=region,
+                    variant=item.variant,
+                    cart_item=item,
                 )
 
                 # Pre-order/backorder products are sold without on-hand stock;
@@ -793,16 +767,13 @@ class CheckoutService:
                 is_rendered=False,
             )
 
-            # Queue async rendering task
-            try:
-                from customizable_product.tasks import render_design_snapshot
+            # Once the order is saved: before that, the worker cannot find the snapshot
+            from customizable_product.tasks import render_design_snapshot
 
-                render_design_snapshot.delay(snapshot.pk)
-            except Exception:
-                pass  # Task queue may not be available
+            transaction.on_commit(lambda: render_design_snapshot.delay(snapshot.pk), robust=True)
 
-            # Clean up the draft
-            draft.delete()
+            # The draft stays. If the customer changes something before paying, their
+            # next order needs it again.
 
         except Exception as e:
             import logging
@@ -814,7 +785,10 @@ class CheckoutService:
     @staticmethod
     @transaction.atomic
     def create_order(
-        session: CheckoutSession, clear_session: bool = True, channel: str = "web"
+        session: CheckoutSession,
+        clear_session: bool = True,
+        channel: str = "web",
+        earlier_attempts_closed: bool = False,
     ) -> tuple[bool, str, Order | None]:
         """
         Create order from checkout session
@@ -826,6 +800,9 @@ class CheckoutService:
             channel: Sales channel to stamp on the Order ("web", "pos", "agent"). An
                      unrecognised value falls back to "web" so a caller can never write
                      an invalid channel.
+            earlier_attempts_closed: The caller has closed the checkout's earlier, unpaid
+                     orders. Doing it again could settle a payment that the caller then
+                     rolls back with a refused order.
 
         Returns:
             Tuple of (success: bool, message: str, order: Order)
@@ -833,6 +810,7 @@ class CheckoutService:
         import logging
 
         from catalog.services import InsufficientStockError, fulfillment_service
+        from subscriptions.order_subscriptions import record_subscriptions
 
         logger = logging.getLogger(__name__)
 
@@ -848,6 +826,18 @@ class CheckoutService:
             locked = CheckoutSession.objects.select_for_update().filter(pk=session.pk).first()
             if locked is None:
                 return False, _("Checkout session is no longer active"), None
+
+            # An earlier, unpaid order of this checkout gives back its stock and vouchers
+            # before they are checked for the new one.
+            from payment_providers.services.checkout_attempts import close_earlier_attempts
+
+            refusal = None if earlier_attempts_closed else close_earlier_attempts(session)
+            if refusal:
+                return False, refusal.message, None
+
+            # Price what is in the cart now. The caller read the totals before the lock.
+            session.refresh_from_db()
+            session.recalculate_totals()
 
         # Validate checkout
         is_valid, errors = CheckoutService.validate_checkout(session)
@@ -870,8 +860,11 @@ class CheckoutService:
         shipping_address = session.shipping_address or session.shipping_address_data
         billing_address = session.billing_address or session.billing_address_data
 
-        # Ensure cart has a user (create guest user if needed for guest checkout)
-        if not cart.user:
+        # The order needs a customer: the account, or a guest user for the email given.
+        # The cart stays the browser's. Given to the guest user, it could no longer be
+        # found for the visitor: after a declined card or a reload, the bag was empty.
+        customer = cart.user
+        if not customer:
             # Get email from shipping address (name field often contains full name or email)
             # or extract from address data
             email = get_address_field(shipping_address, "email", "")
@@ -897,11 +890,9 @@ class CheckoutService:
                 # Create guest user
                 from accounts.services.account_creation_service import AccountCreationService
 
-                cart.user = AccountCreationService.create_guest_user(
+                customer = AccountCreationService.create_guest_user(
                     email=email, first_name=first_name, last_name=last_name
                 )
-                cart.save()
-                logger.info(f"Created guest user {cart.user.username} for order creation")
             else:
                 # No email found - this should not happen if validation passed
                 return False, _("Customer email is required"), None
@@ -913,8 +904,8 @@ class CheckoutService:
 
         # Create order
         order_kwargs = {
-            "user": cart.user,
-            "email": cart.user.email,
+            "user": customer,
+            "email": customer.email,
             "phone": get_address_field(shipping_address, "phone")
             or get_address_field(billing_address, "phone"),
             # Shipping address
@@ -936,6 +927,9 @@ class CheckoutService:
             "billing_postal_code": get_address_field(billing_address, "postal_code"),
             "billing_country": get_address_field(billing_address, "country"),
             "billing_phone": get_address_field(billing_address, "phone"),
+            "shipping_method_name": session.selected_shipping_method.name
+            if cart.requires_shipping and session.selected_shipping_method
+            else "",
             # Totals
             "subtotal": session.subtotal,
             "tax_amount": session.tax_amount,
@@ -961,7 +955,7 @@ class CheckoutService:
             order_kwargs["is_test_order"] = True
 
         # Add metadata for guest orders to prompt account creation post-purchase
-        if cart.user and cart.user.username.startswith("guest_"):
+        if customer.username.startswith("guest_"):
             if "metadata" not in order_kwargs:
                 order_kwargs["metadata"] = {}
             order_kwargs["metadata"]["is_guest_order"] = True
@@ -1041,6 +1035,18 @@ class CheckoutService:
         cart_item_index_map = {}  # cart_item.pk -> index in order_items_data
         parent_cart_items = list(cart.items.filter(parent_bundle__isnull=True))
 
+        # Never sell a line that is not in the total. Cart changes wait for the lock above,
+        # so this only catches one that forgets to.
+        from core.utils import safe_money_sum
+
+        in_order = safe_money_sum(
+            (line.total_price for line in parent_cart_items), currency=cart.effective_currency
+        )
+        if in_order != session.subtotal:
+            transaction.set_rollback(True)
+            logger.error(f"Cart {cart.pk} changed while its order was placed")
+            return False, _("Your cart has changed. Please check it and try again."), None
+
         for cart_item in parent_cart_items:
             if cart_item.product.product_type in ("bundle", "configurable"):
                 for component in cart_item.component_items.all():
@@ -1050,6 +1056,7 @@ class CheckoutService:
                             "product": component.product,
                             "variant": component.variant,
                             "quantity": component.quantity,
+                            "cart_item": component,
                         }
                     )
             else:
@@ -1059,6 +1066,7 @@ class CheckoutService:
                         "product": cart_item.product,
                         "variant": cart_item.variant,
                         "quantity": cart_item.quantity,
+                        "cart_item": cart_item,
                     }
                 )
 
@@ -1119,6 +1127,9 @@ class CheckoutService:
                 item.unit_price_base = (up / rate).quantize(Decimal("0.01"))
                 item.total_price_base = (tp / rate).quantize(Decimal("0.01"))
             item.save(update_fields=["unit_price_base", "total_price_base"])
+
+        # Before any stock is changed below, in the order of the cart's lines
+        fulfillment_service.lock_for_order(cart, order_items_data, warehouse_allocation)
 
         # Create order items and allocate stock
         for cart_item in parent_cart_items:
@@ -1275,6 +1286,14 @@ class CheckoutService:
         # neither a session nor an order — orphaned, invisible to
         # GiftCardTenderService.capture_for_order, and never settled. The
         # customer's card would silently never be debited.
+        #
+        # Earlier attempts at this checkout come first: their holds are for this
+        # order now, and their payments must not use up its cart.
+        from payment_providers.services.payment_orchestration_service import (
+            PaymentOrchestrationService,
+        )
+
+        PaymentOrchestrationService.replace_earlier_attempts(session, order)
         CheckoutService._attach_tenders_to_order(session, order)
 
         # Process applied vouchers - increment usage counters and create usage records
@@ -1294,11 +1313,11 @@ class CheckoutService:
         # Create bookings for booking items
         CheckoutService._create_bookings(cart, order)
 
+        # Subscriptions start when the order is paid. Anyone can place one without paying.
+        record_subscriptions(order, cart)
+
         # Clear cart and session (unless using payment orchestration)
         if clear_session:
-            # Create subscriptions for subscription items
-            # (orchestration flow defers this to handle_payment_success for payment safety)
-            CheckoutService._create_subscriptions(cart, order)
             cart.items.all().delete()
             cart.applied_vouchers.all().delete()
             session.delete()
@@ -1428,79 +1447,37 @@ class CheckoutService:
         ).update(order=order)
 
     @staticmethod
-    def _create_subscriptions(cart, order, payment_token=None):
+    def _create_subscriptions(cart, order):
         """
-        Create subscriptions for any subscription items in the cart.
+        Create subscriptions for any subscription items in the cart, right away.
+
+        Checkout does not do that. It notes them on the order, and they start when it is
+        paid: see subscriptions.order_subscriptions.
 
         Args:
             cart: Cart instance
             order: Order instance created from cart
-            payment_token: Optional PaymentToken to bind to subscription items
-                that don't already carry one (e.g. minted from the succeeded
-                payment). Each cart item's own payment_token takes precedence.
 
         Returns:
             List of created subscription IDs
         """
         import logging
 
-        from subscriptions.manager import SubscriptionManager
+        from subscriptions.order_subscriptions import start_subscription
 
         logger = logging.getLogger(__name__)
 
         # Idempotency is handled per line by SubscriptionManager.create_subscription,
         # which returns the EXISTING subscription for a repeated
-        # (originating_order, product, plan). That is safer than an order-level
-        # early-return: it dedups the two settlement paths (sync create_order and
-        # orchestration handle_payment_success) AND still retries any line that
-        # failed on a previous attempt.
+        # (originating_order, product, variant, plan).
         created_subscriptions = []
         failures = []
-
-        # Process each cart item that is a subscription
         for cart_item in cart.items.filter(is_subscription=True):
-            token = cart_item.payment_token or payment_token
-
-            if not cart_item.subscription_plan or not token:
-                # The customer has already paid, so a missing plan/token must not
-                # be silently dropped. Record it loudly and stamp the order so ops
-                # can reconcile (create the subscription manually or refund).
-                logger.critical(
-                    f"Order {order.order_number}: cart item {cart_item.id} is a subscription "
-                    f"but is missing a plan or payment token; subscription NOT created."
-                )
-                failures.append(cart_item.id)
-                continue
-
-            # Resolve pricing tier (stored on cart item, or fall back to plan default)
-            pricing_tier = cart_item.pricing_tier or cart_item.subscription_plan.get_default_tier()
-            if not pricing_tier:
-                logger.critical(
-                    f"Order {order.order_number}: subscription plan for cart item {cart_item.id} "
-                    f"has no pricing tiers configured; subscription NOT created."
-                )
-                failures.append(cart_item.id)
-                continue
-
             try:
-                # Create subscription using SubscriptionManager
-                manager = SubscriptionManager(token.provider_account)
-                subscription = manager.create_subscription(
-                    user=cart.user,
-                    plan=cart_item.subscription_plan,
-                    pricing_tier=pricing_tier,
-                    payment_token=token,
-                    product=cart_item.product,
-                    variant=cart_item.variant,
-                    quantity=cart_item.quantity,
-                    originating_order=order,
-                )
-
-                created_subscriptions.append(subscription.subscription_id)
-                logger.info(
-                    f"Created subscription {subscription.subscription_id} for order {order.order_number}"
-                )
-
+                with transaction.atomic():
+                    created_subscriptions.append(
+                        start_subscription(order, cart_item, cart_item.payment_token)
+                    )
             except Exception as e:
                 logger.critical(
                     f"Order {order.order_number}: failed to create subscription for cart item "
@@ -1644,23 +1621,18 @@ class CheckoutService:
             # usage is recorded yet, so a customer who applied a
             # once-per-customer code to several carts redeemed it once per cart.
             # Counted as can_be_used_by_customer counts it: every VoucherUsage
-            # row for this voucher and user. By this point create_order has
-            # attached a user to every cart (a guest gets a guest user matched
-            # by email), so guests are counted per email here. The lock is held
-            # until create_order commits, so concurrent checkouts of this code
-            # queue here and each sees the others' usage rows.
+            # row for this voucher and customer. create_order gives every order a
+            # user (a guest gets a guest user matched by email), so guests are
+            # counted per email here. The lock is held until create_order
+            # commits, so concurrent checkouts of this code queue here and each
+            # sees the others' usage rows.
             #
-            # Usage from an abandoned, never-paid attempt still counts. A
-            # locally "canceled" payment intent is not proof the provider
-            # cannot still take the payment (the cart-change path never cancels
-            # at the provider and handle_payment_success does not refuse a
-            # canceled intent), so excluding those rows would let a customer
-            # complete the old attempt after checking out a new one. The
-            # max_uses_total cap above already behaves the same way.
-            customer = cart.user if cart.user and cart.user.is_authenticated else None
+            # A use by an earlier, unpaid order still counts. It is given back only
+            # when that order is cancelled and its provider has confirmed that it can
+            # no longer be paid (release_unpaid_order). Otherwise both could be paid.
+            customer = order.user
             if locked.max_uses_per_customer and customer is not None:
-                customer_uses = VoucherUsage.objects.filter(voucher=locked, user=customer).count()
-                if customer_uses >= locked.max_uses_per_customer:
+                if locked.count_uses_by(customer) >= locked.max_uses_per_customer:
                     raise VoucherNoLongerValid(
                         _("You have reached the usage limit for the voucher %(code)s.")
                         % {"code": locked.code}
@@ -1670,6 +1642,9 @@ class CheckoutService:
                 raise VoucherNoLongerValid(
                     _("The voucher %(code)s is no longer valid.") % {"code": locked.code}
                 )
+
+            if not applied_voucher.discount_amount.amount:
+                continue  # The customer pays the full price, so they keep the code
 
             locked.current_uses = F("current_uses") + 1
             locked.save(update_fields=["current_uses"])

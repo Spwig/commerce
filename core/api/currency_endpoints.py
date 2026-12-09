@@ -14,6 +14,7 @@ from django.views.decorators.http import require_http_methods
 from moneyed import CURRENCIES
 
 from core.supported_currency_model import SupportedCurrency
+from staff_roles.decorators import any_staff, requires_category_access
 
 # Obsolete/historical currencies that should be excluded
 OBSOLETE_CURRENCIES = {
@@ -386,6 +387,7 @@ def get_currency_flag(currency_code):
 
 
 @staff_member_required
+@requires_category_access("settings")
 @require_http_methods(["GET"])
 def list_all_currencies(request):
     """
@@ -478,6 +480,7 @@ def list_all_currencies(request):
 
 
 @staff_member_required
+@any_staff
 @require_http_methods(["GET"])
 def list_active_currencies(request):
     """
@@ -515,6 +518,7 @@ def list_active_currencies(request):
 
 
 @staff_member_required
+@requires_category_access("settings")
 @require_http_methods(["POST"])
 def activate_currencies(request):
     """
@@ -589,6 +593,7 @@ def activate_currencies(request):
 
 
 @staff_member_required
+@requires_category_access("settings")
 @require_http_methods(["POST"])
 def deactivate_currencies(request):
     """
@@ -655,6 +660,7 @@ def deactivate_currencies(request):
 
 
 @staff_member_required
+@requires_category_access("settings")
 @require_http_methods(["POST"])
 def reorder_currencies(request):
     """
@@ -701,6 +707,7 @@ def reorder_currencies(request):
 
 
 @staff_member_required
+@requires_category_access("settings")
 @require_http_methods(["PATCH"])
 def update_currency_settings(request, code):
     """
@@ -761,6 +768,7 @@ def update_currency_settings(request, code):
 
 
 @staff_member_required
+@requires_category_access("settings")
 @require_http_methods(["POST"])
 def bulk_update_currencies(request):
     """

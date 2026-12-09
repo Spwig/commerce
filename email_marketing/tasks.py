@@ -526,7 +526,9 @@ def _cart_email(cart):
         meta = getattr(cs, "metadata", None)
         email = (meta.get("email") if isinstance(meta, dict) else "") or ""
         email = email.strip()
-        if email and get_user_model().objects.filter(email__iexact=email).exists():
+        # Guests who got as far as paying have a guest user, which is not an account
+        accounts = get_user_model().objects.exclude(username__startswith="guest_")
+        if email and accounts.filter(email__iexact=email).exists():
             # A guest checkout typed a registered account's address — don't act on it.
             return None
     email = (email or "").strip()

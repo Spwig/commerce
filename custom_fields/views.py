@@ -15,6 +15,8 @@ from django.shortcuts import render
 from django.utils.translation import gettext as _
 from django.views.decorators.http import require_http_methods, require_POST
 
+from staff_roles.decorators import requires_category_access
+
 from .models import (
     SUPPORTED_MODELS,
     CustomFieldDefinition,
@@ -41,6 +43,7 @@ def _ajax_required(view_func):
 
 
 @staff_member_required
+@requires_category_access("custom_fields")
 def management_view(request):
     """
     Main custom fields management page.
@@ -99,6 +102,7 @@ def management_view(request):
 
 
 @staff_member_required
+@requires_category_access("custom_fields")
 def recycle_bin_view(request):
     """
     Recycle bin page showing deleted custom field groups and definitions.
@@ -127,6 +131,7 @@ def recycle_bin_view(request):
 
 
 @staff_member_required
+@requires_category_access("custom_fields")
 @require_POST
 @_ajax_required
 def create_group(request):
@@ -158,6 +163,7 @@ def create_group(request):
 
 
 @staff_member_required
+@requires_category_access("custom_fields")
 @require_POST
 @_ajax_required
 def update_group(request, group_id):
@@ -185,6 +191,7 @@ def update_group(request, group_id):
 
 
 @staff_member_required
+@requires_category_access("custom_fields")
 @require_POST
 @_ajax_required
 def delete_group(request, group_id):
@@ -202,6 +209,7 @@ def delete_group(request, group_id):
 
 
 @staff_member_required
+@requires_category_access("custom_fields")
 @require_POST
 @_ajax_required
 def create_field(request):
@@ -271,6 +279,7 @@ def create_field(request):
 
 
 @staff_member_required
+@requires_category_access("custom_fields")
 @require_POST
 @_ajax_required
 def update_field(request, field_id):
@@ -310,6 +319,7 @@ def update_field(request, field_id):
 
 
 @staff_member_required
+@requires_category_access("custom_fields")
 @require_POST
 @_ajax_required
 def delete_field(request, field_id):
@@ -323,6 +333,7 @@ def delete_field(request, field_id):
 
 
 @staff_member_required
+@requires_category_access("custom_fields")
 @require_http_methods(["GET"])
 @_ajax_required
 def get_field_detail(request, field_id):
@@ -354,6 +365,7 @@ def get_field_detail(request, field_id):
 
 
 @staff_member_required
+@requires_category_access("custom_fields")
 @require_POST
 @_ajax_required
 def reorder_fields(request):
@@ -379,6 +391,7 @@ def reorder_fields(request):
 
 
 @staff_member_required
+@requires_category_access("custom_fields")
 @require_POST
 @_ajax_required
 def restore_group(request, group_id):
@@ -397,6 +410,7 @@ def restore_group(request, group_id):
 
 
 @staff_member_required
+@requires_category_access("custom_fields")
 @require_POST
 @_ajax_required
 def restore_field(request, field_id):
@@ -411,6 +425,7 @@ def restore_field(request, field_id):
 
 
 @staff_member_required
+@requires_category_access("custom_fields")
 @require_POST
 @_ajax_required
 def permanent_delete_group(request, group_id):
@@ -429,6 +444,7 @@ def permanent_delete_group(request, group_id):
 
 
 @staff_member_required
+@requires_category_access("custom_fields")
 @require_POST
 @_ajax_required
 def permanent_delete_field(request, field_id):

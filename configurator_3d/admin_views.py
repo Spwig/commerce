@@ -12,6 +12,7 @@ from django.views.decorators.http import require_POST
 from catalog.models import Product
 from core.models import SiteSettings
 from media_library.models import MediaAsset
+from staff_roles.decorators import requires_category_access
 
 from .models import GeometryAsset, NodeMapping, SceneConfig, TextureAsset
 from .services.glb_parser import parse_glb_from_media_asset
@@ -20,6 +21,7 @@ logger = logging.getLogger(__name__)
 
 
 @staff_member_required
+@requires_category_access("catalog")
 def scene_setup(request, product_id):
     """Main 3D scene manager page."""
     product = get_object_or_404(Product, pk=product_id, product_type="configurable")
@@ -174,6 +176,7 @@ def scene_setup(request, product_id):
 
 
 @staff_member_required
+@requires_category_access("catalog")
 @require_POST
 def parse_glb_view(request, product_id):
     """AJAX: Parse a GLB file and return the node tree."""
@@ -205,6 +208,7 @@ def parse_glb_view(request, product_id):
 
 
 @staff_member_required
+@requires_category_access("catalog")
 @require_POST
 def save_scene_config(request, product_id):
     """AJAX: Save scene viewer settings."""
@@ -244,6 +248,7 @@ def save_scene_config(request, product_id):
 
 
 @staff_member_required
+@requires_category_access("catalog")
 def list_mappings(request, product_id):
     """AJAX: List all mappings for a product's scene."""
     product = get_object_or_404(Product, pk=product_id, product_type="configurable")
@@ -275,6 +280,7 @@ def list_mappings(request, product_id):
 
 
 @staff_member_required
+@requires_category_access("catalog")
 @require_POST
 def save_mapping(request, product_id):
     """AJAX: Create or update a node mapping."""
@@ -336,6 +342,7 @@ def save_mapping(request, product_id):
 
 
 @staff_member_required
+@requires_category_access("catalog")
 @require_POST
 def delete_mapping(request, product_id, mapping_id):
     """AJAX: Delete a node mapping (scoped to product)."""
@@ -350,6 +357,7 @@ def delete_mapping(request, product_id, mapping_id):
 
 
 @staff_member_required
+@requires_category_access("catalog")
 @require_POST
 def save_geometry_asset(request, product_id):
     """AJAX: Create or update a geometry asset."""
@@ -415,6 +423,7 @@ def save_geometry_asset(request, product_id):
 
 
 @staff_member_required
+@requires_category_access("catalog")
 @require_POST
 def delete_geometry_asset(request, product_id, asset_id):
     """AJAX: Delete a geometry asset (scoped to product)."""
@@ -429,6 +438,7 @@ def delete_geometry_asset(request, product_id, asset_id):
 
 
 @staff_member_required
+@requires_category_access("catalog")
 def list_textures(request, product_id):
     """AJAX: List all texture assets for a product's scene."""
     product = get_object_or_404(Product, pk=product_id, product_type="configurable")
@@ -459,6 +469,7 @@ def list_textures(request, product_id):
 
 
 @staff_member_required
+@requires_category_access("catalog")
 @require_POST
 def save_texture_asset(request, product_id):
     """AJAX: Create or update a texture asset."""
@@ -522,6 +533,7 @@ def save_texture_asset(request, product_id):
 
 
 @staff_member_required
+@requires_category_access("catalog")
 @require_POST
 def delete_texture_asset(request, product_id, asset_id):
     """AJAX: Delete a texture asset (scoped to product)."""
@@ -536,6 +548,7 @@ def delete_texture_asset(request, product_id, asset_id):
 
 
 @staff_member_required
+@requires_category_access("catalog")
 @require_POST
 def capture_thumbnail(request, product_id):
     """AJAX: Save a canvas screenshot as the scene thumbnail."""

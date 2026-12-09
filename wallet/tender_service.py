@@ -23,7 +23,6 @@ Plan: docs/.claude_code/plans/wondrous-moseying-wolf.md (R2, P2.5a)
 """
 
 import logging
-from datetime import timedelta
 from decimal import Decimal
 
 from django.db import transaction as db_transaction
@@ -328,20 +327,17 @@ class WalletTenderService:
     @classmethod
     def expire_stale_holds(cls):
         """
-        Void wallet holds older than HOLD_MINUTES.
+        Void wallet holds of abandoned checkouts and orders (see abandoned_holds).
 
         A status flip, never a balance movement — a crashed sweeper can strand
         nothing. The generalised beat task covers both internal tenders.
         """
         from payment_providers.models import PaymentTransaction
+        from payment_providers.services.tender_holds import abandoned_holds
 
-        cutoff = timezone.now() - timedelta(minutes=cls.HOLD_MINUTES)
-        count = PaymentTransaction.objects.filter(
-            tender_type=PaymentTransaction.TENDER_WALLET,
-            transaction_type="authorize",
-            status="authorized",
-            created_at__lt=cutoff,
-        ).update(status="voided")
+        count = abandoned_holds(PaymentTransaction.TENDER_WALLET, cls.HOLD_MINUTES).update(
+            status="voided"
+        )
         if count:
             logger.info(f"Expired {count} stale wallet hold(s) older than {cls.HOLD_MINUTES}m")
         return count

@@ -2,77 +2,77 @@
 title: Roles y permisos del personal
 ---
 
-Los roles del personal le permiten controlar exactamente qué puede ver y hacer cada miembro del equipo, tanto en el panel de administración como en el terminal de punto de venta. Defina roles con permisos específicos y asígnelos a los miembros del personal. Un usuario puede tener varios roles y sus permisos efectivos son la combinación de todos los roles asignados.
+Los roles del personal le permiten controlar exactamente qué puede ver y hacer cada miembro del equipo, tanto en el panel de administración como en el terminal POS. Defina roles con permisos específicos y luego asígnelos a los miembros del personal. Un usuario puede tener múltiples roles, y sus permisos efectivos son la combinación de todos los roles asignados.
 
 ![Roles del personal](/static/core/admin/img/help/staff-roles/role-list.webp)
 
 ## Cómo funciona
 
-1. Usted crea **roles** que definen un conjunto de permisos (por ejemplo, "Administrador de pedidos", "Cajero")
-2. Cada rol controla dos tipos de acceso: **permisos del panel de administración** y **permisos del PUNTO DE VENTA**
-3. Usted **asigna roles** a los miembros del personal desde su página de perfil
-4. Los permisos efectivos de un miembro del personal son la **unión** de todos sus roles: si algún rol otorga acceso, el usuario lo tiene
-5. Los permisos se **cachean** para mejorar el rendimiento y se actualizan automáticamente cuando cambian los roles
+1. Crea **roles** que definen un conjunto de permisos (p. ej., "Gestor de pedidos", "Cajero")
+2. Cada role controla dos tipos de acceso: **permisos del panel de administración** y **permisos POS**
+3. **Asigna roles** a los miembros del personal desde su página de perfil
+4. Los permisos efectivos de un miembro del personal son la **unión** de todos sus roles: si algún role otorga acceso, el usuario lo tiene
+5. Los permisos se **almacenan en caché** por rendimiento y se actualizan automáticamente cuando cambian los roles
 
 ## Roles predefinidos
 
-Spwig incluye 7 roles integrados que cubren las estructuras más comunes del equipo. Estos no se pueden eliminar, pero puede crear roles personalizados para necesidades más específicas.
+Spwig incluye 7 roles integrados que cubren las estructuras de equipo más comunes. Estos no se pueden eliminar, pero puede crear roles personalizados para necesidades más específicas.
 
-| Rol | Acceso | Descripción |
+| Role | Acceso | Descripción |
 |------|--------|-------------|
-| **Dueño de la tienda** | Panel de administración + PUNTO DE VENTA | Acceso completo a todo. Para el administrador principal de la tienda.
-| **Gerente de la tienda** | Panel de administración + PUNTO DE VENTA | Operaciones diarias: acceso completo a productos, pedidos, clientes, marketing y búsqueda. Solo visualización para diseño, correo electrónico, pagos y configuración.
-| **Editor de contenido** | Panel de administración | Gestiona páginas, artículos de blog, diseño y medios. Solo visualización para productos.
-| **Administrador de pedidos** | Panel de administración | Maneja pedidos, envíos, devoluciones y atención al cliente. Solo visualización para productos.
-| **Gerente de marketing** | Panel de administración | Gestiona promociones, cupones, afiliados, programas de lealtad y referidos. Solo visualización para productos, clientes y medios.
-| **Cajero** | Solo PUNTO DE VENTA | Personal de primera línea del PUNTO DE VENTA. Puede procesar ventas y verificar el saldo de tarjetas de regalo. Sin descuentos, devoluciones o gestión de efectivo.
-| **Cajero senior** | Solo PUNTO DE VENTA | Personal experimentado en el PUNTO DE VENTA. Puede procesar devoluciones, aplicar descuentos (hasta 25 %), gestionar efectivo y cerrar turnos.
+| **Propietario de la tienda** | Admin + POS | Acceso completo a todo. Para el administrador principal de la tienda. |
+| **Gerente de la tienda** | Admin + POS | Operaciones diarias: acceso completo a productos, pedidos, clientes, marketing y búsqueda. Solo visualización para diseño, correo electrónico, pagos y configuración. |
+| **Editor de contenido** | Admin | Gestiona páginas, publicaciones del blog, diseño y medios. Solo visualización para productos. |
+| **Gestor de pedidos** | Admin | Maneja pedidos, envíos, devoluciones y atención al cliente. Solo visualización para productos. |
+| **Gestor de marketing** | Admin | Gestiona promociones, vales, afiliados, lealtad y programas de referidos. Solo visualización para productos, clientes y medios. |
+| **Cajero** | Solo POS | Personal de primera línea del POS. Puede procesar ventas y verificar saldos de tarjetas de regalo. Sin descuentos, reembolsos ni gestión de efectivo. |
+| **Cajero senior** | Solo POS | Personal experimentado del POS. Puede procesar reembolsos, aplicar descuentos (hasta 25%), gestionar efectivo y cerrar turnos. |
 
-## Crear un rol personalizado
+## Crear un role personalizado
 
-Navegue hasta **Configuración > Roles del personal** y haga clic en **Añadir rol**.
+Vaya a **Configuración > Roles del personal** y haga clic en **Agregar role**.
 
 ### Configuración general
 
-| Configuración | Descripción |
+| Ajuste | Descripción |
 |---------|-------------|
-| **Nombre para mostrar** | El nombre del rol que se muestra en el panel de administración (por ejemplo, "Personal del almacén") |
-| **Descripción** | Una explicación breve de para qué sirve este rol |
+| **Nombre para mostrar** | El nombre del role que se muestra en el panel de administración (p. ej., "Personal de almacén") |
+| **Descripción** | Una breve explicación de para qué sirve este role |
 | **Orden de clasificación** | Controla el orden de visualización en la lista de roles |
-| **Icono** | Elija entre 20 iconos para identificar visualmente el rol |
-| **Color de la insignia** | Color utilizado para las insignias del rol (Azul, Verde, Naranja, Rojo, Turquesa, Gris) |
-| **Panel de administración** | Activa o desactiva si este rol otorga acceso al panel de administración |
-| **Terminales de PUNTO DE VENTA** | Activa o desactiva si este rol otorga acceso a las terminales de PUNTO DE VENTA |
+| **Icono** | Elija entre 20 iconos para identificar visualmente el role |
+| **Color de insignia** | Color utilizado para las insignias del role (Azul, Verde, Naranja, Rojo, Turquesa, Gris) |
+| **Panel de administración** | Alterna si este role otorga acceso al backend de administración |
+| **Terminales POS** | Alterna si este role otorga acceso a terminales POS |
 
-### Categorías de permisos del panel de administración
+### Categorías de permisos de administración
 
-La pestaña de permisos del panel de administración organiza todas las funciones de la plataforma en 13 categorías. Para cada categoría, establezca uno de los tres niveles de acceso:
+La pestaña de permisos de administración organiza todas las funciones de la plataforma en 13 categorías. Para cada categoría, establece uno de tres niveles de acceso:
 
 - **Ninguno** — Sin acceso a esta área (los elementos del menú se ocultan)
-- **Ver** — Acceso de solo lectura (puede ver los datos, pero no modificarlos)
+- **Visualización** — Acceso de solo lectura (puede ver datos pero no cambiarlos)
 - **Completo** — Acceso completo (puede ver, crear, editar y eliminar)
 
 ![Categorías de permisos](/static/core/admin/img/help/staff-roles/permission-categories.webp)
 
-| Categoría | Qué Controla |
+| Categoría | Qué controla |
 |----------|-----------------|
 | **Catálogo de productos** | Productos, categorías, marcas, atributos, inventario, almacenes, activos digitales |
-| **Pedidos y Cumplimiento** | Pedidos, reembolsos, devoluciones, envíos, configuración de envío |
+| **Pedidos y cumplimiento** | Pedidos, reembolsos, devoluciones, envíos, configuración de envío |
 | **Clientes** | Perfiles de cliente, segmentos, analítica |
-| **Contenido y Páginas** | Páginas, publicaciones de blog, anuncios, formularios |
-| **Diseño y Tema** | Temas, plantillas de encabezado/pie de página, menús, tokens de diseño, CSS personalizado |
-| **Marketing y Promociones** | Promociones, vales, afiliados, lealtad, referidos, feeds de productos |
-| **Biblioteca de Medios** | Imágenes, videos, carpetas, etiquetas |
-| **Sistema de Correo** | Cuentas de correo, plantillas, cola de entrega |
-| **Pagos y Facturación** | Proveedores de pago, transacciones, webhooks, suscripciones, tasas de cambio |
+| **Contenido y páginas** | Páginas, publicaciones de blog, anuncios, formularios |
+| **Diseño y tema** | Temas, plantillas de encabezado/pie de página, menús, tokens de diseño, CSS personalizado |
+| **Marketing y promociones** | Promociones, vales, afiliados, lealtad, referidos, feeds de productos |
+| **Biblioteca multimedia** | Imágenes, videos, carpetas, etiquetas |
+| **Sistema de correo electrónico** | Cuentas de correo, plantillas, cola de entrega |
+| **Pagos y facturación** | Proveedores de pago, transacciones, webhooks, suscripciones, tipos de cambio |
 | **Búsqueda** | Configuración de búsqueda, sinónimos, redirecciones, analítica |
-| **Configuración de la Tienda** | Configuración del sitio, geolocalización, mapeo de países, reglas de negocio |
+| **Configuración de la tienda** | Configuración del sitio, geolocalización, mapeo de países, reglas de negocio |
 | **Gestión de POS** | Terminales POS, turnos, movimientos de efectivo, plantillas de recibos |
-| **Usuarios y Roles** | Cuentas de usuario del personal, roles, tokens de API |
+| **Usuarios y roles** | Cuentas de usuario del personal, roles, tokens de API |
 
 Cuando un usuario tiene múltiples roles, el nivel de acceso **más alto** prevalece. Por ejemplo, si el Rol A otorga "Ver" a Productos y el Rol B otorga "Completo", el usuario obtiene acceso "Completo".
 
-### Banderas de Permiso de POS
+### Banderas de permisos de POS
 
 Si el rol otorga acceso a POS, la pestaña de Permisos de POS le permite ajustar con precisión lo que un operador de POS puede hacer. Estos son independientes de los permisos de administrador y se verifican en el terminal POS.
 
@@ -81,26 +81,26 @@ Si el rol otorga acceso a POS, la pestaña de Permisos de POS le permite ajustar
 | Grupo | Permiso | Descripción |
 |-------|-----------|-------------|
 | **General** | Acceso a POS | Puede usar el sistema POS en absoluto |
-| **Ventas y Descuentos** | Descuentos Manuales | Puede aplicar descuentos manuales por línea o a nivel de carrito |
-| | % Máximo de Descuento | El porcentaje de descuento más alto permitido (0–100) |
-| | Sobrescritura de Precio | Puede sobrescribir los precios de los productos en la caja |
-| **Reembolsos y Anulaciones** | Procesar Reembolsos | Puede procesar reembolsos en pedidos POS |
-| | Anular Pedidos | Puede anular pedidos POS del turno actual |
-| **Tarjetas de Regalo** | Emitir Tarjetas de Regalo | Puede emitir nuevas tarjetas de regalo en la caja |
-| | Verificar Saldo de Tarjeta de Regalo | Puede consultar saldos de tarjetas de regalo |
-| **Gestión de Efectivo** | Gestión de Efectivo | Puede realizar operaciones de entrada y salida de efectivo |
-| | Abrir Cajón de Efectivo | Puede abrir el cajón de efectivo sin una venta |
-| | Cerrar Turnos | Puede cerrar turnos y realizar la conciliación de efectivo |
-| **Informes** | Ver Informes de POS | Puede ver informes de turnos y resúmenes de ventas |
-| **Inventario** | Ajustes de Inventario | Puede ajustar los niveles de inventario (recepción, daño, recuento, devolución) |
+| **Ventas y descuentos** | Descuentos manuales | Puede aplicar descuentos manuales a nivel de línea o de carrito |
+| | Porcentaje máximo de descuento | El porcentaje de descuento más alto permitido (0–100) |
+| | Anulación de precio | Puede anular los precios de los productos en la caja |
+| **Reembolsos y anulaciones** | Procesar reembolsos | Puede procesar reembolsos en pedidos de POS |
+| | Anular pedidos | Puede anular pedidos de POS del turno actual |
+| **Tarjetas de regalo** | Emitir tarjetas de regalo | Puede emitir nuevas tarjetas de regalo en la caja |
+| | Verificar saldo de tarjeta de regalo | Puede consultar los saldos de las tarjetas de regalo |
+| **Gestión de efectivo** | Gestión de efectivo | Puede realizar operaciones de entrada y salida de efectivo |
+| | Abrir cajón de efectivo | Puede abrir el cajón de efectivo sin una venta |
+| | Cerrar turnos | Puede cerrar turnos y realizar la conciliación de efectivo |
+| **Informes** | Ver informes de POS | Puede ver informes de turnos y resúmenes de ventas |
+| **Inventario** | Ajustes de inventario | Puede ajustar los niveles de inventario (recepción, daño, recuento, devolución) |
 
-Para los permisos booleanos, si **cualquiera** de los roles del usuario lo habilita, el usuario lo tiene. Para el % Máximo de Descuento, se aplica el valor **más alto** entre todos los roles.
+Para los permisos booleanos, si **cualquiera** de los roles del usuario lo habilita, el usuario lo tiene. Para el Porcentaje máximo de descuento, se aplica el valor **más alto** entre todos los roles.
 
-## Gestión de Miembros del Personal
+## Gestión de miembros del personal
 
-Navegue a **Configuración > Gestión de Personal** para ver y gestionar a su equipo.
+Vaya a **Configuración > Gestión del personal** para ver y gestionar a su equipo.
 
-### Lista de Personal
+### Lista de personal
 
 La lista de personal muestra a todos los usuarios con acceso de personal. Para cada miembro, puede ver:
 - **Nombre y correo electrónico**
@@ -111,29 +111,29 @@ La lista de personal muestra a todos los usuarios con acceso de personal. Para c
 
 Use los filtros para filtrar por rol, tipo de acceso o estado de 2FA.
 
-### Asignación de Roles al Personal
+### Asignación de roles al personal
 
 1. Haga clic en un miembro del personal para abrir su perfil
 2. En la sección **Roles**, verá tarjetas para cada rol disponible
 3. Haga clic en el interruptor de cualquier tarjeta de rol para asignarlo o quitarlo
 4. Los cambios tienen efecto inmediato — no se necesita botón de guardar
-5. El resumen de **Permisos Efectivos** a continuación muestra el resultado combinado de todos los roles asignados
+5. El resumen de **Permisos efectivos** a continuación muestra el resultado combinado de todos los roles asignados
 
-### Agregar un Nuevo Miembro del Personal
+### Agregar un nuevo miembro del personal
 
-1. Navegue a **Configuración > Gestión de Personal** y haga clic en **Agregar Miembro del Personal**
-2. Ingrese el correo electrónico, nombre y apellido del usuario
+1. Vaya a **Configuración > Gestión del personal** y haga clic en **Agregar miembro del personal**
+2. Ingrese el correo electrónico, el nombre y los apellidos del usuario
 3. Establezca una contraseña temporal
 4. Asigne uno o más roles
 5. El usuario ahora puede iniciar sesión con el acceso que sus roles proporcionan
 
-## Clonación de Roles
+## Clonación de roles
 
 Para crear un nuevo rol basado en uno existente:
 
 1.
 
-Abra el rol que desee copiar
+Abra el rol que desea copiar
 2.
 
 Haga clic en **Clonar rol** en la parte inferior de la página
@@ -142,37 +142,54 @@ Haga clic en **Clonar rol** en la parte inferior de la página
 Se crea un nuevo rol con todos los mismos permisos
 4.
 
-Vuelva a nombrarlo y ajuste los permisos según sea necesario
+Cámbiele el nombre y ajuste los permisos según sea necesario
 5.
 
 Guarde el nuevo rol
 
-Esto es útil cuando necesita un rol que sea similar a uno existente con diferencias menores: por ejemplo, un "Gerente Junior" basado en "Gerente de Tienda", pero con menos permisos.
+Esto es útil cuando necesita un rol similar a uno existente con pequeñas diferencias; por ejemplo, un "Jefe Junior" basado en "Jefe de Tienda" pero con menos permisos.
 
 ## Cómo se aplican los permisos
 
 ### Panel de administración
 
-- **Visibilidad del menú** - Las secciones del menú lateral se ocultan para las categorías donde al usuario se le otorga acceso "Ninguno"
-- **Acceso a la página** - Intentar visitar una página restringida muestra un error de permiso
-- **Restricciones de acción** - Con acceso "Ver", los botones de edición y eliminación se ocultan y las acciones de guardado se bloquean
-- **Bypass de superusuario** - Las cuentas de superusuario siempre tienen acceso completo sin importar las asignaciones de roles
-- **Configuración de propietario** - Dominio y SSL (la dirección web de su tienda y el certificado de seguridad) solo pueden ser gestionados por cuentas de superusuario. Ningún rol lo otorga, independientemente de sus niveles de permiso.
-- **Asistente de configuración** - Necesita acceso "Completo" a Configuración. El personal sin él no ve el banner del asistente ni el enlace del menú.
+- **Visibilidad del menú** — Las secciones de la barra lateral se ocultan para las categorías donde el usuario tiene acceso "Ninguno"
+- **Acceso a páginas** — Al intentar visitar una página restringida, se muestra un error de permisos
+- **Restricciones de acciones** — Con acceso "Ver", los botones de edición y eliminación se ocultan y las acciones de guardado se bloquean
+- **Exención de superusuario** — Las cuentas de superusuario siempre tienen acceso completo, independientemente de las asignaciones de rol
+- **Configuraciones exclusivas del propietario** — Solo las cuentas de superusuario pueden usar estas, sin importar lo que permita un rol:
+  - Dominio y SSL (la dirección web de su tienda y el certificado de seguridad)
+  - Explorador de base de datos, ejecutor de consultas, copias de seguridad y destinos de copia de seguridad
+  - Administrador de archivos y registros del sistema
+  - Migración de datos y sincronización de la tienda
+  - La dirección del servidor de actualización
+- **Las cuentas de propietario están protegidas** — El personal con acceso "Completo" a Usuarios y roles puede gestionar a otros empleados y asignar roles, pero no puede editar una cuenta de superusuario ni convertir a nadie en superusuario
+- **Biblioteca multimedia** — Cualquier miembro del personal puede ver las imágenes. Para subir imágenes se necesita acceso "Completo" a un área que utilice imágenes, como Catálogo o Contenido. Para editar o eliminar imágenes se necesita acceso "Completo" a Multimedia.
+- **Asistente de configuración** — Requiere acceso "Completo" a Configuración. El personal sin este acceso no ve el banner del asistente ni el enlace del menú.
 
-### Terminal de punto de venta (POS)
+### Roles que deben otorgarse solo a personas en las que confíe por completo
 
-- **Puerta de inicio de sesión** - Solo los usuarios con al menos un rol que tenga "Terminal de punto de venta" habilitado pueden iniciar sesión en la POS
-- **Interruptores de características** - Los botones y acciones de la POS (reembolso, descuento, anulación, etc.) se muestran o se ocultan según los permisos combinados de la POS del usuario
-- **Límite de descuento** - El % de descuento máximo impone un límite estricto de cuán grande puede ser el descuento que un operador de POS puede aplicar
-- **Aplicación de API** - Todos los permisos de la POS se verifican en la capa de API del lado del servidor, no solo en la interfaz de usuario
+Algunas categorías son muy poderosas con acceso "Completo", debido a lo que permiten hacer a una persona:
+
+- **Usuarios y roles** — Puede crear roles y asignarlos a cualquiera, incluido a sí mismo, por lo que puede alcanzar todas las demás categorías
+- **Contenido** y **Diseño** — Puede agregar HTML y JavaScript personalizados a su tienda en línea, lo cual se ejecuta para todos los que la visitan, incluido usted
+- **Sistema y actualizaciones** — Puede instalar componentes y actualizaciones de la plataforma
+
+Para todos los demás, otorgue el nivel más bajo que les permita realizar su trabajo.
+
+### Terminal POS
+
+- **Control de inicio de sesión** — Solo los usuarios con al menos un rol que tenga habilitados los "Terminales POS" pueden iniciar sesión en el POS
+- **Interruptores de funciones** — Los botones y acciones del POS (reembolso, descuento, anulación, etc.) se muestran u ocultan según los permisos POS combinados del usuario
+- **Límite de descuento** — El % de Descuento Máximo impone un límite estricto sobre el tamaño del descuento que un operador de POS puede aplicar
+- **Aplicación de la API** — Todos los permisos del POS se verifican en el lado del servidor en la capa de la API, no solo en la interfaz de usuario
 
 ## Consejos
 
-- **Comience con roles predeterminados** - Los 7 roles integrados cubren la mayoría de las estructuras de equipo. Cree roles personalizados solo cuando necesite controles de acceso más específicos.
-- **Use la función de clonación** - Cuando necesite un rol similar a uno existente, cópielo y ajuste los permisos en lugar de construirlo desde cero.
-- **Asigne múltiples roles cuando sea necesario** - Un miembro del personal que maneje pedidos y marketing puede tener asignados los roles "Gerente de pedidos" y "Gerente de marketing". Los permisos se combinan automáticamente.
-- **Separe el acceso de administración y POS** - Los cajeros generalmente no necesitan acceso de administración, y el personal de oficina no necesita acceso a la POS. Use los interruptores de acceso para mantener las cosas limpias.
-- **Establezca límites de descuento para el personal de la POS** - El % de descuento máximo evita que los cajeros apliquen descuentos excesivos. Establézcalo en 0 para no tener descuentos, o en un límite razonable como 10-25% para personal de mayor nivel.
-- **Revise los roles periódicamente** - A medida que crece su equipo, audite las asignaciones de roles para asegurarse de que el personal tenga el acceso mínimo necesario para su trabajo. Elimine los roles cuando las personas cambien de posición.
-- **Habilite 2FA para roles sensibles** - El personal con acceso a pagos, configuración o gestión de usuarios debe tener la autenticación de dos factores (2FA) habilitada para seguridad.
+- **Comience con roles predefinidos** — Los 7 roles integrados cubren la mayoría de las estructuras de equipo. Cree roles personalizados solo cuando necesite controles de acceso más específicos.
+- **Use la función de clonación** — Cuando necesite un rol similar a uno existente, clónelo y ajústelo en lugar de crearlo desde cero.
+- **Asigne múltiples roles cuando sea necesario** — Un miembro del personal que gestiona tanto pedidos como marketing puede tener asignados los roles de "Jefe de Pedidos" y "Jefe de Marketing". Los permisos se combinan automáticamente.
+- **Separe el acceso de administración y POS** — Los cajeros normalmente no necesitan acceso de administración, y el personal de oficina no necesita acceso al POS. Use los interruptores de acceso para mantener las cosas ordenadas.
+- **Establezca límites de descuento para el personal de POS** — El % de Descuento Máximo impide que los cajeros apliquen descuentos excesivos. Establézcalo en 0 para no permitir descuentos, o en un límite razonable como 10–25% para el personal senior.
+- **Revise los roles periódicamente** — A medida que su equipo crezca, audite las asignaciones de roles para asegurarse de que el personal tenga el acceso mínimo necesario para su trabajo. Elimine los roles cuando las personas cambien de puesto.
+- **Habilite la 2FA para roles sensibles** — El personal con acceso a pagos, configuraciones o gestión de usuarios debe tener habilitada la autenticación de dos factores por seguridad.

@@ -11,12 +11,14 @@ from djmoney.money import Money
 from drf_spectacular.utils import extend_schema, extend_schema_view
 from rest_framework import mixins, serializers, status, viewsets
 from rest_framework.decorators import action
-from rest_framework.permissions import IsAdminUser, IsAuthenticated
+from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
 
+from accounts.services.email_ownership import owns_email
 from core.api.authentication import HeadlessAPIMixin
 from core.api.throttling import AuthenticatedUserThrottle, VoucherValidationThrottle
 from core.utils import get_default_currency
+from staff_roles.permissions import category_access_permission, staff_has_category
 from vouchers.api.serializers import (
     AppliedVoucherSerializer,
     GiftCardSerializer,
@@ -125,8 +127,8 @@ class VoucherCodeViewSet(HeadlessAPIMixin, viewsets.ModelViewSet):
 
     def get_permissions(self):
         """
-        Admin-only for create/update/delete
-        Authenticated required for all other operations (security best practice)
+        Staff-only to manage codes. Customers can list and read the vouchers issued
+        to them (see get_queryset) and check a code they already have.
         """
         if self.action in [
             "create",
@@ -136,7 +138,7 @@ class VoucherCodeViewSet(HeadlessAPIMixin, viewsets.ModelViewSet):
             "bulk_generate",
             "usage_stats",
         ]:
-            return [IsAdminUser()]
+            return [category_access_permission("marketing")()]
         # All voucher operations now require authentication to prevent enumeration attacks
         return [IsAuthenticated()]
 
@@ -152,8 +154,12 @@ class VoucherCodeViewSet(HeadlessAPIMixin, viewsets.ModelViewSet):
             "restrictions", "eligible_products", "eligible_categories"
         )
 
-        # Admins see all, customers only see active valid vouchers
-        if not self.request.user.is_staff:
+        # Staff see all. Customers see active vouchers, and only their own when
+        # listing or reading: a customer who could list every active code could use
+        # ones meant for someone else.
+        if not staff_has_category(self.request.user, "marketing"):
+            if self.action in ("list", "retrieve"):
+                queryset = queryset.filter(issued_to=self.request.user)
             queryset = queryset.filter(is_active=True, start_date__lte=timezone.now()).filter(
                 Q(end_date__isnull=True) | Q(end_date__gte=timezone.now())
             )
@@ -244,13 +250,12 @@ class VoucherCodeViewSet(HeadlessAPIMixin, viewsets.ModelViewSet):
         # User is guaranteed to be authenticated by permission class
         can_use, message = voucher.can_be_used_by_customer(request.user)
 
-        return Response(
-            {
-                "eligible": can_use,
-                "message": message,
-                "voucher": VoucherCodeSerializer(voucher).data,
-            }
-        )
+        data = {"eligible": can_use, "message": message}
+        # The id comes from the URL, so returning the voucher here would hand out
+        # codes the customer was never given.
+        if staff_has_category(request.user, "marketing"):
+            data["voucher"] = VoucherCodeSerializer(voucher).data
+        return Response(data)
 
     @action(detail=True, methods=["post"], url_path="calculate-discount")
     def calculate_discount(self, request, pk=None):
@@ -385,7 +390,7 @@ class VoucherUsageViewSet(HeadlessAPIMixin, viewsets.ReadOnlyModelViewSet):
         queryset = VoucherUsage.objects.select_related("voucher", "user", "order")
 
         # Non-admins only see their own usage
-        if not self.request.user.is_staff:
+        if not staff_has_category(self.request.user, "marketing"):
             queryset = queryset.filter(user=self.request.user)
 
         # Filter by voucher
@@ -395,7 +400,7 @@ class VoucherUsageViewSet(HeadlessAPIMixin, viewsets.ReadOnlyModelViewSet):
 
         # Filter by user
         user_id = self.request.query_params.get("user")
-        if user_id and self.request.user.is_staff:
+        if user_id and staff_has_category(self.request.user, "marketing"):
             queryset = queryset.filter(user_id=user_id)
 
         return queryset
@@ -471,7 +476,7 @@ class GiftCardViewSet(HeadlessAPIMixin, viewsets.ModelViewSet):
     def get_permissions(self):
         """Admin-only for create/update/delete"""
         if self.action in ["create", "update", "partial_update", "destroy"]:
-            return [IsAdminUser()]
+            return [category_access_permission("marketing")()]
         return [IsAuthenticated()]
 
     def get_queryset(self):
@@ -479,10 +484,11 @@ class GiftCardViewSet(HeadlessAPIMixin, viewsets.ModelViewSet):
         queryset = GiftCard.objects.select_related("voucher", "purchased_by")
 
         # Non-admins only see cards they purchased or received
-        if not self.request.user.is_staff:
-            queryset = queryset.filter(
-                Q(purchased_by=self.request.user) | Q(recipient_email=self.request.user.email)
-            )
+        if not staff_has_category(self.request.user, "marketing"):
+            own = Q(purchased_by=self.request.user)
+            if owns_email(self.request.user):
+                own |= Q(recipient_email__iexact=self.request.user.email)
+            queryset = queryset.filter(own)
 
         # Filter by status
         status_filter = self.request.query_params.get("status")
@@ -589,7 +595,7 @@ class VoucherRestrictionViewSet(viewsets.ModelViewSet):
 
     queryset = VoucherRestriction.objects.all()
     serializer_class = VoucherRestrictionSerializer
-    permission_classes = [IsAdminUser]
+    permission_classes = [category_access_permission("marketing")]
 
     def get_queryset(self):
         """Filter by voucher if specified"""

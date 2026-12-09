@@ -13,23 +13,116 @@ import logging
 import re
 
 from django.contrib import messages
+from django.contrib.auth.models import AnonymousUser
 from django.http import HttpResponseRedirect
 from django.urls import reverse
 from django.utils import timezone
 from django.utils.deprecation import MiddlewareMixin
+from django.utils.translation import get_supported_language_variant
 from django.utils.translation import gettext as _
+
+from core.services.mfa_session import (
+    MFA_VERIFIED_SESSION_KEY,  # noqa: F401  (re-export)
+    session_awaits_mfa,
+    user_has_mfa,
+)
+from core.services.trusted_devices import TRUSTED_DEVICE_COOKIE  # noqa: F401  (re-export)
 
 logger = logging.getLogger(__name__)
 
-# Cookie name for trusted devices
-TRUSTED_DEVICE_COOKIE = "spwig_trusted_device"
 
-# Session key to track MFA verification status
-MFA_VERIFIED_SESSION_KEY = "mfa_verified_at"
+# Optional language prefix, including region/script subtags (/en, /zh-hans,
+# /pt-br, codes added by language packs). Matching too broadly only ever adds
+# enforcement; matching too narrowly let /zh-hans/admin/ skip 2FA entirely.
+LANG_PREFIX = r"(?:/[a-z]{2,3}(?:-[a-z0-9]+)*)?"
 
 # Match admin paths with or without language prefix
-# e.g. /admin/, /en/admin/, /de/admin/login/
-ADMIN_PATH_RE = re.compile(r"^(/[a-z]{2})?/admin/")
+# e.g. /admin/, /en/admin/, /zh-hant/admin/login/
+ADMIN_PATH_RE = re.compile(rf"^{LANG_PREFIX}/admin/")
+
+# Paths outside the admin that never carry a language prefix and are never
+# admin pages, even when the first segment looks like one (/api/admin/...).
+NON_ADMIN_ROOTS = ("/static/", "/media/", "/api/", "/i18n/", "/oidc/")
+
+_FIRST_SEGMENT_RE = re.compile(r"^/([\w@-]+)(/.*)$")
+
+
+def is_admin_url(path):
+    """
+    Whether ``path`` is an admin page (``/admin/...`` or ``/<language>/admin/...``).
+
+    Strict: the first segment only counts as a language prefix if it is one of
+    the store's languages. ``ADMIN_PATH_RE`` is deliberately looser (it accepts
+    any two- or three-letter segment, so ``/api/admin/`` matches) because there
+    a false match only adds 2FA enforcement; here a false match would exempt
+    the path from the 2FA session gate.
+    """
+    if path.startswith(NON_ADMIN_ROOTS) or not ADMIN_PATH_RE.match(path):
+        return False
+    if path.startswith("/admin/"):
+        return True
+    match = _FIRST_SEGMENT_RE.match(path)
+    if not match:
+        return False
+    try:
+        get_supported_language_variant(match.group(1), strict=True)
+    except LookupError:
+        return False
+    return match.group(2).startswith("/admin/")
+
+
+class MFASessionGateMiddleware:
+    """
+    Treat a session that has not finished 2FA as signed out outside the admin.
+
+    A password alone (the admin sign-in form, the headless API login) creates a
+    full Django session. For an account with 2FA only admin pages used to ask for
+    the code; every other page and API saw a signed-in user, so a stolen password
+    could turn 2FA off at /accounts/2fa/ or call the staff API.
+
+    Now, for an account with 2FA whose session has not finished 2FA (see
+    ``core.services.mfa_session``), ``request.user`` is anonymous on every URL
+    except admin pages, where ``MFAEnforcementMiddleware`` sends the session to
+    the admin 2FA page, and the sign-out URLs. The session itself is kept, so
+    finishing 2FA on the admin page completes the same sign-in.
+
+    Must run after AuthenticationMiddleware and before anything that acts on
+    ``request.user``.
+    """
+
+    SKIP_PREFIXES = ("/static/", "/media/")
+
+    # Signing out only ever reduces access, so let a pending session do it.
+    SIGN_OUT_PATTERNS = [
+        re.compile(rf"^{LANG_PREFIX}/accounts/logout/$"),
+        re.compile(r"^/api/accounts/logout/$"),
+        re.compile(r"^/oidc/logout/$"),
+    ]
+
+    def __init__(self, get_response):
+        self.get_response = get_response
+
+    def __call__(self, request):
+        if self._should_sign_out(request):
+            anonymous = AnonymousUser()
+            request.user = anonymous
+
+            async def auser():
+                return anonymous
+
+            request.auser = auser
+        return self.get_response(request)
+
+    def _should_sign_out(self, request):
+        path = request.path_info
+        if path.startswith(self.SKIP_PREFIXES):
+            return False
+        if is_admin_url(path):
+            return False
+        if any(pattern.match(path) for pattern in self.SIGN_OUT_PATTERNS):
+            return False
+        user = getattr(request, "user", None)
+        return session_awaits_mfa(request, user)
 
 
 class MFAEnforcementMiddleware(MiddlewareMixin):
@@ -60,32 +153,29 @@ class MFAEnforcementMiddleware(MiddlewareMixin):
 
     # Paths that may have a language prefix (e.g. /en/accounts/mfa/)
     EXEMPT_PATH_PATTERNS = [
-        re.compile(r"^(/[a-z]{2})?/accounts/mfa/"),
-        re.compile(r"^(/[a-z]{2})?/accounts/2fa/"),
-        re.compile(r"^(/[a-z]{2})?/account/2fa/"),
-        re.compile(r"^(/[a-z]{2})?/accounts/login/"),
-        re.compile(r"^(/[a-z]{2})?/accounts/logout/"),
-        re.compile(r"^(/[a-z]{2})?/admin/login/"),
-        re.compile(r"^(/[a-z]{2})?/admin/logout/"),
-        re.compile(r"^(/[a-z]{2})?/admin/jsi18n/"),
-    ]
-
-    # Additional path patterns to check (for paths that vary by app)
-    EXEMPT_PATH_CONTAINS = [
-        "/mfa/verify/",  # Admin MFA verification page (under any app)
+        re.compile(rf"^{LANG_PREFIX}/accounts/mfa/"),
+        re.compile(rf"^{LANG_PREFIX}/accounts/2fa/"),
+        re.compile(rf"^{LANG_PREFIX}/account/2fa/"),
+        re.compile(rf"^{LANG_PREFIX}/accounts/login/"),
+        re.compile(rf"^{LANG_PREFIX}/accounts/logout/"),
+        re.compile(rf"^{LANG_PREFIX}/admin/login/"),
+        re.compile(rf"^{LANG_PREFIX}/admin/logout/"),
+        re.compile(rf"^{LANG_PREFIX}/admin/jsi18n/"),
+        # The admin 2FA page itself (CustomUserAdmin: /admin/auth/user/mfa/verify/).
+        # Anchored: a substring match would exempt any crafted admin URL that
+        # merely contains "/mfa/verify/".
+        re.compile(rf"^{LANG_PREFIX}/admin/[\w-]+/[\w-]+/mfa/verify/$"),
     ]
 
     def process_request(self, request):
         """Check MFA requirements before processing admin requests."""
 
-        path = request.path
+        # path_info is what URL resolution uses; request.path also carries any
+        # deployment subpath (SCRIPT_NAME) and would not match the patterns.
+        path = request.path_info
 
         # Skip for paths that never have language prefix
         if any(path.startswith(p) for p in self.EXEMPT_PATHS_NO_PREFIX):
-            return None
-
-        # Skip for paths containing exempt patterns
-        if any(pattern in path for pattern in self.EXEMPT_PATH_CONTAINS):
             return None
 
         # Skip for exempt paths (with optional language prefix)
@@ -105,24 +195,12 @@ class MFAEnforcementMiddleware(MiddlewareMixin):
             return None
 
         # Check if user has 2FA enabled
-        user_has_2fa = self._user_has_2fa(request.user)
+        user_has_2fa = user_has_mfa(request.user)
 
-        # FIRST: If user has 2FA, verify they've completed MFA verification this session
-        if user_has_2fa and not self._is_mfa_verified(request):
-            # Check for trusted device first
-            from core.models import SiteSettings
-
-            try:
-                settings = SiteSettings.get_settings()
-                if settings.allow_trusted_devices:
-                    if self._is_trusted_device(request, request.user, settings):
-                        # Trusted device - mark as verified and continue
-                        self._mark_mfa_verified(request)
-                        return None
-            except Exception:
-                pass
-
-            # Redirect to MFA verification
+        # FIRST: If user has 2FA, verify they've completed MFA verification this
+        # session. A trusted device (same cookie and validator as the login
+        # paths) counts as verified; session_awaits_mfa marks it.
+        if user_has_2fa and session_awaits_mfa(request, request.user):
             return self._redirect_to_mfa_verification(request)
 
         # User already has 2FA (and has verified it this session): the
@@ -161,36 +239,6 @@ class MFAEnforcementMiddleware(MiddlewareMixin):
         # Grace period expired or enforcement is immediate
         # Redirect to MFA setup
         return self._redirect_to_mfa_setup(request)
-
-    def _user_has_2fa(self, user):
-        """Check if user has MFA enabled."""
-        try:
-            from allauth.mfa.utils import is_mfa_enabled
-
-            return is_mfa_enabled(user)
-        except ImportError:
-            try:
-                from allauth.mfa.adapter import get_adapter
-
-                adapter = get_adapter()
-                return adapter.is_mfa_enabled(user)
-            except Exception as e:
-                logger.error(f"Failed to check MFA status: {e}")
-                return False
-        except Exception as e:
-            logger.error(f"Failed to check MFA status: {e}")
-            return False
-
-    def _is_trusted_device(self, request, user, settings):
-        """Check if the current device is trusted."""
-        from core.models import TrustedDevice
-
-        token = request.COOKIES.get(TRUSTED_DEVICE_COOKIE)
-        if not token:
-            return False
-
-        device = TrustedDevice.validate_token(user, token)
-        return device is not None
 
     def _is_within_grace_period(self, user, settings):
         """
@@ -295,29 +343,6 @@ class MFAEnforcementMiddleware(MiddlewareMixin):
         # Include next parameter to return after setup
         next_url = request.get_full_path()
         return HttpResponseRedirect(f"{setup_url}?next={next_url}")
-
-    def _is_mfa_verified(self, request):
-        """
-        Check if the user has verified MFA for this session.
-
-        Returns True if:
-        - MFA was verified in this session via our admin verification, OR
-        - MFA was verified via allauth's login flow (recorded in session)
-        """
-        # Check our session key (set by admin MFA verification view)
-        mfa_verified_at = request.session.get(MFA_VERIFIED_SESSION_KEY)
-        if mfa_verified_at:
-            return True
-
-        # Check allauth's authentication records for MFA verification
-        # Allauth stores authentication methods in session when MFA is completed
-        auth_methods = request.session.get("account_authentication_methods", [])
-        return any(method.get("method") == "mfa" for method in auth_methods)
-
-    def _mark_mfa_verified(self, request):
-        """Mark MFA as verified for this session."""
-        request.session[MFA_VERIFIED_SESSION_KEY] = timezone.now().isoformat()
-        request.session.modified = True
 
     def _redirect_to_mfa_verification(self, request):
         """Redirect user to MFA verification page."""

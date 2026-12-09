@@ -45,21 +45,25 @@ category: Core E-commerce
       </mj-column>
     </mj-section>
 
+    {% if estimated_delivery_start %}
     <!-- Delivery Estimate -->
     <mj-section background-color="{{ theme.color.info_light|default:'#dbeafe' }}" padding="20px">
       <mj-column>
         <mj-text font-size="14px" color="{{ theme.color.text|default:'#1f2937' }}" align="center">
-          <strong>Ожидаемая доставка:</strong> {{ estimated_delivery_start }} - {{ estimated_delivery_end }}
+          <strong>Ожидаемая доставка:</strong> {{ estimated_delivery_start }}{% if estimated_delivery_end != estimated_delivery_start %} - {{ estimated_delivery_end }}{% endif %}
         </mj-text>
       </mj-column>
     </mj-section>
+    {% endif %}
 
+    {% if shipping_address %}
     <!-- Shipping Address -->
     <mj-section background-color="{{ theme.color.background|default:'#ffffff' }}" padding="20px">
       <mj-column>
         {% include 'email_system/mjml_components/address_block.mjml' with address=shipping_address title="Shipping Address" %}
       </mj-column>
     </mj-section>
+    {% endif %}
 
     <!-- CTA Button -->
     {% include 'email_system/mjml_components/cta_button.mjml' with url=order_url text="View Order Status" %}
@@ -90,22 +94,23 @@ category: Core E-commerce
 Заказ #{{ order_number }}
 {{ order_date }}
 
-Ожидаемая доставка: {{ estimated_delivery_start }} - {{ estimated_delivery_end }}
+{% if estimated_delivery_start %}Ожидаемая доставка: {{ estimated_delivery_start }}{% if estimated_delivery_end != estimated_delivery_start %} - {{ estimated_delivery_end }}{% endif %}
 
-Заказанные товары:
+{% endif %}Заказанные товары:
 {% for item in items %}
 - {{ item.name }} (Qty: {{ item.quantity }}) - {{ item.subtotal }}
 {% endfor %}
 
 Сумма: {{ subtotal }}
-Доставка: {{ shipping }}
+{% if discount %}Скидка: -{{ discount }}
+{% endif %}Доставка: {{ shipping }}
 Налог: {{ tax }}
 Итого: {{ total }}
 
-Адрес доставки:
+{% if shipping_address %}Адрес доставки:
 {{ shipping_address.full_address }}
 
-Просмотр статуса заказа: {{ order_url }}
+{% endif %}Просмотр статуса заказа: {{ order_url }}
 {% if activation_url %}
 
 Создайте свой аккаунт

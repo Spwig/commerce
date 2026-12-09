@@ -18,7 +18,7 @@ from django.views.decorators.http import require_GET
 
 from accounts.models import CommunicationPreference, PreferenceChangeLog
 from accounts.services.preference_analytics_service import PreferenceAnalyticsService
-from staff_roles.decorators import requires_permission
+from staff_roles.decorators import requires_category_access, requires_permission
 
 # Periods accepted by PreferenceAnalyticsService.get_date_range_for_period;
 # anything else makes that service raise ValueError.
@@ -56,6 +56,7 @@ def _parse_range_boundary(value: str | None, *, is_end: bool) -> datetime | None
 
 
 @staff_member_required
+@requires_category_access("customers")
 def preference_analytics_dashboard(request):
     """
     Analytics dashboard for communication preferences.

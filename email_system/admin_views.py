@@ -14,7 +14,7 @@ from django.utils import timezone
 from django.utils.translation import gettext as _
 from django.views.decorators.http import require_GET, require_POST
 
-from staff_roles.decorators import requires_permission
+from staff_roles.decorators import requires_category_access, requires_permission
 
 from .models import EmailAccount, EmailOutbox
 
@@ -22,6 +22,7 @@ logger = logging.getLogger(__name__)
 
 
 @staff_member_required
+@requires_category_access("email")
 @require_GET
 def filter_email_outbox(request):
     """AJAX filter endpoint for EmailOutbox entries."""

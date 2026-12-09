@@ -21,7 +21,7 @@ from decimal import Decimal, InvalidOperation
 from typing import Any
 
 from django import forms
-from django.contrib import messages
+from django.contrib import admin, messages
 from django.contrib.admin.views.decorators import staff_member_required
 from django.contrib.auth.decorators import permission_required
 from django.core.exceptions import ValidationError
@@ -431,6 +431,7 @@ class VoucherImportResultView(_AdminViewMixin, View):
 # ---------------------------------------------------------------------------
 
 
+@admin.action(permissions=["view"])
 def export_vouchers_xlsx(modeladmin, request, queryset):
     """Admin action: download selected vouchers as an XLSX matching the
     importer's column shape (so the file round-trips)."""

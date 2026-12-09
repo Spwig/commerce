@@ -21,26 +21,6 @@
             </div>
         </div>
     </div>
-
-    <div class="form-section">
-        <h3 class="form-section-title">
-            <i class="fas fa-cog"></i> {% trans "Additional Options" %}
-        </h3>
-
-        <div class="form-group">
-            <label class="checkbox-label">
-                <input type="checkbox"
-                       id="id_requires_shipping_address"
-                       name="requires_shipping_address"
-                       {% if method_data.requires_shipping_address or method_data.requires_shipping_address is None %}checked{% endif %}>
-                {% trans "Requires Shipping Address" %}
-            </label>
-            <p class="help-text">
-                <i class="fas fa-info-circle"></i>
-                {% trans "Customer must provide a shipping address for this method (disable for digital goods or local pickup)" %}
-            </p>
-        </div>
-    </div>
 </form>
 {% endblock %}
 

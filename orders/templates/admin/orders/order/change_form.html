@@ -348,7 +348,7 @@
 
                 <!-- Payment Quick Actions -->
                 <div class="payment-actions payment-actions-section{% if is_admin_read_only %} d-none{% endif %}">
-                    {% if original.payment_status == 'unpaid' or original.payment_status == 'pending' %}
+                    {% if original.payment_status == 'unpaid' or original.payment_status == 'pending' or original.payment_status == 'partially_paid' %}
                     <!-- Mark as Paid Form with Payment Method Recording -->
                     <div class="mark-paid-section">
                         <button type="button" class="action-btn success" id="show-payment-form-btn" data-action="toggle-payment-form">
@@ -410,7 +410,7 @@
                     </div>
                     {% endif %}
 
-                    <div class="payment-status-actions{% if original.payment_status == 'unpaid' or original.payment_status == 'pending' %} payment-status-actions-spaced{% endif %}">
+                    <div class="payment-status-actions{% if original.payment_status == 'unpaid' or original.payment_status == 'pending' or original.payment_status == 'partially_paid' %} payment-status-actions-spaced{% endif %}">
                         {% if original.payment_status == 'paid' %}
                         <form method="post" class="d-inline">
                             {% csrf_token %}

@@ -9,6 +9,7 @@ import logging
 import secrets
 import zipfile
 from io import BytesIO
+from xml.sax.saxutils import escape
 
 from django.http import HttpResponse
 from django.utils.translation import gettext_lazy as _
@@ -105,13 +106,13 @@ def _format_money(money_obj):
 
 
 def _format_address(name, address1, address2, city, state, postal_code, country):
-    """Format address as multi-line HTML string."""
+    """Format address as multi-line markup. Customers write it, so nothing in it is markup."""
     lines = [name, address1]
     if address2:
         lines.append(address2)
     lines.append(f"{city}, {state} {postal_code}")
     lines.append(country)
-    return "<br/>".join(line for line in lines if line)
+    return "<br/>".join(escape(str(line)) for line in lines if line)
 
 
 def _create_pdf_buffer(title, pagesize=letter):
@@ -491,9 +492,10 @@ def _generate_packing_slip_pdf(order, site_settings=None):
 
     items_data = [[_("SKU"), _("Product"), _("Variant"), _("Quantity")]]
     for item in order.items.all():
-        items_data.append(
-            [item.sku, item.product_name, item.variant_name or "-", str(item.quantity)]
-        )
+        if item.units_to_send:
+            items_data.append(
+                [item.sku, item.product_name, item.variant_name or "-", str(item.units_to_send)]
+            )
 
     items_table = Table(items_data, colWidths=[1.2 * inch, 2.5 * inch, 1.3 * inch, 1 * inch])
     items_table.setStyle(
@@ -581,7 +583,10 @@ def _generate_pick_list_pdf(order, site_settings=None):
 
     # Group items by warehouse
     items_by_warehouse = {}
-    for item in order.items.select_related("warehouse").all():
+    items_to_pick = [
+        item for item in order.items.select_related("warehouse").all() if item.units_to_send
+    ]
+    for item in items_to_pick:
         warehouse_name = item.warehouse.name if item.warehouse else _("Default Warehouse")
         if warehouse_name not in items_by_warehouse:
             items_by_warehouse[warehouse_name] = []
@@ -589,7 +594,7 @@ def _generate_pick_list_pdf(order, site_settings=None):
 
     # If no warehouse assignment, group all under default
     if not items_by_warehouse:
-        items_by_warehouse[_("Default Warehouse")] = list(order.items.all())
+        items_by_warehouse[_("Default Warehouse")] = items_to_pick
 
     for warehouse_name, items in items_by_warehouse.items():
         story.append(Paragraph(f"{_('Warehouse')}: {warehouse_name}", styles["SectionHeader"]))
@@ -601,7 +606,7 @@ def _generate_pick_list_pdf(order, site_settings=None):
                     item.sku,
                     item.product_name,
                     item.variant_name or "-",
-                    str(item.quantity),
+                    str(item.units_to_send),
                     "[ ]",  # Checkbox placeholder for warehouse staff
                 ]
             )

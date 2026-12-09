@@ -103,6 +103,7 @@ class APITokenAuthentication(authentication.BaseAuthentication):
         # in the DB. Token-reachable self-service writes (profile, notifications)
         # are intentionally in admin_api.scope_map.TOKEN_FORBIDDEN. The marker
         # below lets such a handler detect a scoped-token user and refuse.
+        user._is_scoped_token_of_superuser = user.is_superuser
         user.is_superuser = False
         user._is_scoped_api_token = True
 

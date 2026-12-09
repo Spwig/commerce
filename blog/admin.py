@@ -13,6 +13,7 @@ Provides comprehensive admin interfaces for:
 
 from django import forms
 from django.contrib import admin
+from django.core.exceptions import PermissionDenied
 from django.http import HttpResponseRedirect
 from django.urls import path, reverse
 from django.utils.html import format_html
@@ -23,6 +24,7 @@ from core.admin_mixins import TranslatableAdminMixin
 from core.widgets import TranslatableFieldWidget
 from media_library.widgets import MediaLibrarySelectWidget
 from seo_generator.admin_mixin import SEOGeneratorAdminMixin
+from staff_roles.admin_gates import GatedAdminViewMixin
 
 from .models import (
     BlogCategory,
@@ -256,7 +258,9 @@ class BlogTagAdmin(admin.ModelAdmin):
 
 
 @admin.register(BlogPost)
-class BlogPostAdmin(SEOGeneratorAdminMixin, TranslatableAdminMixin, admin.ModelAdmin):
+class BlogPostAdmin(
+    GatedAdminViewMixin, SEOGeneratorAdminMixin, TranslatableAdminMixin, admin.ModelAdmin
+):
     """Admin for blog posts with full content editing."""
 
     form = BlogPostForm
@@ -399,6 +403,9 @@ class BlogPostAdmin(SEOGeneratorAdminMixin, TranslatableAdminMixin, admin.ModelA
         """Create a draft post and redirect to the change form for full editing experience."""
         import uuid
 
+        if not self.has_add_permission(request):
+            raise PermissionDenied
+
         # Create a new draft post with a unique slug
         unique_id = str(uuid.uuid4())[:8]
         new_post = BlogPost.objects.create(
@@ -418,7 +425,7 @@ class BlogPostAdmin(SEOGeneratorAdminMixin, TranslatableAdminMixin, admin.ModelA
         custom_urls = [
             path(
                 "<int:pk>/create-page/",
-                self.admin_site.admin_view(self.create_page_view),
+                self.gated_view(self.create_page_view, "add"),
                 name="blog_blogpost_create_page",
             ),
         ]
@@ -942,7 +949,7 @@ class BlogSettingsAdmin(admin.ModelAdmin):
 
     def has_add_permission(self, request):
         """Prevent adding new settings (singleton)."""
-        return not BlogSettings.objects.exists()
+        return super().has_add_permission(request) and not BlogSettings.objects.exists()
 
     def has_delete_permission(self, request, obj=None):
         """Prevent deletion of settings."""

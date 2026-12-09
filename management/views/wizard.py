@@ -24,6 +24,7 @@ from django.views import View
 from management.models import RemoteStorageDestination
 from management.storage_providers.registry import StorageProviderRegistry
 from payment_providers.utils.encryption import encrypt_credentials
+from staff_roles.decorators import requires_permission
 
 logger = logging.getLogger(__name__)
 
@@ -51,6 +52,9 @@ class WizardSessionMixin:
 
 
 @method_decorator(staff_member_required, name="dispatch")
+@method_decorator(
+    requires_permission("management.change_remotestoragedestination"), name="dispatch"
+)
 class StorageWizardStep1View(WizardSessionMixin, View):
     """Step 1: Select storage provider type."""
 
@@ -90,6 +94,9 @@ class StorageWizardStep1View(WizardSessionMixin, View):
 
 
 @method_decorator(staff_member_required, name="dispatch")
+@method_decorator(
+    requires_permission("management.change_remotestoragedestination"), name="dispatch"
+)
 class StorageWizardStep2View(WizardSessionMixin, View):
     """Step 2: Enter credentials + settings, test connection inline."""
 
@@ -195,6 +202,9 @@ class StorageWizardStep2View(WizardSessionMixin, View):
 
 
 @method_decorator(staff_member_required, name="dispatch")
+@method_decorator(
+    requires_permission("management.change_remotestoragedestination"), name="dispatch"
+)
 class StorageWizardStep3View(WizardSessionMixin, View):
     """Step 3: Review configuration + save."""
 
@@ -286,6 +296,7 @@ class StorageWizardStep3View(WizardSessionMixin, View):
 
 
 @staff_member_required
+@requires_permission("management.change_remotestoragedestination", ajax=True)
 def test_connection_view(request):
     """AJAX endpoint for testing storage connection with provided credentials."""
     if request.method != "POST":
@@ -337,6 +348,7 @@ def test_connection_view(request):
 
 
 @staff_member_required
+@requires_permission("management.view_remotestoragedestination")
 def storage_destinations_view(request):
     """List all configured remote storage destinations."""
     destinations = RemoteStorageDestination.objects.all()
@@ -351,6 +363,7 @@ def storage_destinations_view(request):
 
 
 @staff_member_required
+@requires_permission("management.change_remotestoragedestination")
 def delete_destination_view(request, destination_id):
     """Delete a remote storage destination."""
     try:
@@ -379,6 +392,7 @@ def delete_destination_view(request, destination_id):
 
 
 @staff_member_required
+@requires_permission("management.change_remotestoragedestination", ajax=True)
 def retest_destination_view(request, destination_id):
     """Re-test connection for an existing destination (AJAX)."""
     try:

@@ -1,10 +1,10 @@
 # Spwig Features
 
-> 275 features · 20 categories. Every entry is derived from real, code-verified capabilities. Auto-generated from the Spwig source code.
+> 280 features · 20 categories. Every entry is derived from real, code-verified capabilities. Auto-generated from the Spwig source code.
 
 ## Categories
 
-- [Product Catalog](#product-catalog) (17)
+- [Product Catalog](#product-catalog) (18)
 - [3D Product Configurator](#3d-product-configurator) (2)
 - [Cart & Checkout](#cart-checkout) (17)
 - [Payments](#payments) (13)
@@ -13,13 +13,13 @@
 - [Point of Sale](#point-of-sale) (24)
 - [Subscriptions & Recurring](#subscriptions-recurring) (7)
 - [Customer Analytics](#customer-analytics) (13)
-- [Marketing & Growth](#marketing-growth) (43)
+- [Marketing & Growth](#marketing-growth) (42)
 - [Email & Communications](#email-communications) (12)
 - [Blog & Content](#blog-content) (12)
-- [Design & Storefront](#design-storefront) (13)
+- [Design & Storefront](#design-storefront) (16)
 - [Page Builder](#page-builder) (10)
 - [Media Library](#media-library) (5)
-- [Search & Discovery](#search-discovery) (4)
+- [Search & Discovery](#search-discovery) (6)
 - [Internationalization](#internationalization) (17)
 - [Agentic Commerce](#agentic-commerce) (8)
 - [Enterprise & Security](#enterprise-security) (7)
@@ -30,9 +30,7 @@
 - **Back-in-Stock Alerts** — Customers subscribe to out-of-stock items and are notified once when the item is restocked.
 - **Booking Products** — Sell appointments, classes, rentals, and events with availability checks, slot reservations, rescheduling, cancellations, status transitions, and waitlists.
 - **Custom Designs in Cart & Checkout** — A validated design draft carries its calculated price into the cart and expires automatically if it is not purchased.
-- **Custom Field API** — Authenticated read-only API lets external integrations discover and read custom field definitions.
-- **Custom Field Recycle Bin** — Deleted custom fields and groups are retained for recovery, can be restored, or permanently removed.
-- **Custom Fields** — Attach extra data fields to products, categories, orders, and customer profiles, with defaults, validation, ordering, and storefront display.
+- **Custom Fields** — Define and organize extra data fields, grouped per record type, on products, categories, orders, and customer profiles.
 - **Custom Product Setup** — Staff configure which products are customizable, their print surfaces, editor options, starting templates, and design-fee rates.
 - **Design Fee Pricing** — Per-design fees are calculated automatically from the surfaces used, uploaded images, clipart, and text objects.
 - **Digital Downloads** — Deliver purchased digital files through time-limited signed download links.
@@ -42,8 +40,11 @@
 - **Print-Ready Fulfillment Files** — On order, each custom design is locked to an immutable snapshot and composited into print-ready files for production.
 - **Product Dependencies** — Require that a customer already owns or is buying a prerequisite product before a dependent product can be purchased.
 - **Product Design Editor** — Customers personalize products in a canvas editor using text, uploaded images, clipart, and fonts across multiple surfaces.
+- **Recycle Bin & Restore** — Deleted fields and groups move to a recycle bin where they can be restored, or permanently removed when no longer needed.
 - **Saved Designs** — Signed-in customers save, reload, update, and delete their own product designs with per-surface thumbnails.
 - **Stock Reservation** — Temporary cart-level stock holds prevent overselling between add-to-cart and checkout.
+- **Storefront Field Display** — Show selected custom fields to shoppers, grouped and display-formatted, with per-group and per-field storefront visibility control.
+- **Validated Field Entry** — Entered values are coerced and checked against each field's type and rules, with the definition's default applied when no value is set.
 
 ## 3D Product Configurator
 
@@ -172,9 +173,8 @@
 - **Affiliate Signup & Approval** — Affiliates register and apply to programs, and staff approve, reject, suspend, or reactivate them with automatic notifications.
 - **Attribution Review & Approval** — Pending referral attributions are validated against eligibility rules and approved, rejected, or auto-expired before rewards are released.
 - **Automated Feed Sync** — Regenerate and deliver feeds on an hourly, daily, or weekly schedule, push updates to providers that support it, and clear out stale cached feed files.
+- **Automatic & Bulk SEO Fill** — Fills missing meta titles and descriptions automatically on save or in bulk across chosen content types without overwriting existing values.
 - **Automatic Enrollment** — New customers are enrolled as loyalty members at signup and granted the configured signup bonus.
-- **Automatic SEO Fill** — Fills empty meta title and description automatically when opted-in content is saved.
-- **Bulk SEO Generation** — Generates SEO fields for many items at once from the admin or a command, targeting items that are missing metadata.
 - **Bulk Voucher Management** — Generate up to 1,000 codes at once and activate, deactivate, or clone vouchers in bulk from the admin.
 - **Commission Management** — Commissions are calculated on eligible orders, approved or rejected by staff, and automatically reversed on refund or cancellation, with the affiliate emailed at each step.
 - **Customer Share Activity** — A signed-in customer can view their own total shares, per-platform breakdown, and most recent share events.
@@ -196,9 +196,9 @@
 - **Referral Funnel Tracking** — Clicks, signups, and first orders from each referral link are recorded and rolled up into per-referrer counts.
 - **Referral Links & Invitations** — Each customer gets a unique referral link they can share as a URL, QR code, or personalised invitation email.
 - **Rewards & Redemption** — Members spend points on rewards and discounts, with the full redemption lifecycle handled: redeem, confirm, fulfill, cancel, expire, and refund.
-- **SEO Coverage Report** — Shows what share of content has SEO fields populated, flags length-quality issues, and lists items still missing metadata.
-- **SEO Metadata Generation** — Generates a meta title, meta description, and keywords for a product, category, or other content item.
-- **SEO Provider Integrations** — Connect, install, and update external SEO providers with encrypted credentials, defaulting to a built-in generator.
+- **SEO Content Generator** — Generates meta titles, meta descriptions, and keywords for a product, category, or other content object from its existing fields.
+- **SEO Coverage Dashboard** — Shows site-wide SEO completeness, per-item status flags, and which objects are still missing metadata, with links to edit them.
+- **SEO Provider Setup** — Connect, test, install, and update SEO generation providers with encrypted credentials, falling back to a built-in provider.
 - **Share Tracking & Counts** — Every share by a logged-in or guest shopper is validated and recorded, with per-platform totals maintained and exposed publicly on the storefront.
 - **Share-to-Earn Rewards** — Loyalty members automatically earn achievement badges when they share, via the social_share badge criteria.
 - **Sharing Analytics** — Staff get a dashboard of share totals, trends, platform distribution, top content and sharers, with filterable share-count and share-event reports.
@@ -229,59 +229,64 @@
 - **Announcement Links** — Link an announcement to a product, category, blog post, page, or custom URL as a clickable destination.
 - **Announcement Management & Scheduling** — Staff create, edit, search, prioritize, enable, and set expiry on announcements, and can attach visibility-rule groups.
 - **Announcement Pop-ups** — Open a modal announcement with full body content and an image shown as a banner or an overlaid background.
-- **Categories & Tags** — Organize posts with hierarchical categories and flat tags, and surface related posts automatically.
-- **Email Subscribers** — Readers opt in with double confirmation and receive immediate, weekly, or monthly post notifications they can manage.
+- **Blog Discovery & Search** — Readers can browse, paginate, text-search, and filter published posts by category, tag, and featured selection.
+- **Email Subscribers** — Readers subscribe with double opt-in and receive immediate, weekly, or monthly new-post emails filtered by category, with self-service preference and unsubscribe management.
 - **Multilingual Announcements** — Serve per-language translations of announcement title, body, and link text based on the visitor's language.
-- **Post Authoring & Dual Content** — Write posts in rich text or the full page builder, with automatic reading-time estimates.
-- **RSS Feed** — Publish an RSS feed of recent posts with configurable count and full-content or excerpt-only mode.
-- **Scheduled Publishing** — Publish posts now, schedule them for a future date, or revert them back to draft.
-- **Social Auto-Sharing** — Connect social accounts and automatically share new posts with UTM-tagged links, token refresh, and retries.
+- **Post Authoring & Publishing** — Staff can create, edit, permanently delete, publish, and revert posts to draft, while public readers see only published content.
+- **Reader Engagement Metrics** — Each post records a session-deduplicated view count and shows an estimated reading time.
+- **RSS Feed** — A configurable RSS feed publishes recent posts as full content or excerpts with author and taxonomy metadata.
+- **Scheduled Publishing** — A post can be assigned a validated future publication time and is published automatically when due.
+- **Social Auto-Sharing** — Connected social accounts auto-publish each new post with campaign-tagged links, and shares are token-refreshed and retried on failure.
 - **Store Announcements** — Show enabled announcements in the storefront, ordered by priority, with scroll/cycle/fade rotation and per-session dismissal.
-- **Storefront Blog & Post Discovery** — Visitors browse, filter, and search published posts, with view counts and related-post suggestions.
 
 ## Design & Storefront
 
-- **Automated Follow-ups** — Run ordered actions after each submission — notification emails, auto-replies to submitters, and webhook posts to external systems.
-- **Brand Customization** — Edit colors, typography, and spacing tokens without code and preview them layered over the active theme before publishing.
-- **Conditional Logic** — Show, hide, require, or set field values automatically based on what a visitor enters, using staff-defined rules.
-- **Dark Mode** — Auto-generate dark-mode CSS from theme tokens for visitors whose device prefers a dark color scheme.
-- **Header & Footer Builder** — Assemble header and footer zones from preset layouts and widgets, with per-widget previews before publishing.
-- **Navigation Menus** — Show or hide navigation items per visitor using visibility rules and per-market pinning.
-- **Response Export** — Export a form's completed responses to CSV with metadata and ordered field values, with spreadsheet-formula cells neutralized.
-- **Spam Protection** — Block spam submissions server-side with honeypot and reCAPTCHA checks, keeping the reCAPTCHA secret encrypted at rest.
-- **Store Components & Integrity** — Render tier-gated store components from cryptographically signed packages whose integrity is verified before use.
-- **Submissions & Validation** — Collect public form entries with server-side field validation, file uploads, and save-and-resume drafts.
-- **Theme Developer Workspace** — Staff can build and validate theme packages in an isolated, token-scoped workspace with live CSS and full-reload sync.
-- **Theme System** — Install, switch, and update versioned theme packages that set the storefront's colors, typography, spacing, and header/footer layouts.
-- **Visual Form Builder** — Build multi-step forms by creating, reordering, and configuring fields in a visual editor, then duplicate or restore them from a recycle bin.
+- **Brand Customization** — Change colors, typography, spacing, and other design tokens without code and see them compiled into the live storefront stylesheet with a preview.
+- **Conditional Logic** — Rules change field requiredness, visibility, forced values, and step skipping based on what a visitor enters.
+- **Dark Mode** — Themes can declare dark-mode tokens and get matching CSS generated for the prefers-color-scheme setting.
+- **Design Token Cascade** — Override design values at the brand, theme, and component levels with a defined priority order, editable from either the brand builder or the theme side.
+- **Drag-and-Drop Form Builder** — Staff build and reorder forms with typed fields, multi-step sections, and one-click duplication, then render them to the storefront.
+- **Header & Footer Builder** — Assemble header and footer zones from preset layouts and widgets, with a live preview of each widget before publishing.
+- **Navigation Menus** — Build header and footer navigation that shows or hides items per visitor based on device and session visibility rules.
+- **Page Security Tiers** — Govern which components and customizations are allowed on a page by validating component type, tier, and placement permissions.
+- **Page Templates & Components** — Render pages from versioned, registered component templates with instance and page context merged for display.
+- **Response Management & Export** — Staff export completed responses to CSV and recover or purge deleted forms from a recycle bin.
+- **Spam Protection** — Honeypot and reCAPTCHA checks silently drop or reject spam submissions before they are stored.
+- **Submission Actions & Notifications** — Each submission can trigger staff notification emails, templated auto-replies, and signed webhooks to external systems.
+- **Submission Capture & Validation** — Visitors submit forms with server-side validated fields, safe file uploads, and saved drafts for partial completion.
+- **Theme Developer Toolkit** — Developers get a tokenized dev workspace that syncs theme files from an SDK or ZIP, compiles token CSS, and validates the theme before release.
+- **Theme System** — Browse, install, and keep storefront themes up to date from the update-server catalogue, with bundled header/footer presets applied on install.
+- **Widget Types** — Place and preview storefront widgets such as logo, search, mini cart, account menu, and language/currency selectors.
 
 ## Page Builder
 
-- **Custom Element Builder** — Create, update, organize, and delete reusable page-builder elements from one place.
-- **Draft & Version History** — Save numbered drafts, publish a single live version with an attributed record, and revert to any prior snapshot.
-- **Drag-and-Drop Page Editor** — Build and arrange pages from nestable elements, adding, editing, reordering, and copying them.
-- **Dynamic Data Binding** — Map element fields to live product, order, or customer data so content fills in automatically.
-- **Element Visibility Rules** — Show, hide, or defer individual elements per visitor by geography, language, currency, device, status, and time.
-- **Live Preview & Rendering** — Preview an element against a chosen record and render it with resolved data before it goes live.
-- **Multilingual Pages** — Queue background translation of page text elements into multiple target languages.
-- **Page & Element Templates** — Start new pages from stored templates and duplicate whole pages or individual elements for reuse, with auto-captured preview thumbnails.
-- **Per-Page Settings & SEO** — Set each page's SEO metadata, theme, header/footer, design, authentication, and cache behavior.
-- **Visual Element Composer** — Build an element's layout by adding, nesting, reordering, and applying column presets to child parts.
+- **Custom Element Builder** — Compose reusable page elements from primitives in a tree editor, using column-layout presets to arrange child containers.
+- **Draft, Publish & Version History** — Edit in draft, publish a single live version, preview any saved snapshot, and revert the page to an earlier version.
+- **Live Model Data Binding** — Map element content fields to a model's fields so elements display real record data, including computed values, media thumbnails, prices, and dates.
+- **Live Preview with Real Records** — Preview and render a custom element against a selected real record before publishing it to the storefront.
+- **Multilingual Pages** — Translate page and element content into multiple languages, immediately or via scheduled background jobs, falling back to base language when no exact translation exists.
+- **Page & Element Templates** — Start a page from a stored template and reuse existing pages or elements by cloning their full structure.
+- **Per-Page Settings & SEO** — Set a page's SEO, theme, header/footer, design, authentication, cache, and translation options, plus a captured preview thumbnail.
+- **Reusable Element Library** — Save, browse, search, and filter a library of custom elements by name, target model, and active status.
+- **Visibility & Targeting Rules** — Show or hide elements per visitor using geo, language, currency, time, and schedule rules, with per-visitor content rendered only when its rule chain passes.
+- **Visual Page Editor** — Build and arrange pages from nestable elements, then save, reorder, duplicate, or delete them with the page draft kept in sync.
 
 ## Media Library
 
-- **Media Library & Organization** — Upload, search, tag, and organize media into nested folders, with bulk actions and usage tracking across the store.
-- **Media Recycle Bin** — Soft-delete media, review deleted items, restore what you need, and permanently purge the rest.
-- **Responsive Image Delivery** — Store images are optimized and served as AVIF/WebP responsive sources with generated thumbnails for faster page loads.
-- **Secure Media Uploads** — Uploads are screened for dangerous file types and disguised scripts before any asset is saved.
-- **Video & Rich Media** — Upload videos and 3D assets that are transcoded to web formats, given poster frames, and streamed with seek support.
+- **Media Library** — Upload, organise into folders, tag, bulk-edit, and track where each image or video is used across the store.
+- **Media Translation** — Asset text fields such as alt text and captions can be translated into multiple languages and marked as verified.
+- **Recycle Bin & Asset Recovery** — Deleted assets go to a recycle bin where they can be restored or permanently purged, so nothing is lost by accident.
+- **Responsive Image Optimization** — Images are converted to AVIF/WebP with multiple thumbnail sizes and served as responsive picture sources sized to each device.
+- **Video Hosting & Streaming** — Uploaded videos are transcoded to WebM/MP4, served with seek support and a poster frame for product and content pages.
 
 ## Search & Discovery
 
-- **Document Search** — Index and search the text of uploaded PDF, Word, Excel, and text files with highlighted result snippets.
-- **Search Analytics & Insights** — Track search volume, zero-result rates, click-through, response times, trending queries, and export the data to CSV.
-- **Search Merchandising** — Merchants steer search results with redirect rules and merchant-defined synonyms, plus data-driven synonym suggestions.
-- **Storefront Site Search** — Shoppers search products, categories, brands, and blog posts with language-aware matching, synonym expansion, and typo-tolerant results.
+- **Document Search** — Index and search the text inside uploaded PDF, Word, Excel, and plain-text files.
+- **Search Analytics** — See trending and zero-result queries, click-through rates, and dashboard stats, with CSV export.
+- **Search Autocomplete** — Shows predictive matches as the shopper types, grouped by products, categories, brands, and blog posts.
+- **Search Redirects** — Route specific search terms to a chosen URL using exact, contains, prefix, or regex rules.
+- **Site Search** — Customers search products, categories, brands, and blog posts with type, price, and stock filters, sorting, pagination, and localized results.
+- **Typo Tolerance & Synonyms** — Near-miss and misspelled queries still return results via spelling correction, fuzzy matching, and synonym expansion.
 
 ## Internationalization
 

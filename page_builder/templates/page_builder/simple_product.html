@@ -530,11 +530,11 @@
                                 <div class="review-card__header">
                                     <div class="review-card__author">
                                         <div class="review-card__avatar">
-                                            {{ review.user.first_name|slice:":1"|default:review.user.username|slice:":1"|upper }}
+                                            {{ review.author_name|slice:":1"|upper }}
                                         </div>
                                         <div>
                                             <span class="review-card__name">
-                                                {{ review.user.get_full_name|default:review.user.username }}
+                                                {{ review.author_name }}
                                             </span>
                                             {% if review.verified_purchase %}
                                             <span class="review-card__verified">

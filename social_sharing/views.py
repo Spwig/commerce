@@ -17,11 +17,14 @@ from django.template.loader import render_to_string
 from django.utils import timezone
 from django.utils.translation import gettext_lazy as _
 
+from staff_roles.decorators import requires_category_access
+
 from .models import ShareCount, SocialShare
 from .settings_models import SocialSharingSettings
 
 
 @staff_member_required
+@requires_category_access("marketing")
 def social_sharing_dashboard(request):
     """
     Main social sharing dashboard showing KPIs, analytics, and settings.
@@ -242,6 +245,7 @@ def social_sharing_dashboard(request):
 
 
 @staff_member_required
+@requires_category_access("marketing")
 def filter_shares(request):
     """
     AJAX endpoint for filtering social shares.
@@ -308,6 +312,7 @@ def filter_shares(request):
 
 
 @staff_member_required
+@requires_category_access("marketing")
 def filter_sharecounts(request):
     """
     AJAX endpoint for filtering share counts.

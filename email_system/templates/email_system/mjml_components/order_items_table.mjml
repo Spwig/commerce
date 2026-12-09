@@ -19,6 +19,7 @@
 <mj-section padding="10px 0" css-class="order-item">
   {# Product thumbnail #}
   <mj-column width="80px" vertical-align="middle">
+    {% if item.product_thumbnail_url %}
     <mj-image
       src="{{ item.product_thumbnail_url }}"
       alt="{{ item.name }}"
@@ -27,6 +28,7 @@
       border-radius="{{ theme.radius.md|default:'0.5rem' }}"
       padding="0"
     />
+    {% endif %}
   </mj-column>
 
   {# Product details #}

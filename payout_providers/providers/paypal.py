@@ -5,6 +5,7 @@ Implements the PayPal Payouts API for sending payments to affiliates.
 https://developer.paypal.com/docs/api/payments.payouts-batch/v1/
 """
 
+import json
 import logging
 import uuid
 from decimal import Decimal
@@ -127,7 +128,10 @@ class PayPalPayoutProvider(BasePayoutProvider):
                 "type": "string",
                 "required": False,
                 "label": "Webhook ID",
-                "help_text": "PayPal Webhook ID for signature verification",
+                "help_text": (
+                    "Lets Spwig check that a message really comes from PayPal. Without it, "
+                    "messages are ignored and payouts are checked every hour."
+                ),
             },
         }
 
@@ -450,8 +454,10 @@ class PayPalPayoutProvider(BasePayoutProvider):
         """
         webhook_id = self.config.get("webhook_id")
         if not webhook_id:
-            logger.warning("No webhook_id configured, skipping signature verification")
-            return True  # Allow webhooks if not configured
+            # PayPal can't tell us whether it sent the event. The hourly status check asks for
+            # the payout itself, so nothing is lost.
+            logger.warning("PayPal webhook rejected: no webhook_id configured")
+            return False
 
         # Get required headers
         transmission_id = headers.get("paypal-transmission-id", "")
@@ -464,8 +470,6 @@ class PayPalPayoutProvider(BasePayoutProvider):
             logger.warning("Missing required webhook headers")
             return False
 
-        # PayPal webhook verification would typically use their verification endpoint
-        # For now, we'll use a simplified approach
         try:
             result = self._make_request(
                 "POST",
@@ -477,9 +481,7 @@ class PayPalPayoutProvider(BasePayoutProvider):
                     "transmission_sig": transmission_sig,
                     "transmission_time": timestamp,
                     "webhook_id": webhook_id,
-                    "webhook_event": payload.decode("utf-8")
-                    if isinstance(payload, bytes)
-                    else payload,
+                    "webhook_event": json.loads(payload),  # the object, not its text
                 },
             )
 

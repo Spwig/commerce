@@ -273,6 +273,16 @@ class VoucherCode(models.Model):
     @property
     def is_valid(self):
         """Check if voucher is currently valid"""
+        return self.is_usable()
+
+    def is_usable(self, own_uses=0):
+        """
+        Check if the voucher is currently valid for a cart.
+
+        Args:
+            own_uses: Uses held by the cart's own order that is not paid yet. They don't
+                count against it. See Cart.voucher_uses_held.
+        """
         if not self.is_active:
             return False
 
@@ -293,7 +303,7 @@ class VoucherCode(models.Model):
                 return False
 
         # Check usage limits
-        return not (self.max_uses_total and self.current_uses >= self.max_uses_total)
+        return not (self.max_uses_total and self.current_uses - own_uses >= self.max_uses_total)
 
     @property
     def is_gift_card(self):
@@ -307,7 +317,19 @@ class VoucherCode(models.Model):
             return None
         return max(0, self.max_uses_total - self.current_uses)
 
-    def can_be_used_by_customer(self, user, order_total=None, context=None):
+    @staticmethod
+    def _same_customer(user):
+        """Match rows of this user, and of a guest who ordered with the same email."""
+        match = models.Q(user=user)
+        if user.email:
+            match |= models.Q(user__email__iexact=user.email)
+        return match
+
+    def count_uses_by(self, user):
+        """Count how often this customer has used the code, signed in or as a guest."""
+        return self.uses.filter(self._same_customer(user)).count()
+
+    def can_be_used_by_customer(self, user, order_total=None, context=None, own_uses=0):
         """
         Check if customer can use this voucher.
 
@@ -315,11 +337,12 @@ class VoucherCode(models.Model):
             user: The user attempting to use the voucher
             order_total: Optional Money object for min_order_value check
             context: Optional dict for restriction evaluation (shipping_country, payment_method, etc.)
+            own_uses: See is_usable
 
         Returns:
             tuple: (bool, str) - (can_use, message)
         """
-        if not self.is_valid:
+        if not self.is_usable(own_uses):
             return False, _("Voucher is not valid")
 
         # A guest (user=None or AnonymousUser) has no identity to check
@@ -340,7 +363,9 @@ class VoucherCode(models.Model):
         if self.first_time_customers_only and (
             is_identified
             and hasattr(user, "orders")
-            and user.orders.filter(status="delivered").exists()
+            and user.orders.model.objects.filter(
+                self._same_customer(user), status="delivered"
+            ).exists()
         ):
             return False, _("This voucher is only for first-time customers")
 
@@ -348,8 +373,7 @@ class VoucherCode(models.Model):
         # customer — VoucherUsage rows for guests carry user=None, so counting
         # them would pool every guest together.
         if self.max_uses_per_customer and is_identified:
-            customer_uses = VoucherUsage.objects.filter(voucher=self, user=user).count()
-            if customer_uses >= self.max_uses_per_customer:
+            if self.count_uses_by(user) - own_uses >= self.max_uses_per_customer:
                 return False, _("You have reached the usage limit for this voucher")
 
         # Check minimum order value
@@ -381,9 +405,9 @@ class VoucherCode(models.Model):
 
         return True, _("Valid")
 
-    def calculate_discount(self, cart_total, eligible_amount=None):
-        """Calculate discount amount for given cart total"""
-        if not self.is_valid:
+    def calculate_discount(self, cart_total, eligible_amount=None, own_uses=0):
+        """Calculate discount amount for given cart total. ``own_uses``: see is_usable."""
+        if not self.is_usable(own_uses):
             return Decimal("0.00")
 
         # Use eligible amount if provided (for product/category specific discounts)

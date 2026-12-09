@@ -32,7 +32,6 @@ from rest_framework.decorators import (
 from rest_framework.permissions import AllowAny, IsAuthenticated
 from rest_framework.response import Response
 
-from admin_api.permissions import IsStaffUser
 from core.api.api_descriptions import (
     STAFF_ACCESS_REQUIRED,
 )
@@ -40,7 +39,8 @@ from core.api.api_descriptions import (
     VALIDATION_ERROR as API_VALIDATION_ERROR,
 )
 from core.api.authentication import HeadlessAPIMixin
-from core.api.throttling import BurstRateThrottle, PublicWriteThrottle, SustainedRateThrottle
+from core.api.throttling import BROWSING_THROTTLES, BurstRateThrottle, PublicWriteThrottle
+from staff_roles.permissions import category_access_permission, staff_has_category
 
 from .models import BlogCategory, BlogPost, BlogSettings, BlogSubscriber, BlogTag
 from .serializers import (
@@ -156,18 +156,18 @@ class BlogPostViewSet(HeadlessAPIMixin, viewsets.ModelViewSet):
         base = BlogPost.objects.select_related(
             "category", "featured_image", "og_image", "created_by"
         ).prefetch_related("tags")
-        if self.request.user and self.request.user.is_staff:
+        if staff_has_category(self.request.user, "content"):
             return base.all()
         return base.filter(status="published", published_at__lte=timezone.now())
 
     def get_permissions(self):
         if self.action in ("list", "retrieve"):
             return [AllowAny()]
-        return [IsAuthenticated(), IsStaffUser()]
+        return [IsAuthenticated(), category_access_permission("content")()]
 
     def get_throttles(self):
         if self.action in ("list", "retrieve"):
-            return [BurstRateThrottle(), SustainedRateThrottle()]
+            return [throttle() for throttle in BROWSING_THROTTLES]
         return []
 
     def get_serializer_class(self):
@@ -339,18 +339,18 @@ class BlogCategoryViewSet(HeadlessAPIMixin, viewsets.ModelViewSet):
             )
             .annotate(published_post_count=Count("posts", filter=Q(posts__status="published")))
         )
-        if self.request.user and self.request.user.is_staff:
+        if staff_has_category(self.request.user, "content"):
             return base.all()
         return base.filter(is_active=True)
 
     def get_permissions(self):
         if self.action in ("list", "retrieve"):
             return [AllowAny()]
-        return [IsAuthenticated(), IsStaffUser()]
+        return [IsAuthenticated(), category_access_permission("content")()]
 
     def get_throttles(self):
         if self.action in ("list", "retrieve"):
-            return [BurstRateThrottle(), SustainedRateThrottle()]
+            return [throttle() for throttle in BROWSING_THROTTLES]
         return []
 
     def get_serializer_class(self):
@@ -424,18 +424,18 @@ class BlogTagViewSet(HeadlessAPIMixin, viewsets.ModelViewSet):
     ordering = ["name"]
 
     def get_queryset(self):
-        if self.request.user and self.request.user.is_staff:
+        if staff_has_category(self.request.user, "content"):
             return BlogTag.objects.all()
         return BlogTag.objects.filter(post_count__gt=0)
 
     def get_permissions(self):
         if self.action in ("list", "retrieve"):
             return [AllowAny()]
-        return [IsAuthenticated(), IsStaffUser()]
+        return [IsAuthenticated(), category_access_permission("content")()]
 
     def get_throttles(self):
         if self.action in ("list", "retrieve"):
-            return [BurstRateThrottle(), SustainedRateThrottle()]
+            return [throttle() for throttle in BROWSING_THROTTLES]
         return []
 
     def get_serializer_class(self):

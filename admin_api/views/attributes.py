@@ -15,7 +15,7 @@ from rest_framework import status
 from rest_framework.decorators import api_view, permission_classes, throttle_classes
 from rest_framework.response import Response
 
-from admin_api.permissions import IsStaffWithWritePermission, category_permission
+from admin_api.permissions import category_permission
 from admin_api.serializers.attributes import (
     AdminAttributeListSerializer,
     AttributeCreateSerializer,
@@ -25,6 +25,7 @@ from admin_api.serializers.auth import ErrorResponseSerializer
 from admin_api.services.audit_service import AuditService
 from admin_api.throttling import AdminAPIThrottle, AdminSensitiveOperationThrottle
 from catalog.models import AttributeValue, Product, ProductAttribute, ProductAttributeAssignment
+from staff_roles.permissions import category_access_permission
 
 
 def generate_error_reference():
@@ -72,7 +73,7 @@ def _generate_unique_attr_slug(name, model_class, exclude_id=None, attribute=Non
     responses={200: AdminAttributeListSerializer(many=True)},
 )
 @api_view(["GET"])
-@permission_classes([IsStaffWithWritePermission])
+@permission_classes([category_access_permission("catalog")])
 @throttle_classes([AdminAPIThrottle])
 def attribute_list(request):
     """List all product attributes with their values."""

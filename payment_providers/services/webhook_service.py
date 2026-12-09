@@ -23,6 +23,15 @@ from payment_providers.providers.registry import ProviderRegistry
 logger = logging.getLogger(__name__)
 
 
+class PaymentNotSyncedError(Exception):
+    """
+    A payment a webhook reported on could not be checked or settled.
+
+    Leaves process_webhook, unlike other errors: nothing is stored and the request
+    fails, so that the provider delivers the event again later.
+    """
+
+
 class WebhookService:
     """
     Service for processing payment provider webhooks
@@ -196,6 +205,10 @@ class WebhookService:
                     event_type=event_type,
                     event_data=processing_result,
                 )
+            if not intent_handled:
+                intent_handled = WebhookService._sync_intent_from_webhook(
+                    provider_account, event_type, processing_result
+                )
 
             # Update related transaction if event contains transaction data (legacy flow)
             transaction_id = processing_result.get("transaction_id")
@@ -208,14 +221,18 @@ class WebhookService:
 
             # Route subscription events
             try:
-                WebhookService._handle_subscription_event(provider_instance, event_type, payload)
+                with transaction.atomic():
+                    WebhookService._handle_subscription_event(
+                        provider_instance, event_type, payload
+                    )
             except Exception as sub_err:
                 logger.warning(f"Subscription event processing failed: {sub_err}", exc_info=True)
 
             # Mark webhook as processed
             webhook.processed = True
             webhook.processed_at = timezone.now()
-            webhook.processing_result = processing_result
+            # Providers return amounts as Decimal, which a JSON column rejects
+            webhook.processing_result = PaymentIntent._json_safe(processing_result)
             webhook.save()
 
             logger.info(
@@ -224,6 +241,10 @@ class WebhookService:
             )
 
             return True, _("Webhook processed successfully")
+
+        except PaymentNotSyncedError as e:
+            logger.warning(f"Webhook {event_id} must be delivered again: {e}")
+            raise
 
         except Exception as e:
             logger.error(f"Error processing webhook {event_id}: {str(e)}", exc_info=True)
@@ -398,6 +419,73 @@ class WebhookService:
             raise
 
     @staticmethod
+    def _sync_intent_from_webhook(
+        provider_account: PaymentProviderAccount,
+        event_type: str,
+        processing_result: dict[str, Any],
+    ) -> bool:
+        """
+        Bring the payment intent a webhook is about up to date with the provider.
+
+        Settles orders whose customer paid and left before the store checked.
+        Providers name their events and identifiers differently and deliver events
+        out of order, so the event is only a reason to ask the provider for the
+        payment's current status.
+
+        Args:
+            provider_account: The verified account that owns the event. Identifiers
+                are only unique per account.
+            event_type: Webhook event type
+            processing_result: The provider's reading of the event
+
+        Returns:
+            True if the event is about an intent of this account
+
+        Raises:
+            PaymentNotSyncedError: If the payment could not be checked or settled
+        """
+        if "refund" in event_type.lower():
+            return False
+
+        identifiers = {
+            processing_result.get(key)
+            for key in ("payment_intent_id", "transaction_id", "session_id", "order_id")
+        }
+        intent = (
+            PaymentIntent.objects.filter(
+                provider_account=provider_account,
+                provider_intent_id__in=[i for i in identifiers if i],
+            )
+            .select_related("order", "provider_account", "checkout_session")
+            .order_by("created_at")
+            .first()
+        )
+        if intent is None:
+            return False
+
+        # Import here to avoid circular imports
+        from payment_providers.services.payment_orchestration_service import (
+            PaymentOrchestrationService,
+        )
+
+        # Act on two signals: the provider's status, and either its promise that this
+        # status is reliable or an event that itself reports the payment.
+        reports_payment = processing_result.get(
+            "action"
+        ) == "payment_completed" or processing_result.get("status") in ("succeeded", "completed")
+        if not reports_payment and not PaymentOrchestrationService.can_rely_on(provider_account):
+            return True
+
+        # A canceled payment can still have been paid, for example on a page the
+        # customer had open. Record the money rather than lose track of it.
+        result = PaymentOrchestrationService.verify_and_sync_payment_status(
+            intent, include_canceled=True
+        )
+        if result.get("error"):
+            raise PaymentNotSyncedError(f"payment intent {intent.id}: {result['error']}")
+        return True
+
+    @staticmethod
     def _handle_payment_intent_event(
         provider_account: PaymentProviderAccount,
         provider_intent_id: str,
@@ -466,57 +554,26 @@ class WebhookService:
                 return True
 
             elif event_type in ["payment_intent.cancelled", "payment_intent.canceled"]:
-                # Payment was cancelled
-                intent.status = "canceled"
-                intent.save(update_fields=["status", "updated_at"])
-
-                # Update order if no other active intents
-                if intent.order:
-                    other_active_intents = (
-                        PaymentIntent.objects.filter(order=intent.order)
-                        .exclude(id=intent.id)
-                        .exclude(status__in=["canceled", "failed"])
-                        .exists()
-                    )
-
-                    if not other_active_intents:
-                        intent.order.status = "cancelled"
-                        intent.order.payment_status = "cancelled"
-                        intent.order.save(update_fields=["status", "payment_status"])
-
-                        # Release stock
-                        try:
-                            from fulfillment.services.stock_service import StockService
-
-                            StockService.release_stock_for_order(intent.order)
-                        except Exception as e:
-                            logger.error(f"Failed to release stock: {e}")
-
+                # Its order stays: we cancel a payment ourselves when the customer starts
+                # another one for the same order. Abandoned orders are cancelled by
+                # cancel_abandoned_orders.
+                PaymentOrchestrationService._mark_canceled(intent)
                 return True
 
             elif event_type == "payment_intent.requires_action":
                 # Customer action required (3DS, etc.)
-                intent.status = "requires_action"
-                intent.requires_action = True
-                intent.action_type = event_data.get("action", {}).get("type", "redirect")
-                intent.action_url = event_data.get("action", {}).get("url", "")
-                intent.action_data = event_data.get("action", {}).get("data", {})
-                intent.save(
-                    update_fields=[
-                        "status",
-                        "requires_action",
-                        "action_type",
-                        "action_url",
-                        "action_data",
-                        "updated_at",
-                    ]
+                action = {"type": "redirect", **(event_data.get("action") or {})}
+                PaymentOrchestrationService.record_progress(
+                    intent, {"requires_action": True, "action": action}
                 )
                 return True
 
             elif event_type == "payment_intent.requires_capture":
-                # Payment authorized, needs capture
-                intent.status = "processing"
-                intent.save(update_fields=["status", "updated_at"])
+                # The store captures the money later. The provider's current status decides
+                # whether it is still reserved.
+                result = PaymentOrchestrationService.sync_authorization(intent)
+                if result.get("error"):
+                    raise PaymentNotSyncedError(f"payment intent {intent.id}: {result['error']}")
                 return True
 
             else:
@@ -524,6 +581,8 @@ class WebhookService:
                 logger.info(f"Unhandled payment intent event type: {event_type}")
                 return False
 
+        except PaymentNotSyncedError:
+            raise  # so that the provider delivers the event again
         except Exception as e:
             logger.error(f"Error handling payment intent event: {str(e)}", exc_info=True)
             return False

@@ -75,10 +75,8 @@ def enroll_on_signup(sender, instance, created, **kwargs):
         logger.error("Journey signup trigger failed: %s", exc)
 
 
-def _order_receiver(sender, instance, created, **kwargs):
-    if not created:
-        return
-    order = instance
+def _order_receiver(sender, order, **kwargs):
+    """Fire the order triggers when an order is placed, not for every unpaid attempt."""
     email = order.email or (order.user.email if getattr(order, "user_id", None) else None)
     if not email:
         return
@@ -95,13 +93,14 @@ def _order_receiver(sender, instance, created, **kwargs):
             return
         trigger_event(Journey.TRIGGER_ORDER_PLACED, sub)
 
-        # First order? Count this customer's orders (by user, else by email).
+        # First order? Count this customer's placed orders (by user, else by email).
         from orders.models import Order
 
+        placed = Order.objects.filter(placement__isnull=False)
         if getattr(order, "user_id", None):
-            order_count = Order.objects.filter(user_id=order.user_id).count()
+            order_count = placed.filter(user_id=order.user_id).count()
         else:
-            order_count = Order.objects.filter(email__iexact=email).count()
+            order_count = placed.filter(email__iexact=email).count()
         if order_count == 1:
             trigger_event(Journey.TRIGGER_FIRST_ORDER, sub)
     except Exception as exc:  # noqa: BLE001 — never break checkout
@@ -167,9 +166,10 @@ def _connect_order_signal():
     """Connect the order receivers once the Order model is importable."""
     try:
         from orders.models import Order
+        from orders.services.placement import order_placed
     except Exception:  # noqa: BLE001 — orders app not ready yet
         return
-    post_save.connect(_order_receiver, sender=Order, dispatch_uid="em_journey_order")
+    order_placed.connect(_order_receiver, dispatch_uid="em_journey_order")
     pre_save.connect(_order_pre_save, sender=Order, dispatch_uid="em_order_prev_status")
     post_save.connect(
         _order_delivered_receiver, sender=Order, dispatch_uid="em_journey_order_delivered"

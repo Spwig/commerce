@@ -22,9 +22,16 @@ Refund Processed - Order #{{ order_number }}
         <mj-text>
           <strong>Refund Amount:</strong> {{ refund_amount }}
         </mj-text>
+        {% if refund_parts %}
+        <mj-text>
+          <strong>Refunded to:</strong>{% for part in refund_parts %}<br />{{ part.method }}: {{ part.amount }}{% endfor %}
+        </mj-text>
+        {% endif %}
+        {% if refund_days %}
         <mj-text>
           The refund will appear in your account within {{ refund_days }} business days.
         </mj-text>
+        {% endif %}
       </mj-column>
     </mj-section>
   </mj-body>
@@ -37,4 +44,7 @@ A refund has been processed for order #{{ order_number }}.
 
 Refund Amount: {{ refund_amount }}
 
-The refund will appear in your account within {{ refund_days }} business days.
+{% if refund_parts %}Refunded to:
+{% for part in refund_parts %}- {{ part.method }}: {{ part.amount }}
+{% endfor %}
+{% endif %}{% if refund_days %}The refund will appear in your account within {{ refund_days }} business days.{% endif %}

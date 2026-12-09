@@ -27,6 +27,7 @@ from rest_framework import serializers
 from core.models import SiteSettings
 from seo_generator.providers.base import GenerationError, ProviderNotAvailable
 from seo_generator.providers.registry import ProviderRegistry
+from staff_roles.decorators import requires_category_access
 
 logger = logging.getLogger(__name__)
 
@@ -222,6 +223,7 @@ def extract_content_from_object(obj, model_type: str) -> dict[str, str]:
     },
 )
 @staff_member_required
+@requires_category_access("marketing", "catalog", "content")
 @require_http_methods(["POST"])
 def generate_seo(request, model_type: str, object_id: int):
     """Generate SEO content for a single object."""
@@ -528,6 +530,7 @@ def batch_generate(request):
     },
 )
 @staff_member_required
+@requires_category_access("marketing", "catalog", "content")
 @require_http_methods(["GET"])
 def seo_status(request, model_type: str, object_id: int):
     """Check SEO status for an object."""

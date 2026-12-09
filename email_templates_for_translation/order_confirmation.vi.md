@@ -45,21 +45,25 @@ Xác nhận đơn hàng #{{ order_number }} - Cảm ơn bạn!
       </mj-column>
     </mj-section>
 
+    {% if estimated_delivery_start %}
     <!-- Delivery Estimate -->
     <mj-section background-color="{{ theme.color.info_light|default:'#dbeafe' }}" padding="20px">
       <mj-column>
         <mj-text font-size="14px" color="{{ theme.color.text|default:'#1f2937' }}" align="center">
-          <strong>Thời gian giao hàng dự kiến:</strong> {{ estimated_delivery_start }} - {{ estimated_delivery_end }}
+          <strong>Thời gian giao hàng dự kiến:</strong> {{ estimated_delivery_start }}{% if estimated_delivery_end != estimated_delivery_start %} - {{ estimated_delivery_end }}{% endif %}
         </mj-text>
       </mj-column>
     </mj-section>
+    {% endif %}
 
+    {% if shipping_address %}
     <!-- Shipping Address -->
     <mj-section background-color="{{ theme.color.background|default:'#ffffff' }}" padding="20px">
       <mj-column>
         {% include 'email_system/mjml_components/address_block.mjml' with address=shipping_address title="Shipping Address" %}
       </mj-column>
     </mj-section>
+    {% endif %}
 
     <!-- CTA Button -->
     {% include 'email_system/mjml_components/cta_button.mjml' with url=order_url text="View Order Status" %}
@@ -90,22 +94,23 @@ Cảm ơn bạn đã đặt hàng!
 Đơn hàng #{{ order_number }}
 {{ order_date }}
 
-Thời gian giao hàng dự kiến: {{ estimated_delivery_start }} - {{ estimated_delivery_end }}
+{% if estimated_delivery_start %}Thời gian giao hàng dự kiến: {{ estimated_delivery_start }}{% if estimated_delivery_end != estimated_delivery_start %} - {{ estimated_delivery_end }}{% endif %}
 
-Đơn hàng:
+{% endif %}Đơn hàng:
 {% for item in items %}
 - {{ item.name }} (Số lượng: {{ item.quantity }}) - {{ item.subtotal }}
 {% endfor %}
 
 Tổng: {{ subtotal }}
-Phí vận chuyển: {{ shipping }}
+{% if discount %}Giảm giá: -{{ discount }}
+{% endif %}Phí vận chuyển: {{ shipping }}
 Thuế: {{ tax }}
 Tổng cộng: {{ total }}
 
-Địa chỉ giao hàng:
+{% if shipping_address %}Địa chỉ giao hàng:
 {{ shipping_address.full_address }}
 
-Xem trạng thái đơn hàng: {{ order_url }}
+{% endif %}Xem trạng thái đơn hàng: {{ order_url }}
 {% if activation_url %}
 
 Tạo tài khoản của bạn

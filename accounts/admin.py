@@ -14,6 +14,9 @@ from django.utils.html import conditional_escape, format_html
 from django.utils.safestring import mark_safe
 from django.utils.translation import gettext_lazy as _
 
+from staff_roles.admin_gates import GatedAdminViewMixin, ProtectSuperusersAdminMixin
+from staff_roles.decorators import any_staff
+
 from .models import (
     CommunicationPreference,
     OAuthProviderSettings,
@@ -264,7 +267,7 @@ admin.site.register(SocialAccount, CustomSocialAccountAdmin)
 # ============================================================================
 
 
-class CustomUserAdmin(BaseUserAdmin):
+class CustomUserAdmin(ProtectSuperusersAdminMixin, BaseUserAdmin):
     """Enhanced User admin with 2FA status column and staff profile link"""
 
     actions = ["anonymise_customers"]
@@ -418,6 +421,7 @@ class CustomUserAdmin(BaseUserAdmin):
         ]
         return custom_urls + urls
 
+    @any_staff
     def staff_profile_view(self, request):
         """Comprehensive staff profile dashboard"""
         from django.shortcuts import render
@@ -658,6 +662,7 @@ class CustomUserAdmin(BaseUserAdmin):
 
         return render(request, "admin/accounts/staff_profile.html", context)
 
+    @any_staff
     def update_name_view(self, request):
         """AJAX: Update current user's first/last name"""
         import json
@@ -689,6 +694,7 @@ class CustomUserAdmin(BaseUserAdmin):
             }
         )
 
+    @any_staff
     def update_pin_view(self, request):
         """AJAX: Update current user's cashier PIN"""
         import json
@@ -719,6 +725,7 @@ class CustomUserAdmin(BaseUserAdmin):
         except ImportError:
             return JsonResponse({"success": False, "error": "POS module not available"}, status=400)
 
+    @any_staff
     def revoke_mobile_session_view(self, request, token_id):
         """AJAX: Revoke a mobile device — revokes all tokens for the device and removes its registration."""
         from django.http import JsonResponse
@@ -746,6 +753,7 @@ class CustomUserAdmin(BaseUserAdmin):
         except ImportError:
             return JsonResponse({"success": False, "error": "Module not available"}, status=400)
 
+    @any_staff
     def revoke_trusted_device_view(self, request, device_id):
         """Revoke a single trusted device"""
         from django.contrib import messages
@@ -768,6 +776,7 @@ class CustomUserAdmin(BaseUserAdmin):
 
         return redirect("admin:accounts_staff_profile")
 
+    @any_staff
     def revoke_all_trusted_devices_view(self, request):
         """Revoke all trusted devices for the current user"""
         from django.contrib import messages
@@ -798,9 +807,12 @@ class CustomUserAdmin(BaseUserAdmin):
         from allauth.mfa.models import Authenticator
         from django.contrib import messages
         from django.shortcuts import redirect, render
+        from django.utils.http import url_has_allowed_host_and_scheme
+        from django_ratelimit.core import is_ratelimited
 
-        from core.middleware.mfa_enforcement import MFA_VERIFIED_SESSION_KEY
-        from core.models import SiteSettings, TrustedDevice
+        from core.models import SiteSettings
+        from core.services.mfa_session import complete_session_mfa, mfa_code_attempts_exhausted
+        from core.services.trusted_devices import trust_current_device
 
         # Must be authenticated
         if not request.user.is_authenticated:
@@ -829,49 +841,53 @@ class CustomUserAdmin(BaseUserAdmin):
         except Exception:
             pass
 
+        status_code = 200
         if request.method == "POST":
             code = request.POST.get("code", "").strip()
             trust_device = request.POST.get("trust_device") == "on"
 
-            if code:
+            # Brute-force protection for the 6-digit code, checked before the code
+            # is evaluated: per account, and per client IP (looser, and only
+            # counted while the account is under its own limit, so one account
+            # cannot use up the budget of colleagues at the same address).
+            limited = mfa_code_attempts_exhausted(request, request.user) or is_ratelimited(
+                request=request,
+                group="admin_mfa_verify_ip",
+                key="ip",
+                rate="20/5m",
+                method="POST",
+                increment=True,
+            )
+
+            if limited:
+                error = _("Too many attempts. Please wait a few minutes and try again.")
+                status_code = 429
+            elif code:
                 # Validate TOTP code
                 totp_wrapper = authenticator.wrap()
                 if totp_wrapper.validate_code(code):
                     # Code is valid - mark session as MFA verified
-                    request.session[MFA_VERIFIED_SESSION_KEY] = timezone.now().isoformat()
-                    request.session.modified = True
+                    complete_session_mfa(request)
 
-                    # Handle trusted device if requested
-                    if trust_device and show_trust_device:
-                        try:
-                            device, token = TrustedDevice.create_trusted_device(
-                                user=request.user,
-                                request=request,
-                                remember_days=settings.trusted_device_days,
-                            )
-                            # Set the cookie on the response
-                            next_url = request.session.pop("mfa_next_url", reverse("admin:index"))
-                            response = redirect(next_url)
-                            response.set_cookie(
-                                "spwig_trusted_device",
-                                token,
-                                max_age=settings.trusted_device_days * 24 * 60 * 60,
-                                httponly=True,
-                                secure=request.is_secure(),
-                                samesite="Lax",
-                            )
-                            messages.success(
-                                request, _("Verification successful. This device is now trusted.")
-                            )
-                            return response
-                        except Exception:
-                            # Trust device failed but MFA verified - continue anyway
-                            pass
-
-                    # Redirect to original destination
-                    next_url = request.session.pop("mfa_next_url", reverse("admin:index"))
-                    messages.success(request, _("Verification successful."))
-                    return redirect(next_url)
+                    next_url = request.session.pop("mfa_next_url", "")
+                    if not url_has_allowed_host_and_scheme(
+                        next_url,
+                        allowed_hosts={request.get_host()},
+                        require_https=request.is_secure(),
+                    ):
+                        next_url = reverse("admin:index")
+                    response = redirect(next_url)
+                    if (
+                        trust_device
+                        and show_trust_device
+                        and trust_current_device(request, response, request.user)
+                    ):
+                        messages.success(
+                            request, _("Verification successful. This device is now trusted.")
+                        )
+                    else:
+                        messages.success(request, _("Verification successful."))
+                    return response
                 else:
                     error = _("Invalid code. Please try again.")
             else:
@@ -884,7 +900,7 @@ class CustomUserAdmin(BaseUserAdmin):
             "show_trust_device": show_trust_device,
         }
 
-        return render(request, "admin/accounts/mfa_verify.html", context)
+        return render(request, "admin/accounts/mfa_verify.html", context, status=status_code)
 
 
 # Unregister default User admin and register custom one
@@ -1044,7 +1060,7 @@ class StaffMemberCreationForm(forms.ModelForm):
 
 
 @admin.register(StaffMember)
-class StaffMemberAdmin(admin.ModelAdmin):
+class StaffMemberAdmin(ProtectSuperusersAdminMixin, GatedAdminViewMixin, admin.ModelAdmin):
     """Dedicated admin for managing staff members."""
 
     change_list_template = "admin/accounts/staffmember/change_list.html"
@@ -1126,22 +1142,22 @@ class StaffMemberAdmin(admin.ModelAdmin):
         custom_urls = [
             path(
                 "<int:user_id>/toggle-role/",
-                self.admin_site.admin_view(self.toggle_role_view),
+                self.gated_view(self.toggle_role_view, "change"),
                 name="staffmember_toggle_role",
             ),
             path(
                 "<int:user_id>/save-pos-settings/",
-                self.admin_site.admin_view(self.save_pos_settings_view),
+                self.gated_view(self.save_pos_settings_view, "change"),
                 name="staffmember_save_pos_settings",
             ),
             path(
                 "<int:user_id>/revoke-session/<int:token_id>/",
-                self.admin_site.admin_view(self.revoke_session_view),
+                self.gated_view(self.revoke_session_view, "change"),
                 name="staffmember_revoke_session",
             ),
             path(
                 "filter/",
-                self.admin_site.admin_view(self.filter_staff_view),
+                self.gated_view(self.filter_staff_view),
                 name="staffmember_filter",
             ),
         ]
@@ -1433,6 +1449,8 @@ class StaffMemberAdmin(admin.ModelAdmin):
             staff_user = User.objects.get(pk=user_id, is_staff=True)
         except User.DoesNotExist:
             return JsonResponse({"success": False, "error": "User not found"}, status=404)
+        if self._is_protected(request, staff_user):
+            return JsonResponse({"success": False, "error": "forbidden"}, status=403)
 
         role_id = data.get("role_id")
         action = data.get("action")  # 'assign' or 'remove'
@@ -1473,6 +1491,8 @@ class StaffMemberAdmin(admin.ModelAdmin):
             staff_user = User.objects.get(pk=user_id, is_staff=True)
         except User.DoesNotExist:
             return JsonResponse({"success": False, "error": "User not found"}, status=404)
+        if self._is_protected(request, staff_user):
+            return JsonResponse({"success": False, "error": "forbidden"}, status=403)
 
         try:
             from pos_app.models import POSStaffDiscount
@@ -1551,6 +1571,8 @@ class StaffMemberAdmin(admin.ModelAdmin):
             from admin_api.models import MobileAuthToken
 
             token = MobileAuthToken.objects.get(pk=token_id, user_id=user_id, is_revoked=False)
+            if self._is_protected(request, token.user):
+                return JsonResponse({"success": False, "error": "forbidden"}, status=403)
             token.revoke(reason="Revoked by admin from staff management")
             return JsonResponse({"success": True})
         except MobileAuthToken.DoesNotExist:
@@ -1956,7 +1978,7 @@ class CommunicationPreferenceAdmin(admin.ModelAdmin):
             level="SUCCESS",
         )
 
-    @admin.action(description=_("Export preferences as CSV"))
+    @admin.action(description=_("Export preferences as CSV"), permissions=["view"])
     def export_preferences_csv(self, request, queryset):
         """Export selected preferences as CSV for analysis."""
         import csv
@@ -2010,7 +2032,7 @@ class CommunicationPreferenceAdmin(admin.ModelAdmin):
 
         return response
 
-    @admin.action(description=_("Export preferences as JSON (with history)"))
+    @admin.action(description=_("Export preferences as JSON (with history)"), permissions=["view"])
     def export_preferences_json(self, request, queryset):
         """Export selected preferences as JSON with full change history for GDPR compliance."""
         import json

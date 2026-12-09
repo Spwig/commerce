@@ -9,10 +9,13 @@ from django.http import JsonResponse
 from django.template.loader import render_to_string
 from django.views.decorators.http import require_GET
 
+from staff_roles.decorators import requires_category
+
 from .models import ShippingPackage, TrackingEvent, WebhookLog
 
 
 @staff_member_required
+@requires_category("orders", "view", ajax=True)
 @require_GET
 def filter_shipping_packages(request):
     """AJAX filter endpoint for ShippingPackage entries."""
@@ -61,6 +64,7 @@ def filter_shipping_packages(request):
 
 
 @staff_member_required
+@requires_category("orders", "view", ajax=True)
 @require_GET
 def filter_tracking_events(request):
     """AJAX filter endpoint for TrackingEvent entries."""
@@ -95,6 +99,7 @@ def filter_tracking_events(request):
 
 
 @staff_member_required
+@requires_category("orders", "view", ajax=True)
 @require_GET
 def filter_webhook_logs(request):
     """AJAX filter endpoint for WebhookLog entries."""

@@ -17,14 +17,17 @@ from django.utils import timezone
 from django.utils.translation import gettext_lazy as _
 from django.views.decorators.http import require_http_methods
 
+from core.off_site import continue_to
 from email_system.models import EmailAccount
 from email_system.providers.registry import ProviderRegistry
 from email_system.utils.encryption import encrypt_credentials
+from staff_roles.decorators import requires_category, requires_category_access
 
 logger = logging.getLogger(__name__)
 
 
 @staff_member_required
+@requires_category("email", "full")
 @require_http_methods(["GET", "POST"])
 def oauth_initiate(request: HttpRequest, provider_key: str) -> HttpResponse:
     """
@@ -111,8 +114,7 @@ def oauth_initiate(request: HttpRequest, provider_key: str) -> HttpResponse:
 
         logger.info(f"Initiating OAuth flow for {provider_key}")
 
-        # Redirect to provider's authorization page
-        return redirect(auth_result["authorization_url"])
+        return continue_to(auth_result["authorization_url"])
 
     except Exception as e:
         logger.error(f"Error initiating OAuth flow for {provider_key}: {e}", exc_info=True)
@@ -121,6 +123,7 @@ def oauth_initiate(request: HttpRequest, provider_key: str) -> HttpResponse:
 
 
 @staff_member_required
+@requires_category("email", "full")
 @require_http_methods(["GET"])
 def oauth_callback(request: HttpRequest, provider_key: str) -> HttpResponse:
     """
@@ -331,6 +334,7 @@ def oauth_callback(request: HttpRequest, provider_key: str) -> HttpResponse:
 
 
 @staff_member_required
+@requires_category_access("email")
 @require_http_methods(["POST"])
 def test_connection(request: HttpRequest, account_id: str) -> JsonResponse:
     """
@@ -371,6 +375,7 @@ def test_connection(request: HttpRequest, account_id: str) -> JsonResponse:
 
 
 @staff_member_required
+@requires_category_access("email")
 @require_http_methods(["GET"])
 def oauth_setup_form(request: HttpRequest, provider_key: str) -> HttpResponse:
     """

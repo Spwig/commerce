@@ -140,7 +140,13 @@ class PaymentProviderBase(ABC):
                 'integrated_checkout': True, # Supports integrated (on-site) checkout
                 'webhooks': True,            # Supports webhook notifications
                 'multi_currency': True,      # Supports multiple currencies
+                'reliable_payment_status': True,  # See below
             }
+
+        Declare ``reliable_payment_status`` only if ``retrieve_payment_intent``
+        reports 'succeeded' for nothing but money that was captured and has not been
+        refunded in full. The platform then lets that status overrule a refused
+        confirmation and settle payments that were marked failed or canceled.
 
         Returns:
             Dictionary mapping capability names to boolean values

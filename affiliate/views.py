@@ -25,6 +25,9 @@ from rest_framework import permissions, status, viewsets
 from rest_framework.decorators import action
 from rest_framework.response import Response
 
+from staff_roles.decorators import requires_category_access, requires_permission
+from staff_roles.permissions import category_access_permission, staff_has_category
+
 from .decorators import rate_limit, track_affiliate_click
 from .models import (
     Affiliate,
@@ -60,9 +63,6 @@ logger = logging.getLogger(__name__)
 # ============================================
 # Mixins and Permissions
 # ============================================
-
-
-from staff_roles.decorators import requires_permission
 
 
 class AffiliateBrandingMixin:
@@ -101,7 +101,8 @@ class MerchantRequiredMixin(UserPassesTestMixin):
     def test_func(self):
         # Merchant dashboard is staff-only; previously merchants with programs
         # could access. Tighten to staff to match expected access control.
-        return self.request.user.is_authenticated and self.request.user.is_staff
+        level = "view" if self.request.method in permissions.SAFE_METHODS else "full"
+        return staff_has_category(self.request.user, "marketing", level=level)
 
     def handle_no_permission(self):
         messages.error(self.request, _("You need merchant access to view this page."))
@@ -115,15 +116,6 @@ class IsAffiliateOrReadOnly(permissions.BasePermission):
         if request.method in permissions.SAFE_METHODS:
             return True
         return obj.user == request.user
-
-
-class IsMerchantOrReadOnly(permissions.BasePermission):
-    """API permission: merchant can edit their programs"""
-
-    def has_object_permission(self, request, view, obj):
-        if request.method in permissions.SAFE_METHODS:
-            return True
-        return obj.merchant == request.user
 
 
 # ============================================
@@ -757,11 +749,18 @@ class ConversionPostbackView(View):
 class ProgramViewSet(viewsets.ModelViewSet):
     """API ViewSet for Programs"""
 
-    permission_classes = [permissions.IsAuthenticatedOrReadOnly, IsMerchantOrReadOnly]
+    permission_classes = [permissions.IsAuthenticatedOrReadOnly]
+
+    def get_permissions(self):
+        # A program sets its own commission rate and approval rules, so only
+        # staff may write one. Everyone else can read and apply.
+        if self.action in ("create", "update", "partial_update", "destroy"):
+            return [category_access_permission("marketing")()]
+        return super().get_permissions()
 
     def get_queryset(self):
         if self.request.user.is_authenticated:
-            if self.request.user.is_staff:
+            if staff_has_category(self.request.user, "marketing"):
                 return Program.objects.all()
             return Program.objects.filter(Q(merchant=self.request.user) | Q(status="active"))
         return Program.objects.filter(status="active")
@@ -838,8 +837,18 @@ class AffiliateViewSet(viewsets.ModelViewSet):
 
     permission_classes = [permissions.IsAuthenticated, IsAffiliateOrReadOnly]
 
+    def get_permissions(self):
+        # Deleting an affiliate takes their commission and payout history with it.
+        if self.action == "destroy":
+            return [category_access_permission("marketing")()]
+        return super().get_permissions()
+
+    def perform_update(self, serializer):
+        """Affiliates edit their own details, not who they are or their approval."""
+        serializer.save(user=serializer.instance.user, status=serializer.instance.status)
+
     def get_queryset(self):
-        if self.request.user.is_staff:
+        if staff_has_category(self.request.user, "marketing"):
             return Affiliate.objects.all()
         if hasattr(self.request.user, "affiliate_profile"):
             return Affiliate.objects.filter(user=self.request.user)
@@ -1016,7 +1025,8 @@ class LinkViewSet(viewsets.ModelViewSet):
     permission_classes = [permissions.IsAuthenticated]
 
     def get_queryset(self):
-        if self.request.user.is_staff:
+        level = "view" if self.request.method in permissions.SAFE_METHODS else "full"
+        if staff_has_category(self.request.user, "marketing", level=level):
             return Link.objects.all()
         if hasattr(self.request.user, "affiliate_profile"):
             return Link.objects.filter(affiliate=self.request.user.affiliate_profile)
@@ -1028,6 +1038,12 @@ class LinkViewSet(viewsets.ModelViewSet):
         if self.action == "list":
             return LinkListSerializer
         return LinkDetailSerializer
+
+    def perform_update(self, serializer):
+        """A link stays with the affiliate and program it was approved for."""
+        serializer.save(
+            affiliate=serializer.instance.affiliate, program=serializer.instance.program
+        )
 
     def perform_create(self, serializer):
         """Auto-assign affiliate from authenticated user and validate membership."""
@@ -1057,7 +1073,7 @@ class CommissionViewSet(viewsets.ReadOnlyModelViewSet):
     permission_classes = [permissions.IsAuthenticated]
 
     def get_queryset(self):
-        if self.request.user.is_staff:
+        if staff_has_category(self.request.user, "marketing"):
             return Commission.objects.all()
         if hasattr(self.request.user, "affiliate_profile"):
             return Commission.objects.filter(affiliate=self.request.user.affiliate_profile)
@@ -1084,8 +1100,15 @@ class PayoutViewSet(viewsets.ModelViewSet):
 
     permission_classes = [permissions.IsAuthenticated]
 
+    def get_permissions(self):
+        # Affiliates request payouts and see their own. Amount and status are the
+        # merchant's to change.
+        if self.action in ("update", "partial_update", "destroy"):
+            return [category_access_permission("marketing")()]
+        return super().get_permissions()
+
     def get_queryset(self):
-        if self.request.user.is_staff:
+        if staff_has_category(self.request.user, "marketing"):
             return Payout.objects.all()
         if hasattr(self.request.user, "affiliate_profile"):
             return Payout.objects.filter(affiliate=self.request.user.affiliate_profile)
@@ -1105,6 +1128,7 @@ class PayoutViewSet(viewsets.ModelViewSet):
 
 
 @staff_member_required
+@requires_category_access("marketing")
 def filter_programs(request):
     """
     AJAX endpoint for filtering affiliate programs.
@@ -1165,6 +1189,7 @@ def filter_programs(request):
 
 
 @staff_member_required
+@requires_category_access("marketing")
 def toggle_program_status(request, program_id):
     """
     AJAX endpoint for activating or pausing a program.
@@ -1220,6 +1245,7 @@ def toggle_program_status(request, program_id):
 
 
 @staff_member_required
+@requires_category_access("marketing")
 def program_wizard(request):
     """
     Multi-step wizard for creating affiliate programs.
@@ -1403,6 +1429,7 @@ def filter_affiliates(request):
 
 
 @staff_member_required
+@requires_category_access("marketing")
 def toggle_affiliate_status(request, affiliate_id):
     """
     AJAX endpoint for changing affiliate status (approve/suspend/activate).
@@ -1463,6 +1490,7 @@ def toggle_affiliate_status(request, affiliate_id):
 
 
 @staff_member_required
+@requires_category_access("marketing")
 def filter_memberships(request):
     """
     AJAX endpoint for filtering program memberships.
@@ -1532,6 +1560,7 @@ def filter_memberships(request):
 
 
 @staff_member_required
+@requires_category_access("marketing")
 def toggle_membership_status(request, membership_id):
     """
     AJAX endpoint for changing membership status (approve/reject).
@@ -1582,6 +1611,7 @@ def toggle_membership_status(request, membership_id):
 
 
 @staff_member_required
+@requires_category_access("marketing")
 def filter_program_members(request, program_id):
     """
     AJAX endpoint for filtering program members in the program detail dashboard.
@@ -1665,6 +1695,7 @@ def filter_program_members(request, program_id):
 
 
 @staff_member_required
+@requires_category_access("marketing")
 def update_program_status(request, program_id, new_status):
     """
     AJAX endpoint for updating program status (activate/pause/archive).

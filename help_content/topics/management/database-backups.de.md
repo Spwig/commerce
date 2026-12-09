@@ -2,103 +2,148 @@
 title: Datenbank-Backups
 ---
 
-Regelmäßige Backups schützen Ihre Store-Daten – Bestellungen, Kunden, Produkte und Konfiguration – vor Hardwareausfällen, versehentlichen Löschungen und anderen unerwarteten Ereignissen. Das Backup-System von Spwig ermöglicht es Ihnen, auf Anfrage Backups zu erstellen, automatische Zeitpläne festzulegen, Backups lokal herunterzuladen, aus einem beliebigen gespeicherten Backup wiederherzustellen und Backups auf entfernte Speicherorte wie Amazon S3 oder Google Drive zu kopieren.
+Regelmäßige Backups schützen die Daten Ihres Shops — Bestellungen, Kunden, Produkte und Konfiguration — vor Hardwareausfällen, versehentlichen Löschungen und anderen unerwarteten Ereignissen. Das Backup-System von Spwig ermöglicht es Ihnen, Backups auf Abruf zu erstellen, automatische Zeitpläne festzulegen, Backups lokal herunterzuladen, aus jedem gespeicherten Backup wiederherzustellen und Backups an entfernte Speicherziele wie Amazon S3 oder Google Drive zu kopieren.
 
-Navigieren Sie zu **Management > System Metrics** und verwenden Sie die Symbolleisten-Links, um die Backup-Tools zu öffnen.
+Navigieren Sie zu **Verwaltung > Systemmetriken** und verwenden Sie die Symbolleistenlinks, um auf die Backup-Tools zuzugreifen.
 
-![System Dashboard mit Backup-Tools](/static/core/admin/img/help/database-backups/system-dashboard.webp)
+![System-Dashboard mit Backup-Tools](/static/core/admin/img/help/database-backups/system-dashboard.webp)
 
-## Manuelles Erstellen eines Backups
+## Manuelles Backup erstellen
 
-Führen Sie ein Backup jederzeit vor dem Durchführen wichtiger Änderungen durch – beispielsweise bei einem Produktimport, einer Theme-Aktualisierung oder einer Plattform-Upgrade.
+Führen Sie ein Backup jederzeit vor größeren Änderungen durch — wie einem Produktimport, einem Theme-Update oder einem Plattform-Upgrade.
 
-1. Navigieren Sie zu **Management > System Metrics**
-2. Klicken Sie auf **Create Full Backup** in der Symbolleiste
-3. Geben Sie einen beschreibenden **Name** für das Backup an (z. B. `before-july-import`)
-4. Fügen Sie optional eine **Beschreibung** hinzu, um sich daran zu erinnern, warum dieses Backup erstellt wurde
-5. Wählen Sie einen **Backup-Typ**:
-   - **Full System** – sichert die Datenbank und alle Mediendateien (empfohlen)
-   - **Database Only** – sichert nur die Store-Daten, ohne hochgeladene Bilder und Dateien
-6. Wählen Sie **Kompression** (`gzip` ist der Standard und eignet sich gut für die meisten Stores)
-7. Klicken Sie auf **Create Backup**
+1. Navigieren Sie zu **Verwaltung > Systemmetriken**
+2. Klicken Sie in der Symbolleiste auf **Vollständiges Backup erstellen**
+3. Geben Sie einen beschreibenden **Namen** für das Backup ein (z. B. `vor-juli-import`)
+4. Wählen Sie den **Backup-Typ**:
+   - **Vollständiges System** — die Datenbank, alle Mediendateien und die Dateien herunterladbarer Produkte (empfohlen). Wenn es verschlüsselt ist, auch die Servereinstellungen und Schlüssel
+   - **Nur Datenbank** — nur Shopdaten, ohne hochgeladene Bilder und Dateien. Verwenden Sie dies, wenn Ihr Shop seine Mediendateien in S3 speichert: Andere Backups enthalten diese nicht
+5. Aktivieren Sie optional **Backup verschlüsseln** (siehe [Backups verschlüsseln](#encrypting-backups))
+6. Klicken Sie auf **Backup starten**
 
-Spwig erstellt das Backup im Hintergrund. Ein Fortschrittsindikator zeigt den aktuellen Status an. Nach Abschluss erscheint das Backup in der Liste **Database Backups** mit dem Status **Completed** und der Dateigröße.
+Spwig erstellt das Backup im Hintergrund. Ein Fortschrittsindikator zeigt die aktuelle Phase an. Wenn es abgeschlossen ist, erscheint das Backup auf der **Wiederherstellung**-Seite mit seiner Dateigröße. Wenn nicht genügend freier Speicherplatz vorhanden ist, stoppt das Backup, bevor es startet, und teilt Ihnen mit, wie viel benötigt wird.
 
 ## Backup herunterladen
 
-Sie können jedes abgeschlossene Backup herunterladen, um eine lokale Kopie auf Ihrem Computer zu speichern.
+Sie können jedes abgeschlossene Backup herunterladen, um eine lokale Kopie auf Ihrem Computer zu behalten.
 
-1. Navigieren Sie zu **Management > Database Backups**
-2. Finden Sie das Backup, das Sie herunterladen möchten
-3. Klicken Sie auf den **Download**-Button neben dem Backup
+1. Navigieren Sie zu **Verwaltung > Systemmetriken**
+2. Klicken Sie in der Symbolleiste auf **Wiederherstellung**
+3. Klicken Sie auf die Schaltfläche zum Herunterladen neben dem Backup
 
-Das Backup-Datei wird als komprimiertes Archiv heruntergeladen. Speichern Sie es an einem sicheren Ort – auf einem separaten Gerät oder in der Cloud –, damit Sie eine Kopie haben, die unabhängig von Ihrem Server ist.
+Die Backup-Datei wird als komprimiertes Archiv heruntergeladen. Bewahren Sie sie an einem sicheren Ort auf — auf einem separaten Gerät oder in der Cloud-Speicherung — damit Sie eine Kopie unabhängig von Ihrem Server haben. Sie enthält die Details Ihrer Kunden, daher halten Sie sie privat.
 
 ## Automatische Backups planen
 
-Automatische Backups laufen im Hintergrund, ohne dass Sie etwas tun müssen, sodass Ihre Daten auch geschützt sind, wenn Sie versehentlich manuelle Backups vergessen.
+Automatische Backups werden im Hintergrund ausgeführt, ohne dass Sie etwas tun müssen, sodass Ihre Daten geschützt sind, selbst wenn Sie vergessen, manuelle Backups zu erstellen.
 
-1. Navigieren Sie zu **Management > System Metrics**
-2. Klicken Sie auf **Backup Schedule**
-3. Aktivieren Sie **Enable Automatic Backups**
-4. Wählen Sie die **Frequency**:
-   - **Daily** – läuft einmal pro Tag zur von Ihnen festgelegten Zeit
-   - **Weekly** – läuft einmal pro Woche an dem Tag, den Sie auswählen
-   - **Monthly** – läuft an einem bestimmten Tag im Monat
-5. Wählen Sie die **Time**, zu der das Backup laufen soll (Serverzeit, typischerweise UTC – 03:00 AM ist eine gute Zeit mit geringem Verkehr)
-6. Wählen Sie den **Backup-Typ** (Full System oder Database Only)
-7. Legen Sie **Retention Days** fest – Backups, die älter als diese Anzahl von Tagen sind, werden automatisch gelöscht (Standard: 30 Tage)
-8. Aktivieren Sie optional **Encrypt Backup**, um das Backup-Datei im Ruhezustand zu verschlüsseln
-9. Wenn Sie entfernte Speicherorte konfiguriert haben, wählen Sie sie unter **Remote Destinations** aus, um geplante Backups automatisch hochzuladen
-10. Klicken Sie auf **Save Schedule**
+1. Navigieren Sie zu **Verwaltung > Systemmetriken**
+2. Klicken Sie auf **Backup-Zeitplan**
+3. Aktivieren Sie **Automatische Backups aktivieren**
+4. Legen Sie die **Häufigkeit** fest:
+   - **Täglich** — wird einmal pro Tag zur von Ihnen angegebenen Zeit ausgeführt
+   - **Wöchentlich** — wird einmal pro Woche am von Ihnen gewählten Tag ausgeführt
+   - **Monatlich** — wird an einem bestimmten Tag des Monats ausgeführt
+5. Legen Sie die **Zeit** fest, zu der das Backup ausgeführt werden soll (Serverzeit, typischerweise UTC — 03:00 Uhr ist eine gute Zeit mit wenig Verkehr)
+6. Wählen Sie den **Backup-Typ** (Vollständiges System oder Nur Datenbank)
+7. Legen Sie **Aufbewahrungstage** fest — Backups, die älter als diese Anzahl von Tagen sind, werden automatisch gelöscht (Standard: 30 Tage). Das neueste gute Backup wird immer behalten. Ein vollständiges Backup ist etwa so groß wie Ihre Mediendateien, daher können 30 davon einen kleinen Server füllen
+8. Aktivieren Sie optional **Backup verschlüsseln**, um die Backup-Datei im Ruhezustand zu verschlüsseln
+9. Wenn Sie entfernte Speicherziele konfiguriert haben, wählen Sie diese unter **Entfernte Ziele** aus, um geplante Backups automatisch hochzuladen
+10. Klicken Sie auf **Zeitplan speichern**
 
-Der **Next Run**-Zeitstempel wird sofort aktualisiert und zeigt an, wann das nächste automatische Backup stattfinden wird.
+Der Zeitstempel für die **Nächste Ausführung** wird sofort aktualisiert und zeigt an, wann das nächste automatische Backup stattfinden wird.
 
-## Aus einem Backup wiederherstellen
+## Backups verschlüsseln
 
-Das Wiederherstellen ersetzt Ihre aktuellen Store-Daten durch den Inhalt eines Backups. Verwenden Sie dies, um aus Datenverlusten zu recoveren oder unerwünschte Änderungen rückgängig zu machen.
+Ein verschlüsseltes Backup kann nur mit Ihrem Backup-Passwort geöffnet werden. Wir empfehlen dies, insbesondere wenn Sie Backups herunterladen oder an entfernte Speicherorte senden. Nur verschlüsselte Backups enthalten die Servereinstellungen und Schlüssel, die ein neuer Server benötigt, um Ihre gespeicherten Zahlungs- und E-Mail-Passwörter zu lesen.
 
-> **Wichtig:** Das Wiederherstellen ersetzt alle aktuellen Daten durch die Daten des Backups. Der Store wird während des Wiederherstellungsprozesses in den Wartungsmodus versetzt. Informieren Sie Ihr Team, bevor Sie eine Wiederherstellung durchführen.
+1.
 
-1. Navigieren Sie zu **Management > System Metrics**
-2. Klicken Sie auf **Restore** in der Symbolleiste
+Fügen Sie eine Zeile zur `.env`-Datei auf Ihrem Server hinzu: `BACKUP_PASSPHRASE=` gefolgt von einem langen Passwort
+2.
+
+Wenden Sie die Änderung an.
+
+Führen Sie im Ordner, der die `.env`-Datei enthält, normalerweise `/opt/spwig`, `docker compose up -d && docker compose restart nginx` aus.
+
+Nur den Store neu zu starten, reicht nicht aus, da die `.env`-Datei dabei nicht erneut eingelesen wird.
+
+Der Store ist für ein oder zwei Minuten nicht verfügbar
+3. **Bewahren Sie eine Kopie des Passworts an einem anderen Ort als auf dem Server auf.** Ohne dieses Passwort kann niemand Ihre verschlüsselten Backups öffnen, auch nicht der Spwig-Support
+
+Sie können ein verschlüsseltes Backup ohne Spwig öffnen: `gpg --decrypt backup.tar.gz.gpg > backup.tar.gz`
+
+## Wiederherstellung aus einem Backup
+
+Bei der Wiederherstellung werden Ihre aktuellen Store-Daten durch den Inhalt eines Backups ersetzt. Verwenden Sie diese Funktion, um Datenverluste zu beheben oder unerwünschte Änderungen rückgängig zu machen.
+
+> **Wichtig:** Bei der Wiederherstellung werden alle aktuellen Daten durch die Daten des Backups ersetzt. Während der Wiederherstellung wird Ihr Store in den Wartungsmodus versetzt. Informieren Sie Ihr Team, bevor Sie eine Wiederherstellung durchführen.
+
+1. Navigieren Sie zu **Verwaltung > Systemmetriken**
+2. Klicken Sie in der Symbolleiste auf **Wiederherstellen**
 3. Die Wiederherstellungsliste zeigt alle verfügbaren Backups mit ihren Daten und Größen an
-4. Klicken Sie auf **Restore** neben dem Backup, das Sie verwenden möchten
-5. Überprüfen Sie das Bestätigungsdialogfeld – es listet genau auf, was ersetzt wird
-6. Geben Sie bei Bedarf das Bestätigungsphrasen ein und klicken Sie auf **Execute Restore**
+4. Klicken Sie neben dem Backup, das Sie verwenden möchten, auf **Wiederherstellen**
+5. Wählen Sie aus, ob Sie die Datenbank oder die Mediendateien überspringen möchten
+6. Geben Sie `RESTORE` ein und klicken Sie auf **Wiederherstellung starten**
 
-Spwig zeigt eine Fortschrittsleiste an, während die Wiederherstellung durch ihre Schritte läuft (Sichern des aktuellen Zustands, Herunterladen des Backups, wenn es remote ist, Wiederherstellen der Datenbank, Wiederherstellen der Mediendateien). Nach Abschluss verlässt der Store automatisch den Wartungsmodus.
+Spwig schließt den Store, einschließlich seiner API und Hintergrundjobs, sodass keine neuen Bestellungen oder Zahlungen eintreffen. Es erstellt ein Sicherheitsbackup des aktuellen Stores, damit Sie die Wiederherstellung rückgängig machen können. Anschließend lädt es Ihr Backup in eine zweite Datenbank und wechselt nur dann zu dieser, wenn der Vorgang erfolgreich war. Falls etwas vor dem Wechsel fehlschlägt, bleiben die Daten Ihres Stores unverändert und der Store wird wieder geöffnet.
 
-## Remote Storage einrichten
+Gut zu wissen:
 
-Remote Storage kopiert Ihre Backups automatisch an einen externen Zielort – Amazon S3, Google Drive, Dropbox oder einen SFTP-Server. Dies schützt Sie vor Serverfehlern.
+- Bestellungen, die nach der Erstellung des Backups aufgegeben wurden, befinden sich nicht im wiederhergestellten Store. Sie befinden sich im Sicherheitsbackup
+- Zahlungen, die seit dem Backup eingegangen sind, befinden sich ebenfalls nicht im wiederhergestellten Store, und Ihr Zahlungsdienstleister wird sie nicht erneut melden. Vergleichen Sie die Zahlungen im Dashboard Ihres Dienstleisters mit Ihren Bestellungen, beginnend mit dem Datum des Backups
+- Bilder, die nach dem Backup hinzugefügt wurden, werden beibehalten
+- Alle Benutzer müssen sich erneut anmelden
+- **Automatische Jobs bleiben pausiert**, bis Sie sie wieder aktivieren: Abo-Zahlungen, Auszahlungen, geplante Kampagnen, Customer Journeys, Geschenkkarten-E-Mails und Erinnerungen. Der wiederhergestellte Store weiß nicht, was er nach der Erstellung des Backups getan hat, und würde es erneut tun. Auf jeder Admin-Seite wird ein Hinweis mit einem Link angezeigt, der Ihnen mitteilt, was Sie zuerst prüfen sollten. Abonnements bleiben so, wie sie heute sind, nicht so, wie sie im Backup waren: Ein Abo, das seitdem bezahlt, pausiert oder storniert wurde, wird nicht erneut berechnet. Der Hinweis listet diejenigen auf, die storniert oder pausiert wurden, sodass Sie alle, die versehentlich gestoppt wurden, wieder aktivieren können. Falls ein Kunde seine Karte oder Add-ons nach dem Backup geändert hat, prüfen Sie sein Abonnement, bevor Sie die Jobs wieder aktivieren
+- Einige E-Mails können ein zweites Mal versendet werden: solche, die zum Zeitpunkt der Backup-Erstellung auf den Versand warteten, sowie „Wieder verfügbar“-Mitteilungen
+- Die Servereinstellungen im Backup werden nicht angewendet. Sie dienen der Einrichtung eines neuen Servers
+- Die ersetzte Datenbank bleibt bis zu 7 Tage auf dem Server, falls etwas fehlt. Der Spwig-Support kann Ihnen helfen, darin nachzusehen
+- Die Wiederherstellungsseite zeigt an, wie die letzte Wiederherstellung ausgegangen ist. Falls dort steht, dass der Store neu gestartet werden muss, führen Sie `docker compose restart` im Ordner des Stores aus
 
-1. Navigieren Sie zu **Management > System Metrics**
-2. Klicken Sie auf **Remote Storage**
+### Wiederherstellung auf einem neuen Server
+
+1. Installieren Sie dieselbe Version von Spwig oder eine neuere
+2. Wenn das Backup verschlüsselt ist, öffnen Sie es und suchen Sie `config/keys.env`. Verwenden Sie seine Zeilen, um dieselben Zeilen in der `.env`-Datei des neuen Servers zu ersetzen, und führen Sie dann `docker compose up -d && docker compose restart nginx` aus. Ohne diese können gespeicherte Zahlungs- und E-Mail-Passwörter nicht gelesen werden
+3. Kopieren Sie die Backup-Datei in den `celery`-Container, z. B. `docker cp backup.tar.gz spwig_celery:/tmp/`
+4. Führen Sie `docker exec -it spwig_celery python manage.py restore_backup /tmp/backup.tar.gz` aus. Abonnements, die nach der Erstellung des Backups gelöscht wurden, sind wieder aktiv: Stornieren Sie sie, bevor Sie die automatischen Jobs wieder aktivieren
+5. Starten Sie den Store mit `docker compose restart` neu
+6. Vergleichen Sie Zahlungen, Erstattungen und Auszahlungen seit dem Backup mit Ihrem Zahlungsdienstleister und aktivieren Sie dann die automatischen Jobs im Adminbereich
+7. Aktivieren Sie Ihre Lizenz erneut und installieren Sie Ihre Zahlungs-, Versand- und Theme-Add-ons erneut aus dem Marketplace
+
+Stellen Sie nur eine Sicherungsdatei wieder her, der Sie vertrauen.
+
+Eine von einer anderen Person erstellte Datei könnte alles in Ihrem Shop ändern.
+
+## Einrichten der Fernspeicherung
+
+Die Fernspeicherung kopiert Ihre Sicherungen automatisch an einen externen Speicherort – Amazon S3, Google Drive, Dropbox oder einen SFTP-Server. Dies schützt Sie vor serverseitigen Ausfällen.
+
+1. Navigieren Sie zu **Verwaltung > Systemmetriken**
+2. Klicken Sie auf **Fernspeicherung**
 3. Klicken Sie auf **Ziel hinzufügen**
-4. Der Einrichtungsführer führt Sie durch drei Schritte:
-   - **Schritt 1**: Wählen Sie den Speichertyp (S3, Google Drive, Dropbox oder SFTP)
-   - **Schritt 2**: Geben Sie die Anmeldeinformationen für Ihren gewählten Anbieter ein (siehe Details unten)
+4. Der Einrichtungswizard führt Sie durch drei Schritte:
+   - **Schritt 1**: Wählen Sie Ihren Speichertyp (S3, Google Drive, Dropbox oder SFTP)
+   - **Schritt 2**: Geben Sie die Zugangsdaten für Ihren gewählten Anbieter ein (Details siehe unten)
    - **Schritt 3**: Benennen Sie das Ziel und testen Sie die Verbindung
-5. Nachdem der Verbindungstest erfolgreich war, klicken Sie auf **Speichern**
+5. Nach dem bestandenen Verbindungstest klicken Sie auf **Speichern**
 
 ### Amazon S3 (und S3-kompatible Dienste)
 
 Sie benötigen:
-- **Access Key ID** und **Secret Access Key** von Ihrem AWS IAM-Benutzer
-- **Bucket Name** – den S3-Bucket, in den Backups hochgeladen werden sollen
+- **Access Key ID** und **Secret Access Key** von Ihrem AWS-IAM-Benutzer
+- **Bucket-Name** – der S3-Bucket, in den die Sicherungen hochgeladen werden sollen
 - **Region** – die AWS-Region, in der sich der Bucket befindet (z. B. `us-east-1`)
-- Optional ein **Prefix** (Ordnerpfad innerhalb des Buckets, z. B. `spwig-backups/`)
+- Optional ein **Präfix** (Pfad innerhalb des Buckets, z. B. `spwig-backups/`)
 
-S3-kompatible Dienste (Backblaze B2, Wasabi, MinIO usw.) funktionieren auf die gleiche Weise – geben Sie die benutzerdefinierte Endpunkt-URL ein, wenn Sie dazu aufgefordert werden.
+S3-kompatible Dienste (Backblaze B2, Wasabi, MinIO usw.) funktionieren auf dieselbe Weise – geben Sie die benutzerdefinierte Endpunkt-URL ein, wenn Sie dazu aufgefordert werden.
 
 ### Google Drive
 
-Klicken Sie auf **Mit Google verbinden**, wenn Sie auf dem Schritt der Anmeldeinformationen sind. Spwig öffnet ein Google OAuth-Fenster – melden Sie sich an und erteilen Sie die Berechtigung, Dateien hochzuladen. Es gibt keine Anmeldeinformationen, die Sie manuell kopieren müssen.
+Klicken Sie im Schritt für die Zugangsdaten auf **Mit Google verbinden**. Spwig öffnet ein Google-OAuth-Fenster – melden Sie sich an und erteilen Sie die Berechtigung zum Hochladen von Dateien. Es müssen keine Zugangsdaten manuell kopiert werden.
 
 ### Dropbox
 
-Klicken Sie auf **Mit Dropbox verbinden**, wenn Sie auf dem Schritt der Anmeldeinformationen sind. Melden Sie sich bei Dropbox an und genehmigen Sie den Zugriff. Backups werden in den Ordner `Apps/Spwig` in Ihrem Dropbox-Ordner hochgeladen.
+Klicken Sie im Schritt für die Zugangsdaten auf **Mit Dropbox verbinden**. Melden Sie sich bei Dropbox an und genehmigen Sie den Zugriff. Sicherungen werden in einen `Apps/Spwig`-Ordner in Ihrer Dropbox hochgeladen.
 
 ### SFTP
 
@@ -106,17 +151,16 @@ Sie benötigen:
 - **Hostname** Ihres SFTP-Servers
 - **Port** (Standard: 22)
 - **Benutzername** und **Passwort** (oder SSH-Privatschlüssel)
-- **Remote Path** – den Ordner auf dem Server, in den Backups hochgeladen werden sollen
+- **Ferner Pfad** – das Verzeichnis auf dem Server, in das die Sicherungen hochgeladen werden sollen
 
-### Ziel als Standard einstellen
+### Ein Ziel als Standard festlegen
 
-Auf der Seite **Remote Storage** klicken Sie auf den Schalter neben einem beliebigen Ziel, um es zum **Standard** zu machen. Das Standardziel erhält automatisch jede Backup – manuell und geplant – ohne, dass Sie es jedes Mal auswählen müssen.
+Auf der Seite **Fernspeicherung** klicken Sie auf den Schalter neben einem beliebigen Ziel, um es als **Standard** zu festzulegen. Das Standardziel erhält automatisch jede Sicherung – manuell und geplant – ohne dass Sie es jedes Mal auswählen müssen.
 
 ## Tipps
 
-- Führen Sie vor jeder bedeutenden Änderung eine manuelle Sicherung durch: Produkteinläufe, Theme-Änderungen, Plattform-Upgrades oder Rabattkampagnen
-- Planen Sie tägliche Backups zu einer Zeit mit geringer Auslastung (z. B. 03:00 Uhr) um den Leistungsverlust zu minimieren
-- Richten Sie mindestens ein Remote Storage-Ziel ein, damit Backups auch dann noch vorhanden sind, wenn der Server selbst ein Problem hat
-- Die Einstellung **Retention Days** bestimmt, wie lange lokale Backups gespeichert werden – 30 Tage ist eine vernünftige Standardoption für die meisten Geschäfte, erhöhen Sie sie jedoch, wenn der Speicherplatz es zulässt
-- Nach einer Wiederherstellung überprüfen Sie einige Bestellungen und Produkte, um sicherzustellen, dass die Daten korrekt aussehen, bevor Sie das Geschäft manuell aus dem Wartungsmodus nehmen
-- Verschlüsselte Backups bieten eine zusätzliche Sicherheitsschicht, erfordern jedoch den Entschlüsselungsschlüssel, um sie wiederherzustellen – verlieren Sie ihn nicht
+- Führen Sie vor jeder wesentlichen Änderung eine manuelle Sicherung durch: Produktimporte, Theme-Änderungen, Plattform-Upgrades oder Rabattaktionen
+- Planen Sie tägliche Sicherungen zu Zeiten mit geringem Verkehr (z. B. 03:00 Uhr), um Leistungseinbußen zu minimieren
+- Richten Sie mindestens ein Ziel für die Fernspeicherung ein, damit Sicherungen erhalten bleiben, selbst wenn der Server selbst ein Problem hat
+- Die Einstellung **Aufbewahrungstage** steuert, wie lange lokale Sicherungen aufbewahrt werden – 30 Tage ist für die meisten Shops ein sinnvoller Standardwert, erhöhen Sie ihn jedoch, wenn der Speicherplatz es zulässt
+- Prüfen Sie nach einer Wiederherstellung einige Bestellungen und Produkte, um sicherzustellen, dass die Daten korrekt aussehen

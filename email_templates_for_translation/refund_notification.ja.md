@@ -22,9 +22,16 @@ category: Core E-commerce
         <mj-text>
           <strong>返金額：</strong>{{ refund_amount }}
         </mj-text>
+        {% if refund_parts %}
+        <mj-text>
+          <strong>返金先：</strong>{% for part in refund_parts %}<br />{{ part.method }}: {{ part.amount }}{% endfor %}
+        </mj-text>
+        {% endif %}
+        {% if refund_days %}
         <mj-text>
           返金は {{ refund_days }} 個の営業日以内にあなたのアカウントに表示されます。
         </mj-text>
+        {% endif %}
       </mj-column>
     </mj-section>
   </mj-body>
@@ -37,4 +44,7 @@ category: Core E-commerce
 
 返金額：{{ refund_amount }}
 
-返金は {{ refund_days }} 個の営業日以内にあなたのアカウントに表示されます。
+{% if refund_parts %}返金先：
+{% for part in refund_parts %}- {{ part.method }}: {{ part.amount }}
+{% endfor %}
+{% endif %}{% if refund_days %}返金は {{ refund_days }} 個の営業日以内にあなたのアカウントに表示されます。{% endif %}

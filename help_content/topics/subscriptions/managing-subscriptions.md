@@ -48,6 +48,11 @@ Use the filter panel on the right to narrow down subscriptions by:
 - **Status** — Filter by Active, Trial, Past Due, Paused, Canceled, or Expired
 - **Plan** — View subscriptions for a specific plan
 - **Provider Mode** — Native (Stripe/PayPal-managed) or Fallback (internal billing)
+- **First order: Never paid** — Subscriptions whose first order is unpaid or cancelled
+
+Subscriptions start when their first order is paid. With bank transfer or cash, that is when you mark the order as paid. Before version 1.9.1, a subscription could start without a payment. Look through the **Active** ones with **First order: Never paid** once after the update. If the money did arrive, for example by bank transfer, mark the order as paid. Otherwise cancel the subscription, or its next renewal is charged to the customer's saved card.
+
+Refunding or cancelling an order doesn't end a subscription that has already started. Cancel the subscription as well if it should end.
 
 Use the search bar to find subscriptions by customer email address.
 

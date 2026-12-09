@@ -24,13 +24,19 @@ from rest_framework.decorators import (
 )
 from rest_framework.exceptions import PermissionDenied
 from rest_framework.pagination import PageNumberPagination
-from rest_framework.permissions import AllowAny, IsAdminUser, IsAuthenticatedOrReadOnly
+from rest_framework.permissions import AllowAny, IsAuthenticatedOrReadOnly
 from rest_framework.response import Response
 
 from core.api.api_descriptions import PRODUCT_NOT_FOUND
 from core.api.authentication import HeadlessAPIMixin
-from core.api.throttling import GiftCardBalanceAnonThrottle, GiftCardBalanceUserThrottle
+from core.api.throttling import (
+    BROWSING_THROTTLES,
+    BrowsingThrottleMixin,
+    GiftCardBalanceAnonThrottle,
+    GiftCardBalanceUserThrottle,
+)
 from core.utils import get_default_currency
+from staff_roles.permissions import category_access_permission, staff_has_category
 
 from .filters import ProductFilter
 from .models import (
@@ -129,7 +135,7 @@ def region_filtered_products(queryset, region, request=None):
         tags=["Catalog"], summary=_("Get products in category"), parameters=[SHIP_ONLY_PARAM]
     ),
 )
-class CategoryViewSet(HeadlessAPIMixin, viewsets.ReadOnlyModelViewSet):
+class CategoryViewSet(BrowsingThrottleMixin, HeadlessAPIMixin, viewsets.ReadOnlyModelViewSet):
     """
     API endpoint for categories
 
@@ -282,7 +288,7 @@ class CategoryViewSet(HeadlessAPIMixin, viewsets.ReadOnlyModelViewSet):
         tags=["Catalog"], summary=_("Get brand products"), parameters=[SHIP_ONLY_PARAM]
     ),
 )
-class BrandViewSet(HeadlessAPIMixin, viewsets.ReadOnlyModelViewSet):
+class BrandViewSet(BrowsingThrottleMixin, HeadlessAPIMixin, viewsets.ReadOnlyModelViewSet):
     """
     API endpoint for brands
 
@@ -368,7 +374,9 @@ class BrandViewSet(HeadlessAPIMixin, viewsets.ReadOnlyModelViewSet):
     list=extend_schema(tags=["Catalog"], summary=_("List all product attributes")),
     retrieve=extend_schema(tags=["Catalog"], summary=_("Get attribute details with values")),
 )
-class ProductAttributeViewSet(HeadlessAPIMixin, viewsets.ReadOnlyModelViewSet):
+class ProductAttributeViewSet(
+    BrowsingThrottleMixin, HeadlessAPIMixin, viewsets.ReadOnlyModelViewSet
+):
     """
     API endpoint for product attributes
 
@@ -409,7 +417,7 @@ class ProductAttributeViewSet(HeadlessAPIMixin, viewsets.ReadOnlyModelViewSet):
     configurator_price=extend_schema(tags=["Catalog"], summary=_("Calculate configuration price")),
     configurator_presets=extend_schema(tags=["Catalog"], summary=_("Get configuration presets")),
 )
-class ProductViewSet(HeadlessAPIMixin, viewsets.ReadOnlyModelViewSet):
+class ProductViewSet(BrowsingThrottleMixin, HeadlessAPIMixin, viewsets.ReadOnlyModelViewSet):
     """
     API endpoint for products
 
@@ -1484,7 +1492,7 @@ class ProductViewSet(HeadlessAPIMixin, viewsets.ReadOnlyModelViewSet):
     retrieve=extend_schema(tags=["Catalog"], summary=_("Get collection details")),
     products=extend_schema(tags=["Catalog"], summary=_("Get products in collection")),
 )
-class CollectionViewSet(HeadlessAPIMixin, viewsets.ReadOnlyModelViewSet):
+class CollectionViewSet(BrowsingThrottleMixin, HeadlessAPIMixin, viewsets.ReadOnlyModelViewSet):
     """
     API endpoint for collections
 
@@ -1570,7 +1578,7 @@ class CollectionViewSet(HeadlessAPIMixin, viewsets.ReadOnlyModelViewSet):
     destroy=extend_schema(tags=["Reviews"], summary=_("Delete a review")),
     mark_helpful=extend_schema(tags=["Reviews"], summary=_("Mark review as helpful")),
 )
-class ProductReviewViewSet(HeadlessAPIMixin, viewsets.ModelViewSet):
+class ProductReviewViewSet(BrowsingThrottleMixin, HeadlessAPIMixin, viewsets.ModelViewSet):
     """
     API endpoint for product reviews
 
@@ -1595,7 +1603,7 @@ class ProductReviewViewSet(HeadlessAPIMixin, viewsets.ModelViewSet):
         queryset = ProductReview.objects.select_related("user", "product")
 
         # Only show approved reviews to non-staff
-        if not self.request.user.is_staff:
+        if not staff_has_category(self.request.user, "catalog"):
             queryset = queryset.filter(is_approved=True)
 
         # Filter by product if provided
@@ -1615,13 +1623,17 @@ class ProductReviewViewSet(HeadlessAPIMixin, viewsets.ModelViewSet):
 
     def perform_update(self, serializer):
         """Only allow users to update their own reviews"""
-        if serializer.instance.user != self.request.user and not self.request.user.is_staff:
+        if serializer.instance.user != self.request.user and not staff_has_category(
+            self.request.user, "catalog", level="full"
+        ):
             raise PermissionDenied(_("You can only edit your own reviews"))
         serializer.save()
 
     def perform_destroy(self, instance):
         """Only allow users to delete their own reviews"""
-        if instance.user != self.request.user and not self.request.user.is_staff:
+        if instance.user != self.request.user and not staff_has_category(
+            self.request.user, "catalog", level="full"
+        ):
             raise PermissionDenied(_("You can only delete your own reviews"))
         instance.delete()
 
@@ -1727,6 +1739,7 @@ class ProductReviewViewSet(HeadlessAPIMixin, viewsets.ModelViewSet):
     },
 )
 @api_view(["GET"])
+@throttle_classes(BROWSING_THROTTLES)
 @permission_classes([AllowAny])
 def product_recommendations(request):
     """
@@ -1803,6 +1816,7 @@ def product_recommendations(request):
     description=_("Retrieve catalog statistics including product counts, category counts, etc."),
 )
 @api_view(["GET"])
+@throttle_classes(BROWSING_THROTTLES)
 @permission_classes([AllowAny])
 def catalog_stats(request):
     """
@@ -1844,6 +1858,7 @@ def catalog_stats(request):
     },
 )
 @api_view(["GET"])
+@throttle_classes(BROWSING_THROTTLES)
 @permission_classes([AllowAny])
 def available_filters(request):
     """
@@ -1911,6 +1926,7 @@ def available_filters(request):
     },
 )
 @api_view(["GET"])
+@throttle_classes(BROWSING_THROTTLES)
 @permission_classes([AllowAny])
 def check_warehouse_stock(request, product_slug):
     """
@@ -2002,6 +2018,7 @@ def check_warehouse_stock(request, product_slug):
     },
 )
 @api_view(["GET"])
+@throttle_classes(BROWSING_THROTTLES)
 @permission_classes([AllowAny])
 def pickup_locations(request):
     """
@@ -2015,9 +2032,10 @@ def pickup_locations(request):
     Returns:
     - List of pickup locations with stock availability (if product_slug provided)
     """
-    # Get warehouses that support pickup (have shipping_location)
     warehouses = Warehouse.objects.filter(
-        is_active=True, shipping_location__isnull=False
+        is_active=True,
+        shipping_location__is_active=True,
+        shipping_location__accepts_pickup=True,
     ).select_related("shipping_location")
 
     # If product_slug provided, filter to locations with stock
@@ -2229,6 +2247,7 @@ def check_gift_card_balance(request):
     },
 )
 @api_view(["GET"])
+@throttle_classes(BROWSING_THROTTLES)
 @permission_classes([AllowAny])
 def product_availability(request, product_slug):
     """
@@ -2481,7 +2500,7 @@ def stock_notification_subscribe(request, product_slug):
     responses={200: OpenApiResponse(description=_("List of attribute assignments with values"))},
 )
 @api_view(["GET"])
-@permission_classes([IsAdminUser])
+@permission_classes([category_access_permission("catalog")])
 def list_product_attributes(request, product_id):
     product = get_object_or_404(Product, pk=product_id)
     assignments = (
@@ -2541,7 +2560,7 @@ def list_product_attributes(request, product_id):
     responses={200: OpenApiResponse(description=_("List of available attributes"))},
 )
 @api_view(["GET"])
-@permission_classes([IsAdminUser])
+@permission_classes([category_access_permission("catalog")])
 def search_available_attributes(request, product_id):
     product = get_object_or_404(Product, pk=product_id)
     assigned_ids = product.attribute_assignments.values_list("attribute_id", flat=True)
@@ -2590,7 +2609,7 @@ def search_available_attributes(request, product_id):
     },
 )
 @api_view(["POST"])
-@permission_classes([IsAdminUser])
+@permission_classes([category_access_permission("catalog")])
 def add_product_attribute(request, product_id):
     product = get_object_or_404(Product, pk=product_id)
     attribute_id = request.data.get("attribute_id")
@@ -2639,7 +2658,7 @@ def add_product_attribute(request, product_id):
     },
 )
 @api_view(["POST"])
-@permission_classes([IsAdminUser])
+@permission_classes([category_access_permission("catalog")])
 def remove_product_attribute(request, product_id, assignment_id):
     assignment = get_object_or_404(
         ProductAttributeAssignment, pk=assignment_id, product_id=product_id
@@ -2687,7 +2706,7 @@ def remove_product_attribute(request, product_id, assignment_id):
     },
 )
 @api_view(["POST"])
-@permission_classes([IsAdminUser])
+@permission_classes([category_access_permission("catalog")])
 def update_attribute_values(request, product_id, assignment_id):
     assignment = get_object_or_404(
         ProductAttributeAssignment, pk=assignment_id, product_id=product_id

@@ -2,12 +2,10 @@ import logging
 
 from django.contrib.auth.signals import user_logged_in
 from django.dispatch import receiver
-from django.utils import timezone
+
+from core.services.mfa_session import mark_session_mfa_verified
 
 logger = logging.getLogger(__name__)
-
-# Reuse the session key from MFA enforcement middleware
-MFA_VERIFIED_SESSION_KEY = "mfa_verified_at"
 
 
 @receiver(user_logged_in)
@@ -23,9 +21,7 @@ def bypass_mfa_for_sso(sender, request, user, **kwargs):
     if "SpwigOIDCBackend" not in backend:
         return
 
-    if not user.is_staff:
-        return
-
-    request.session[MFA_VERIFIED_SESSION_KEY] = timezone.now().isoformat()
-    request.session.modified = True
-    logger.info("SSO login: MFA verification bypassed for staff user %s", user.email)
+    # Not only staff: any account with 2FA counts as signed out until its session
+    # has finished it (MFASessionGateMiddleware).
+    mark_session_mfa_verified(request)
+    logger.info("SSO login: MFA verification bypassed for user %s", user.pk)

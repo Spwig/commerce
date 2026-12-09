@@ -15,11 +15,12 @@ from drf_spectacular.utils import (
     extend_schema,
     extend_schema_view,
 )
-from rest_framework import generics, permissions, status
+from rest_framework import generics, status
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
 from page_builder.models import Element
+from staff_roles.permissions import category_access_permission
 
 from .models import CustomElement, ElementBinding
 from .registry import BINDABLE_MODELS
@@ -80,7 +81,7 @@ Creates a new custom element.
 class CustomElementListAPI(generics.ListCreateAPIView):
     """List all custom elements or create a new one."""
 
-    permission_classes = [permissions.IsAdminUser]
+    permission_classes = [category_access_permission("content", "design")]
 
     def get_queryset(self):
         queryset = CustomElement.objects.all()
@@ -186,7 +187,7 @@ class CustomElementDetailAPI(generics.RetrieveUpdateDestroyAPIView):
 
     queryset = CustomElement.objects.all()
     serializer_class = CustomElementDetailSerializer
-    permission_classes = [permissions.IsAdminUser]
+    permission_classes = [category_access_permission("content", "design")]
 
 
 @extend_schema(
@@ -237,7 +238,7 @@ Each model includes:
 class BindableModelsAPI(APIView):
     """Return available bindable models and their fields."""
 
-    permission_classes = [permissions.IsAdminUser]
+    permission_classes = [category_access_permission("content", "design")]
 
     def get(self, request):
         # Convert lazy translations to strings for JSON serialization
@@ -281,7 +282,7 @@ Returns available image size presets for thumbnail selection.
 class ThumbnailPresetsAPI(APIView):
     """Return available thumbnail size presets."""
 
-    permission_classes = [permissions.IsAdminUser]
+    permission_classes = [category_access_permission("content", "design")]
 
     def get(self, request):
         try:
@@ -324,7 +325,7 @@ Creates a new page_builder Element and adds it to the custom element's tree.
 class ElementTreeAddAPI(APIView):
     """Add element to a custom element's tree."""
 
-    permission_classes = [permissions.IsAdminUser]
+    permission_classes = [category_access_permission("content", "design")]
 
     def post(self, request, pk):
         custom_element = get_object_or_404(CustomElement, pk=pk)
@@ -390,7 +391,7 @@ Updates an element's content or properties in the custom element tree.
 class ElementTreeUpdateAPI(APIView):
     """Update an element in a custom element's tree."""
 
-    permission_classes = [permissions.IsAdminUser]
+    permission_classes = [category_access_permission("content", "design")]
 
     def patch(self, request, pk, element_id):
         get_object_or_404(CustomElement, pk=pk)
@@ -436,7 +437,7 @@ Removes an element and its children from the custom element tree.
 class ElementTreeDeleteAPI(APIView):
     """Delete an element from a custom element's tree."""
 
-    permission_classes = [permissions.IsAdminUser]
+    permission_classes = [category_access_permission("content", "design")]
 
     def delete(self, request, pk, element_id):
         custom_element = get_object_or_404(CustomElement, pk=pk)
@@ -474,7 +475,7 @@ Creates or updates a data binding for an element.
 class ElementBindingAPI(APIView):
     """Manage element data bindings."""
 
-    permission_classes = [permissions.IsAdminUser]
+    permission_classes = [category_access_permission("content", "design")]
 
     def post(self, request, pk):
         """Create or update a binding."""
@@ -550,7 +551,7 @@ Deletes all element bindings for a custom element.
 class ElementBindingClearAPI(APIView):
     """Clear all bindings for a custom element."""
 
-    permission_classes = [permissions.IsAdminUser]
+    permission_classes = [category_access_permission("content", "design")]
 
     def delete(self, request, pk):
         """Delete all bindings for this custom element."""
@@ -583,7 +584,7 @@ Returns available page_builder element types for building custom elements.
 class ElementPrimitivesAPI(APIView):
     """Return available page_builder element types."""
 
-    permission_classes = [permissions.IsAdminUser]
+    permission_classes = [category_access_permission("content", "design")]
 
     def get(self, request):
         from page_builder.element_registry import get_registry
@@ -652,7 +653,7 @@ Includes tabs, properties, base_properties for PropertyRenderer integration.
 class ElementConfigAPI(APIView):
     """Return full config.json for an element type."""
 
-    permission_classes = [permissions.IsAdminUser]
+    permission_classes = [category_access_permission("content", "design")]
 
     def get(self, request, element_type):
         from page_builder.element_registry import get_registry
@@ -716,7 +717,7 @@ Applies a layout preset to a container element, creating child columns.
 class ContainerLayoutAPI(APIView):
     """Apply a layout preset to a container element."""
 
-    permission_classes = [permissions.IsAdminUser]
+    permission_classes = [category_access_permission("content", "design")]
 
     LAYOUT_CONFIGS = {
         "full-width": [{"flex": "1 1 100%"}],
@@ -800,7 +801,7 @@ Moves an element to a new parent container and/or position.
 class ElementMoveAPI(APIView):
     """Move an element to a new parent and/or position."""
 
-    permission_classes = [permissions.IsAdminUser]
+    permission_classes = [category_access_permission("content", "design")]
 
     def post(self, request, pk, element_id):
         get_object_or_404(CustomElement, pk=pk)
@@ -905,7 +906,7 @@ Renders an element from the custom element tree as HTML for visual preview.
 class ElementPreviewAPI(APIView):
     """Render element HTML for visual preview."""
 
-    permission_classes = [permissions.IsAdminUser]
+    permission_classes = [category_access_permission("content", "design")]
 
     def get(self, request, pk, element_id=None):
         import logging

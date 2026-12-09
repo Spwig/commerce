@@ -33,6 +33,7 @@ from dataclasses import dataclass
 from typing import TYPE_CHECKING
 
 from django.conf import settings
+from django.db import transaction
 
 from commerce.dto import QuoteRequest, QuoteResult
 from commerce.errors import QuoteDriftError
@@ -58,6 +59,8 @@ class PlacementRequest:
     expected_total: Money | None = None
     channel: str = "web"
     clear_session: bool = True
+    # The caller has closed the checkout's earlier, unpaid orders itself
+    earlier_attempts_closed: bool = False
 
 
 @dataclass(frozen=True, slots=True)
@@ -157,6 +160,23 @@ class OrderPlacementService:
                 # create_order copies onto the Order, exactly as today.
 
         success, message, order = CheckoutService.create_order(
-            session, clear_session=request.clear_session, channel=request.channel
+            session,
+            clear_session=request.clear_session,
+            channel=request.channel,
+            earlier_attempts_closed=request.earlier_attempts_closed,
         )
+        if success:
+            _record_affiliate(order)
         return PlacementResult(ok=success, order=order, message=message, quote=fresh)
+
+
+def _record_affiliate(order) -> None:
+    """Remember the affiliate who sent the customer. Never stops an order."""
+    from affiliate.attribution import record_referral
+    from referrals.middleware import get_current_request
+
+    try:
+        with transaction.atomic():
+            record_referral(order, get_current_request())
+    except Exception:
+        logger.exception(f"Could not record the affiliate of order {order.order_number}")

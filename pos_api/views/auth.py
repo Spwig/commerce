@@ -173,7 +173,7 @@ def pos_login(request):
 
     access_obj, refresh_obj = MobileAuthToken.create_token_pair(
         user=user,
-        device_id=f"pos-{terminal_uuid or 'unknown'}",
+        device_id=f"{MobileAuthToken.POS_DEVICE_PREFIX}{terminal_uuid or 'unknown'}",
         device_name=f"POS Terminal {terminal_uuid or 'unknown'}",
     )
 

@@ -16,10 +16,11 @@ from drf_spectacular.utils import (
 from rest_framework import serializers, status, viewsets
 from rest_framework.decorators import action
 from rest_framework.exceptions import ValidationError
-from rest_framework.permissions import IsAdminUser, IsAuthenticated
+from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
 
 from core.api.authentication import HeadlessAPIMixin
+from staff_roles.permissions import category_access_permission
 from wallet.api.serializers import (
     AdminTransactionSerializer,
     CustomerWalletListSerializer,
@@ -283,7 +284,7 @@ class AdminWalletViewSet(viewsets.ReadOnlyModelViewSet):
     Admin ViewSet for managing customer wallets.
     """
 
-    permission_classes = [IsAdminUser]
+    permission_classes = [category_access_permission("payments")]
 
     def get_serializer_class(self):
         if self.action == "list":
@@ -548,7 +549,7 @@ class AdminTransactionViewSet(viewsets.ReadOnlyModelViewSet):
     Admin ViewSet for viewing all wallet transactions.
     """
 
-    permission_classes = [IsAdminUser]
+    permission_classes = [category_access_permission("payments")]
     serializer_class = AdminTransactionSerializer
 
     def get_queryset(self):

@@ -10,6 +10,8 @@ from django.db import transaction
 from django.shortcuts import redirect, render
 from django.utils.translation import gettext_lazy as _
 
+from staff_roles.decorators import requires_category_access
+
 from .models import OAuthProviderSettings
 
 # Provider configuration data
@@ -81,6 +83,7 @@ PROVIDER_CONFIGS = {
 
 
 @staff_member_required
+@requires_category_access("settings")
 def oauth_dashboard(request):
     """OAuth provider dashboard showing all providers and their status"""
 
@@ -130,6 +133,7 @@ def oauth_dashboard(request):
 
 
 @staff_member_required
+@requires_category_access("settings")
 def oauth_provider_wizard(request, provider_type):
     """Setup wizard for OAuth providers"""
 

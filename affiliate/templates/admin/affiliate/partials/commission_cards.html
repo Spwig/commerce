@@ -76,7 +76,7 @@
                 {# Order Total Badge #}
                 <span class="list-row-card-badge">
                     <i class="fas fa-receipt"></i>
-                    {% trans "Order" %}: ${{ commission.order.total|floatformat:2 }}
+                    {% trans "Order" %}: {{ commission.order.total_amount }}
                 </span>
             </div>
 
@@ -90,7 +90,7 @@
                 <div class="list-row-card-stat">
                     <span class="list-row-card-stat-label">{% trans "Order Total" %}</span>
                     <span class="list-row-card-stat-value">
-                        ${{ commission.order.total|floatformat:2 }}
+                        {{ commission.order.total_amount }}
                     </span>
                 </div>
                 <div class="list-row-card-stat">

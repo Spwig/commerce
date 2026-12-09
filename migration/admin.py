@@ -15,6 +15,8 @@ from django.utils import timezone
 from django.utils.html import conditional_escape, format_html
 from django.utils.translation import gettext_lazy as _
 
+from staff_roles.admin_gates import GatedAdminViewMixin
+
 from .models import MigrationJob, MigrationLog, MigrationMapping, MigrationStep
 
 logger = logging.getLogger(__name__)
@@ -44,7 +46,7 @@ def _replace_connection_config(job, new_config):
 
 
 @admin.register(MigrationJob)
-class MigrationJobAdmin(admin.ModelAdmin):
+class MigrationJobAdmin(GatedAdminViewMixin, admin.ModelAdmin):
     """
     Modern admin interface for migration jobs with wizard-based workflow.
     """
@@ -325,125 +327,125 @@ class MigrationJobAdmin(admin.ModelAdmin):
             # Migration Wizard
             path(
                 "wizard/",
-                self.admin_site.admin_view(self.wizard_start),
+                self.gated_view(self.wizard_start, "change"),
                 name="migration_wizard_start",
             ),
             path(
                 "wizard/step1/",
-                self.admin_site.admin_view(self.wizard_step1),
+                self.gated_view(self.wizard_step1, "change"),
                 name="migration_wizard_step1",
             ),
             path(
                 "wizard/step2/<uuid:job_id>/",
-                self.admin_site.admin_view(self.wizard_step2),
+                self.gated_view(self.wizard_step2, "change"),
                 name="migration_wizard_step2",
             ),
             path(
                 "wizard/step3/<uuid:job_id>/",
-                self.admin_site.admin_view(self.wizard_step3),
+                self.gated_view(self.wizard_step3, "change"),
                 name="migration_wizard_step3",
             ),
             path(
                 "wizard/step4/<uuid:job_id>/",
-                self.admin_site.admin_view(self.wizard_step4),
+                self.gated_view(self.wizard_step4, "change"),
                 name="migration_wizard_step4",
             ),
             path(
                 "wizard/step5/<uuid:job_id>/",
-                self.admin_site.admin_view(self.wizard_step5),
+                self.gated_view(self.wizard_step5, "change"),
                 name="migration_wizard_step5",
             ),
             path(
                 "wizard/step6/<uuid:job_id>/",
-                self.admin_site.admin_view(self.wizard_step6),
+                self.gated_view(self.wizard_step6, "change"),
                 name="migration_wizard_step6",
             ),
             # Actions
             path(
                 "<uuid:job_id>/rollback/",
-                self.admin_site.admin_view(self.rollback_migration),
+                self.gated_view(self.rollback_migration, "change"),
                 name="migration_job_rollback",
             ),
             path(
                 "<uuid:job_id>/start/",
-                self.admin_site.admin_view(self.start_migration),
+                self.gated_view(self.start_migration, "change"),
                 name="migration_job_start",
             ),
             path(
                 "<uuid:job_id>/retry/",
-                self.admin_site.admin_view(self.retry_migration),
+                self.gated_view(self.retry_migration, "change"),
                 name="migration_job_retry",
             ),
             path(
                 "<uuid:job_id>/cancel/",
-                self.admin_site.admin_view(self.cancel_migration),
+                self.gated_view(self.cancel_migration, "change"),
                 name="migration_job_cancel",
             ),
             path(
                 "<uuid:job_id>/delete/",
-                self.admin_site.admin_view(self.delete_migration),
+                self.gated_view(self.delete_migration, "delete"),
                 name="migration_job_delete",
             ),
             path(
                 "<uuid:job_id>/progress/",
-                self.admin_site.admin_view(self.get_progress),
+                self.gated_view(self.get_progress, "change"),
                 name="migration_job_progress",
             ),
             path(
                 "<uuid:job_id>/logs/",
-                self.admin_site.admin_view(self.get_logs),
+                self.gated_view(self.get_logs, "change"),
                 name="migration_job_logs",
             ),
             # API endpoints
             path(
                 "api/test-connection/<uuid:job_id>/",
-                self.admin_site.admin_view(self.test_connection),
+                self.gated_view(self.test_connection, "change"),
                 name="migration_test_connection",
             ),
             path(
                 "api/preview-data/<uuid:job_id>/",
-                self.admin_site.admin_view(self.preview_data),
+                self.gated_view(self.preview_data, "change"),
                 name="migration_preview_data",
             ),
             path(
                 "api/start-import/<uuid:job_id>/",
-                self.admin_site.admin_view(self.start_import),
+                self.gated_view(self.start_import, "change"),
                 name="migration_start_import",
             ),
             path(
                 "api/download-template/<str:template_type>/",
-                self.admin_site.admin_view(self.download_template),
+                self.gated_view(self.download_template, "change"),
                 name="migration_download_template",
             ),
             path(
                 "api/download-bridge-plugin/",
-                self.admin_site.admin_view(self.download_bridge_plugin),
+                self.gated_view(self.download_bridge_plugin, "change"),
                 name="migration_download_bridge_plugin",
             ),
             path(
                 "api/download-report/<uuid:job_id>/",
-                self.admin_site.admin_view(self.download_report),
+                self.gated_view(self.download_report, "change"),
                 name="migration_download_report",
             ),
             path(
                 "api/download-logs/<uuid:job_id>/",
-                self.admin_site.admin_view(self.download_logs),
+                self.gated_view(self.download_logs, "change"),
                 name="migration_download_logs",
             ),
             # Link rewriting endpoints
             path(
                 "api/content-links/<uuid:job_id>/update/",
-                self.admin_site.admin_view(self.update_content_link),
+                self.gated_view(self.update_content_link, "change"),
                 name="migration_update_content_link",
             ),
             path(
                 "api/content-links/<uuid:job_id>/apply/",
-                self.admin_site.admin_view(self.apply_content_links),
+                self.gated_view(self.apply_content_links, "change"),
                 name="migration_apply_content_links",
             ),
             path(
                 "api/content-links/<uuid:job_id>/bulk-approve/",
-                self.admin_site.admin_view(self.bulk_approve_content_links),
+                self.gated_view(self.bulk_approve_content_links, "change"),
                 name="migration_bulk_approve_content_links",
             ),
         ]

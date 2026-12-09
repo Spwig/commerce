@@ -110,23 +110,38 @@ class Command(BaseCommand):
                 self.style.SUCCESS(f"✓ Created SalesRegion: {region.name} ({region.code})")
             )
         else:
-            # Update existing region to include this country if not already present
+            # Existing region: get_or_create ignored the defaults above, so
+            # explicitly reconcile the fields the command arguments configure
+            # with what was requested. Name/code/priority/is_active are
+            # intentionally left untouched — the command exposes no argument
+            # for them, and silently reactivating a region a merchant
+            # deliberately deactivated would override their configuration.
+            changes = []
             if country not in region.countries:
                 region.countries.append(country)
+                changes.append(f"added country {country}")
+            if region.default_currency != currency:
+                region.default_currency = currency
+                changes.append(f"set currency to {currency}")
+
+            if changes:
                 region.save()
                 self.stdout.write(
                     self.style.SUCCESS(
-                        f'✓ Updated SalesRegion "{region.name}" to include country: {country}'
+                        f'✓ Updated SalesRegion "{region.name}": {", ".join(changes)}'
                     )
                 )
             else:
                 self.stdout.write(
                     self.style.WARNING(
-                        f'⚠ SalesRegion "{region.name}" already exists and includes {country}'
+                        f'⚠ SalesRegion "{region.name}" already matches the requested configuration'
                     )
                 )
 
-        # Create or update Warehouse
+        # Create or update Warehouse. get_or_create only applies the defaults on
+        # insert; an existing warehouse (matched by code) is then reconciled
+        # below so a rerun never strands it under a different region or leaves
+        # stale address details behind.
         warehouse, warehouse_created = Warehouse.objects.get_or_create(
             code=warehouse_code,
             defaults={
@@ -141,8 +156,8 @@ class Command(BaseCommand):
                 "is_active": True,
                 "fulfillment_priority": 100,
                 "stock_buffer_percentage": 10,
-                "contact_email": email,
-                "contact_phone": phone,
+                "contact_email": email or "",
+                "contact_phone": phone or "",
             },
         )
 
@@ -151,7 +166,46 @@ class Command(BaseCommand):
                 self.style.SUCCESS(f"✓ Created Warehouse: {warehouse.name} ({warehouse.code})")
             )
         else:
-            self.stdout.write(self.style.WARNING(f'⚠ Warehouse "{warehouse.name}" already exists'))
+            # Existing warehouse: get_or_create ignored the defaults above, so
+            # explicitly reconcile only the fields the command arguments
+            # configure. Fields with no corresponding argument
+            # (address_line2, fulfillment_priority, stock_buffer_percentage,
+            # is_active) are left untouched so a rerun never wipes merchant
+            # configuration — in particular, a warehouse a merchant
+            # deliberately deactivated is not silently reactivated.
+            # Contact details are only overwritten when actually supplied.
+            changes = []
+            updates = {
+                "name": warehouse_name,
+                "region": region,
+                "address_line1": address,
+                "city": city,
+                "state_province": state,
+                "postal_code": postal_code,
+                "country": country,
+            }
+            if email:
+                updates["contact_email"] = email
+            if phone:
+                updates["contact_phone"] = phone
+
+            for field, value in updates.items():
+                if getattr(warehouse, field) != value:
+                    setattr(warehouse, field, value)
+                    changes.append(field)
+
+            if changes:
+                warehouse.save()
+                self.stdout.write(
+                    self.style.SUCCESS(f"✓ Updated Warehouse: {warehouse.name} ({warehouse.code})")
+                )
+            else:
+                self.stdout.write(
+                    self.style.WARNING(
+                        f'⚠ Warehouse "{warehouse.name}" already matches the requested '
+                        "configuration"
+                    )
+                )
 
         # Summary
         self.stdout.write("\n" + "=" * 50)

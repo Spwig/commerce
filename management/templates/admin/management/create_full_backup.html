@@ -108,12 +108,12 @@
                 </div>
                 <div class="toggle-group">
                     <label class="toggle-switch">
-                        <input type="checkbox" name="encrypt" id="encrypt">
+                        <input type="checkbox" name="encrypt" id="encrypt"{% if not can_encrypt %} disabled{% endif %}>
                         <span class="toggle-slider"></span>
                     </label>
                     <div>
                         <div class="toggle-label">{% trans "Encrypt Backup" %}</div>
-                        <div class="toggle-desc">{% trans "Encrypt the backup file for additional security" %}</div>
+                        <div class="toggle-desc">{% if can_encrypt %}{% trans "Encrypt the backup file for additional security" %}{% else %}{% trans "To use this, set BACKUP_PASSPHRASE in the store's .env file. The help page explains how." %}{% endif %}</div>
                     </div>
                 </div>
             </div>
@@ -140,6 +140,9 @@
                     </div>
                 </div>
                 {% endfor %}
+                <p class="help-text" style="margin-top: 8px;">
+                    {% trans "Without encryption, the server's settings and keys are left out. You then have to enter payment and email passwords again on a new server." %}
+                </p>
                 <p class="help-text" style="margin-top: 8px;">
                     <a href="{% url 'admin:management_storage_destinations' %}">
                         <i class="fas fa-plus"></i> {% trans "Manage destinations" %}

@@ -30,6 +30,7 @@ from email_system.models import EmailAccount
 from email_system.providers.registry import ProviderRegistry
 from email_system.utils.encryption import encrypt_credentials
 from providers_common.utils import load_manifest_translations, validate_credential_fields
+from staff_roles.decorators import requires_category_access
 
 logger = logging.getLogger(__name__)
 
@@ -192,6 +193,7 @@ class WizardSessionMixin:
 
 
 @method_decorator(staff_member_required, name="dispatch")
+@method_decorator(requires_category_access("email"), name="dispatch")
 class ProviderWizardStep1View(WizardSessionMixin, View):
     """
     Step 1: Select Email Provider
@@ -518,6 +520,7 @@ class ProviderWizardStep1View(WizardSessionMixin, View):
 
 
 @method_decorator(staff_member_required, name="dispatch")
+@method_decorator(requires_category_access("email"), name="dispatch")
 class ProviderWizardStep2View(WizardSessionMixin, View):
     """
     Step 2: Configure Credentials
@@ -780,6 +783,7 @@ class ProviderWizardStep2View(WizardSessionMixin, View):
 
 
 @method_decorator(staff_member_required, name="dispatch")
+@method_decorator(requires_category_access("email"), name="dispatch")
 class ProviderWizardStep3View(WizardSessionMixin, View):
     """
     Step 3: Sender Configuration
@@ -902,6 +906,7 @@ class ProviderWizardStep3View(WizardSessionMixin, View):
 
 
 @method_decorator(staff_member_required, name="dispatch")
+@method_decorator(requires_category_access("email"), name="dispatch")
 class ProviderWizardStep4View(WizardSessionMixin, View):
     """
     Step 4: DNS Configuration & Validation
@@ -1302,6 +1307,7 @@ class ProviderWizardStep4View(WizardSessionMixin, View):
 
 
 @method_decorator(staff_member_required, name="dispatch")
+@method_decorator(requires_category_access("email"), name="dispatch")
 class ProviderWizardStep5View(WizardSessionMixin, View):
     """
     Step 5: Test Send
@@ -1577,6 +1583,7 @@ This is an automated test message from Spwig Email System Setup Wizard
 
 
 @method_decorator(staff_member_required, name="dispatch")
+@method_decorator(requires_category_access("email"), name="dispatch")
 class ProviderWizardStep6View(WizardSessionMixin, View):
     """
     Step 6: Complete

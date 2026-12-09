@@ -2,7 +2,7 @@
 title: 配置商店设置
 ---
 
-商店设置是配置商店身份、本地化、品牌和操作首选项的中心位置。导航到 **设置 > 商店设置** 开始。
+商店设置是配置商店身份、本地化、品牌以及运营偏好的中心位置。导航至 **设置 > 商店设置** 以开始操作。
 
 ![商店设置常规选项卡](/static/core/admin/img/help/store-settings/store-settings-general.webp)
 
@@ -12,19 +12,20 @@ title: 配置商店设置
 
 ### 商店身份
 
-- **商店名称** — 在页面标题、电子邮件和管理面板标题栏中显示的名称。
-- **标语** — 商店的简短描述，用于SEO和社交媒体分享。
-- **网站URL** — 商店的公共网址。这在电子邮件、站点地图生成和链接建设中使用。
+- **商店名称** — 显示在页面标题、电子邮件和管理员页眉中的名称。
+- **标语** — 商店的简短描述，用于 SEO 和社交分享。
+- **站点 URL** — 商店的公开网络地址。这用于电子邮件、站点地图生成和链接构建。
+- **无头店面 URL** — 仅适用于客户通过 Spwig API 连接的独立网站购物的商店。输入该站点的地址，例如 `https://shop.example.com`。当客户在那里请求密码重置时，电子邮件中的链接将打开该站点。如果客户在您的 Spwig 店面购物，请留空。
 
 ### 联系信息
 
-- **联系电子邮件** — 接收订单通知，并在客户沟通中显示。
-- **电话号码** — 可选的支持电话号码，在页脚和电子邮件中显示。
+- **联系邮箱** — 接收订单通知，并显示在客户沟通中。
+- **电话号码** — 可选的支持电话号码，显示在页脚和电子邮件中。
 
-### 业务地址
+### 商业地址
 
-输入完整的地址（街道、城市、州、邮政编码、国家）。这将用于：
-- 运费起点计算
+输入您的完整地址（街道、城市、州/省、邮政编码、国家/地区）。这用于：
+- 发货起点计算
 - 税务计算
 - 法律要求和发票
 
@@ -32,23 +33,23 @@ title: 配置商店设置
 
 ### 标志
 
-上传商店标志（推荐PNG或SVG，约200x50像素，透明背景）。标志将出现在：
-- 商店前台标题栏
+上传您的商店标志（建议使用 PNG 或 SVG，约 200x50px，透明背景）。标志出现在：
+- 店面页眉
 - 电子邮件模板
 - 管理面板
 
-### Favicon
+### 网站图标
 
-上传正方形favicon（ICO或PNG，32x32像素）。它将显示为：
-- 浏览器标签图标
+上传方形网站图标（ICO 或 PNG，32x32px）。它显示为：
+- 浏览器标签页图标
 - 书签图标
-- 移动主屏幕图标
+- 移动设备主屏幕图标
 
 ## 本地化
 
 ### 默认语言
 
-从10个支持的选项中选择商店的主要语言：
+从 10 种受支持的语言中选择您的商店主要语言：
 
 | 语言 | 代码 |
 |----------|------|
@@ -61,233 +62,217 @@ title: 配置商店设置
 | 简体中文 | zh-hans |
 | 繁体中文 | zh-hant |
 | 俄语 | ru |
-| 阿拉伯语 | ar |
+| 阿拉伯语 | ar |,
 
-默认语言控制管理界面语言和前台内容的回退语言。
+默认语言控制管理界面语言和商店内容的回退语言。
 
 ### 时区
 
-选择商店的时区以获得准确的订单时间戳、计划促销和报告。
+选择商店的时区以确保订单时间戳、计划促销和报告的准确性。
 
 ### 货币
 
-- **Default Currency** — The primary currency for pricing and accounting.
-- **Multi-Currency** — Enable to let customers view prices in their preferred currency with automatic conversion using real-time exchange rates.
+- **默认货币** — 价格和会计的主要货币。
+- **多货币** — 启用以允许客户以他们偏好的货币查看价格，并使用实时汇率进行自动转换。
 
-Configure additional currencies in **Settings > Store Settings > Currency**.
+在 **设置 > 商店设置 > 货币** 中配置其他货币。
 
-## E-Commerce Settings
+## 电商业务设置
 
-### Guest Checkout
+### 顾客无需注册即可结账
 
-Allow purchases without creating an account:
-- Faster checkout flow
-- Lower friction for first-time buyers
-- Captures less customer data
+允许不创建账户进行购买：
+- 更快的结账流程
+- 降低首次买家的摩擦
+- 收集较少的客户数据
 
-### Account Creation Timing
+### 账户创建时机
 
-Control when customers are prompted to create an account:
+控制客户何时被提示创建账户：
 
-| Option | Description |
+| 选项 | 描述 |
 |--------|-------------|
-| **After Purchase (Recommended)** | Prompt for account creation after a successful order — leverages post-purchase goodwill for best conversion |
-| **During Checkout** | Create an account before payment is processed |
-| **Before Checkout** | Require an account before shopping (not recommended — reduces conversion) |
+| **购买后（推荐）** | 在成功下单后提示创建账户 —— 利用购买后的良好意愿以获得最佳转化率 |
+| **结账期间** | 在处理付款前创建账户 |
+| **结账前** | 要求在购物前创建账户（不推荐 —— 降低转化率） |
 
-You can also set a custom **Account Creation Message** to explain the benefits of registering.
+您也可以设置自定义 **账户创建信息** 以解释注册的好处。
 
-### Inventory Defaults
+### 库存默认设置
 
-- **Track Inventory** — Enable stock tracking globally
-- **Low Stock Threshold** — Stock level at which low-stock alerts are sent to the admin email (default: 10 units)
+- **跟踪库存** —— 全局启用库存跟踪
+- **低库存阈值** —— 库存水平低于此值时会向管理员邮箱发送低库存警报（默认：10 单位）
 
-### Inventory Intelligence
+### 库存智能
 
-![Inventory Intelligence card showing Default Reorder Lead Time, Safety Stock Multiplier, Velocity Calculation Window, Allow Backorders by Default, and Low Stock Alert Frequency fields](/static/core/admin/img/help/store-settings/ecommerce-inventory-intelligence.webp)
+![库存智能卡片，显示默认再订购提前时间、安全库存乘数、速度计算窗口、默认允许缺货、低库存警报频率字段](/static/core/admin/img/help/store-settings/ecommerce-inventory-intelligence.webp)
 
-These settings tune the automatic reorder, safety-stock, and sales-velocity calculations, and control how out-of-stock and low-stock situations are handled.
+保留所有markdown格式、图像路径、代码块和术语。
 
-- **Default Reorder Lead Time (Days)** — How many days it typically takes to receive restock from your supplier once you place an order (default: 14).
+这些设置用于调整自动补货、安全库存和销售速度的计算，并控制如何处理缺货和低库存情况。
 
-Forecasting uses this to flag products that need reordering *now* to avoid a stockout before the new stock arrives.
-- **Safety Stock Multiplier** — A buffer applied on top of expected demand to absorb sales spikes or supplier delays.
+- **默认补货提前期（天）** —— 你下单后从供应商处补货通常需要多少天（默认：14）。预测会使用此值来标记需要立即补货的产品，以避免新库存到达前出现缺货。
+- **安全库存倍数** —— 在预期需求基础上增加的缓冲，用于应对销售激增或供应商延迟。例如，倍数为 `1.5` 会增加 50% 的缓冲，使安全库存比计算值高出 50%；`2.0` 会使其翻倍。对于缺货成本较高的产品（畅销品、季节性商品）应提高此值；对于滞销库存，不希望过多订购的则应降低此值。
+- **销售速度计算窗口（天）** —— Spwig 用于计算每个产品的销售速度的回顾窗口，这反过来驱动补货建议和库存天数（默认：30）。较短的窗口对近期需求变化反应更快；较长的窗口可以平滑季节性波动，避免单个繁忙周影响预测。
+- **默认允许预售** —— 新建产品时的初始预售设置（默认关闭）。每个产品仍可以在其产品页面上单独覆盖此设置，现有产品会保留其当前设置 —— 更改此设置仅会影响新产品的默认设置，不会对现有目录进行回溯更新。
+- **低库存警报频率** —— Spwig 移动应用通知低库存的频率：**实时** 会在产品库存低于低库存阈值时立即发送推送通知；**每日摘要** 和 **每周总结** 则在该时间点发送一条推送通知，汇总所有当前低库存产品。此设置仅在 **低库存警报**（下方的电子邮件设置）启用时生效 —— 当警报关闭时，任何频率都不会发送通知。
 
-For example, a multiplier of `1.5` builds in a 50% buffer above your calculated safety stock; `2.0` doubles it.
+### 单据与发票
 
-Raise this for products where running out is costly (best sellers, seasonal items); lower it for slow-moving stock you don't want to over-order.
-- **Velocity Calculation Window (Days)** — The look-back window Spwig uses to calculate each product's sales velocity, which in turn drives reorder suggestions and days-of-supply figures (default: 30).
+![单据与发票卡片，显示已填写示例值的税号/增值税号、发票页脚文本、装箱单页脚文本和单据 Logo 宽度字段](/static/core/admin/img/help/store-settings/ecommerce-documents-invoicing.webp)
 
-A shorter window reacts faster to recent demand shifts; a longer window smooths out seasonal spikes so a single busy week doesn't skew the forecast.
-- **Allow Backorders by Default** — The initial backorder setting applied to newly created products (off by default).
+这些字段用于填充 Spwig 为订单生成的发票和装箱单——例如，当商家下载或发送 PDF 发票，或为发货打印装箱单时。
 
-Each product can still override it individually on its own product page, and existing products keep whatever setting they already have — changing this only changes the default new products start with, it does not retroactively update your catalog.
-- **Low Stock Alert Frequency** — How often your Spwig mobile app is notified about low stock: **Real-time** sends a push notification the moment a product crosses its low-stock threshold; **Daily Digest** and **Weekly Summary** instead send a single push summarizing all currently low-stock products on that schedule.
-
-This setting only takes effect while **Low Stock Alerts** (Email Settings, below) is enabled — with alerts off, no notifications go out on any frequency.
-
-### Documents & Invoicing
-
-![Documents & Invoicing card showing Tax ID / VAT Number, Invoice Footer Text, Packing Slip Footer Text, and Document Logo Width fields filled in with example values](/static/core/admin/img/help/store-settings/ecommerce-documents-invoicing.webp)
-
-这些字段会填充Spwig为订单生成的发票和装箱单 —— 例如当商家下载或通过电子邮件发送PDF发票，或者为发货打印装箱单时。
-
-- **税号 / VAT号码** —— 您企业的税务识别号码。在生成的发票上打印，以满足当地的税务文件要求。
-- **发票页脚文字** —— 显示在每个生成的发票底部的自由文本。常见用途：付款条款（"30天内付款"）、感谢信息或银行转账详情。
-- **装箱单页脚文字** —— 显示在每个生成的装箱单底部的自由文本。常见用途：退换货说明或给仓库/履约团队的备注。
-- **文档Logo宽度（像素）** —— 您的商店Logo在生成的PDF发票和装箱单中的宽度（默认：200像素）。高度会自动按比例缩放，以保持您的Logo的宽高比。Logo图片本身来自您的 **Logo**（品牌，见上文） —— SVG格式的Logo不会在PDF文档中绘制，因此如果您在店铺前端使用矢量图形，请上传PNG或JPG格式的Logo版本。
+- **税号 / 增值税号** — 您的企业税务识别号。打印在生成的发票上，以满足当地税务文档要求。
+- **发票页脚文本** — 显示在每张生成发票底部的自由文本。常见用途：付款条款（“30 天内付款”）、感谢语或银行转账详情。
+- **装箱单页脚文本** — 显示在每张生成装箱单底部的自由文本。常见用途：退货说明或致仓库/履约团队的备注。
+- **单据 Logo 宽度 (px)** — 您的商店 Logo 在生成的 PDF 发票和装箱单上显示的宽度（默认：200px）。高度会自动按比例缩放，以保持 Logo 的比例。Logo 图像本身来自您的 **Logo**（品牌设置，见上文）——SVG Logo 不会绘制在 PDF 单据上，因此如果您在店面使用矢量图形，请上传 Logo 的 PNG 或 JPG 版本。
 
 ## 邮件设置
 
-在 **设置 > 邮件账户** 和 **设置 > 邮件模板** 中配置邮件发送设置。详见 [邮件配置](/help/email-configuration) 以获取完整细节。
+在 **设置 > 邮件账户** 和 **设置 > 邮件模板** 中配置邮件发送设置。有关完整详情，请参阅 [邮件配置](/help/email-configuration)。
 
-在商店设置中可用的关键邮件设置包括：
+商店设置中可用的主要邮件设置：
 
-- **订单确认邮件** —— 打开或关闭自动确认邮件
-- **发货通知邮件** —— 打开或关闭发货更新通知
-- **库存不足警报** —— 当库存低于阈值时向管理员邮箱发送警报
-- **邮件发送模式** —— 实时（正常发送）、暂停（暂停所有邮件）或仅记录（仅记录但不发送）
-- **测试邮件转发地址** —— 所有出站邮件转发到一个地址以进行测试
+- **订单确认电子邮件** — 打开或关闭自动确认电子邮件
+- **配送通知电子邮件** — 打开或关闭配送更新通知
+- **库存不足警报** — 当库存低于阈值时向管理员邮箱发送警报
+- **电子邮件发送模式** — 实时（正常发送）、暂停（暂停所有电子邮件）或仅记录（仅记录但不发送）
+- **测试重定向电子邮件** — 所有传出电子邮件都重定向到一个地址以供测试
 
 ## 安全设置
 
-### 双因素认证（2FA）
+### 双因素认证 (2FA)
 
-控制员工是否需要使用双因素认证：
-
-保留所有markdown格式、图片路径、代码块和专业技术术语。
+控制是否要求员工使用双因素认证:
 
 | 设置 | 描述 |
 |---------|-------------|
-| **可选** | 员工可以选择启用 2FA，但并非强制要求 |
-| **推荐** | 员工会看到提示，鼓励他们设置 2FA |
-| **必需** | 在启用 2FA 之前，员工无法访问管理后台 |
+| **可选** | 员工可以选择启用 2FA，但不是必需的 |
+| **推荐** | 员工会看到一个提示，鼓励他们设置 2FA |
+| **必需** | 员工在启用 2FA 之前无法访问管理界面 |
 
-- **宽限期（天）** — 在强制启用后，员工有多少天时间来设置 2FA
-- **允许受信任设备** — 允许员工在受识别的设备上跳过 2FA 验证，持续设定的天数
+- **宽限期（天数）** — 员工在启用强制执行后设置 2FA 的天数
+- **允许信任设备** — 允许员工在识别的设备上跳过 2FA 验证，持续一定天数
+
+一旦某人的账户启用了 2FA，他们的密码将不再用于登录。在他们输入代码或使用信任设备之前，他们将保持在所有地方的登出状态，包括商店前台和移动应用。当某人启用 2FA 时，他们可以在他们使用的浏览器中保持登录状态，并且在其他浏览器和移动应用中必须使用代码重新登录。
+
+POS（销售点）是例外：员工仅使用密码登录到 POS 终端，该登录仅打开 POS，而不是管理界面。
 
 ## Cookie 同意
 
-配置向店面访客显示的 Cookie 同意横幅：
+配置显示给商店前台访客的 cookie 同意横幅:
 
-- **启用 Cookie 同意** — 显示或隐藏 Cookie 横幅
-- **横幅位置** — 横幅在屏幕上的显示位置（底部栏、角落弹窗等）
-- **同意模式** — 简单通知、选择加入或选择退出
-- **横幅标题和文本** — 向访客显示的自定义标题和描述
-- **类别描述** — 针对分析、营销和功能 Cookie 的单独描述
+保留所有 markdown 格式、图片路径、代码块和术语。
+
+- **Cookie Consent Enabled** — 显示或隐藏 Cookie 横幅
+- **Banner Position** — 横幅在屏幕上的显示位置（底部栏、角落弹出窗口等）
+- **Consent Mode** — 简单通知、选择加入或选择退出
+- **Banner Title and Text** — 向访客显示的自定义标题和描述
+- **Category Descriptions** — 针对分析、营销和功能 Cookie 的单独描述
 
 所有横幅文本字段均支持多语言商店的翻译。
 
-## 通信
+## Communications
 
-**通信** 选项卡控制您的商店如何获取、确认并让客户管理营销电子邮件和短信的同意。这些设置决定了您的法律合规状态（电子邮件适用 GDPR，短信适用 TCPA），因此在上线前请与您的法律顾问一起审查——Spwig 提供控制功能，而非法律建议。
+**Communications** 选项卡控制您的商店如何获取、确认并让客户管理营销电子邮件和短信的同意。这些设置决定了您的法律合规状态（电子邮件适用 GDPR，短信适用 TCPA），因此请在上线前与您的法律顾问一起审查这些设置——Spwig 提供控制功能，而非法律建议。
 
-![显示电子邮件营销同意、偏好设置与退订以及短信同意卡片的通信选项卡](/static/core/admin/img/help/store-settings/communications-tab.webp)
+![Communications tab showing Email Marketing Consent, Preferences & Unsubscribe, and SMS Consent cards](/static/core/admin/img/help/store-settings/communications-tab.webp)
 
-### 电子邮件营销同意
+### Email Marketing Consent
 
-- **为营销电子邮件启用双重确认** — 开启后，选择加入营销电子邮件的客户会收到一封确认邮件，并且必须点击其中的链接，Spwig 才会向他们发送任何营销信息。
+- **Enable Double Opt-In for Marketing Emails** — 开启后，选择加入营销电子邮件的客户会收到一封确认邮件，并且必须点击其中的链接，Spwig 才会向他们发送任何营销信息。关闭时，仅勾选营销选择加入框即可。默认开启，符合 GDPR 最佳实践。
+- **Default Marketing Opt-In State** — 应用于新创建客户账户的初始营销选择加入状态。默认关闭（GDPR 选择退出），因此新客户在主动选择加入之前，默认未订阅营销电子邮件。
 
-关闭时，仅勾选营销选择加入框即可。
+当双重选择加入开启时，选择加入会触发一封包含验证链接的确认邮件。在客户点击该链接之前，他们将被记录为已选择加入但未确认，营销发送将跳过他们——交易性电子邮件（订单确认、发货更新、密码重置）永远不会受此设置影响。
+
+### Preferences & Unsubscribe
 
 
-默认启用，符合GDPR最佳实践。
-- **默认营销订阅状态** — 新创建的客户帐户的初始营销订阅状态。
+- **启用客户偏好中心** — 开启后，客户可以从其账户仪表板上的一个自助页面管理其电子邮件和短信偏好设置。
 
-默认关闭（GDPR选择退出），因此新客户在主动订阅之前不会接收营销电子邮件。
+关闭时，该页面及其支持的API返回不可用，仪表板链接将被隐藏。
 
-当启用双重确认时，订阅会触发带有验证链接的确认电子邮件。在客户点击该链接之前，他们会被记录为已订阅但未确认，而营销邮件将跳过他们 —— 交易性邮件（订单确认、发货更新、密码重置）从不受此设置影响。
+您电子邮件中的一键退订链接无论哪种方式都能正常工作 —— 这是一个逃生舱口，为合规性所必需，且不受此切换的影响。
+- **收集退订原因** — 开启后，一键退订页面会在客户确认前询问其简要原因：*我收到太多电子邮件*, *内容与我不相关*, *我从未注册过*, *我不再感兴趣*, 或 *其他*。
 
-### 首选设置与退订
-
-- **启用客户首选设置中心** — 当启用时，客户可以从其帐户仪表板链接的自助服务页面管理他们的电子邮件和短信首选设置。当关闭时，该页面及其支持的API返回不可用，仪表板链接将被隐藏。无论哪种方式，电子邮件中的一键退订链接仍能正常工作 —— 这是一个合规性逃生舱口，不受此切换影响。
-- **收集退订原因** — 当启用时，一键退订页面会在确认前向客户询问简短的原因：*我收到太多电子邮件*, *内容与我不相关*, *我从未注册过*, *我不再感兴趣*, 或 *其他*。客户选择的原因会被记录到同意审计跟踪中，以便您随时间审查退订模式。
+客户选择的原因将记录到同意审计跟踪，因此您可以随时间审查退订模式。
 
 ### 短信同意
-
-- **需要短信验证** — 当启用时（默认），客户必须在Spwig向他们发送任何短信（包括营销短信）之前通过一次性代码验证他们的电话号码。当关闭时，在注册流程中如果客户勾选短信订阅框就足以开始发送短信。出于TCPA安全原因，此默认值已更改为**启用** —— 仅在注册流程中有其他验证步骤时才关闭此功能。
+- **需要短信验证** — 开启后（默认），客户必须在Spwig向其发送任何短信（包括营销短信）之前通过一次性代码验证其电话号码。关闭时，在注册流程中勾选短信订阅框就足以开始发送。出于TCPA安全原因，此默认已更改为**开启** —— 仅在注册流程中有其他验证步骤时才关闭。
 
 ## 维护模式
-
-保留所有markdown格式、图片路径、代码块和术语。
-
-启用维护模式将您的商店暂时下线：
-- 向访客显示自定义的维护信息
-- 您可以链接一个在页面构建器中创建的 **维护页面**，以获得完全品牌化的维护体验
+开启维护模式以临时将您的商店下线：
+- 向访客显示自定义维护消息
+- 您可以链接一个在Page Builder中构建的**维护页面**，以获得完全品牌化的维护体验
 - 仅限制管理员用户访问
 - 在重大更新或迁移期间非常有用
 
 ## 社交媒体
-
 链接您的商店的社交媒体资料。这些将显示在页脚和电子邮件模板中：
 
-- **Facebook URL**
-- **Twitter URL**
-- **Instagram URL**
-- **LinkedIn URL**
+- **Facebook网址**
+- **Twitter网址**
+- **Instagram网址**
+- **LinkedIn网址**
 
-## SEO 默认设置
+## SEO默认设置
+设置当页面没有自己的SEO设置时使用的默认元标签：
 
-设置当页面没有自己的 SEO 设置时使用的默认元标签：
+- **Meta Title** — 默认页面标题（最多 60 个字符）
+- **Meta Description** — 在搜索结果中显示的默认描述（最多 160 个字符）
+- **Meta Keywords** — 默认的逗号分隔关键词
 
-- **元标题** — 默认页面标题（最大 60 个字符）
-- **元描述** — 默认描述，显示在搜索结果中（最大 160 个字符）
-- **元关键词** — 默认的逗号分隔关键词
+## 税务设置
 
-## 税收设置
+在 **设置 > 税务设置** 中配置税务收集：
 
-在 **Settings > Tax Settings** 配置税收收集：
-
-1. **计算方法** — 按照送货地址、账单地址或商店位置
-2. **税收率** — 按照地区和产品税收类别定义税率
-3. **税收显示** — 显示含税价格、不含税价格或两者都显示
-
-## 提示
-
-保留所有 markdown 格式、图片路径、代码块和术语。
+1. **计算方法** — 按收货地址、账单地址或商店位置
+2. **税率** — 按地区和产品税务类别定义税率
+3. **税务显示** — 显示含税价格、不含税价格或两者都显示
 
 - 在处理任何订单之前，请正确设置时区——它会影响所有时间戳和报告。
 - 启用访客结账以提高转化率。
 - 填写您的营业地址，以便准确计算运费和税费。
-- 同时上传标志（Logo）和网站图标（favicon），以提供专业且具品牌特色的体验。
+- 同时上传标志（Logo）和网站图标（favicon），以提供专业且具品牌感的体验。
 - 使用**购买后**账户创建时机，以获得最佳的注册率。
 - 为工作人员启用双因素身份验证强制策略，以保护您的商店后台。
-- 在正式上线之前，使用**测试重定向邮件**设置测试邮件流程。
-- 将**默认补货提前期**设置为与您最慢的常规供应商相匹配——补货预测在整个目录中应用此单一值，因此请倾向于选择提前期最长的产品。
-- 如果您经常进行促销或补货，并希望预测能快速响应最近几天的销售情况，请缩短**速度计算窗口**；如果您希望获得更稳定、不易出现峰值的需求视图，请延长该窗口。
-- 如果您开启**默认允许缺货**，请记住它仅作为在更改*之后*创建的产品起点——如果您希望当前目录中的现有产品也启用缺货功能，请单独重新检查这些产品。
-- 将**低库存警报频率**与您管理库存的活跃程度相匹配：对于快速流转的目录，其中每个缺货风险都需要立即关注，请选择**实时**；对于较大的目录，为避免警报疲劳，请选择**每日摘要**或**每周汇总**。
+- 在正式上线前，使用**测试重定向邮件**设置测试邮件流程。
+- 将**默认补货提前期**设置为与您最慢的常规供应商相匹配——补货预测会在整个目录中应用此单一值，因此请倾向于选择提前期最长的产品。
+- 如果您经常进行促销或补货，并希望预测能快速响应最近几天的销售情况，请缩短**速度计算窗口**；如果您希望获得更稳定、不易受峰值影响的需求视图，请延长该窗口。
+- 如果您开启**默认允许缺货**，请记住它仅作为在更改*之后*创建的产品起点——如果您希望当前目录中的所有产品都启用缺货功能，请单独重新检查现有产品。
+- 将**低库存警报频率**与您管理库存的活跃度相匹配：对于快速流动的目录，其中每个缺货风险都需要立即关注，请选择**实时**；对于较大的目录，为避免警报疲劳，请选择**每日摘要**或**每周汇总**。
 - 在您的第一张真实发票发送给客户之前，请填写您的**税号 / 增值税号**和页脚文本——这两个字段默认均为空白。
 - 如果您的**标志**是 SVG 格式，请同时上传 PNG 或 JPG 版本——**文档标志宽度**对 PDF 没有影响，因为 Spwig 无法在生成的发票和装箱单上绘制 SVG 图形。
-- 除非有特定原因需要关闭，否则请保持**为营销邮件启用双重确认**开启——它是 GDPR 下更安全的默认设置，并且通过将未验证的地址排除在营销发送之外来保护您的发件人声誉。
+- 除非您有特定理由将其关闭，否则请保持**为营销邮件启用双重确认**开启——它是 GDPR 更安全的默认设置，并且通过将未验证的地址排除在营销发送之外来保护您的发件人信誉。
 - 保持**默认营销订阅状态**关闭。
 
-Pre-checking marketing consent for new accounts undermines the GDPR opt-in requirement even if a customer could technically un-tick it.
-- Don't disable **Enable Customer Preference Center** just to simplify your account dashboard — without it, customers can still unsubscribe from a single message type, but they lose the ability to fine-tune preferences (e.g. keep shipping updates but drop the newsletter).
-- Keep **Require SMS Verification** on unless your signup flow already confirms phone numbers another way (e.g. an SMS-based login) — the setting exists specifically to keep you inside TCPA rules.
+对新账户进行营销同意预检查会削弱 GDPR 的主动选择加入要求，即使客户在技术上可以取消勾选。
+- 不要仅仅为了简化账户仪表板而禁用 **启用客户偏好中心** —— 没有它，客户仍然可以退订单个消息类型，但会失去微调偏好的能力（例如保留发货更新但取消新闻通讯）。
+- 除非您的注册流程已通过其他方式确认电话号码（例如基于短信的登录），否则请保持 **要求短信验证** 开启 —— 该设置的存在正是为了确保您符合 TCPA 规则。
 
-## Troubleshooting
+## 故障排除
 
-**Changes not appearing on the storefront:**
-- Clear your browser cache
-- Run a cache clear from the admin panel
-- Check if maintenance mode is accidentally enabled
+**更改未在商店前台显示：**
+- 清除浏览器缓存
+- 从管理面板运行缓存清除
+- 检查是否意外启用了维护模式
 
-**Emails not sending:**
-- Verify your email provider settings in Email Configuration
-- Check that the **Email Delivery Mode** is set to **Live**
-- Ensure the **Test Redirect Email** is blank if you want emails sent to real recipients
+**邮件未发送：**
+- 在邮件配置中验证您的邮件提供商设置
+- 检查 **邮件投递模式** 是否设置为 **实时**
+- 如果您希望邮件发送给真实收件人，请确保 **测试重定向邮件** 为空
 
-**Currency conversion not working:**
-- Verify your exchange rate provider is connected
-- Check API credentials in the exchange rate settings
-- Try updating rates manually
+**货币转换不起作用：**
+- 验证您的汇率提供商是否已连接
+- 检查汇率设置中的 API 凭据
+- 尝试手动更新汇率
 
-**Marketing emails aren't reaching customers who opted in:**
-- Check whether **Enable Double Opt-In for Marketing Emails** is on — if so, the customer must click the confirmation link in the verification email before marketing sends resume
-- Ask the customer to check spam/junk for the confirmation email
-- Confirm the customer's marketing opt-in is still on in their preferences — an unsubscribe click turns it back off
+**营销邮件未到达已选择加入的客户：**
+- 检查 **启用营销邮件双重选择加入** 是否开启 —— 如果是，客户必须在验证邮件中点击确认链接，营销发送才会恢复
+- 请客户检查垃圾邮件/垃圾文件夹中的确认邮件
+- 确认客户的营销选择加入在其偏好设置中仍然开启 —— 点击退订会将其重新关闭
 
-**Customers say they can't find the preference center:**
-- Check that **Enable Customer Preference Center** is on — when it's off, the dashboard link is hidden and the page is unavailable by design
-- The unsubscribe link in any marketing email always works regardless of this setting, so point customers there as a fallback
+**客户表示找不到偏好中心：**
+- 检查 **启用客户偏好中心** 是否开启 —— 当它关闭时，仪表板链接会被隐藏，并且页面按设计不可用
+- 任何营销邮件中的退订链接无论此设置如何始终有效，因此可以将其作为备用方案指引客户

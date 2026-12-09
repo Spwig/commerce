@@ -4,6 +4,7 @@ Automatically sends emails when events occur
 """
 
 import logging
+from urllib.parse import urljoin
 
 from django.conf import settings
 from django.contrib.sites.models import Site
@@ -11,9 +12,13 @@ from django.db import transaction
 from django.db.models.signals import post_save, pre_save
 from django.dispatch import receiver
 from django.urls import reverse
-from django.utils import translation
+from django.utils import timezone, translation
+from django.utils.translation import gettext as _
+from django_countries import countries
 
+from accounts.services.guest_links import guest_path
 from email_system.utils.language import get_order_email_language
+from orders.services.placement import order_placed
 
 logger = logging.getLogger(__name__)
 
@@ -34,15 +39,17 @@ def _get_payment_method_display(order):
     """Build human-readable payment method string from order data."""
     if not order.payment_method_type:
         return "Credit Card"
-    display = PAYMENT_TYPE_DISPLAY.get(
-        order.payment_method_type, order.payment_method_type.replace("_", " ").title()
-    )
+    display = _payment_type_name(order.payment_method_type)
     if order.payment_method_last4:
         display += f" ending in {order.payment_method_last4}"
     return display
 
 
-def _build_order_url(order, site_url, language):
+def _payment_type_name(payment_type):
+    return PAYMENT_TYPE_DISPLAY.get(payment_type, payment_type.replace("_", " ").title())
+
+
+def build_order_url(order, site_url, language):
     """Build the absolute storefront order-confirmation URL for the order's language."""
     with translation.override(language):
         path = reverse(
@@ -57,105 +64,158 @@ def _build_order_url(order, site_url, language):
 # ============================================================================
 
 
-@receiver(post_save, sender="orders.Order")
-def send_order_confirmation_email(sender, instance, created, **kwargs):
+class _Address(str):
     """
-    Send order confirmation email when order is created
+    A postal address for email templates.
 
-    Triggers: Order creation (created=True)
-    Template: order_confirmation
+    Templates print the parts (``shipping_address.city``). Printed as a whole, it is the
+    one-line text that templates made by merchants already use.
     """
-    if not created:
-        return
 
-    # Skip if order is from migration (already confirmed elsewhere)
-    if instance.migration_job_id:
-        logger.debug(f"Skipping order confirmation for migrated order {instance.order_number}")
-        return
+    def __new__(cls, name, street, city, state, postal_code, country):
+        region = " ".join(part for part in (state, postal_code) if part)
+        text = super().__new__(
+            cls, ", ".join(part for part in (name, street, city, region, country) if part)
+        )
+        text.name, text.street, text.city = name, street, city
+        text.state, text.postal_code, text.country = state, postal_code, country
+        return text
 
+    @property
+    def full_address(self):
+        return str(self)
+
+
+def _shipping_address(order):
+    """Return where an order is sent, or None if nothing is shipped."""
+    # The till writes "In-store purchase" in the address
+    if not order.shipping_address1 or order.channel == "pos":
+        return None
+    return _Address(
+        name=order.shipping_name,
+        street=", ".join(
+            part for part in (order.shipping_address1, order.shipping_address2) if part
+        ),
+        city=order.shipping_city,
+        state=order.shipping_state,
+        postal_code=order.shipping_postal_code,
+        country=countries.name(order.shipping_country) or order.shipping_country,
+    )
+
+
+def _money(value):
+    return f"{value.currency} {value.amount}"
+
+
+def _order_items(order, site_url):
+    """Describe the items of an order for an email. The parts of a bundle are left out."""
+    items = []
+    for item in (
+        order.items.filter(parent_bundle__isnull=True).select_related("product").order_by("pk")
+    ):
+        image = item.product.primary_image
+        thumbnail = image.get_thumbnail("small") if image else ""
+        items.append(
+            {
+                "name": f"{item.product_name} - {item.variant_name}"
+                if item.variant_name
+                else item.product_name,
+                "sku": item.sku,
+                "quantity": item.quantity,
+                "price": _money(item.unit_price),
+                "subtotal": _money(item.total_price),
+                "product_url": f"{site_url}{item.product.get_absolute_url()}",
+                "product_thumbnail_url": urljoin(f"{site_url}/", thumbnail) if thumbnail else "",
+            }
+        )
+    return items
+
+
+def get_site_url():
+    try:
+        site = Site.objects.get_current()
+        return f"http://{site.domain}" if settings.DEBUG else f"https://{site.domain}"
+    except Exception:
+        return getattr(settings, "SITE_URL", "http://localhost:8000")
+
+
+def _guest_activation_url(order, site_url, language):
+    """Return the link with which a guest turns their order into an account, or None."""
+    if not order.user or not order.user.username.startswith("guest_"):
+        return None
+    return f"{site_url}{guest_path(order.user, 'activate_guest_account', language)}"
+
+
+def order_confirmation_context(order, language):
+    """Build the variables of the order_confirmation template."""
+    site_url = get_site_url()
+    delivery = order.estimated_delivery_date
+    delivery = delivery.strftime("%B %d, %Y") if delivery else ""
+    with translation.override(language):
+        context = {
+            "customer_name": order.shipping_name or order.billing_name,
+            "customer_email": order.email,
+            "order_number": order.order_number,
+            "order_date": order.created_at.strftime("%B %d, %Y"),
+            "order_total": _money(order.total_amount),
+            "order_url": build_order_url(order, site_url, language),
+            "timeline_stages": [
+                {"stage": stage, "label": label, "active": reached, "completed": reached}
+                for stage, label, reached in (
+                    ("ordered", _("Order Placed"), True),
+                    ("processing", _("Processing"), False),
+                    ("shipped", _("Shipped"), False),
+                    ("delivered", _("Delivered"), False),
+                )
+            ],
+            "items": _order_items(order, site_url),
+            "subtotal": _money(order.subtotal),
+            "shipping": _money(order.shipping_cost),
+            "tax": _money(order.tax_amount),
+            "total": _money(order.total_amount),
+            # The template leaves these out if they are empty
+            "discount": _money(order.discount_amount) if order.discount_amount.amount else "",
+            "shipping_address": _shipping_address(order) or "",
+            "estimated_delivery_date": delivery,
+            "estimated_delivery_start": delivery,
+            "estimated_delivery_end": delivery,
+            "payment_method": _get_payment_method_display(order),
+        }
+    activation_url = _guest_activation_url(order, site_url, language)
+    if activation_url:
+        context["activation_url"] = activation_url
+        context["is_guest_order"] = True
+    return context
+
+
+@receiver(order_placed, dispatch_uid="email_order_confirmation")
+def send_order_confirmation_email(sender, order, **kwargs):
+    """
+    Send the order confirmation when the order is placed.
+
+    Not when it is created: checkout creates the order before the customer has paid.
+    """
     # Skip license checkout orders — they use their own email templates
     # (license_purchase_confirmation) sent from license_checkout.services
-    meta = instance.metadata or {}
+    meta = order.metadata or {}
     if meta.get("license_checkout") or meta.get("dev_license_purchase"):
-        logger.debug(
-            f"Skipping generic order confirmation for license order {instance.order_number}"
-        )
+        logger.debug(f"Skipping generic order confirmation for license order {order.order_number}")
+        return
+    if not order.email:
         return
 
-    def _send():
-        try:
-            from email_system.services.email_sender import EmailSendingService
+    from email_system.services.email_sender import EmailSendingService
 
-            # Get site for URL building
-            try:
-                site = Site.objects.get_current()
-                site_url = f"http://{site.domain}" if settings.DEBUG else f"https://{site.domain}"
-            except Exception:
-                site_url = getattr(settings, "SITE_URL", "http://localhost:8000")
-
-            # Get order language (captured at checkout, with user/site fallback)
-            language = get_order_email_language(instance)
-
-            # Prepare context
-            context = {
-                "customer_name": instance.shipping_name,
-                "customer_email": instance.email,
-                "order_number": instance.order_number,
-                "order_date": instance.created_at.strftime("%B %d, %Y"),
-                "order_total": f"{instance.total_amount.currency} {instance.total_amount.amount}",
-                "order_url": _build_order_url(instance, site_url, language),
-                "subtotal": f"{instance.subtotal.currency} {instance.subtotal.amount}",
-                "shipping": f"{instance.shipping_cost.currency} {instance.shipping_cost.amount}",
-                "tax": f"{instance.tax_amount.currency} {instance.tax_amount.amount}",
-                "total": f"{instance.total_amount.currency} {instance.total_amount.amount}",
-                "shipping_address": (
-                    f"{instance.shipping_name}, "
-                    f"{instance.shipping_address1}, "
-                    f"{instance.shipping_city}, {instance.shipping_state} "
-                    f"{instance.shipping_postal_code}, {instance.shipping_country}"
-                ),
-                "payment_method": _get_payment_method_display(instance),
-            }
-
-            # Add activation link for guest orders
-            if (
-                hasattr(instance, "user")
-                and instance.user
-                and instance.user.username.startswith("guest_")
-            ):
-                try:
-                    from django.contrib.auth.tokens import default_token_generator
-                    from django.utils.encoding import force_bytes
-                    from django.utils.http import urlsafe_base64_encode
-
-                    uid = urlsafe_base64_encode(force_bytes(instance.user.pk))
-                    token = default_token_generator.make_token(instance.user)
-                    activation_url = f"{site_url}/{language}/accounts/activate-guest/{uid}/{token}/"
-                    context["activation_url"] = activation_url
-                    context["is_guest_order"] = True
-                except Exception as e:
-                    logger.warning(f"Failed to generate guest activation link: {e}")
-
-            # Send email
-            EmailSendingService.send_template_email(
-                to_email=instance.email,
-                template_type="order_confirmation",
-                context=context,
-                language=language,
-                enable_tracking=True,
-            )
-
-            logger.info(
-                f"Sent order confirmation email for order {instance.order_number} to {instance.email}"
-            )
-
-        except Exception as e:
-            logger.error(
-                f"Failed to send order confirmation email for order {instance.order_number}: {e}",
-                exc_info=True,
-            )
-
-    transaction.on_commit(_send)
+    # Language captured at checkout, with user/site fallback
+    language = get_order_email_language(order)
+    EmailSendingService.send_template_email(
+        to_email=order.email,
+        template_type="order_confirmation",
+        context=order_confirmation_context(order, language),
+        language=language,
+        enable_tracking=True,
+    )
+    logger.info(f"Sent order confirmation email for order {order.order_number} to {order.email}")
 
 
 @receiver(pre_save, sender="orders.Order")
@@ -224,8 +284,11 @@ def send_order_status_emails(sender, instance, created, **kwargs):
             elif new_status == "delivered":
                 _send_delivery_confirmation(instance)
 
-            # Refunded status - send refund notification
-            elif new_status == "refunded":
+            # Refunded status - send refund notification, unless the refund did it itself
+            elif (
+                new_status == "refunded"
+                and not instance.refunds.filter(customer_told_at__isnull=False).exists()
+            ):
                 _send_refund_notification(instance)
 
         except Exception as e:
@@ -240,16 +303,11 @@ def _send_shipping_confirmation(order):
     """Send shipping confirmation email"""
     from email_system.services.email_sender import EmailSendingService
 
-    # Get site for URL building
-    try:
-        site = Site.objects.get_current()
-        site_url = f"http://{site.domain}" if settings.DEBUG else f"https://{site.domain}"
-    except Exception:
-        site_url = getattr(settings, "SITE_URL", "http://localhost:8000")
+    site_url = get_site_url()
 
     # Get order language (captured at checkout, with user/site fallback)
     language = get_order_email_language(order)
-    order_url = _build_order_url(order, site_url, language)
+    order_url = build_order_url(order, site_url, language)
 
     context = {
         "customer_name": order.shipping_name,
@@ -263,12 +321,7 @@ def _send_shipping_confirmation(order):
         if order.estimated_delivery_date
         else "Soon",
         "shipped_date": order.updated_at.strftime("%B %d, %Y"),
-        "shipping_address": (
-            f"{order.shipping_name}, "
-            f"{order.shipping_address1}, "
-            f"{order.shipping_city}, {order.shipping_state} "
-            f"{order.shipping_postal_code}"
-        ),
+        "shipping_address": _shipping_address(order) or "",
     }
 
     EmailSendingService.send_template_email(
@@ -286,12 +339,7 @@ def _send_delivery_confirmation(order):
     """Send delivery confirmation email"""
     from email_system.services.email_sender import EmailSendingService
 
-    # Get site for URL building
-    try:
-        site = Site.objects.get_current()
-        site_url = f"http://{site.domain}" if settings.DEBUG else f"https://{site.domain}"
-    except Exception:
-        site_url = getattr(settings, "SITE_URL", "http://localhost:8000")
+    site_url = get_site_url()
 
     # Get order language (captured at checkout, with user/site fallback)
     language = get_order_email_language(order)
@@ -299,7 +347,7 @@ def _send_delivery_confirmation(order):
     context = {
         "customer_name": order.shipping_name,
         "order_number": order.order_number,
-        "order_url": _build_order_url(order, site_url, language),
+        "order_url": build_order_url(order, site_url, language),
         "delivery_date": order.updated_at.strftime("%B %d, %Y"),
         "delivered_to": (
             f"{order.shipping_address1}, "
@@ -321,52 +369,123 @@ def _send_delivery_confirmation(order):
 
 
 def _send_refund_notification(order):
-    """Send refund notification email"""
+    """Send the refund email for an order that staff set to "refunded" themselves."""
+    from orders.models import Refund
+
+    # Without a refund on record, all of it counts as refunded
+    refund = order.refunds.order_by("-created_at").first() or Refund(
+        order=order, total_amount=order.total_amount
+    )
+    _send_refund(refund, parts=[])
+
+
+def send_order_cancelled_email(order, reason: str = "") -> None:
+    """
+    Tell a customer that their order is cancelled.
+
+    Only for orders that had been confirmed to them. They do not know about the others.
+
+    Args:
+        order: The order
+        reason: Why, in the customer's language (optional)
+    """
     from email_system.services.email_sender import EmailSendingService
 
-    # Get site for URL building
-    try:
-        site = Site.objects.get_current()
-        site_url = f"http://{site.domain}" if settings.DEBUG else f"https://{site.domain}"
-    except Exception:
-        site_url = getattr(settings, "SITE_URL", "http://localhost:8000")
-
-    # Get the latest refund for this order (if exists)
-    refund = order.refunds.order_by("-created_at").first()
-
-    # Build refund-specific values from Refund model when available
-    if refund:
-        refund_amount = f"{refund.total_amount.currency} {refund.total_amount.amount}"
-        refund_method = refund.refund_method_display or _get_payment_method_display(order)
-        refund_reason = refund.get_reason_display() if refund.reason else "Refund requested"
-    else:
-        refund_amount = f"{order.total_amount.currency} {order.total_amount.amount}"
-        refund_method = _get_payment_method_display(order)
-        refund_reason = "Refund requested"
-
-    # Get order language (captured at checkout, with user/site fallback)
     language = get_order_email_language(order)
+    try:
+        EmailSendingService.send_template_email(
+            to_email=order.email,
+            template_type="order_cancelled",
+            context={
+                "customer_name": order.shipping_name or order.billing_name,
+                "order_number": order.order_number,
+                "order_url": build_order_url(order, get_site_url(), language),
+                "cancellation_reason": reason,
+                "cancellation_date": timezone.now().strftime("%B %d, %Y"),
+            },
+            language=language,
+            enable_tracking=True,
+        )
+    except Exception as e:
+        logger.error(
+            f"Failed to send cancellation email for {order.order_number}: {e}", exc_info=True
+        )
 
-    context = {
-        "customer_name": order.shipping_name,
-        "order_number": order.order_number,
-        "order_url": _build_order_url(order, site_url, language),
-        "refund_amount": refund_amount,
-        "refund_method": refund_method,
-        "refund_date": order.updated_at.strftime("%B %d, %Y"),
-        "refund_reason": refund_reason,
-        "processing_days": "5-7 business days",
-    }
 
+def send_refund_email(refund, parts):
+    """
+    Tell the customer that a refund has been paid out.
+
+    Call it through ``Refund.tell_customer()``, which makes sure that they hear of it once.
+    """
+    try:
+        return_request = getattr(refund, "return_request", None)
+        if return_request:
+            from orders.emails import send_refund_processed_notification
+
+            send_refund_processed_notification(return_request)
+        elif refund.order.email:
+            _send_refund(refund, parts)
+    except Exception:
+        # The money has gone back. That must not look like a failure.
+        logger.exception(f"Could not email the refund for order {refund.order.order_number}")
+
+
+def _send_refund(refund, parts):
+    from email_system.services.email_sender import EmailSendingService
+
+    order = refund.order
+    # Language captured at checkout, with user/site fallback
+    language = get_order_email_language(order)
     EmailSendingService.send_template_email(
         to_email=order.email,
         template_type="refund_notification",
-        context=context,
+        context=refund_notification_context(refund, language, parts),
         language=language,
         enable_tracking=True,
     )
-
     logger.info(f"Sent refund notification for order {order.order_number}")
+
+
+def refund_notification_context(refund, language, parts):
+    """
+    Build the variables of the refund_notification template.
+
+    Args:
+        refund: The refund
+        language: Language of the email
+        parts: Where the money went (see ``Refund.tell_customer``), or an empty list if that
+            is not known
+    """
+    order = refund.order
+    with translation.override(language):
+        names = {"gift_card": _("Gift Card"), "wallet": _("Store Credit"), "cash": _("Cash")}
+        refund_parts = []
+        for part in parts:
+            name = names.get(part["tender_type"]) or part.get("name")
+            if not name and part.get("method"):
+                name = _(_payment_type_name(part["method"]))
+            name = name or _("Original payment method")
+            if part.get("last4"):
+                name = f"{name} •••• {part['last4']}"
+            refund_parts.append({"method": name, "amount": _money(part["amount"])})
+        reason = refund.get_reason_display() if refund.reason else "Refund requested"
+    # Gift cards, store credit and cash don't take days
+    waits = not parts or any(part["tender_type"] not in names for part in parts)
+    return {
+        "customer_name": order.shipping_name or order.billing_name,
+        "order_number": order.order_number,
+        "order_url": build_order_url(order, get_site_url(), language),
+        "refund_amount": _money(refund.total_amount),
+        "refund_parts": refund_parts,
+        "refund_method": ", ".join(part["method"] for part in refund_parts)
+        or refund.refund_method_display
+        or _get_payment_method_display(order),
+        "refund_date": timezone.now().strftime("%B %d, %Y"),
+        "refund_reason": reason,
+        "refund_days": "5-7" if waits else "",
+        "processing_days": "5-7 business days",
+    }
 
 
 # ============================================================================
@@ -453,65 +572,35 @@ def auto_translate_email_templates_on_language_change(sender, instance, created,
 # ============================================================================
 
 
-@receiver(post_save, sender="orders.Order")
-def send_admin_new_order_notification(sender, instance, created, **kwargs):
-    """
-    Send notification to admin when new order is created
-
-    Triggers: Order creation
-    Template: admin_new_order
-    """
-    if not created:
-        return
-
-    # Skip migrated orders
-    if instance.migration_job_id:
-        return
-
-    # Check if admin notifications are enabled
+@receiver(order_placed, dispatch_uid="email_admin_new_order")
+def send_admin_new_order_notification(sender, order, **kwargs):
+    """Tell the merchant about a new order when it is placed."""
     admin_email = getattr(settings, "ADMIN_ORDER_EMAIL", None)
     if not admin_email:
         logger.debug("Admin order notifications disabled (ADMIN_ORDER_EMAIL not set)")
         return
 
-    def _send():
-        try:
-            from email_system.services.email_sender import EmailSendingService
+    from email_system.services.email_sender import EmailSendingService
 
-            # Get site for URL building
-            try:
-                site = Site.objects.get_current()
-                site_url = f"http://{site.domain}" if settings.DEBUG else f"https://{site.domain}"
-            except Exception:
-                site_url = getattr(settings, "SITE_URL", "http://localhost:8000")
-
-            context = {
-                "order_number": instance.order_number,
-                "customer_name": instance.shipping_name,
-                "customer_email": instance.email,
-                "order_total": f"{instance.total_amount.currency} {instance.total_amount.amount}",
-                "order_date": instance.created_at.strftime("%B %d, %Y"),
-                "items_count": instance.items.count(),
-                "admin_url": f"{site_url}/admin/orders/order/{instance.pk}/change/",
-            }
-
-            EmailSendingService.send_template_email(
-                to_email=admin_email,
-                template_type="admin_new_order",
-                context=context,
-                language="en",
-                enable_tracking=False,  # Don't track admin emails
-            )
-
-            logger.info(f"Sent admin notification for new order {instance.order_number}")
-
-        except Exception as e:
-            logger.error(
-                f"Failed to send admin notification for order {instance.order_number}: {e}",
-                exc_info=True,
-            )
-
-    transaction.on_commit(_send)
+    with translation.override("en"):
+        admin_url = f"{get_site_url()}{reverse('admin:orders_order_change', args=[order.pk])}"
+    EmailSendingService.send_template_email(
+        to_email=admin_email,
+        template_type="admin_new_order",
+        context={
+            "order_number": order.order_number,
+            "customer_name": order.shipping_name or order.billing_name,
+            "customer_email": order.email,
+            "order_total": _money(order.total_amount),
+            "order_date": order.created_at.strftime("%B %d, %Y"),
+            "items_count": order.items.count(),
+            "admin_order_url": admin_url,
+            "admin_url": admin_url,
+        },
+        language="en",
+        enable_tracking=False,  # Don't track admin emails
+    )
+    logger.info(f"Sent admin notification for new order {order.order_number}")
 
 
 # ============================================================================

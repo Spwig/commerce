@@ -15,6 +15,7 @@ BADGE_PERMISSION_MAP = {
     "carts_abandoned": "orders",
     "shipments_pending": "orders",
     "returns_pending": "orders",
+    "refunds_waiting": "orders",
     "reviews_pending": "catalog",
     "low_stock": "catalog",
     "messages_unread": "customers",

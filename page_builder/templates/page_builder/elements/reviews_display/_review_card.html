@@ -35,10 +35,10 @@
 
     <div class="reviews-display__footer">
         {% if element.content.show_avatar|default:True %}
-        <span class="reviews-display__avatar">{{ review.author|default:review.user.get_full_name|default:review.user.username|make_list|first }}</span>
+        <span class="reviews-display__avatar">{{ review.author|default:review.author_name|make_list|first }}</span>
         {% endif %}
         <div class="reviews-display__footer-text">
-            <span class="reviews-display__author">{{ review.author|default:review.user.get_full_name|default:review.user.username }}</span>
+            <span class="reviews-display__author">{{ review.author|default:review.author_name }}</span>
             {% if element.content.show_date|default:True %}
             <span class="reviews-display__date">
                 {% if review.created_at %}

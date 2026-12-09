@@ -20,6 +20,7 @@ import logging
 
 from django.conf import settings
 from django.core.cache import cache
+from django.http import JsonResponse
 from django.shortcuts import render
 from django.utils.deprecation import MiddlewareMixin
 
@@ -27,6 +28,37 @@ logger = logging.getLogger(__name__)
 
 MAINTENANCE_CACHE_KEY = "maintenance_mode_status"
 MAINTENANCE_CACHE_TTL = 10  # seconds
+
+# Set while a backup is being restored (management.services.backup_service). Anything
+# written then would be lost, so even the API and webhooks are closed for a moment.
+# Payment providers try again later when they get a 503.
+STORE_PAUSED_KEY = "store_paused_for_restore"
+
+
+class StorePausedMiddleware(MiddlewareMixin):
+    """
+    While a backup is being restored, answer 503 to the API, webhooks and every other
+    request that could change something.
+
+    Must come before anything that uses the database, which is unreachable for up to 15
+    seconds when the restored one takes over.
+    """
+
+    def process_request(self, request):
+        if request.path_info.startswith("/health/"):
+            return None
+        # GET is not safe on the API: fetching a payment can settle it.
+        could_write = request.method not in ("GET", "HEAD", "OPTIONS") or (
+            request.path_info.startswith(("/api/", "/webhooks/"))
+        )
+        if not could_write or not cache.get(STORE_PAUSED_KEY):
+            return None
+        response = JsonResponse(
+            {"detail": "The store is being restored. Please try again in a few minutes."},
+            status=503,
+        )
+        response["Retry-After"] = "60"
+        return response
 
 
 class MaintenanceModeMiddleware(MiddlewareMixin):

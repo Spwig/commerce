@@ -9,10 +9,13 @@ from django.http import JsonResponse
 from django.template.loader import render_to_string
 from django.views.decorators.http import require_GET
 
+from staff_roles.decorators import requires_category
+
 from .models import ReturnRequest
 
 
 @staff_member_required
+@requires_category("orders", "view", ajax=True)
 @require_GET
 def filter_return_requests(request):
     """

@@ -18,6 +18,8 @@ from django_ratelimit.decorators import ratelimit
 from catalog.models import Category, Product
 from core.decorators import allow_iframe_sameorigin
 from core.translation_utils import translate_storefront_context
+from staff_roles.decorators import requires_category_access
+from staff_roles.permissions import staff_has_category
 
 from .models import Element, Page
 
@@ -702,18 +704,9 @@ def checkout_view(request):
             return redirect(f"{login_url}?{REDIRECT_FIELD_NAME}={request.get_full_path()}")
 
     # Check cart has items
-    from cart.models import Cart
+    from cart.services.cart_service import CartService
 
-    if request.user.is_authenticated:
-        cart = Cart.objects.filter(user=request.user).first()
-    else:
-        # Guest user - check session-based cart
-        cart = (
-            Cart.objects.filter(session_key=request.session.session_key).first()
-            if request.session.session_key
-            else None
-        )
-
+    cart = CartService.find_cart(request)
     if not cart or cart.total_items == 0:
         return redirect("page_builder:cart")
 
@@ -898,11 +891,19 @@ def order_confirmation_view(request, order_number):
     # for authenticated and anonymous callers alike — an earlier version
     # special-cased `order.user and ...`, which let ANY authenticated user open
     # an ownerless guest order by number while still gating anonymous callers.
-    if not request.user.is_staff:
+    # "Staff" means staff whose role covers orders, not any staff account.
+    if not staff_has_category(request.user, "orders"):
         is_owner = order.user_id is not None and order.user_id == request.user.id
         in_session = order_number in request.session.get("guest_order_numbers", [])
         if not (is_owner or in_session):
             raise Http404
+
+    # Embedded and redirect payments finish at the provider and come straight here
+    from payment_providers.services.payment_orchestration_service import (
+        PaymentOrchestrationService,
+    )
+
+    PaymentOrchestrationService.check_unpaid_order(order)
 
     # Check if user is guest and should see account creation prompt
     settings = get_site_settings()
@@ -1539,6 +1540,7 @@ def page_view(request, slug):
 
 
 @staff_member_required
+@requires_category_access("content")
 def visual_builder(request, page_id):
     """Visual drag-and-drop page builder interface"""
     import json
@@ -1627,6 +1629,7 @@ def visual_builder(request, page_id):
 
 
 @staff_member_required
+@requires_category_access("content", "design")
 @allow_iframe_sameorigin
 def page_preview(request, slug):
     """Preview page (including draft pages) - staff only"""
@@ -1780,6 +1783,7 @@ def get_active_languages():
 
 
 @staff_member_required
+@requires_category_access("content")
 def builder_preview(request, slug):
     """Preview wrapper with device controls for page builder"""
     from django.urls import reverse
@@ -1824,6 +1828,7 @@ def builder_preview(request, slug):
 
 
 @staff_member_required
+@requires_category_access("content")
 def render_element_ajax(request, element_id):
     """AJAX view to render individual elements - staff only"""
     from .element_registry import get_registry

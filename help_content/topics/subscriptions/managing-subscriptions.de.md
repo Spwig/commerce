@@ -1,162 +1,161 @@
 ---
-title: Kundennutzung verwalten
+title: Verwalten von Kundenabonnements
 ---
 
-Der Bereich Kundennutzungen bietet Ihnen einen vollständigen Überblick über alle aktiven, pausierten und stornierten Wiederkehrauszahlungen in Ihrem Geschäft. Hier können Sie die Gesundheit der Rechnungsstellung überwachen, Einzelheiten zu jeder Nutzungsvereinbarung ansehen und Maßnahmen ergreifen, wenn Probleme auftreten.
+Der Bereich Kundenabonnements bietet Ihnen einen vollständigen Überblick über alle aktiven, pausierten und gekündigten wiederkehrenden Abonnements in Ihrem Shop. Von hier aus können Sie die Abrechnungsqualität überwachen, einzelne Abonnementdetails einsehen und bei Problemen Maßnahmen ergreifen.
 
-## Kunden-Nutzungen ansehen
+## Anzeigen von Kundenabonnements
 
-Gehen Sie zu **Nutzungen > Kundennutzungen**, um die vollständige Liste der Nutzungen aller Kunden anzuzeigen.
+Navigieren Sie zu **Abonnements > Kundenabonnements**, um die vollständige Liste aller Abonnements über alle Kunden hinweg anzuzeigen.
 
-![Liste der Kundennutzungen](/static/core/admin/img/help/managing-subscriptions/subscription-list.webp)
+![Liste der Kundenabonnements](/static/core/admin/img/help/managing-subscriptions/subscription-list.webp)
 
-Die Liste zeigt für jede Nutzungsvereinbarung den Kunden, den Namen des Plans, den aktuellen Status, das nächste Fälligkeitsdatum und die Anzahl der abgeschlossenen Abrechnungszyklen an.
+Die Liste zeigt für jedes Abonnement den Kunden, den Plan-Namen, den aktuellen Status, das nächste Abrechnungsdatum und die Anzahl der abgeschlossenen Abrechnungszyklen an.
 
-### Filtern und suchen
+### Filtern und Suchen
 
-Verwenden Sie das Filterpanel rechts, um Nutzungen nach folgenden Kriterien einzugrenzen:
+Verwenden Sie das Filterpanel auf der rechten Seite, um Abonnements nach folgenden Kriterien einzugrenzen:
 
-- **Status** — Filtern Sie nach aktiv, Probezeit, Überfällig, pausiert, storniert oder abgelaufen
-- **Plan** — Zeigen Sie Nutzungen für einen bestimmten Plan an
-- **Anbietermodus** — Native (Stripe/PayPal-verwaltete) oder Fallback (interner Abrechnungsmodus)
+- **Status** — Filtern nach Aktiv, Testphase, Überfällig, Pausiert, Gekündigt oder Abgelaufen
+- **Plan** — Abonnements für einen bestimmten Plan anzeigen
+- **Anbietermodus** — Nativ (von Stripe/PayPal verwaltet) oder Fallback (interne Abrechnung)
+- **Erste Bestellung: Nie bezahlt** — Abonnements, deren erste Bestellung unbezahlt oder storniert ist
 
-Verwenden Sie die Suchleiste, um Nutzungen anhand der E-Mail-Adresse des Kunden zu finden.
+Abonnements beginnen, wenn ihre erste Bestellung bezahlt wird. Bei Überweisung oder Barzahlung ist das der Moment, in dem Sie die Bestellung als bezahlt markieren. Vor Version 1.9.1 konnte ein Abonnement ohne Zahlung beginnen. Gehen Sie nach dem Update einmal durch die **Aktiven** Abonnements mit **Erste Bestellung: Nie bezahlt**. Wenn das Geld eingegangen ist, beispielsweise per Überweisung, markieren Sie die Bestellung als bezahlt. Andernfalls kündigen Sie das Abonnement, da sonst die nächste Verlängerung von der gespeicherten Karte des Kunden abgebucht wird.
 
-## Nutzungsstatus
+Die Erstattung oder Stornierung einer Bestellung beendet ein bereits begonnenes Abonnement nicht. Kündigen Sie das Abonnement ebenfalls, wenn es beendet werden soll.
 
-Das Verständnis jedes Status hilft Ihnen, Nutzungen zu identifizieren, die Aufmerksamkeit erfordern:
+Verwenden Sie die Suchleiste, um Abonnements nach der E-Mail-Adresse des Kunden zu finden.
 
-| Status | Was es bedeutet |
-|--------|----------------|
-| **Probezeit** | Der Kunde befindet sich in der kostenlosen oder reduzierten Preis-Probezeit |
-| **Aktiv** | Die Nutzungsvereinbarung ist gesund – die Abrechnung ist aktuell und der Zugang ist aktiv |
-| **Überfällig** | Ein Zahlungsversuch ist fehlgeschlagen – das System versucht, erneut zu zahlen. Der Kunde hat während der Frist noch Zugang |
-| **Pausiert** | Die Nutzungsvereinbarung ist vorübergehend unterbrochen – keine Abrechnung, kein Zugang |
-| **Storniert** | Die Stornierung wurde beantragt. Der Kunde kann möglicherweise noch Zugang bis zum Enddatum des Zeitraums haben |
-| **Abgelaufen** | Die Nutzungsvereinbarung ist vollständig beendet – die Probezeit ist abgelaufen, die maximale Anzahl von Abrechnungszyklen erreicht oder die Stornierungsfrist ist abgelaufen |
+## Abonnementstatus
 
-Nutzungen, die **Überfällig** sind, erfordern die meiste Aufmerksamkeit – wenn die Zahlung weiterhin fehlschlägt und die Frist abgelaufen ist, wird die Nutzungsvereinbarung unterbrochen.
+Das Verständnis jedes Status hilft Ihnen dabei, Abonnements zu identifizieren, die Aufmerksamkeit benötigen:
 
-## Details einer Nutzungsvereinbarung ansehen
+| Status | Bedeutung |
+|--------|---------------|
+| **Testphase** | Der Kunde befindet sich in der kostenlosen oder reduzierten Testphase |
+| **Aktiv** | Das Abonnement ist gesund — die Abrechnung ist aktuell und der Zugriff ist aktiv |
+| **Überfällig** | Ein Zahlungsversuch ist fehlgeschlagen — das System versucht es erneut. Der Kunde behält während der Gnadenfrist den Zugriff |
+| **Pausiert** | Das Abonnement ist vorübergehend ausgesetzt — keine Abrechnung, kein Zugriff |
+| **Gekündigt** | Eine Kündigung wurde angefordert. Der Kunde kann bis zum Ende der Periode noch Zugriff haben |
+| **Abgelaufen** | Das Abonnement ist vollständig beendet — Testphase abgelaufen, maximale Anzahl an Abrechnungszyklen erreicht oder Kündigungsfrist abgelaufen |
 
-Klicken Sie auf eine beliebige Nutzungsvereinbarung, um die Detailansicht zu öffnen. Dies zeigt Folgendes an:
+Abonnements mit dem Status **Überfällig** erfordern die größte Aufmerksamkeit — wenn die Zahlung weiterhin fehlschlägt und die Gnadenfrist abläuft, wird das Abonnement ausgesetzt.
 
-### Aktueller Abrechnungszeitraum
+## Anzeigen der Details eines Abonnements
 
-- **Aktueller Zeitraum Anfang / Ende** — Die Daten des aktiven Abrechnungszeitraums
-- **Nächstes Fälligkeitsdatum** — Wann der nächste Zahlungsversuch unternommen wird
-- **Letztes Fälligkeitsdatum** und **Letzter Abrechnungsstatus** — Das Ergebnis des letzten Abrechnungsversuchs
+Klicken Sie auf ein beliebiges Abonnement, um die Detailansicht zu öffnen. Diese zeigt:
+
+### Aktuelle Abrechnungsperiode
+
+- **Start / Ende der aktuellen Periode** — Die Daten des aktiven Abrechnungszeitraums
+- **Nächstes Abrechnungsdatum** — Wann der nächste Zahlungsversuch unternommen wird
+- **Letztes Abrechnungsdatum** und **Letzter Abrechnungsstatus** — Ergebnis des letzten Abrechnungsversuchs
 - **Anzahl der Abrechnungszyklen** — Wie viele erfolgreiche Abrechnungszyklen abgeschlossen wurden
 
-### Nutzungsinformationen
+### Abonnementinformationen
 
-- **Plan** und **Preisstufe** — Welcher Plan und welches Abrechnungsfrequenz der Kunde verwendet
-- **Produkt / Variante** — Das Katalogprodukt, das mit dieser Nutzungsvereinbarung verknüpft ist (sofern zutreffend)
-- **Menge** — Anzahl der Plätze oder Einheiten (für plangestützte Pläne)
+- **Plan** und **Preisstufe** — Welchen Plan und welche Abrechnungshäufigkeit der Kunde nutzt
+- **Produkt / Variante** — Das Katalogprodukt, das mit diesem Abonnement verknüpft ist (falls zutreffend)
+- **Menge** — Anzahl der Sitze oder Einheiten (für mengenbasierte Pläne)
 - **Zahlungstoken** — Die gespeicherte Zahlungsmethode, die für die wiederkehrende Abrechnung verwendet wird
 
-### Probephase Details
+### Testphasendetails
 
-Wenn die Nutzungsvereinbarung sich in der Probezeit befindet, zeigt das **Enddatum der Probezeit** an, wann die Probezeit des Kunden abläuft und die vollständige Abrechnung beginnt.
+Wenn sich das Abonnement in der Testphase befindet, zeigt das **Enddatum der Testphase** an, wann die Testphase des Kunden abläuft und die volle Abrechnung beginnt.
 
-### Stornierungsdetails
+### Kündigungsdetails
 
-Bei stornierten Nutzungsvereinbarungen können Sie Folgendes sehen:
+Bei gekündigten Abonnements können Sie Folgendes einsehen:
 
-- **Stornierungstyp** — Ob die Stornierung sofort, am Ende des Zeitraums oder geplant war
-- **Stornierungsdatum** — Wann die Stornierung beantragt wurde
-- **Stornierungsgrund** — Bemerkungen dazu, warum der Kunde die Stornierung vorgenommen hat (sofern aufgezeichnetet)
-- **Wiederherstellungstermin** — Der letzte Tag, an dem der Kunde die Wiederherstellung ohne Neuanmeldung durchführen kann
+- **Kündigungstyp** — Ob die Kündigung sofort, am Ende der Periode oder geplant erfolgte
+- **Kündigungszeitpunkt** — Wann die Kündigung angefordert wurde
+- **Kündigungsgrund** — Hinweise dazu, warum der Kunde gekündigt hat (falls erfasst)
+- **Frist zur Reaktivierung** — Das letzte Datum, an dem der Kunde reaktivieren kann, ohne von vorne neu zu abonnieren
 
-### Frist und Verpflichtungen
+### Gnadenfrist und Verpflichtungen
 
-- **Fristende** — Falls eine Zahlung fehlgeschlagen ist, zeigt dies das Ablaufdatum an, bevor der Zugang unterbrochen wird
-- **Mindestverpflichtungsdatum** — Für Pläne mit Mindestverpflichtungen das früheste Stornierungsdatum
+- **Enddatum der Gnadenfrist** — Wenn eine Zahlung fehlgeschlagen ist, zeigt dies die Frist an, bevor der Zugriff ausgesetzt wird
+- **Enddatum der Mindestverpflichtung** — Für Pläne mit Mindestverpflichtungen das früheste Kündigungsdatum
 
-## Pausieren einer Nutzungsvereinbarung
+## Pausieren eines Abonnements
 
-Eine pausierte Nutzungsvereinbarung unterbricht die Abrechnung vorübergehend und unterbricht auch den Zugang. Dies ist nützlich für Kunden, die eine Pause einlegen möchten, ohne vollständig zu stornieren.
+Ein pausiertes Abonnement stoppt die Abrechnung vorübergehend und setzt gleichzeitig den Zugriff aus. Dies ist nützlich für Kunden, die eine Pause einlegen möchten, ohne das Abonnement vollständig zu kündigen.
 
-Um pausierte Nutzungsvereinbarungen anzuzeigen, filtern Sie nach **Status: Pausiert**. Die Detailansicht zeigt Folgendes an:
+Um pausierte Abonnements anzuzeigen, filtern Sie nach **Status: Pausiert**. Die Detailansicht zeigt:
 
-- **Pausierungsdatum** — Wann die Pause begonnen hat
-- **Pausierungsgrund** — Bemerkungen dazu, warum sie pausiert wurde
-- **Automatisches Wiederaufnahme-Datum** — Falls festgelegt, das Datum, an dem die Nutzungsvereinbarung automatisch wieder abgerechnet und der Zugang wiederhergestellt wird
+- **Pausiert am** — Wann die Pause begann
+- **Grund für die Pause** — Hinweise dazu, warum es pausiert wurde
+- **Datum der automatischen Wiederaufnahme** — Falls festgelegt, das Datum, an dem das Abonnement die Abrechnung und den Zugriff automatisch wieder aufnimmt
 
-Abonnements werden entweder am Auto-Resume-Datum wieder aufgenommen oder wenn der Kunde sie manuell erneut aktiviert.
+Abonnements werden entweder am Datum der automatischen Wiederaufnahme oder wenn der Kunde manuell reaktiviert, wieder aufgenommen.
 
-## Gebührenzyklus-Protokolle
+## Protokolle des Abrechnungszyklus
 
-Jeder Gebührenversuch — erfolgreich oder fehlgeschlagen — wird im Gebührenzyklus-Protokoll protokolliert. Navigieren Sie zu **Abonnements > Gebührenzyklus-Protokolle**, um diese Historie anzuzeigen.
+Jeder Abrechnungsversuch — ob erfolgreich oder fehlgeschlagen — wird im Protokoll des Abrechnungszyklus aufgezeichnet. Navigieren Sie zu **Abonnements > Protokolle des Abrechnungszyklus**, um diesen Verlauf anzuzeigen.
 
-![Liste des Gebührenzyklus-Protokolls](/static/core/admin/img/help/managing-subscriptions/billing-cycle-log.webp)
+![Liste der Protokolle des Abrechnungszyklus](/static/core/admin/img/help/managing-subscriptions/billing-cycle-log.webp)
 
-### Eintrag des Gebührenzyklus-Protokolls lesen
+### Eintrag im Protokoll des Abrechnungszyklus lesen
 
-Jeder Protokolleintrag enthält folgende Informationen:
+Jeder Protokolleintrag erfasst:
 
-- **Abonnement** — Zu welchem Kundensubskription dieser Gebührenversuch gehört
-- **Zyklusnummer** — Sekundärer Gebührenzyklus (Zyklus 1 = erste Gebühr nach dem Testzeitraum)
-- **Gebührendatum** — Wann die Gebühr versucht wurde
-- **Status** — Ausstehend, Verarbeitung, Erfolgreich, Fehlgeschlagen oder Wiederholung
-- **Betragsspalte**:
-  - **Grundbetrag** — Der Planpreis vor allen Anpassungen
-  - **Mengenbetrag** — Zusätzliche Gebühr für die Anzahl der Plätze/Einheiten
-  - **Zusatzleistungen-Betrag** — Gesamtkosten aktiver Zusatzleistungen
-  - **Rabatt-Betrag** — Gesamtrabatte angewandt
-  - **Gesamtbetrag** — Der endgültige Gebetrag (oder versuchter Betrag)
-- **Zahlungsmethode** — Die Karte oder Zahlungsmethode, die verwendet wurde
-- **Provider-Transaktions-ID** — Die Referenznummer des Zahlungsanbieters (nützlich für Rückerstattungsanfragen)
-- **Fehlerschlussfolgerung** — Falls die Gebühr fehlgeschlagen ist, warum sie fehlgeschlagen ist (z. B. Karte abgelehnt, unzureichende Mittel)
+- **Abonnement** — Zu welchem Kundenabonnement dieser Abrechnungsversuch gehört
+- **Zyklusnummer** — Aufeinanderfolgender Abrechnungszyklus (Zyklus 1 = erste Zahlung nach der Testphase)
+- **Abrechnungsdatum** — Wann die Zahlung versucht wurde
+- **Status** — Ausstehend, In Bearbeitung, Erfolgreich, Fehlgeschlagen oder Erneuter Versuch
+- **Aufschlüsselung des Betrags**:
+  - **Grundbetrag** — Der Preis des Plans vor Anpassungen
+  - **Mengenbetrag** — Zusätzliche Gebühr für die Anzahl der Sitze/Einheiten
+  - **Zusatzbetrag** — Gesamtkosten der aktiven Zusatzoptionen
+  - **Rabattbetrag** — Gesamte angewendete Rabatte
+  - **Gesamtbetrag** — Der endgültig berechnete (oder versuchte) Betrag
+- **Zahlungsmethode** — Die verwendete Karte oder Zahlungsmethode
+- **Transaktions-ID des Anbieters** — Die Referenznummer des Zahlungsanbieters (nützlich für die Suche nach Erstattungen)
+- **Grund für das Fehlschlagen** — Wenn die Abrechnung fehlgeschlagen ist, warum sie fehlgeschlagen ist (z. B. Karte abgelehnt, unzureichende Mittel)
 
 ### Diagnose von Zahlungsfehlern
 
-Wenn ein Kunde sich bei Ihnen wegen eines Gebührenproblems meldet, finden Sie ihr Abonnement und prüfen Sie das Gebührenzyklus-Protokoll. Das Feld **Fehlerschlussfolgerung** erklärt, was schiefgelaufen ist. Häufige Fehlerschlussfolgerungen sind:
+Wenn sich ein Kunde wegen eines Abrechnungsproblems an Sie wendet, finden Sie sein Abonnement und prüfen Sie die Protokolle des Abrechnungszyklus. Das Feld **Grund für das Fehlschlagen** erklärt, was schiefgelaufen ist. Häufige Fehlergründe umfassen:
 
-- **Karte abgelehnt** — Die Karte des Kunden wurde von der Bank abgelehnt
-- **Unzureichende Mittel** — Das Kontoguthaben war zum Zeitpunkt der Gebühr zu niedrig
+- **Karte abgelehnt** — Die Karte des Kunden wurde von seiner Bank abgelehnt
+- **Unzureichende Mittel** — Das Kontoguthaben war zum Zeitpunkt der Abrechnung zu niedrig
 - **Karte abgelaufen** — Die gespeicherte Zahlungsmethode ist abgelaufen
-- **Netzwerkfehler** — Ein temporäres Verbindungsproblem mit dem Zahlungsanbieter — wird in der Regel bei erneuter Versuch gelöst
+- **Netzwerkfehler** — Ein vorübergehendes Verbindungsproblem mit dem Zahlungsanbieter — wird in der Regel beim erneuten Versuch behoben
 
-Bei anhaltenden Fehlern leiten Sie den Kunden dazu an, ihre Zahlungsmethode in den Kontoeinstellungen zu aktualisieren.
+Bei anhaltenden Fehlern weisen Sie den Kunden an, seine Zahlungsmethode in seinen Kontoeinstellungen zu aktualisieren.
 
-## Wie Erneuerungen erfüllt werden
+## Wie Verlängerungen abgewickelt werden
 
-Jeder erfolgreiche Erneuerungsgebührenversuch erstellt ein brandneues bezahltes Auftrag für diesen Gebührenzyklus — es handelt sich nicht nur um einen Zahlungsverlauf. Dieser Auftrag durchläuft Ihren normalen Erfüllungsprozess genau so wie ein bei der Kasse platziertes Auftrag:
+Jede erfolgreiche Verlängerungszahlung erstellt eine völlig neue bezahlte Bestellung für diesen Abrechnungszyklus — es handelt sich nicht nur um eine Zahlungsregistrierung. Diese Bestellung durchläuft Ihren normalen Erfüllungsprozess genau wie eine Bestellung, die an der Kasse aufgegeben wurde:
 
-- **Physische Produkte** — Der Erneuerungsauftrag gelangt in die reguläre Erfüllungswarteschlange für das Auswählen, Verpacken und Versenden. Er wird nicht automatisch anhand des Lagerbestands zugewiesen, sobald die Karte belastet wird, sodass ein vorübergehender Lagerbestandsmangel niemals einen bereits erfolgreich abgeschlossenen Gebührenversuch blockiert — Sie sehen den Auftrag immer noch und können ihn entsprechend dem Lagerbestand erfüllen.
-- **Digitale Produkte** — Der Zugang (Download-Links, Lizenzschlüssel) wird automatisch erneut erteilt, sobald der Erneuerungsauftrag erstellt wird, genau so wie bei einem Erstkauf.
+- **Physische Produkte** — Die Verlängerungsbestellung gelangt in Ihre reguläre Erfüllungsqueue zum Kommissionieren, Verpacken und Versenden. Sie wird nicht sofort nach der Kartenzahlung automatisch mit Lagerbestand belegt, sodass ein vorübergehender Lagermangel eine bereits erfolgreiche Zahlung nie blockiert — Sie sehen die Bestellung weiterhin und können sie erfüllen, sobald Lagerbestand verfügbar ist.
+- **Digitale Produkte** — Der Zugriff (Download-Links, Lizenzschlüssel) wird in dem Moment, in dem die Verlängerungsbestellung erstellt wird, automatisch erneut gewährt, auf dieselbe Weise wie bei einem Erstkauf.
 
-Erneuerungsaufträge kopieren die Versand- und Rechnungsdaten des Auftrags, der das Abonnement gestartet hat, sodass Sie nichts erneut eingeben müssen. Sie tragen kein besonderes Abzeichen in Ihrem **Bestellungen**-Liste, aber Sie können immer einen bestimmten Zykl direkt zurück zu seinem Auftrag verfolgen: öffnen Sie **Abonnements > Gebührenzyklus-Protokolle**, klicken Sie auf den Protokolleintrag für diesen Zykl, und das Feld **Bestellung** verweist direkt darauf.
+Verlängerungsbestellungen kopieren die Liefer- und Abrechnungsdetails von der Bestellung, die das Abonnement gestartet hat, sodass Sie nichts erneut eingeben müssen. Sie tragen kein spezielles Abzeichen in Ihrer **Bestellungen**-Liste, aber Sie können einen bestimmten Zyklus immer seiner Bestellung zuordnen: Öffnen Sie **Abonnements > Protokolle des Abrechnungszyklus**, klicken Sie auf den Protokolleintrag für diesen Zyklus, und das Feld **Bestellung** verlinkt direkt darauf.
 
 ## Automatische Abonnement-E-Mails
 
-Spwig sendet automatisch E-Mails zum Abonnement-Lifecycle — Sie müssen diese manuell nicht auslösen. Die, die Händler am häufigsten fragen:
+Spwig sendet E-Mails zum Abonnement-Lebenszyklus automatisch — Sie müssen diese nicht manuell auslösen. Die E-Mails, nach denen Händler am häufigsten fragen:
 
-| E-Mail | Wann wird sie gesendet |
-|-------|------------------|
-| **Erinnerung zur Erneuerung** | Vor einer bevorstehenden Erneuerungsgutschrift |
-| **Testzeitraum endet** | Vor dem Übergang eines kostenlosen oder reduzierten Testzeitraums in die vollständige Gebühr |
-| **Zahlung fehlgeschlagen** | Sofort nach dem Fehlschlagen einer Erneuerungsgutschrift und erneut als letzte Mitteilung, wenn die Frist abgelaufen ist (Dunning) |
-| **Bestätigung der Kündigung** | Wenn ein Abonnement gekündigt wird |
+| E-Mail | Zeitpunkt des Versands |
+|-------|----------------|
+| **Erinnerung an die Verlängerung** | Vor einer anstehenden Verlängerungsgebühr |
+| **Ende der Testphase** | Bevor eine kostenlose oder vergünstigte Testphase in die volle Abrechnung übergeht |
+| **Zahlung fehlgeschlagen** | Unmittelbar nach dem Fehlschlagen einer Verlängerungsgebühr und erneut als letzte Erinnerung, wenn die Kulanzfrist bald abläuft (Mahnung) |
+| **Stornobestätigung** | Wenn ein Abo storniert wird |
 
-Spwig sendet außerdem Willkommens-, Zahlungserfolgs-, Pause/Erneuerung, Ablauf, Wiederaktivierung, Planaenderung und E-Mail zur Ablauf des Zahlungsmethode bei den relevanten Punkten in einem Abonnement-Lifecycle.
-
-Alle Markdown-Formatierungen, Bildpfade, Codeblöcke und technischen Begriffe beibehalten.
-
-Alle diese sind gewöhnliche E-Mail-Vorlagen — siehe [E-Mail-Vorlagen](/help/email-templates), um deren Inhalt zu überprüfen oder anzupassen und sicherzustellen, dass sie aktiviert sind.
+Spwig sendet außerdem Willkommens-, Zahlungserfolgs-, Pausieren/Wiederherstellen-, Ablauf-, Reaktivierungs-, Planwechsel- und Ablaufwarnungen für die Zahlungsmethode zu den entsprechenden Zeitpunkten im Lebenszyklus eines Abonnements. All dies sind gewöhnliche E-Mail-Vorlagen – siehe [E-Mail-Vorlagen](/help/email-templates), um deren Inhalt zu überprüfen oder anzupassen und sicherzustellen, dass sie aktiviert sind.
 
 ## Kunden-Selbstbedienung
 
-Kunden müssen Sie nicht für gewöhnliche Abonnementsänderungen kontaktieren — sie können ihre eigenen Abonnements über ihr Konto verwalten: Details und Rechnungsverlauf ansehen, das Abonnement pausieren, fortsetzen, kündigen und die auf der Karte hinterlegte Zahlungsmethode aktualisieren. Dies deckt den Großteil ab, was andernfalls in Ihrem Support-Queue landen würde. Wenn ein Kunde sich wegen ihres Abonnements an Sie wendet, lohnt es sich, zuerst zu prüfen, ob sie bereits ihre Kontoseite genutzt haben, bevor Sie die Änderung für sie im Admin vornehmen.
+Kunden müssen sich für routinemäßige Abonnementänderungen nicht an Sie wenden – sie können ihre eigenen Abonnements über ihr Konto verwalten: Details und Abrechnungsverlauf anzeigen, pausieren, wiederherstellen, stornieren und die hinterlegte Zahlungsmethode aktualisieren. Dies deckt den Großteil dessen ab, was sonst in Ihrer Support-Warteschlange landen würde. Wenn sich ein Kunde bezüglich seines Abonnements meldet, lohnt es sich daher, zunächst zu prüfen, ob er seine Konto-Seite ausprobiert hat, bevor Sie die Änderung für ihn im Admin-Bereich vornehmen.
 
 ## Tipps
 
-- Prüfen Sie wöchentlich den **Überfällig**-Filter, um Abonnements zu ermitteln, die das Austrittsrisiko haben. Eine schnelle E-Mail an den Kunden löst die Zahlungsprobleme oft vor Ablauf der Frist auf.
-- Die Protokolle der Abrechnungszyklen sind schreibgeschützt — sie werden automatisch erstellt und können nicht geändert werden. Dies stellt sicher, dass ein zuverlässiger Audit-Verlauf gewährleistet ist.
-- Falls das Abonnement eines Kunden **Überfällig** ist, aber sie bereits ihre Zahlungsmethode aktualisiert haben, erfasst der nächste automatische Versuch die neue Karte. Wiederholungsversuche folgen dem im Plan konfigurierten Fristenplan.
-- **Abgelaufene** Abonnements werden nicht gelöscht — sie bleiben für Berichte sichtbar. Verwenden Sie die Datumsfilter, um sich auf aktuelle Abonnements zu konzentrieren.
-- Bei Abonnements im **Probemonat** prüfen Sie das **Datum des Probemonatsende**, um auf kommende erste Gebühren vorbereitet zu sein, und lösen Sie proaktiv mögliche Probleme mit der Zahlungsmethode.
-- Falls ein Kunde sagt, dass ein physisches Erneuerungsprodukt "noch nicht versandt wurde", prüfen Sie Ihren regulären Versand-Queue anstelle des Abonnement-Records — Erneuerungsaufträge werden auf die gleiche Weise abgewickelt wie andere Aufträge und springen nicht in der Warteschlange.
-
-Alle Markdown-Formatierungen, Bildpfade, Codeblöcke und technischen Begriffe beibehalten.
+- Prüfen Sie den Filter **Überfällig** wöchentlich, um Abonnements zu erkennen, die ein Risiko für Kundenabwanderung darstellen. Eine kurze E-Mail an den Kunden löst Zahlungsprobleme oft, bevor die Kulanzfrist abläuft.
+- Abrechnungszyklus-Protokolle sind schreibgeschützt – sie werden automatisch erstellt und können nicht geändert werden. Dies gewährleistet eine zuverlässige Prüfspur.
+- Wenn das Abonnement eines Kunden als **Überfällig** angezeigt wird, aber die Zahlungsmethode bereits aktualisiert wurde, wird der nächste automatisierte Wiederholungsversuch die neue Karte verwenden. Wiederholungsversuche folgen dem im Plan konfigurierten Kulanzfrist-Zeitplan.
+- **Abgelaufene** Abonnements werden nicht gelöscht – sie bleiben für Berichte sichtbar. Verwenden Sie die Datumsfilter, um sich auf derzeit aktive Abonnements zu konzentrieren.
+- Für Abonnements in der **Testphase** prüfen Sie das **Testende-Datum**, um anstehende erste Gebühren vorherzusehen und Probleme mit der Zahlungsmethode proaktiv zu beheben.
+- Wenn ein Kunde angibt, dass eine physische Verlängerung „nicht versendet wurde“, prüfen Sie Ihre reguläre Fulfillment-Warteschlange und nicht den Abonnement-Eintrag – Verlängerungsaufträge werden auf dieselbe Weise erfüllt wie jeder andere Auftrag und springen nicht in der Warteschlange vor.

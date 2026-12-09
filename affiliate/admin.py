@@ -1186,6 +1186,25 @@ class ClickAdmin(admin.ModelAdmin):
 # ============================================
 
 
+class OwnClickFilter(admin.SimpleListFilter):
+    """
+    Find commissions for customers who were not sent by the affiliate.
+
+    Up to 1.9.0, every completed order earned one if anyone had clicked a link lately.
+    """
+
+    title = _("customer's own click")
+    parameter_name = "own_click"
+
+    def lookups(self, request, model_admin):
+        return [("yes", _("Recorded")), ("no", _("Not recorded"))]
+
+    def queryset(self, request, queryset):
+        if self.value() in ("yes", "no"):
+            return queryset.filter(order__affiliate_referral__isnull=self.value() == "no")
+        return queryset
+
+
 @admin.register(Commission)
 class CommissionAdmin(admin.ModelAdmin):
     """Admin interface for Commissions"""
@@ -1201,7 +1220,7 @@ class CommissionAdmin(admin.ModelAdmin):
         "status_badge",
         "created_at",
     )
-    list_filter = ("status", "created_at", "approved_at", "paid_at", "program")
+    list_filter = ("status", OwnClickFilter, "created_at", "approved_at", "paid_at", "program")
     search_fields = (
         "affiliate__affiliate_code",
         "affiliate__user__username",
@@ -1676,8 +1695,17 @@ class PayoutAdmin(admin.ModelAdmin):
         Dispatches to PayPal or Airwallex based on affiliate's payment method.
         Uses Celery tasks for async processing with retry support.
         """
+        from core.celery_utils import automation_is_paused
         from payout_providers.models import PayoutProviderAccount
         from payout_providers.tasks import process_batch_payouts, process_payout
+
+        if automation_is_paused():
+            self.message_user(
+                request,
+                _("Payouts are paused since a backup was restored. Resume automatic jobs first."),
+                level="error",
+            )
+            return
 
         # Get available provider accounts
         paypal_account = PayoutProviderAccount.objects.filter(
@@ -1893,7 +1921,7 @@ class AffiliateSettingsAdmin(TranslatableAdminMixin, admin.ModelAdmin):
 
     def has_add_permission(self, request):
         """Only allow one instance"""
-        return not AffiliateSettings.objects.exists()
+        return super().has_add_permission(request) and not AffiliateSettings.objects.exists()
 
     def has_delete_permission(self, request, obj=None):
         """Don't allow deletion of settings"""
@@ -1972,7 +2000,7 @@ class AffiliateReportSettingsAdmin(admin.ModelAdmin):
 
     def has_add_permission(self, request):
         """Only allow one instance"""
-        return not AffiliateReportSettings.objects.exists()
+        return super().has_add_permission(request) and not AffiliateReportSettings.objects.exists()
 
     def has_delete_permission(self, request, obj=None):
         """Don't allow deletion of settings"""

@@ -8,10 +8,13 @@ from django.utils import timezone
 from django.utils.translation import gettext_lazy as _
 from django.views.decorators.http import require_http_methods
 
+from staff_roles.decorators import requires_category_access
+
 from .models import GeoIPProvider
 
 
 @staff_member_required
+@requires_category_access("settings")
 def provider_dashboard(request):
     """Dashboard showing all configured GeoIP providers"""
     providers = GeoIPProvider.objects.all().order_by("priority")
@@ -106,6 +109,7 @@ def provider_dashboard(request):
 
 
 @staff_member_required
+@requires_category_access("settings")
 def provider_wizard(request, provider_type):
     """Wizard for setting up a specific GeoIP provider"""
 
@@ -350,6 +354,7 @@ def provider_wizard(request, provider_type):
 
 
 @staff_member_required
+@requires_category_access("settings")
 @require_http_methods(["POST"])
 def test_provider(request, provider_type):
     """Test a GeoIP provider configuration by resolving a known IP"""
@@ -430,6 +435,7 @@ def test_provider(request, provider_type):
 
 
 @staff_member_required
+@requires_category_access("settings")
 @require_http_methods(["POST"])
 def toggle_provider(request, provider_id):
     """Toggle a provider's active status"""
@@ -451,6 +457,7 @@ def toggle_provider(request, provider_id):
 
 
 @staff_member_required
+@requires_category_access("settings")
 @require_http_methods(["POST"])
 def update_database(request, provider_id):
     """Check database availability and update timestamp for a GeoIP provider"""

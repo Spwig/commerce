@@ -55,7 +55,7 @@ You review pending applications in **Marketing > Affiliates**. Check each applic
 Approved affiliates get unique referral links from their portal. They share these links in blog posts, social media, email newsletters, or wherever they connect with their audience. Spwig sets a tracking cookie when someone clicks the link.
 
 ### 4. Earn
-When a referred customer completes a purchase within the cookie lifetime, Spwig creates a commission record. You review and approve commissions in **Marketing > Commissions**, then process payouts when affiliates reach the minimum payout threshold.
+When a customer orders within the cookie lifetime, in the browser in which they clicked the link, Spwig remembers the affiliate with the order. If they clicked links of several affiliates, the last one counts. Spwig creates the commission when the order is delivered. Sales at the till, subscription renewals and orders that you create yourself do not earn a commission. You review and approve commissions in **Marketing > Commissions**, then process payouts when affiliates reach the minimum payout threshold.
 
 ## Merchant Workflow Overview
 

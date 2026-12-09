@@ -17,7 +17,7 @@
                 <a href="{% url 'admin:sms_system_smsoutbox_change' item.pk %}">{{ item.phone }}</a>
             </h3>
             <p class="list-row-card-subtitle">
-                {{ item.message|truncatechars:80 }}
+                {{ item.message_without_codes|truncatechars:80 }}
             </p>
 
             <div class="list-row-card-badges">

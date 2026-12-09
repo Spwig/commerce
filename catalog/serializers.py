@@ -92,7 +92,16 @@ class WarehouseSerializer(serializers.ModelSerializer):
 
     def get_supports_pickup(self, obj) -> bool:
         """Check if warehouse supports customer pickup"""
-        return obj.shipping_location is not None
+        location = obj.shipping_location
+        return bool(location and location.is_active and location.accepts_pickup)
+
+    def to_representation(self, instance):
+        """Tell where a warehouse is only if customers can go there. It can be someone's home."""
+        data = super().to_representation(instance)
+        if not (data["supports_pickup"] or instance.is_retail_location):
+            private = "address_line1", "address_line2", "postal_code", "contact_phone"
+            data.update(dict.fromkeys(private, ""), latitude=None, longitude=None)
+        return data
 
 
 class StockAvailabilitySerializer(serializers.Serializer):
@@ -781,9 +790,6 @@ class ProductDetailSerializer(
     effective_price_amount = serializers.SerializerMethodField()
     compare_at_price_amount = serializers.SerializerMethodField()
     is_on_sale = extend_schema_field(serializers.BooleanField())(serializers.ReadOnlyField())
-    cost_amount = serializers.DecimalField(
-        source="cost.amount", max_digits=10, decimal_places=2, read_only=True, allow_null=True
-    )
 
     discount_percentage = extend_schema_field(serializers.FloatField())(serializers.ReadOnlyField())
     is_in_stock = extend_schema_field(serializers.BooleanField())(serializers.ReadOnlyField())
@@ -837,7 +843,6 @@ class ProductDetailSerializer(
             "effective_price_amount",
             "compare_at_price_amount",
             "is_on_sale",
-            "cost_amount",
             "discount_percentage",
             "track_inventory",
             "low_stock_threshold",
@@ -1136,7 +1141,9 @@ class ProductDetailSerializer(
         if not obj.track_inventory:
             # For non-inventory products, show all pickup locations
             pickup_warehouses = Warehouse.objects.filter(
-                is_active=True, shipping_location__isnull=False
+                is_active=True,
+                shipping_location__is_active=True,
+                shipping_location__accepts_pickup=True,
             ).select_related("shipping_location")
 
             return [
@@ -1153,7 +1160,9 @@ class ProductDetailSerializer(
             obj.stock_items.select_related("warehouse", "warehouse__shipping_location")
             .filter(
                 warehouse__is_active=True,
-                warehouse__shipping_location__isnull=False,  # Only warehouses that support pickup
+                # Only warehouses that support pickup
+                warehouse__shipping_location__is_active=True,
+                warehouse__shipping_location__accepts_pickup=True,
                 on_hand__gt=0,  # Has physical stock
             )
             .order_by("-warehouse__fulfillment_priority")
@@ -1175,7 +1184,7 @@ class ProductDetailSerializer(
 class ProductReviewSerializer(serializers.ModelSerializer):
     """Serializer for product reviews"""
 
-    user_name = serializers.CharField(source="user.username", read_only=True)
+    user_name = serializers.CharField(source="author_handle", read_only=True)
     product_name = serializers.CharField(source="product.name", read_only=True)
 
     class Meta:

@@ -24,6 +24,7 @@ from payment_providers.utils.encryption import encrypt_credentials
 from pos_app.models import POSTerminalProvider
 from pos_app.terminal_providers import TerminalProviderRegistry
 from providers_common.utils import load_manifest_translations
+from staff_roles.decorators import requires_category_access
 
 logger = logging.getLogger(__name__)
 
@@ -68,6 +69,7 @@ class WizardSessionMixin:
 
 
 @method_decorator(staff_member_required, name="dispatch")
+@method_decorator(requires_category_access("pos_admin"), name="dispatch")
 class TerminalWizardStep1View(WizardSessionMixin, View):
     """
     Step 1: Select Provider
@@ -197,6 +199,7 @@ class TerminalWizardStep1View(WizardSessionMixin, View):
 
 
 @method_decorator(staff_member_required, name="dispatch")
+@method_decorator(requires_category_access("pos_admin"), name="dispatch")
 class TerminalWizardStep2View(WizardSessionMixin, View):
     """
     Step 2: Setup Instructions
@@ -267,6 +270,7 @@ class TerminalWizardStep2View(WizardSessionMixin, View):
 
 
 @method_decorator(staff_member_required, name="dispatch")
+@method_decorator(requires_category_access("pos_admin"), name="dispatch")
 class TerminalWizardStep3View(WizardSessionMixin, View):
     """
     Step 3: Enter Credentials
@@ -367,6 +371,7 @@ class TerminalWizardStep3View(WizardSessionMixin, View):
 
 
 @method_decorator(staff_member_required, name="dispatch")
+@method_decorator(requires_category_access("pos_admin"), name="dispatch")
 class TerminalWizardStep4View(WizardSessionMixin, View):
     """
     Step 4: Test Connection
@@ -457,6 +462,7 @@ class TerminalWizardStep4View(WizardSessionMixin, View):
 
 
 @method_decorator(staff_member_required, name="dispatch")
+@method_decorator(requires_category_access("pos_admin"), name="dispatch")
 class TerminalWizardStep5View(WizardSessionMixin, View):
     """
     Step 5: Configure & Save

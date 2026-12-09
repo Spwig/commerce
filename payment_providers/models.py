@@ -2,7 +2,7 @@ import json
 import uuid
 
 from django.contrib.auth import get_user_model
-from django.db import models
+from django.db import models, transaction
 from django.utils import timezone
 from django.utils.translation import gettext_lazy as _
 from djmoney.models.fields import MoneyField
@@ -1179,6 +1179,19 @@ class PaymentIntent(models.Model):
                 "updated_at",
             ]
         )
+
+    def merge_metadata(self, **entries) -> None:
+        """
+        Add entries to the metadata and keep all others as they are now.
+
+        Other requests write there too, for instance that the payment is being confirmed.
+        Saving a copy that was read earlier would undo that.
+        """
+        with transaction.atomic():
+            current = type(self).objects.select_for_update().get(pk=self.pk)
+            current.metadata = {**(current.metadata or {}), **entries}
+            current.save(update_fields=["metadata", "updated_at"])
+        self.metadata = current.metadata
 
     def mark_requires_action(
         self, action_type: str, action_url: str = "", action_data: dict = None

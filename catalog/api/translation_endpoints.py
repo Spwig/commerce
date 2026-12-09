@@ -10,6 +10,7 @@ from django.utils.html import strip_tags
 from django.views.decorators.http import require_http_methods
 
 from catalog.models import Product
+from staff_roles.decorators import any_staff, requires_category_access
 from translations.models import SiteLanguage
 
 
@@ -38,6 +39,7 @@ def _validate_translations_structure(translations):
 
 
 @staff_member_required
+@requires_category_access("catalog")
 @require_http_methods(["GET"])
 def get_product_translations(request, product_id):
     """
@@ -67,6 +69,7 @@ def get_product_translations(request, product_id):
 
 
 @staff_member_required
+@requires_category_access("catalog")
 @require_http_methods(["POST"])
 def save_product_translation(request, product_id):
     """
@@ -130,6 +133,7 @@ def save_product_translation(request, product_id):
 
 
 @staff_member_required
+@requires_category_access("catalog")
 @require_http_methods(["POST"])
 def save_all_product_translations(request, product_id):
     """
@@ -191,6 +195,7 @@ def save_all_product_translations(request, product_id):
 
 
 @staff_member_required
+@any_staff
 @require_http_methods(["GET"])
 def get_available_languages(request):
     """

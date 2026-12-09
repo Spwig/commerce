@@ -24,6 +24,10 @@ class MobileAuthToken(models.Model):
     with device tracking for multi-device support.
     """
 
+    # device_id prefix of tokens issued by the POS sign-in (password only, no
+    # 2FA). MobileTokenAuthentication accepts these on the POS API only.
+    POS_DEVICE_PREFIX = "pos-"
+
     TOKEN_TYPE_CHOICES = [
         ("access", _("Access Token")),
         ("refresh", _("Refresh Token")),
@@ -358,13 +362,22 @@ class DeviceRegistration(models.Model):
             self.is_active = False
         self.save(update_fields=["failed_attempts", "is_active"])
 
+    # Staff role categories each push notification belongs to; any one is enough.
+    NOTIFICATION_CATEGORIES = {
+        "new_order": ("orders",),
+        "low_stock": ("catalog",),
+        "customer_message": ("customers",),
+        "payment_alert": ("orders", "payments"),
+    }
+
     @classmethod
     def get_devices_for_notification(cls, notification_type, exclude_user=None):
         """
         Get all active devices that should receive a specific notification type.
 
         Args:
-            notification_type: One of 'new_order', 'low_stock', 'customer_message'
+            notification_type: One of 'new_order', 'low_stock', 'customer_message',
+                'payment_alert' (which has no opt-out preference)
             exclude_user: Optional user to exclude from notifications
 
         Returns:
@@ -381,6 +394,17 @@ class DeviceRegistration(models.Model):
 
         if exclude_user:
             queryset = queryset.exclude(user=exclude_user)
+
+        # The notification text names customers and order totals, so it goes only
+        # to staff whose role covers that area.
+        categories = cls.NOTIFICATION_CATEGORIES.get(notification_type)
+        if categories:
+            from staff_roles.permissions import staff_has_category
+
+            recipients = {device.user for device in queryset.select_related("user")}
+            queryset = queryset.filter(
+                user__in=[user.pk for user in recipients if staff_has_category(user, *categories)]
+            )
 
         return queryset.select_related("user")
 

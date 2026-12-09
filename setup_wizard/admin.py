@@ -19,7 +19,7 @@ class SetupProgressAdmin(admin.ModelAdmin):
 
     def has_add_permission(self, request):
         # Only allow one instance (singleton)
-        return not SetupProgress.objects.exists()
+        return super().has_add_permission(request) and not SetupProgress.objects.exists()
 
     def has_delete_permission(self, request, obj=None):
         # Never allow deletion of setup progress

@@ -65,6 +65,10 @@ def _stub_provider(provider_intent_id="pi_inventory_1"):
         "provider_intent_id": provider_intent_id,
         "status": "requires_payment_method",
     }
+    provider.retrieve_payment_intent.return_value = {
+        "success": True,
+        "status": "requires_payment_method",
+    }
     return provider
 
 

@@ -1,10 +1,10 @@
 # Spwig Features
 
-> 275 Merkmale · 20 Kategorien. Jeder Eintrag stammt aus realen, code-verifizierten Fähigkeiten. Automatisch aus dem Spwig-Quellcode generiert.
+> 280 Merkmale · 20 Kategorien. Jeder Eintrag stammt aus realen, code-verifizierten Fähigkeiten. Automatisch aus dem Spwig-Quellcode generiert.
 
 ## Kategorien
 
-- [Produktkatalog](#produktkatalog) (17)
+- [Produktkatalog](#produktkatalog) (18)
 - [3D-Produkt-Konfigurator](#3d-produkt-konfigurator) (2)
 - [Warenkorb & Kasse](#warenkorb-kasse) (17)
 - [Zahlungen](#zahlungen) (13)
@@ -13,13 +13,13 @@
 - [Point of Sale](#point-of-sale) (24)
 - [Abonnements und Wiederkehrend](#abonnements-und-wiederkehrend) (7)
 - [Kundenanalysen](#kundenanalysen) (13)
-- [Marketing & Wachstum](#marketing-wachstum) (43)
+- [Marketing & Wachstum](#marketing-wachstum) (42)
 - [E-Mail und Kommunikation](#e-mail-und-kommunikation) (12)
 - [Blog & Inhalt](#blog-inhalt) (12)
-- [Design & Storefront](#design-storefront) (13)
+- [Design & Storefront](#design-storefront) (16)
 - [Seiten-Builder](#seiten-builder) (10)
 - [Medienbibliothek](#medienbibliothek) (5)
-- [Suche & Entdeckung](#suche-entdeckung) (4)
+- [Suche & Entdeckung](#suche-entdeckung) (6)
 - [Internationalisierung](#internationalisierung) (17)
 - [Agentic Commerce](#agentic-commerce) (8)
 - [Enterprise & Security](#enterprise-security) (7)
@@ -30,9 +30,7 @@
 - **Wiederlager-Benachrichtigungen** — Kunden abonnieren ausverkaufte Artikel und werden einmalig benachrichtigt, sobald der Artikel wieder vorrätig ist.
 - **Buchbare Produkte** — Verkaufen Sie Termine, Kurse, Vermietungen und Events mit Verfügbarkeitsprüfungen, Slot-Reservierungen, Umbuchungen, Stornierungen, Statuswechsel und Wartelisten.
 - **Individuelle Designs im Warenkorb & Checkout** — Ein validiertes Designentwurf überträgt seinen berechneten Preis in den Warenkorb und läuft automatisch ab, wenn er nicht gekauft wird.
-- **Custom Field API** — Die authentifizierte, schreibgeschützte API ermöglicht externen Integrationen, die Entdeckung und das Lesen von Custom-Field-Definitionen.
-- **Custom-Field-Recycling** — Gelöschte Custom Fields und Gruppen werden zur Wiederherstellung aufbewahrt, können wiederhergestellt oder dauerhaft entfernt werden.
-- **Custom Fields** — Fügen Sie Produkten, Kategorien, Bestellungen und Kundenprofilen zusätzliche Datenfelder hinzu, mit Standardwerten, Validierung, Sortierung und Shop-Anzeige.
+- **Benutzerdefinierte Felder** — Definieren und organisieren Sie zusätzliche Datenfelder, gruppiert nach Record-Typ, für Produkte, Kategorien, Bestellungen und Kundenprofile.
 - **Einrichtung individueller Produkte** — Mitarbeiter konfigurieren, welche Produkte anpassbar sind, ihre Druckflächen, Editor-Optionen, Startvorlagen und Design-Gebührensätze.
 - **Preise für Designgebühren** — Gebühren pro Design werden automatisch aus den verwendeten Flächen, hochgeladenen Bildern, Cliparts und Textobjekten berechnet.
 - **Digitale Downloads** — Stellen Sie gekaufte digitale Dateien über zeitlich begrenzte, signierte Download-Links bereit.
@@ -42,8 +40,11 @@
 - **Druckfertige Auftragsdateien** — Bei einer Bestellung wird jedes individuelle Design auf einen unveränderlichen Snapshot gesperrt und zu druckfertigen Dateien für die Produktion zusammengesetzt.
 - **Produktabhängigkeiten** — Fordern Sie, dass ein Kunde bereits ein Voraussetzungsprodukt besitzt oder kauft, bevor ein abhängiges Produkt gekauft werden kann.
 - **Produkt-Design-Editor** — Kunden personalisieren Produkte in einem Canvas-Editor mit Text, hochgeladenen Bildern, Cliparts und Schriftarten auf mehreren Flächen.
+- **Papierkorb & Wiederherstellung** — Gelöschte Felder und Gruppen werden in einen Papierkorb verschoben, wo sie wiederhergestellt oder dauerhaft entfernt werden können, wenn sie nicht mehr benötigt werden.
 - **Gespeicherte Designs** — Angemeldete Kunden speichern, laden, aktualisieren und löschen ihre eigenen Produktdesigns mit Thumbnails pro Fläche.
 - **Bestandsreservierung** — Temporäre Bestandsreservierungen auf Warenkorb-Ebene verhindern Überverkäufe zwischen dem Hinzufügen zum Warenkorb und dem Checkout.
+- **Anzeige benutzerdefinierter Felder im Storefront** — Zeigen Sie ausgewählte benutzerdefinierte Felder für Käufer an, gruppiert und formatiert, mit Sichtbarkeitssteuerung pro Gruppe und pro Feld im Storefront.
+- **Validierte Feldeingabe** — Eingewertete Werte werden erzwungen und anhand des Typs und der Regeln jedes Felds überprüft; wenn kein Wert festgelegt ist, wird der Standardwert der Definition angewendet.
 
 ## 3D-Produkt-Konfigurator
 
@@ -172,9 +173,8 @@
 - **Partnerregistrierung & Genehmigung** — Partner registrieren sich und bewerben sich um Programme; das Personal genehmigt, lehnt, suspendiert oder reaktiviert sie mit automatischen Benachrichtigungen.
 - **Zuordnungsprüfung & Genehmigung** — Ausstehende Empfehlungs-Zuordnungen werden anhand von Berechtigungsregeln validiert und genehmigt, abgelehnt oder automatisch abgelaufen, bevor Belohnungen freigegeben werden.
 - **Automatisierte Feed-Synchronisation** — Erzeugt und liefert Feeds stündlich, täglich oder wöchentlich neu, schiebt Updates an unterstützte Anbieter und räumt veraltete zwischengespeicherte Feeddateien auf.
+- **Automatisches & Massen-SEO-Füllen** — Füllt fehlende Meta-Titel und -Beschreibungen automatisch beim Speichern oder in Massen über ausgewählte Inhaltstypen, ohne vorhandene Werte zu überschreiben.
 - **Automatische Registrierung** — Neue Kunden werden bei der Registrierung als Treue-Mitglieder aufgenommen und erhalten den konfigurierten Anmeldebonus.
-- **Automatische SEO-Ausfüllung** — Füllt leere Meta-Titel und -Beschreibungen automatisch aus, wenn freigegebene Inhalte gespeichert werden.
-- **Massen-SEO-Generierung** — Erzeugt SEO-Felder für viele Artikel auf einmal über das Admin-Panel oder einen Befehl, gezielt für Artikel ohne Metadaten.
 - **Guthaben-Verwaltung im Bulk** — Generieren Sie bis zu 1.000 Codes auf einmal und aktivieren, deaktivieren oder duplizieren Sie Gutscheine im Bulk aus der Verwaltung.
 - **Provisionsverwaltung** — Provisionen werden für berechtigte Bestellungen berechnet, vom Personal genehmigt oder abgelehnt und bei Erstattung oder Stornierung automatisch rückgängig gemacht; der Partner wird bei jedem Schritt per E-Mail informiert.
 - **Kunden-Teileaktivität** — Angemeldete Kunden können ihre Gesamtteilungen, die Aufschlüsselung nach Plattform und die letzten Teilevents einsehen.
@@ -196,9 +196,9 @@
 - **Empfehlungstrichter-Verfolgung** — Klicks, Registrierungen und erste Bestellungen von jedem Empfehlungslink werden aufgezeichnet und in pro-Empfehlende-Zählungen zusammengefasst.
 - **Empfehlungslinks & Einladungen** — Jeder Kunde erhält einen eindeutigen Empfehlungslink, den er als URL, QR-Code oder personalisierte Einladungse-Mail teilen kann.
 - **Belohnungen & Einlösung** — Mitglieder geben Punkte für Belohnungen und Rabatte aus; der gesamte Einlöselebenszyklus wird abgewickelt: einlösen, bestätigen, erfüllen, stornieren, ablaufen und erstatten.
-- **SEO-Abdeckungsbericht** — Zeigt den Anteil der Inhalte mit ausgefüllten SEO-Feldern, markiert Längen- und Qualitätsprobleme und listet Artikel ohne Metadaten auf.
-- **SEO-Metadaten-Generierung** — Erzeugt einen Meta-Titel, eine Meta-Beschreibung und Schlüsselwörter für ein Produkt, eine Kategorie oder einen anderen Inhalt.
-- **SEO-Anbieter-Integrationen** — Verbindet, installiert und aktualisiert externe SEO-Anbieter mit verschlüsselten Zugangsdaten; Standardmäßig wird ein integrierter Generator verwendet.
+- **SEO-Content-Generator** — Erzeugt Meta-Titel, Meta-Beschreibungen und Schlüsselwörter für ein Produkt, eine Kategorie oder ein anderes Inhaltsobjekt aus dessen vorhandenen Feldern.
+- **SEO-Abdeckungs-Dashboard** — Zeigt die SEO-Vollständigkeit der gesamten Website, Status-Flags pro Element und welche Objekte noch Metadaten fehlen, mit Links zum Bearbeiten.
+- **SEO-Anbieter-Einrichtung** — Verbindet, testet, installiert und aktualisiert SEO-Generierungsanbieter mit verschlüsselten Zugangsdaten und fällt auf einen integrierten Anbieter zurück.
 - **Teile-Tracking & Zähler** — Jede Teilung durch angemeldete oder Gastkäufer wird validiert und protokolliert. Die Plattformgesamtwerte werden gepflegt und im Shop öffentlich angezeigt.
 - **Belohnungen für das Teilen** — Treuekunden erhalten automatisch Abzeichen, wenn sie teilen, basierend auf den social_share-Abzeichenkriterien.
 - **Teile-Analysen** — Mitarbeiter erhalten ein Dashboard mit Teilegesamtwerten, Trends, Plattformverteilung, Top-Inhalten und -Teiler sowie filterbaren Berichten zu Teilezählern und -events.
@@ -229,59 +229,64 @@
 - **Ankündigungslinks** — Verknüpfen Sie eine Ankündigung mit einem Produkt, einer Kategorie, einem Blogbeitrag, einer Seite oder einer benutzerdefinierten URL als klickbares Ziel.
 - **Ankündigungsverwaltung & Planung** — Mitarbeiter erstellen, bearbeiten, suchen, priorisieren, aktivieren und setzen Ablaufdaten für Ankündigungen und können Sichtbarkeitsregelgruppen zuordnen.
 - **Ankündigungs-Pop-ups** — Öffnen Sie eine modale Ankündigung mit vollem Textinhalt und einem Bild, das als Banner oder überlagertem Hintergrund angezeigt wird.
-- **Kategorien & Tags** — Organisieren Sie Beiträge mit hierarchischen Kategorien und flachen Tags und zeigen Sie automatisch verwandte Beiträge an.
-- **E-Mail-Abonnenten** — Leser abonnieren mit doppelter Bestätigung und erhalten sofortige, wöchentliche oder monatliche Beitragsbenachrichtigungen, die sie verwalten können.
+- **Blog-Entdeckung & Suche** — Leser können veröffentlichte Beiträge durchsuchen, paginieren, per Text suchen und nach Kategorie, Tag und Auswahl als Featured filtern.
+- **E-Mail-Abonnenten** — Leser abonnieren mit Double Opt-in und erhalten sofortige, wöchentliche oder monatliche E-Mails zu neuen Beiträgen, gefiltert nach Kategorie, mit Selbstverwaltung von Einstellungen und Abmeldung.
 - **Mehrsprachige Ankündigungen** — Bereitstellung von Übersetzungen für Ankündigungstitel, Text und Linktext basierend auf der Sprache des Besuchers.
-- **Beitrags-Erstellung & Dual Content** — Erstellen Sie Beiträge im Rich-Text-Format oder mit dem vollständigen Page Builder, mit automatischen Lesezeit-Schätzungen.
-- **RSS-Feed** — Veröffentlichen Sie einen RSS-Feed mit aktuellen Beiträgen, mit konfigurierbarer Anzahl und Volltext- oder nur-Auszugs-Modus.
-- **Geplante Veröffentlichung** — Veröffentlichen Sie Beiträge sofort, planen Sie sie für ein zukünftiges Datum oder stellen Sie sie in den Entwurfsstatus zurück.
-- **Automatisches Social Sharing** — Verbinden Sie Social-Media-Konten und teilen Sie neue Beiträge automatisch mit UTM-getaggten Links, Token-Refresh und Wiederholungen.
+- **Beitrags-Erstellung & Veröffentlichung** — Mitarbeiter können Beiträge erstellen, bearbeiten, dauerhaft löschen, veröffentlichen und in den Entwurfsstatus zurückversetzen, während öffentliche Leser nur veröffentlichte Inhalte sehen.
+- **Reader-Engagement-Metriken** — Jeder Beitrag erfasst eine nach Session deduplizierte Aufrufanzahl und zeigt eine geschätzte Lesezeit an.
+- **RSS-Feed** — Ein konfigurierbarer RSS-Feed veröffentlicht aktuelle Beiträge als Volltext oder Auszüge mit Autor- und Taxonomie-Metadaten.
+- **Geplante Veröffentlichung** — Einem Beitrag kann eine validierte zukünftige Veröffentlichungszeit zugewiesen werden, und er wird automatisch veröffentlicht, wenn die Zeit erreicht ist.
+- **Automatisches Social-Sharing** — Verbundene Social-Accounts veröffentlichen jeden neuen Beitrag automatisch mit kampagnengetaggten Links, und Shares werden bei Fehlschlägen per Token-Refresh wiederholt.
 - **Shop-Ankündigungen** — Anzeige aktiver Ankündigungen im Shop, sortiert nach Priorität, mit Scroll-, Zyklus- oder Fade-Rotation und Schließen pro Sitzung.
-- **Shop-Blog & Beitragsentdeckung** — Besucher durchsuchen, filtern und suchen veröffentlichte Beiträge, mit Aufrufzählungen und Vorschlägen für verwandte Beiträge.
 
 ## Design & Storefront
 
-- **Automatisierte Nachfassaktionen** — Führt nach jeder Einsendung geordnete Aktionen aus – Benachrichtigungs-E-Mails, automatische Antworten an Absender und Webhook-Posts an externe Systeme.
-- **Marken-Anpassung** — Farben, Typografie und Abstands-Tokens ohne Code bearbeiten und sie über dem aktiven Theme vor der Veröffentlichung in der Vorschau anzeigen.
-- **Bedingte Logik** — Zeigt, blendet aus, macht Pflichtfelder oder setzt Feldwerte automatisch basierend auf den Eingaben eines Besuchers, gemäß von Mitarbeitern definierten Regeln.
-- **Dunkelmodus** — CSS für den Dunkelmodus automatisch aus Theme-Tokens generieren für Besucher, deren Gerät ein dunkles Farbschema bevorzugt.
-- **Header- & Footer-Builder** — Header- und Footer-Bereiche aus vorgegebenen Layouts und Widgets zusammenstellen, mit Vorschau für jedes Widget vor der Veröffentlichung.
-- **Navigationselemente** — Navigationselemente je nach Besucher ein- oder ausblenden, basierend auf Sichtbarkeitsregeln und Markt-spezifischen Einstellungen.
-- **Antwort-Export** — Exportiert abgeschlossene Formulareinträge in CSV mit Metadaten und geordneten Feldwerten; Zellen mit Tabellenkalkulationsformeln werden neutralisiert.
-- **Spamschutz** — Blockiert Spam-Einsendungen serverseitig mit Honeypot- und reCAPTCHA-Prüfungen; das reCAPTCHA-Geheimnis wird verschlüsselt gespeichert.
-- **Shop-Komponenten & Integrität** — Stufenbasierte Shop-Komponenten aus kryptografisch signierten Paketen rendern, deren Integrität vor der Verwendung überprüft wird.
-- **Einsendungen & Validierung** — Sammelt öffentliche Formulareinträge mit serverseitiger Feldvalidierung, Datei-Uploads und Speichern/Wiederherstellen von Entwürfen.
-- **Theme-Entwickler-Arbeitsbereich** — Mitarbeiter können Theme-Pakete in einem isolierten, token-basierten Arbeitsbereich mit Live-CSS und Voll-Reload-Synchronisation erstellen und validieren.
-- **Theme-System** — Versionierte Theme-Pakete installieren, wechseln und aktualisieren, die Farben, Typografie, Abstände sowie Header- und Footer-Layouts des Shops definieren.
-- **Visueller Formular-Builder** — Erstellen Sie mehrstufige Formulare, indem Sie Felder in einem visuellen Editor erstellen, neu anordnen und konfigurieren; anschließend können Sie sie duplizieren oder aus dem Papierkorb wiederherstellen.
+- **Markenanpassung** — Farben, Schriftart, Abstände und andere Design-Token ohne Code ändern und sie im Live-Store-Stylesheet mit Vorschau sehen.
+- **Bedingte Logik** — Regeln ändern die Pflichtfelder, Sichtbarkeit, erzwungene Werte und das Überspringen von Schritten basierend auf den Eingaben eines Besuchers.
+- **Dunkler Modus** — Themen können dunkel-Modus-Token deklarieren und erhalten entsprechende CSS-Code für die prefers-color-scheme-Einstellung.
+- **Design-Token-Kaskade** — Designwerte auf Ebene der Marke, des Themas und der Komponente mit einer definierten Prioritätsreihenfolge überschreiben, editierbar über die Marken- oder Thema-Seite.
+- **Drag-and-Drop-Formular-Builder** — Mitarbeiter erstellen und sortieren Formulare mit typisierten Feldern, mehrstufigen Abschnitten und Ein-Klick-Duplizierung und rendern sie dann im Storefront.
+- **Kopf- & Fußzeichen-Editor** — Kopf- und Fußzeilen aus vorgefertigten Layouts und Widgets zusammenstellen, mit Live-Vorschau jedes Widgets vor der Veröffentlichung.
+- **Navigationsmenüs** — Kopf- und Fußzeilen-Navigation erstellen, die je nach Gerät und Sitzung sichtbar oder unsichtbar sind.
+- **Seiten-Sicherheitsebenen** — Regeln, welche Komponenten und Anpassungen auf einer Seite erlaubt sind, durch Prüfung von Komponententyp, Ebene und Berechtigungen für Platzierung.
+- **Seitenvorlagen & Komponenten** — Seiten aus versionierten, registrierten Komponentenvorlagen rendern, mit zusammengeführtem Instanz- und Seitenkontext für die Anzeige.
+- **Antwortverwaltung & Export** — Mitarbeiter exportieren abgeschlossene Antworten in CSV und stellen gelöschte Formulare aus dem Papierkorb wieder her oder löschen sie endgültig.
+- **Spamschutz** — Honeypot- und reCAPTCHA-Prüfungen verwerfen oder lehnen Spam-Einsendungen stillschweigend ab, bevor sie gespeichert werden.
+- **Einsendeaktionen & Benachrichtigungen** — Jede Einsendung kann E-Mail-Benachrichtigungen für Mitarbeiter, vorformulierte Auto-Antworten und signierte Webhooks an externe Systeme auslösen.
+- **Einsendungs-Erfassung & Validierung** — Besucher senden Formulare mit serverseitig validierten Feldern, sicheren Datei-Uploads und gespeicherten Entwürfen für teilweise abgeschlossene Eingaben ein.
+- **Theme-Entwickler-Toolkit** — Entwickler erhalten einen tokenisierten Entwicklungsraum, der Themen-Dateien aus einem SDK oder ZIP synchronisiert, token-CSS kompiliert und das Thema vor der Freigabe validiert.
+- **Theme-System** — Themen aus dem Update-Server-Katalog durchsuchen, installieren und aktualisieren, mit eingepackten Kopf- und Fußzeilen-Voreinstellungen bei der Installation.
+- **Widget-Typen** — Widget-Typen im Store platzieren und vorab ansehen, wie z. B. Logo, Suche, Mini-Warenkorb, Kontomenu und Sprach-/Währungsauswahllisten.
 
 ## Seiten-Builder
 
-- **Benutzerdefinierter Element-Builder** — Wiederverwendbare Page-Builder-Elemente an zentraler Stelle erstellen, aktualisieren, organisieren und löschen.
-- **Entwürfe & Versionsverlauf** — Nummerierte Entwürfe speichern, eine einzelne Live-Version mit Zuordnung veröffentlichen und auf jeden vorherigen Stand zurückkehren.
-- **Drag-and-Drop-Seiteneditor** — Seiten aus verschachtelbaren Elementen erstellen und anordnen, indem sie hinzugefügt, bearbeitet, neu sortiert und kopiert werden.
-- **Dynamische Datenbindung** — Elementfelder mit Live-Daten zu Produkten, Bestellungen oder Kunden verknüpfen, damit Inhalte automatisch ausgefüllt werden.
-- **Element-Sichtbarkeitsregeln** — Einzelne Elemente je nach Besucher nach Region, Sprache, Währung, Gerät, Status und Zeit einblenden, ausblenden oder verzögert anzeigen.
-- **Live-Vorschau & Rendering** — Ein Element anhand eines gewählten Datensatzes in der Vorschau anzeigen und es mit aufgelösten Daten rendern, bevor es live geht.
-- **Mehrsprachige Seiten** — Hintergrundübersetzung von Seitentextelementen in mehrere Zielsprachen in die Warteschlange stellen.
-- **Seiten- & Element-Vorlagen** — Neue Seiten aus gespeicherten Vorlagen erstellen und ganze Seiten oder einzelne Elemente für die Wiederverwendung duplizieren, mit automatisch erstellten Vorschau-Miniaturansichten.
-- **Seiteneinstellungen & SEO** — SEO-Metadaten, Theme, Header/Footer, Design, Authentifizierung und Cache-Verhalten für jede Seite festlegen.
-- **Visueller Element-Composer** — Das Layout eines Elements erstellen, indem Teile hinzugefügt, verschachtelt, neu sortiert und Spalten-Vorlagen angewendet werden.
+- **Benutzerdefiniertes Element-Editor** — Wiederverwendbare Seiten-Elemente aus Primitiven in einem Baum-Editor zusammensetzen, mit Spalten-Layout-Voreinstellungen zur Anordnung von Kind-Containern.
+- **Entwurf, Veröffentlichen & Versionsgeschichte** — In Entwurf bearbeiten, eine Live-Version veröffentlichen, eine gespeicherte Momentaufnahme vorab ansehen und die Seite auf eine frühere Version zurücksetzen.
+- **Live-Modell-Datenbindung** — Elementinhaltsfelder mit Feldern eines Modells verknüpfen, damit Elemente echte Datensätze anzeigten, einschließlich berechneter Werte, Medien-Vorschaubilder, Preise und Datumsangaben.
+- **Live-Vorschau mit echten Datensätzen** — Ein benutzerdefiniertes Element vor der Veröffentlichung im Store anhand eines ausgewählten echten Datensatzes ansehen und rendern.
+- **Mehrsprachige Seiten** — Seiten- und Elementinhalte in mehrere Sprachen übersetzen, sofort oder über geplante Hintergrundjobs, mit Rückgriff auf die Grundsprache, falls keine genaue Übersetzung existiert.
+- **Seiten- & Elementvorlagen** — Eine Seite aus einer gespeicherten Vorlage starten und bestehende Seiten oder Elemente durch Kopieren ihrer gesamten Struktur wiederverwenden.
+- **Pro-Seite-Einstellungen & SEO** — SEO, Thema, Kopf- / Fußzeile, Design, Authentifizierung, Cache und Übersetzungsoptionen einer Seite einstellen, sowie ein Thumbnail der Vorschau speichern.
+- **Wiederverwendbare Elementbibliothek** — Eine Bibliothek für benutzerdefinierte Elemente speichern, durchsuchen, suchen und filtern, basierend auf Namen, Zielmodell und aktuellem Status.
+- **Sichtbarkeits- & Zielregeln** — Elemente je nach Besucher anpassen, mit Geo-, Sprach-, Währungs-, Zeit- und Terminregeln, wobei pro Besucher nur dann Inhalt angezeigt wird, wenn die Regelkette bestanden hat.
+- **Visuelles Seiten-Editor** — Seiten aus verschachtelbaren Elementen erstellen und anordnen, dann speichern, neu anordnen, duplizieren oder löschen, wobei der Entwurf der Seite synchron gehalten wird.
 
 ## Medienbibliothek
 
-- **Medienbibliothek & Organisation** — Laden Sie Medien hoch, durchsuchen, taggen und organisieren Sie sie in verschachtelten Ordnern, mit Massenaktionen und Nutzungserfassung im gesamten Shop.
-- **Medien-Recycling** — Löschen Sie Medien weich, überprüfen Sie gelöschte Elemente, stellen Sie das Nötige wieder her und entfernen Sie den Rest dauerhaft.
-- **Responsive Bildauslieferung** — Shop-Bilder werden optimiert und als AVIF/WebP-Responsive-Quellen mit generierten Thumbnails für schnellere Ladezeiten ausgeliefert.
-- **Sichere Medien-Uploads** — Uploads werden auf gefährliche Dateitypen und getarnte Skripte überprüft, bevor ein Asset gespeichert wird.
-- **Video & Rich Media** — Laden Sie Videos und 3D-Assets hoch, die in Web-Formate transkodiert, mit Poster-Frames versehen und mit Seek-Unterstützung gestreamt werden.
+- **Medienbibliothek** — Laden Sie hoch, organisieren Sie in Ordnern, taggen Sie, bearbeiten Sie im Bulk und verfolgen Sie, wo jedes Bild oder Video im Store verwendet wird.
+- **Medien-Übersetzung** — Textfelder von Assets wie Alt-Text und Bildunterschriften können in mehrere Sprachen übersetzt und als verifiziert markiert werden.
+- **Papierkorb & Asset-Wiederherstellung** — Gelöschte Assets werden in einen Papierkorb verschoben, wo sie wiederhergestellt oder dauerhaft gelöscht werden können, damit nichts versehentlich verloren geht.
+- **Responsive Bildoptimierung** — Bilder werden in AVIF/WebP konvertiert, mit mehreren Thumbnail-Größen erstellt und als responsive picture-Quellen in der Größe für jedes Gerät ausgeliefert.
+- **Video-Hosting & Streaming** — Hochgeladene Videos werden in WebM/MP4 transkodiert und mit Seek-Unterstützung und einem Poster-Frame für Produkt- und Inhaltsseiten ausgeliefert.
 
 ## Suche & Entdeckung
 
-- **Dokumentsuche** — Indexiert und durchsucht den Text hochgeladener PDF-, Word-, Excel- und Textdateien mit hervorgehobenen Ergebnisausschnitten.
-- **Such-Analysen & Erkenntnisse** — Verfolgt Suchvolumen, Null-Ergebnis-Raten, Klickquoten, Antwortzeiten, Trending-Abfragen und exportiert die Daten in CSV.
-- **Such-Merchandising** — Händler steuern Suchergebnisse mit Umleitungregeln und von Händlern definierten Synonymen, einschließlich datengestützter Synonymvorschläge.
-- **Shop-Suchfunktion** — Kunden durchsuchen Produkte, Kategorien, Marken und Blogbeiträge mit sprachbewusster Zuordnung, Synonym-Erweiterung und fehlertoleranten Ergebnissen.
+- **Dokumentsuche** — Indexiert und durchsucht den Text in hochgeladenen PDF-, Word-, Excel- und Textdateien.
+- **Suchanalyse** — Zeigt trendige und ergebnislose Suchanfragen, Klickquoten und Dashboard-Statistiken, mit CSV-Export.
+- **Such-Autocomplete** — Zeigt prädiktive Treffer, während der Käufer tippt, gruppiert nach Produkten, Kategorien, Marken und Blog-Beiträgen.
+- **Such-Umleitungen** — Leitet bestimmte Suchbegriffe über exakte, enthält-, Präfix- oder Regex-Regeln an eine gewählte URL weiter.
+- **Websiteseuche** — Kunden durchsuchen Produkte, Kategorien, Marken und Blog-Beiträge mit Typ-, Preis- und Lagerbestandsfiltern, Sortierung, Paginierung und lokalisierten Ergebnissen.
+- **Toleranz für Tippfehler & Synonyme** — Fast-Treffer und falsch geschriebene Suchanfragen liefern weiterhin Ergebnisse über Rechtschreibkorrektur, Fuzzy-Matching und Synonym-Erweiterung.
 
 ## Internationalisierung
 

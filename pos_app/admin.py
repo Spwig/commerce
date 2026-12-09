@@ -1,6 +1,7 @@
 from datetime import timedelta
 
 from django.contrib import admin
+from django.core.exceptions import PermissionDenied
 from django.db.models import BooleanField, Case, Count, Q, Value, When
 from django.utils import timezone
 from django.utils.safestring import mark_safe
@@ -872,6 +873,12 @@ class POSStaffDiscountAdmin(admin.ModelAdmin):
         ),
     )
 
+    def has_change_permission(self, request, obj=None):
+        # The owner's PINs approve refunds and unlock terminals.
+        if obj is not None and obj.user.is_superuser and not request.user.is_superuser:
+            return False
+        return super().has_change_permission(request, obj)
+
     def max_discount_amount_display(self, obj):
         if obj.max_discount_amount:
             return f"{obj.max_discount_amount}"
@@ -891,6 +898,8 @@ class POSStaffDiscountAdmin(admin.ModelAdmin):
         return form
 
     def save_model(self, request, obj, form, change):
+        if obj.user.is_superuser and not request.user.is_superuser:
+            raise PermissionDenied
         # A new plaintext PIN only gets hashed by the model when its hash is
         # empty, so clear the stale hash whenever the PIN field changed. The
         # model then re-hashes the replacement and blanks the plaintext field.

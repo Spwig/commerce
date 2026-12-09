@@ -19,3 +19,13 @@ class SpwigAccountAdapter(DefaultAccountAdapter):
         if request.user.is_staff:
             return f"/{lang}/admin/"
         return f"/{lang}/account/dashboard/"
+
+    def get_signup_redirect_url(self, request):
+        """
+        Send newly created accounts (email or social sign-up) where a sign-in would.
+
+        allauth's default is settings.LOGIN_REDIRECT_URL, which points at the
+        admin for the enterprise SSO flow, so new customers landed on the
+        admin login page.
+        """
+        return self.get_login_redirect_url(request)

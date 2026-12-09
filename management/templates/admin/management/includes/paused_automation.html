@@ -1,0 +1,20 @@
+{% load i18n %}
+{% if automation %}
+<ul class="messagelist">
+    <li class="warning">
+        <strong>{% trans "Automatic jobs are paused since a backup was restored." %}</strong>
+        {% trans "Subscription payments, payouts, scheduled campaigns, customer journeys, gift card emails and reminders wait until you resume them. The restored store doesn't know what it did after the backup was made, and would do it again." %}
+        {{ automation.automation_note|linebreaks }}
+        <p>{% trans "Before you resume:" %}</p>
+        <ul>
+            <li>{% trans "Cancel campaigns, journeys, gift card emails and reminders that have already gone out. A few emails can still go out a second time, such as back-in-stock messages." %}</li>
+            <li>{% trans "If a customer changed their card or add-ons after the backup was made, check their subscription." %}</li>
+            <li>{% trans "Compare payments, refunds and payouts since the backup with your payment provider. Do this above all if you restored on a new server." %}</li>
+        </ul>
+        <form method="post" action="{% url 'admin:management_resume_automation' %}">
+            {% csrf_token %}
+            <button type="submit" class="button">{% trans "I have checked this. Resume automatic jobs" %}</button>
+        </form>
+    </li>
+</ul>
+{% endif %}

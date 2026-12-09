@@ -170,10 +170,11 @@ class LoyaltyStatusViewSet(HeadlessAPIMixin, viewsets.ViewSet):
 
         from orders.models import Order
 
-        # Calculate customer's lifetime values
+        # Count the same orders, in the store's base currency, as the tiering
+        # service does when it upgrades a member.
         order_stats = Order.objects.filter(
-            user=request.user, status__in=["completed", "delivered"]
-        ).aggregate(total_spend=Sum("total"), order_count=Count("id"))
+            user=request.user, status__in=["processing", "completed", "shipped", "delivered"]
+        ).aggregate(total_spend=Sum("total_amount_base"), order_count=Count("id"))
 
         current_spend = order_stats["total_spend"] or Decimal("0.00")
         current_orders = order_stats["order_count"] or 0

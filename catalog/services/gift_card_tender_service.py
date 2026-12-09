@@ -407,21 +407,12 @@ class GiftCardTenderService:
         balance reserved indefinitely — the card looks empty to them while no
         money has actually moved.
         """
-        from datetime import timedelta
-
-        from django.utils import timezone
-
         from payment_providers.models import PaymentTransaction
+        from payment_providers.services.tender_holds import abandoned_holds
 
-        cutoff = timezone.now() - timedelta(minutes=cls.HOLD_MINUTES)
-        stale = PaymentTransaction.objects.filter(
-            tender_type=PaymentTransaction.TENDER_GIFT_CARD,
-            transaction_type="authorize",
-            status="authorized",
-            created_at__lt=cutoff,
-            order__isnull=True,
+        count = abandoned_holds(PaymentTransaction.TENDER_GIFT_CARD, cls.HOLD_MINUTES).update(
+            status="voided"
         )
-        count = stale.update(status="voided")
         if count:
             logger.info(f"Expired {count} stale gift card hold(s) older than {cls.HOLD_MINUTES}m")
         return count

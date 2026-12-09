@@ -46,10 +46,12 @@ Choose between two commission models when creating your program:
 
 | Type | How It Works | When to Use | Example Calculation |
 |------|-------------|-------------|---------------------|
-| **Percentage** | Affiliate earns a percentage of the order subtotal | Scalable rewards that grow with order value | 10% of $150 order = $15 commission |
+| **Percentage** | Affiliate earns a percentage of what the customer paid for the goods, after all discounts | Scalable rewards that grow with order value | 10% of $150 order = $15 commission |
 | **Fixed Amount** | Affiliate earns a flat amount per sale | Predictable costs; best for high-volume, low-margin products | $25 per sale regardless of order value |
 
 **Percentage commissions** scale naturally — affiliates earn more when they refer high-value customers. This aligns their incentives with yours and is the most common model (typically 5–15%).
+
+The percentage is calculated on the sale value, not on the retail price: after sale prices, member prices and vouchers, and without shipping, tax and gift cards in the order. For example, a customer buys goods for $150 with a 50% voucher. A 10% commission is then $7.50. Paying with a gift card or store credit doesn't change the commission.
 
 **Fixed commissions** work well for services, subscriptions, or bulk referral programs where you want predictable per-sale costs. They're easy to understand and budget for, but may undercompensate affiliates who bring in large orders.
 

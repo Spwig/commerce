@@ -39,6 +39,26 @@ pytestmark = [pytest.mark.django_db]
 # ---------------------------------------------------------------------------
 
 
+def _staff_user(**categories):
+    """Staff whose role covers every notification, unless ``categories`` says otherwise."""
+    import uuid
+
+    from django.contrib.auth.models import Group
+
+    from staff_roles.models import StaffRole
+
+    user = UserFactory(is_staff=True)
+    group = Group.objects.create(name=f"push-{uuid.uuid4().hex[:8]}")
+    StaffRole.objects.create(
+        group=group,
+        display_name=group.name,
+        permission_categories=categories
+        or {"orders": "view", "catalog": "view", "customers": "view"},
+    )
+    user.groups.add(group)
+    return user
+
+
 def _make_device(user, *, platform="ios", token=None, **prefs):
     """Create a DeviceRegistration with sensible defaults for tests."""
     import uuid
@@ -68,7 +88,7 @@ def _push_result(*, sent=1, failed=0, results=None):
 
 @pytest.fixture
 def staff_user():
-    return UserFactory(is_staff=True)
+    return _staff_user()
 
 
 @pytest.fixture
@@ -125,7 +145,7 @@ class TestIsConfigured:
 class TestDeviceFiltering:
     def test_get_devices_for_new_order_respects_preference(self, staff_user):
         active_opted_in = _make_device(staff_user, notify_new_orders=True)
-        _make_device(UserFactory(is_staff=True), notify_new_orders=False)  # opted out
+        _make_device(_staff_user(), notify_new_orders=False)  # opted out
 
         qs = DeviceRegistration.get_devices_for_notification("new_order")
 
@@ -133,7 +153,7 @@ class TestDeviceFiltering:
 
     def test_get_devices_for_low_stock_respects_preference(self, staff_user):
         opted_in = _make_device(staff_user, notify_low_stock=True)
-        _make_device(UserFactory(is_staff=True), notify_low_stock=False)
+        _make_device(_staff_user(), notify_low_stock=False)
 
         qs = DeviceRegistration.get_devices_for_notification("low_stock")
 
@@ -141,7 +161,7 @@ class TestDeviceFiltering:
 
     def test_get_devices_excludes_inactive(self, staff_user):
         active = _make_device(staff_user, is_active=True)
-        _make_device(UserFactory(is_staff=True), is_active=False)
+        _make_device(_staff_user(), is_active=False)
 
         qs = DeviceRegistration.get_devices_for_notification("customer_message")
 
@@ -149,7 +169,7 @@ class TestDeviceFiltering:
 
     def test_exclude_user_removes_that_users_devices(self, staff_user):
         _make_device(staff_user)
-        other = UserFactory(is_staff=True)
+        other = _staff_user()
         other_device = _make_device(other)
 
         qs = DeviceRegistration.get_devices_for_notification("new_order", exclude_user=staff_user)
@@ -334,6 +354,16 @@ class TestSendPaymentAlertNotification:
         assert call_kwargs["data"]["type"] == "payment_alert"
         assert call_kwargs["data"]["alert_type"] == "failed"
 
+    def test_alert_reaches_only_staff_who_handle_orders_or_payments(self, mock_client):
+        _make_device(_staff_user(content="full"), token="content-device")
+        _make_device(_staff_user(payments="view"), token="payments-device")
+        mock_client.send_notification.return_value = _push_result(sent=1)
+
+        PushNotificationService.send_payment_alert_notification(OrderFactory(), alert_type="failed")
+
+        assert "payments-device" in str(mock_client.send_notification.call_args)
+        assert "content-device" not in str(mock_client.send_notification.call_args)
+
     def test_fraud_risk_body_contains_hint(self, ios_device, mock_client):
         order = OrderFactory()
         mock_client.send_notification.return_value = _push_result(
@@ -365,7 +395,7 @@ class TestSendPaymentAlertNotification:
 class TestInvalidTokenCleanup:
     def test_invalid_tokens_are_removed_from_registrations(self, staff_user, mock_client):
         bad = _make_device(staff_user, token="bad-token")
-        good = _make_device(UserFactory(is_staff=True), token="good-token")
+        good = _make_device(_staff_user(), token="good-token")
         order = OrderFactory()
 
         mock_client.send_notification.return_value = _push_result(

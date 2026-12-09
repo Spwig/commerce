@@ -13,6 +13,8 @@ from django.utils.decorators import method_decorator
 from django.utils.translation import gettext as _
 from django.views import View
 
+from staff_roles.decorators import requires_category_access
+
 logger = logging.getLogger(__name__)
 
 from component_updates.integration_paths import INTEGRATIONS_DIR
@@ -51,6 +53,7 @@ class WizardSessionMixin:
 
 
 @method_decorator(staff_member_required, name="dispatch")
+@method_decorator(requires_category_access("payments"), name="dispatch")
 class ProviderWizardStep1View(WizardSessionMixin, View):
     """
     Step 1: Select Provider
@@ -179,6 +182,7 @@ class ProviderWizardStep1View(WizardSessionMixin, View):
 
 
 @method_decorator(staff_member_required, name="dispatch")
+@method_decorator(requires_category_access("payments"), name="dispatch")
 class ProviderWizardStep2View(WizardSessionMixin, View):
     """
     Step 2: Setup Instructions
@@ -248,6 +252,7 @@ class ProviderWizardStep2View(WizardSessionMixin, View):
 
 
 @method_decorator(staff_member_required, name="dispatch")
+@method_decorator(requires_category_access("payments"), name="dispatch")
 class ProviderWizardStep3View(WizardSessionMixin, View):
     """
     Step 3: Enter Credentials
@@ -367,6 +372,7 @@ class ProviderWizardStep3View(WizardSessionMixin, View):
 
 
 @method_decorator(staff_member_required, name="dispatch")
+@method_decorator(requires_category_access("payments"), name="dispatch")
 class ProviderWizardStep4View(WizardSessionMixin, View):
     """
     Step 4: Test Connection
@@ -476,6 +482,7 @@ class ProviderWizardStep4View(WizardSessionMixin, View):
 
 
 @method_decorator(staff_member_required, name="dispatch")
+@method_decorator(requires_category_access("payments"), name="dispatch")
 class ProviderWizardStep5View(WizardSessionMixin, View):
     """
     Step 5: Configure & Save

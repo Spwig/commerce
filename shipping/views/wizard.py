@@ -21,6 +21,7 @@ from shipping.models import ProviderAccount
 from shipping.providers.loader import load_provider_manifest
 from shipping.providers.registry import ProviderRegistry
 from shipping.utils.encryption import decrypt_credentials, encrypt_credentials
+from staff_roles.decorators import requires_category
 
 
 class WizardSessionMixin:
@@ -62,6 +63,7 @@ class WizardSessionMixin:
 
 
 @method_decorator(staff_member_required, name="dispatch")
+@method_decorator(requires_category("orders", "full"), name="dispatch")
 class ProviderWizardStep1View(WizardSessionMixin, View):
     """
     Step 1: Select Provider
@@ -159,6 +161,7 @@ class ProviderWizardStep1View(WizardSessionMixin, View):
 
 
 @method_decorator(staff_member_required, name="dispatch")
+@method_decorator(requires_category("orders", "full"), name="dispatch")
 class ProviderWizardStep2View(WizardSessionMixin, View):
     """
     Step 2: Setup Instructions
@@ -237,6 +240,7 @@ class ProviderWizardStep2View(WizardSessionMixin, View):
 
 
 @method_decorator(staff_member_required, name="dispatch")
+@method_decorator(requires_category("orders", "full"), name="dispatch")
 class ProviderWizardStep3View(WizardSessionMixin, View):
     """
     Step 3: Enter Credentials
@@ -328,6 +332,7 @@ class ProviderWizardStep3View(WizardSessionMixin, View):
 
 
 @method_decorator(staff_member_required, name="dispatch")
+@method_decorator(requires_category("orders", "full"), name="dispatch")
 class ProviderWizardStep4View(WizardSessionMixin, View):
     """
     Step 4: Test Connection
@@ -403,6 +408,7 @@ class ProviderWizardStep4View(WizardSessionMixin, View):
 
 
 @method_decorator(staff_member_required, name="dispatch")
+@method_decorator(requires_category("orders", "full"), name="dispatch")
 class ProviderWizardStep5View(WizardSessionMixin, View):
     """
     Step 5: Configure & Save

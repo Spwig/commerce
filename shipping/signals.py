@@ -148,48 +148,13 @@ def log_shipment_created(sender, shipment, **kwargs):
 
 @receiver(label_purchased)
 def update_order_status_on_label(sender, shipment, **kwargs):
-    """
-    When label is purchased:
-    1. Update Order status to 'shipped'
-    2. Fulfill stock (reduce on_hand and allocated at warehouse)
-    """
+    """When a label is purchased, mark the order as shipped. That also takes the goods out of stock."""
     if shipment.order and shipment.order.status != "shipped":
-        from catalog.services import fulfillment_service
         from orders.models import Order
+        from orders.services.placement import set_accepted_status
 
-        # Update order status
-        Order.objects.filter(pk=shipment.order.pk).update(status="shipped")
+        set_accepted_status(Order.objects.filter(pk=shipment.order.pk), "shipped")
         logger.info(f"Updated Order {shipment.order.order_number} status to 'shipped'")
-
-        # Fulfill stock for all order items
-        order = shipment.order
-        for order_item in order.items.all():
-            # Only fulfill if stock was allocated and not yet fulfilled
-            if (
-                order_item.stock_allocated
-                and not order_item.stock_fulfilled
-                and order_item.warehouse
-            ):
-                try:
-                    fulfillment_service.fulfill_stock(
-                        order_item=order_item, warehouse=order_item.warehouse
-                    )
-                    # Mark as fulfilled
-                    order_item.stock_fulfilled = True
-                    order_item.save(update_fields=["stock_fulfilled"])
-                    logger.info(
-                        f"Fulfilled stock for {order_item.sku} at {order_item.warehouse.code} "
-                        f"(Order: {order.order_number})"
-                    )
-                except Exception as e:
-                    logger.error(
-                        f"Failed to fulfill stock for {order_item.sku} at {order_item.warehouse.code}: {e}"
-                    )
-                    # Log error but don't block shipping - this can be resolved later
-            elif not order_item.warehouse:
-                logger.warning(
-                    f"Order item {order_item.id} has no warehouse assigned - skipping stock fulfillment"
-                )
 
 
 @receiver(tracking_updated)
@@ -204,8 +169,9 @@ def update_order_status_on_delivery(sender, shipment, **kwargs):
     """When shipment is delivered, update Order status to 'completed'"""
     if shipment.order and shipment.order.status != "completed":
         from orders.models import Order
+        from orders.services.placement import set_accepted_status
 
-        Order.objects.filter(pk=shipment.order.pk).update(status="completed")
+        set_accepted_status(Order.objects.filter(pk=shipment.order.pk), "completed")
         logger.info(f"Updated Order {shipment.order.order_number} status to 'completed'")
 
 

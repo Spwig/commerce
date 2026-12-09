@@ -19,6 +19,7 @@ urlpatterns = [
     # Authentication endpoints
     path("register/", api_views.register, name="register"),
     path("login/", api_views.user_login, name="login"),
+    path("login/2fa/", api_views.user_login_2fa, name="login_2fa"),
     path("logout/", api_views.user_logout, name="logout"),
     # Password reset endpoints
     path("password-reset/", api_views.password_reset_request, name="password_reset"),

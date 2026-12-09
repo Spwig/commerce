@@ -19,6 +19,7 @@ from rest_framework.views import APIView
 
 from cart.models import CheckoutSession
 from core.api.authentication import HeadlessAPIMixin
+from core.api.throttling import CHECKOUT_ACTION_THROTTLES, SHOPPING_THROTTLES
 from payment_providers.api_serializers import (
     CancelPaymentIntentSerializer,
     ConfirmPaymentIntentSerializer,
@@ -29,7 +30,10 @@ from payment_providers.api_serializers import (
     SavedPaymentMethodSerializer,
 )
 from payment_providers.models import PaymentIntent, PaymentProviderAccount
-from payment_providers.services.payment_orchestration_service import PaymentOrchestrationService
+from payment_providers.services.payment_orchestration_service import (
+    PaymentOrchestrationService,
+    clean_client_metadata,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -47,6 +51,7 @@ class PaymentIntentCreateView(HeadlessAPIMixin, APIView):
     """
 
     permission_classes = [AllowAny]  # Allow guest checkout
+    throttle_classes = CHECKOUT_ACTION_THROTTLES
 
     @extend_schema(
         tags=["Payment Methods"],
@@ -120,13 +125,18 @@ for the same Order (stock remains allocated).
             saved_method_id=str(data.get("saved_method_id"))
             if data.get("saved_method_id")
             else None,
-            metadata=data.get("metadata", {}),
+            metadata=clean_client_metadata(data.get("metadata")),
         )
 
         if not success:
-            return Response(
-                {"success": False, "message": str(message)}, status=status.HTTP_400_BAD_REQUEST
-            )
+            refusal = {"success": False, "message": str(message)}
+            if intent is not None:
+                # An earlier payment had gone through after all: show that order
+                from cart.services import CheckoutService
+
+                CheckoutService.grant_guest_order_access(request, intent.order)
+                refusal.update(already_paid=True, order_number=intent.order.order_number)
+            return Response(refusal, status=status.HTTP_400_BAD_REQUEST)
 
         # The order is created now (unpaid); a guest browser isn't
         # authenticated, so allow-list the order for the confirmation page it
@@ -149,38 +159,25 @@ for the same Order (stock remains allocated).
                 session = CheckoutSession.objects.select_related(
                     "cart", "shipping_address", "billing_address", "payment_provider"
                 ).get(id=session_id)
-                # Verify ownership
+                # Verify ownership. Session IDs are sequential, so a guest must be
+                # in the browser session that the cart belongs to.
                 if request.user.is_authenticated:
                     if session.cart.user != request.user:
                         return None
+                elif (
+                    not request.session.session_key
+                    or session.cart.session_key != request.session.session_key
+                ):
+                    return None
                 return session
             except CheckoutSession.DoesNotExist:
                 return None
 
-        # Get from current user's cart
-        if request.user.is_authenticated:
-            try:
-                from cart.models import Cart
+        # The cart that the cart and checkout endpoints use for this visitor
+        from cart.services.cart_service import CartService
 
-                cart = Cart.objects.get(user=request.user)
-                return cart.checkout_session
-            except (Cart.DoesNotExist, CheckoutSession.DoesNotExist):
-                return None
-
-        # Guest checkout - try session key
-        session_key = request.session.session_key
-        if session_key:
-            try:
-                from cart.models import Cart
-
-                # Get most recent cart for this session (in case of duplicates from testing)
-                cart = Cart.objects.filter(session_key=session_key).order_by("-updated_at").first()
-                if cart:
-                    return cart.checkout_session
-            except (Cart.DoesNotExist, CheckoutSession.DoesNotExist):
-                return None
-
-        return None
+        cart = CartService.find_cart(request)
+        return CheckoutSession.objects.filter(cart=cart).first() if cart else None
 
     def _get_provider_account(self, checkout_session, provider_id=None):
         """Get provider account from ID or session's selected provider."""
@@ -207,6 +204,7 @@ class PaymentIntentDetailView(HeadlessAPIMixin, APIView):
     """
 
     permission_classes = [AllowAny]
+    throttle_classes = SHOPPING_THROTTLES  # pages ask every 2 seconds while they wait
 
     @extend_schema(
         tags=["Payment Methods"],
@@ -272,6 +270,7 @@ class PaymentIntentConfirmView(HeadlessAPIMixin, APIView):
     """
 
     permission_classes = [AllowAny]
+    throttle_classes = CHECKOUT_ACTION_THROTTLES
 
     @extend_schema(
         tags=["Payment Methods"],
@@ -329,6 +328,7 @@ class PaymentIntentCancelView(HeadlessAPIMixin, APIView):
     """
 
     permission_classes = [AllowAny]
+    throttle_classes = CHECKOUT_ACTION_THROTTLES
 
     @extend_schema(
         tags=["Payment Methods"],

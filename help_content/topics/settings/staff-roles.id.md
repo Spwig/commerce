@@ -2,7 +2,7 @@
 title: Peran & Izin Staf
 ---
 
-Peran staf memungkinkan Anda mengontrol secara tepat apa yang dapat dilihat dan dilakukan oleh setiap anggota tim — baik di panel admin maupun di terminal POS. Definisikan peran dengan izin tertentu, lalu tetapkan ke anggota staf. Seorang pengguna dapat memiliki beberapa peran, dan izin efektif mereka adalah gabungan dari semua peran yang ditetapkan.
+Peran staf memungkinkan Anda mengontrol secara tepat apa yang dapat dilihat dan dilakukan oleh setiap anggota tim — baik di panel admin maupun di terminal POS. Definisikan peran dengan izin spesifik, lalu tetapkan ke anggota staf. Seorang pengguna dapat memiliki beberapa peran, dan izin efektif mereka adalah gabungan dari semua peran yang ditetapkan.
 
 ![Peran staf](/static/core/admin/img/help/staff-roles/role-list.webp)
 
@@ -83,8 +83,8 @@ Jika peran memberikan akses POS, tab Izin POS memungkinkan Anda menyesuaikan sec
 | **Umum** | Akses POS | Dapat menggunakan sistem POS sama sekali |
 | **Penjualan & Diskon** | Diskon Manual | Dapat menerapkan diskon manual per item atau tingkat keranjang |
 | | Persentase Diskon Maksimum | Persentase diskon tertinggi yang diizinkan (0–100) |
-| | Penimpa Harga | Dapat menimpa harga produk di kasir |
-| **Pengembalian & Pembatalan** | Proses Pengembalian | Dapat memproses pengembalian dana pada pesanan POS |
+| | Penggantian Harga | Dapat mengganti harga produk di kasir |
+| **Pengembalian & Pembatalan** | Proses Pengembalian Dana | Dapat memproses pengembalian dana pada pesanan POS |
 | | Batalkan Pesanan | Dapat membatalkan pesanan POS dari shift saat ini |
 | **Kartu Hadiah** | Terbitkan Kartu Hadiah | Dapat menerbitkan kartu hadiah baru di kasir |
 | | Cek Saldo Kartu Hadiah | Dapat melihat saldo kartu hadiah |
@@ -94,7 +94,7 @@ Jika peran memberikan akses POS, tab Izin POS memungkinkan Anda menyesuaikan sec
 | **Pelaporan** | Lihat Laporan POS | Dapat melihat laporan shift dan ringkasan penjualan |
 | **Inventaris** | Penyesuaian Stok | Dapat menyesuaikan tingkat stok (penerimaan, kerusakan, hitung ulang, retur) |
 
-Untuk izin boolean, jika **salah satu** peran pengguna mengaktifkannya, pengguna tersebut memilikinya. Untuk Persentase Diskon Maksimum, nilai **tertinggi** di antara semua peran yang berlaku.
+Untuk izin boolean, jika **salah satu** peran pengguna mengaktifkannya, pengguna memilikinya. Untuk Persentase Diskon Maksimum, nilai **tertinggi** di antara semua peran yang berlaku.
 
 ## Mengelola Anggota Staf
 
@@ -125,7 +125,7 @@ Gunakan filter untuk menyaring berdasarkan peran, jenis akses, atau status 2FA.
 2. Masukkan email, nama depan, dan nama belakang pengguna
 3. Atur kata sandi sementara
 4. Tugaskan satu atau lebih peran
-5. Pengguna sekarang dapat masuk dengan akses yang disediakan oleh peran mereka
+5. Pengguna sekarang dapat masuk dengan akses yang diberikan oleh peran mereka
 
 ## Mengkloning Peran
 
@@ -133,7 +133,7 @@ Untuk membuat peran baru berdasarkan peran yang sudah ada:
 
 1.
 
-Buka peran yang ingin dicopy
+Buka peran yang ingin Anda salin
 2.
 
 Klik **Salin Peran** di bagian bawah halaman
@@ -142,7 +142,7 @@ Klik **Salin Peran** di bagian bawah halaman
 Sebuah peran baru dibuat dengan izin yang sama
 4.
 
-Berinama ulah dan sesuaikan izin sesuai kebutuhan
+Berinama ulah dan sesuaikan izinnya sesuai kebutuhan
 5.
 
 Simpan peran baru tersebut
@@ -157,22 +157,39 @@ Ini berguna ketika Anda membutuhkan peran yang mirip dengan yang ada tetapi deng
 - **Akses Halaman** — Mencoba mengakses halaman yang dibatasi akan menampilkan kesalahan izin
 - **Batasan Tindakan** — Dengan akses "Lihat", tombol sunting dan hapus disembunyikan dan tindakan simpan diblokir
 - **Bypass Superuser** — Akun superuser selalu memiliki akses penuh terlepasai dari penugasan peran
-- **Pengaturan Hanya Pemilik** — Domain & SSL (alamat web toko Anda dan sertifikat keamanan) hanya dapat dikelola oleh akun superuser. Tidak ada peran yang memberikannya, terlepas dari tingkat izinnya.
-- **Wizard Pemasangan** — Membutuhkan akses "Penuh" ke Pengaturan. Staf yang tidak memiliki akses ini tidak akan melihat banner atau tautan menu wizard.
+- **Pengaturan Hanya Pemilik** — Hanya akun superuser yang dapat menggunakan ini, apa pun yang diperbolehkan oleh peran:
+  - Domain & SSL (alamat web toko Anda dan sertifikat keamanan)
+  - Browser basis data, pelaksana query, cadangan dan tujuan cadangan
+  - Manajer file dan log sistem
+  - Migrasi data dan sinkronisasi toko
+  - Alamat server pembaruan
+- **Akun Pemilik Dilindungi** — Staf dengan akses "Penuh" ke Pengguna & Peran dapat mengelola staf lain dan menetapkan peran, tetapi mereka tidak dapat mengedit akun superuser atau membuat seseorang menjadi superuser
+- **Perpustakaan Media** — Setiap staf dapat menjelajahi gambar. Mengunggah memerlukan akses "Penuh" ke area yang menggunakan gambar, seperti Katalog atau Konten. Mengedit atau menghapus gambar memerlukan akses "Penuh" ke Media.
+- **Wizard Pemasangan** — Membutuhkan akses "Penuh" ke Pengaturan. Staf tanpa ini tidak akan melihat banner atau tautan menu wizard.
+
+### Peran yang Hanya Diberikan Kepada Orang yang Anda Percayai
+
+Beberapa kategori kuat pada "Penuh", karena apa yang bisa dilakukan seseorang:
+
+- **Pengguna & Peran** — Dapat membuat peran dan menetapkan mereka ke siapa pun, termasuk diri mereka sendiri, sehingga mencakup setiap kategori lainnya
+- **Konten** dan **Desain** — Dapat menambahkan HTML dan JavaScript kustom ke toko Anda, yang berjalan bagi setiap pengunjung, termasuk Anda sendiri
+- **Sistem & Pembaruan** — Dapat menginstal komponen dan pembaruan platform
+
+Untuk semua orang lain, berikan tingkat terendah yang memungkinkan mereka melakukan pekerjaan mereka.
 
 ### Terminal POS
 
 - **Pintu Masuk** — Hanya pengguna dengan setidaknya satu peran yang memiliki "Terminal POS" yang diaktifkan yang dapat masuk ke POS
-- **Pengaturan Fitur** — Tombol dan tindakan POS (pengembalian, diskon, pembatalan, dll.) ditampilkan atau disembunyikan berdasarkan izin POS gabungan pengguna
-- **Batas Diskon** — Persentase Diskon Maksimal memberlakukan batas ketat seberapa besar diskon yang dapat diterapkan operator POS
-- **Penerapan API** — Semua izin POS dicek di lapisan API di sisi server, bukan hanya di antarmuka pengguna
+- **Pengaturan Fitur** — Tombol dan tindakan POS (pembatalan, diskon, pembatalan, dll.) ditampilkan atau disembunyikan berdasarkan izin POS gabungan pengguna
+- **Batas Diskon** — Persentase Diskon Maksimum memberlakukan batas ketat pada seberapa besar diskon yang dapat diterapkan operator POS
+- **Pelaksanaan API** — Semua izin POS diperiksa di lapisan API di sisi server, bukan hanya di antarmuka pengguna
 
 ## Tips
 
 - **Mulai dengan peran yang sudah ditentukan** — 7 peran bawaan mencakup struktur tim sebagian besar. Buat peran kustom hanya ketika Anda membutuhkan kontrol akses yang lebih spesifik.
 - **Gunakan fitur salin** — Ketika Anda membutuhkan peran yang mirip dengan yang ada, salin dan sesuaikan daripada membangun dari awal.
-- **Tugaskan beberapa peran ketika diperlukan** — Seorang staf yang menangani pesanan dan pemasaran dapat diberi tugas peran "Manajer Pesanan" dan "Manajer Pemasaran". Izin secara otomatis digabungkan.
-- **pisahkan akses admin dan POS** — Kasir biasanya tidak membutuhkan akses admin, dan staf kantor tidak membutuhkan akses POS. Gunakan pengaturan akses untuk menjaga kebersihan.
-- **Atur batas diskon untuk staf POS** — Persentase Diskon Maksimal mencegah kasir menerapkan diskon berlebihan. Atur menjadi 0 untuk tidak ada diskon, atau batas wajar seperti 10-25% untuk staf senior.
-- **Tinjau ulang peran secara berkala** — Saat tim Anda berkembang, audit penugasan peran untuk memastikan staf memiliki akses minimum yang diperlukan untuk pekerjaan mereka. Hapus peran ketika seseorang berpindah posisi.
-- **Aktifkan 2FA untuk peran yang sensitif** — Staf dengan akses pembayaran, pengaturan, atau manajemen pengguna harus memiliki otentikasi dua faktor (2FA) yang diaktifkan untuk keamanan.
+- **Tetapkan beberapa peran ketika diperlukan** — Staf yang menangani pesanan dan pemasaran dapat diberi peran "Manajer Pesanan" dan "Manajer Pemasaran". Izin secara otomatis digabungkan.
+- **pisahkan akses admin dan POS** — Kasir biasanya tidak memerlukan akses admin, dan staf kantor tidak memerlukan akses POS. Gunakan pengatur alih-alih mempertahankan hal-hal yang bersih.
+- **Atur batas diskon untuk staf POS** — Persentase Diskon Maksimum mencegah kasir menerapkan diskon berlebihan. Atur menjadi 0 untuk tidak ada diskon, atau batas wajar seperti 10-25% untuk staf senior.
+- **Tinjau ulang peran secara berkala** — Seiring pertumbuhan tim Anda, audit penugasan peran untuk memastikan staf memiliki akses minimum yang diperlukan untuk pekerjaan mereka. Hapus peran ketika seseorang berpindah posisi.
+- **Aktifkan 2FA untuk peran yang sensitif** — Staf dengan akses pembayaran, pengaturan, atau manajemen pengguna harus memiliki otentikasi dua faktor yang diaktifkan untuk keamanan.

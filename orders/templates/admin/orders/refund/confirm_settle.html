@@ -1,0 +1,47 @@
+{% extends "admin/base_site.html" %}
+{% load i18n static %}
+
+{% block title %}{{ title }} | {{ site_settings.site_name }} | Spwig{% endblock %}
+
+{% block extrastyle %}
+{{ block.super }}
+<link rel="stylesheet" href="{% static 'orders/css/admin-orders.css' %}">
+{% endblock %}
+
+{% block content %}
+<div class="confirm-bulk-action confirm-bulk-action--danger">
+    <h1><i class="fas fa-triangle-exclamation"></i> {{ title }}</h1>
+
+    <p class="confirm-bulk-lede">
+        {% trans "Look at each payment in the dashboard of the payment provider first." %}
+        <strong>{% trans "This can’t be undone." %}</strong>
+    </p>
+
+    <div class="confirm-bulk-list">
+        {% for refund in refunds %}
+        <div class="confirm-bulk-item">
+            <span class="confirm-bulk-order">#{{ refund.order.order_number }}</span>
+            <span class="confirm-bulk-cust">{{ refund.order.shipping_name|default:refund.order.email }}</span>
+            <span class="confirm-bulk-meta">{{ refund.created_at }} · {% if refund.waiting %}{{ refund.waiting|join:" + " }}{% else %}{{ refund.total_amount }}{% endif %}{% if refund.waiting|length > 1 or refund.waiting and refund.waiting.0 != refund.total_amount %} {% blocktranslate trimmed with total=refund.total_amount %}of {{ total }}. The rest is paid afterwards.{% endblocktranslate %}{% endif %}</span>
+        </div>
+        {% endfor %}
+    </div>
+
+    <form method="post" action="">
+        {% csrf_token %}
+        <input type="hidden" name="action" value="{{ action_name }}">
+        <input type="hidden" name="_confirmed" value="1">
+        {% for refund in refunds %}
+        <input type="hidden" name="{{ action_checkbox_name }}" value="{{ refund.pk }}">
+        {% endfor %}
+        <div class="confirm-bulk-actions">
+            <button type="submit" class="button confirm-bulk-danger">
+                <i class="fas fa-check"></i> {% trans "Yes, proceed" %}
+            </button>
+            <a href="../" class="button confirm-bulk-cancel">
+                <i class="fas fa-times"></i> {% trans "Cancel" %}
+            </a>
+        </div>
+    </form>
+</div>
+{% endblock %}

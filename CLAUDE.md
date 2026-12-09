@@ -963,10 +963,29 @@ in `staff_roles/decorators.py`:
   `category_permission()` and Django admin's `has_perm()` do. Pair it with
   `@staff_member_required` (which still handles the login redirect); pass
   `ajax=True` on XHR endpoints to return a JSON 403.
+- `@requires_category_access("orders")` — for a view that both shows and saves
+  (a wizard step): "view" for GET, "full" for anything else. Pass several
+  categories when admin areas share an endpoint. A view that changes data on GET
+  must use `requires_category(..., "full")`.
 - `@requires_permission("catalog.view_brand")` — when a precise Django model
   permission fits better than a whole category.
 - `@any_staff` — only when a view is *intentionally* open to every staff user (a
   shared dashboard, a non-sensitive lookup). It records the decision.
+
+The same rule applies to the other three ways to expose something to staff:
+
+- **Class-based views** — add
+  `@method_decorator(requires_category_access("orders"), name="dispatch")`.
+- **Custom `ModelAdmin` pages** — `admin_site.admin_view()` only proves the caller
+  is staff. Register the page with `GatedAdminViewMixin.gated_view(self.page,
+  "change")` from `staff_roles/admin_gates.py`.
+- **REST endpoints** — use `category_access_permission("orders")` from
+  `staff_roles/permissions.py`, not `IsAdminUser`. Never use `IsAuthenticated` on an
+  endpoint that isn't scoped to the caller's own records: every customer is
+  authenticated. Use `staff_has_category()` where staff see more than customers.
+
+An endpoint that takes the model from the URL or request body must check the
+permission on that model, not a category.
 
 Superusers and single-owner stores pass automatically, so this adds no friction
 to small installs while staying enforceable for multi-staff/enterprise ones.

@@ -1,10 +1,10 @@
 # Spwig Features
 
-> 275 fitur · 20 kategori. Setiap entri berasal dari kemampuan yang diverifikasi melalui kode. Dibuat secara otomatis dari kode sumber Spwig.
+> 280 fitur · 20 kategori. Setiap entri berasal dari kemampuan yang diverifikasi melalui kode. Dibuat secara otomatis dari kode sumber Spwig.
 
 ## Kategori
 
-- [Katalog Produk](#katalog-produk) (17)
+- [Katalog Produk](#katalog-produk) (18)
 - [Konfigurator Produk 3D](#konfigurator-produk-3d) (2)
 - [Keranjang & Pemesanan](#keranjang-pemesanan) (17)
 - [Pembayaran](#pembayaran) (13)
@@ -13,13 +13,13 @@
 - [Titik Penjualan](#titik-penjualan) (24)
 - [Langganan & Berulang](#langganan-berulang) (7)
 - [Analisis Pelanggan](#analisis-pelanggan) (13)
-- [Pemasaran & Pertumbuhan](#pemasaran-pertumbuhan) (43)
+- [Pemasaran & Pertumbuhan](#pemasaran-pertumbuhan) (42)
 - [Email & Komunikasi](#email-komunikasi) (12)
 - [Blog & Konten](#blog-konten) (12)
-- [Desain & Toko](#desain-toko) (13)
+- [Desain & Toko](#desain-toko) (16)
 - [Pembuat Halaman](#pembuat-halaman) (10)
 - [Perpustakaan Media](#perpustakaan-media) (5)
-- [Pencarian & Penemuan](#pencarian-penemuan) (4)
+- [Pencarian & Penemuan](#pencarian-penemuan) (6)
 - [Internasionalisasi](#internasionalisasi) (17)
 - [Komersial Berbasis Agens](#komersial-berbasis-agens) (8)
 - [Perusahaan & Keamanan](#perusahaan-keamanan) (7)
@@ -30,9 +30,7 @@
 - **Notifikasi Stok Tersedia** — Pelanggan berlangganan item yang habis dan diberi tahu sekali ketika item tersebut kembali tersedia.
 - **Produk Pemesanan** — Jual janji temu, kelas, sewa, dan acara dengan pemeriksaan ketersediaan, reservasi slot, penjadwalan ulang, pembatalan, transisi status, dan daftar tunggu.
 - **Desain Kustom di Keranjang & Checkout** — Draf desain yang tervalidasi membawa harga yang telah dihitung ke keranjang dan kedaluwarsa secara otomatis jika tidak dibeli.
-- **API Field Kustom** — API baca-saja yang terautentikasi memungkinkan integrasi eksternal untuk menemukan dan membaca definisi field kustom.
-- **Tong Sampah Field Kustom** — Field dan grup kustom yang dihapus disimpan untuk pemulihan, dapat dipulihkan, atau dihapus secara permanen.
-- **Field Kustom** — Lampirkan field data tambahan ke produk, kategori, pesanan, dan profil pelanggan, dengan nilai bawaan, validasi, urutan, dan tampilan di storefront.
+- **Bidang Kustom** — Definisikan dan atur bidang data tambahan, dikelompokkan per jenis catatan, pada produk, kategori, pesanan, dan profil pelanggan.
 - **Pengaturan Produk Kustom** — Staf mengonfigurasi produk mana yang dapat dikustomisasi, permukaan cetaknya, opsi editor, template awal, dan tarif biaya desain.
 - **Penetapan Harga Biaya Desain** — Biaya per desain dihitung secara otomatis dari permukaan yang digunakan, gambar yang diunggah, clipart, dan objek teks.
 - **Unduhan Digital** — Kirim file digital yang dibeli melalui tautan unduhan bertanda tangan dengan batas waktu.
@@ -42,8 +40,11 @@
 - **File Pemenuhan Siap Cetak** — Saat pesanan dibuat, setiap desain kustom dikunci ke snapshot yang tidak dapat diubah dan dikomposit menjadi file siap cetak untuk produksi.
 - **Ketergantungan Produk** — Wajibkan pelanggan sudah memiliki atau sedang membeli produk prasyarat sebelum produk yang bergantung padanya dapat dibeli.
 - **Editor Desain Produk** — Pelanggan mempersonalisasi produk di editor kanvas menggunakan teks, gambar yang diunggah, clipart, dan font di berbagai permukaan.
+- **Tong Daur Ulang & Pemulihan** — Bidang dan grup yang dihapus dipindahkan ke tong daur ulang di mana mereka dapat dipulihkan, atau dihapus permanen jika tidak lagi diperlukan.
 - **Desain Tersimpan** — Pelanggan yang masuk menyimpan, memuat ulang, memperbarui, dan menghapus desain produk mereka sendiri dengan thumbnail per permukaan.
 - **Reservasi Stok** — Penahanan stok sementara di tingkat keranjang mencegah penjualan berlebih antara penambahan ke keranjang dan checkout.
+- **Tampilan Bidang Storefront** — Tampilkan bidang kustom terpilih kepada pembeli, dikelompokkan dan diformat untuk tampilan, dengan kontrol visibilitas storefront per grup dan per bidang.
+- **Input Bidang Tervalidasi** — Nilai yang dimasukkan dipaksa dan diperiksa terhadap tipe dan aturan masing-masing bidang, dengan nilai default definisi diterapkan jika tidak ada nilai yang disetel.
 
 ## Konfigurator Produk 3D
 
@@ -172,9 +173,8 @@
 - **Pendaftaran & Persetujuan Afiliasi** — Afiliasi mendaftar dan melamar program, dan staf menyetujui, menolak, menangguhkan, atau mengaktifkan kembali mereka dengan notifikasi otomatis.
 - **Tinjauan & Persetujuan Atribusi** — Atribusi rujukan yang tertunda divalidasi terhadap aturan kelayakan dan disetujui, ditolak, atau kedaluwarsa secara otomatis sebelum imbalan dirilis.
 - **Sinkronisasi Feed Otomatis** — Membuat ulang dan mengirimkan feed berdasarkan jadwal jam, harian, atau mingguan, mendorong pembaruan ke penyedia yang mendukungnya, dan membersihkan file feed cache yang kedaluwarsa.
+- **Pengisian SEO Otomatis & Massal** — Mengisi meta title dan deskripsi yang hilang secara otomatis saat disimpan atau secara massal di seluruh jenis konten yang dipilih, tanpa menimpa nilai yang sudah ada.
 - **Pendaftaran Otomatis** — Pelanggan baru didaftarkan sebagai anggota loyalitas saat pendaftaran dan diberikan bonus pendaftaran yang dikonfigurasi.
-- **Pengisian SEO Otomatis** — Mengisi meta title dan deskripsi yang kosong secara otomatis saat konten yang diaktifkan disimpan.
-- **Generasi SEO Massal** — Membuat field SEO untuk banyak item sekaligus dari admin atau perintah, menargetkan item yang belum memiliki metadata.
 - **Manajemen Voucher Massal** — Buat hingga 1.000 kode sekaligus dan aktifkan, nonaktifkan, atau gandakan voucher secara massal dari admin.
 - **Manajemen Komisi** — Komisi dihitung pada pesanan yang memenuhi syarat, disetujui atau ditolak oleh staf, dan dibalik secara otomatis saat pengembalian dana atau pembatalan, dengan afiliasi menerima email pada setiap langkah.
 - **Aktivitas Berbagi Pelanggan** — Pelanggan yang masuk dapat melihat total berbagi mereka, rincian per platform, dan peristiwa berbagi terbaru.
@@ -196,9 +196,9 @@
 - **Pelacakan Corong Rujukan** — Klik, pendaftaran, dan pesanan pertama dari setiap tautan rujukan dicatat dan dirangkum menjadi jumlah per pemberi rujukan.
 - **Tautan & Undangan Rujukan** — Setiap pelanggan mendapatkan tautan rujukan unik yang dapat dibagikan sebagai URL, kode QR, atau email undangan yang dipersonalisasi.
 - **Imbalan & Penebusan** — Anggota menghabiskan poin untuk imbalan dan diskon, dengan siklus hidup penebusan lengkap yang ditangani: tebus, konfirmasi, penuhi, batalkan, kedaluwarsa, dan kembalikan.
-- **Laporan Cakupan SEO** — Menampilkan proporsi konten yang sudah memiliki field SEO, menandai masalah kualitas panjang, dan mendaftar item yang masih kekurangan metadata.
-- **Generasi Metadata SEO** — Membuat meta title, meta description, dan kata kunci untuk produk, kategori, atau item konten lainnya.
-- **Integrasi Penyedia SEO** — Menghubungkan, menginstal, dan memperbarui penyedia SEO eksternal dengan kredensial terenkripsi, dengan generator bawaan sebagai default.
+- **Generator Konten SEO** — Membuat meta title, meta deskripsi, dan kata kunci untuk produk, kategori, atau objek konten lainnya berdasarkan bidang yang sudah ada.
+- **Dasbor Cakupan SEO** — Menampilkan kelengkapan SEO situs secara keseluruhan, status per item, dan objek mana yang masih kekurangan metadata, dengan tautan untuk mengeditnya.
+- **Pengaturan Penyedia SEO** — Menghubungkan, menguji, menginstal, dan memperbarui penyedia generasi SEO dengan kredensial terenkripsi, dengan fallback ke penyedia bawaan.
 - **Pelacakan & Jumlah Berbagi** — Setiap berbagi oleh pembeli yang masuk atau tamu divalidasi dan dicatat, dengan total per platform dipertahankan dan ditampilkan secara publik di etalase.
 - **Hadiah Berbagi untuk Mendapat** — Anggota loyalitas secara otomatis mendapatkan lencana pencapaian ketika mereka berbagi, melalui kriteria lencana social_share.
 - **Analitik Berbagi** — Staf mendapatkan dasbor total berbagi, tren, distribusi platform, konten dan penerbag teratas, dengan laporan jumlah berbagi dan peristiwa berbagi yang dapat difilter.
@@ -229,59 +229,64 @@
 - **Tautan Pengumuman** — Hubungkan pengumuman ke produk, kategori, posting blog, halaman, atau URL kustom sebagai tujuan yang dapat diklik.
 - **Manajemen & Penjadwalan Pengumuman** — Staf membuat, mengedit, mencari, memprioritaskan, mengaktifkan, dan mengatur kedaluwarsa pada pengumuman, serta dapat melampirkan grup aturan visibilitas.
 - **Pop-up Pengumuman** — Buka pengumuman modal dengan konten tubuh lengkap dan gambar yang ditampilkan sebagai banner atau latar belakang yang ditumpuk.
-- **Kategori & Tag** — Atur pos dengan kategori hierarkis dan tag datar, serta tampilkan pos terkait secara otomatis.
-- **Pelanggan Email** — Pembaca mendaftar dengan konfirmasi ganda dan menerima notifikasi pos segera, mingguan, atau bulanan yang dapat mereka kelola.
+- **Penemuan & Pencarian Blog** — Pembaca dapat menelusuri, mem-paginasi, mencari teks, dan menyaring pos yang diterbitkan berdasarkan kategori, tag, dan pilihan unggulan.
+- **Pelanggan Email** — Pembaca berlangganan dengan double opt-in dan menerima email pos baru secara instan, mingguan, atau bulanan yang disaring berdasarkan kategori, dengan manajemen preferensi dan pembatalan berlangganan mandiri.
 - **Pengumuman Multibahasa** — Sajikan terjemahan per bahasa untuk judul, tubuh, dan teks tautan pengumuman berdasarkan bahasa pengunjung.
-- **Penulisan Pos & Konten Ganda** — Tulis pos dalam teks kaya atau page builder lengkap, dengan estimasi waktu baca otomatis.
-- **Feed RSS** — Publikasikan feed RSS pos terbaru dengan jumlah yang dapat dikonfigurasi dan mode konten lengkap atau hanya ringkasan.
-- **Publikasi Terjadwal** — Publikasikan pos sekarang, jadwalkan untuk tanggal mendatang, atau kembalikan ke draf.
-- **Berbagi Otomatis Media Sosial** — Hubungkan akun media sosial dan bagikan pos baru secara otomatis dengan tautan ber-UTM, pembaruan token, dan percobaan ulang.
+- **Penulisan & Penerbitan Pos** — Staf dapat membuat, mengedit, menghapus permanen, menerbitkan, dan mengembalikan pos ke draf, sementara pembaca publik hanya melihat konten yang diterbitkan.
+- **Metrik Keterlibatan Pembaca** — Setiap pos mencatat jumlah tampilan yang dideduplikasi per sesi dan menampilkan perkiraan waktu baca.
+- **Feed RSS** — Feed RSS yang dapat dikonfigurasi menerbitkan pos terbaru sebagai konten lengkap atau ringkasan dengan metadata penulis dan taksonomi.
+- **Penerbitan Terjadwal** — Sebuah pos dapat ditugaskan waktu penerbitan masa depan yang tervalidasi dan diterbitkan secara otomatis saat jatuh tempo.
+- **Berbagi Otomatis Media Sosial** — Akun media sosial yang terhubung secara otomatis menerbitkan setiap pos baru dengan tautan berlabel kampanye, dan berbagi di-refresh token serta dicoba ulang saat gagal.
 - **Pengumuman Toko** — Tampilkan pengumuman yang diaktifkan di etalase, diurutkan berdasarkan prioritas, dengan rotasi gulir/siklus/pudar dan penutupan per sesi.
-- **Blog Storefront & Penemuan Pos** — Pengunjung menelusuri, memfilter, dan mencari pos yang dipublikasikan, dengan jumlah tampilan dan saran pos terkait.
 
 ## Desain & Toko
 
-- **Tindak Lanjut Otomatis** — Menjalankan tindakan berurutan setelah setiap pengajuan — email notifikasi, balasan otomatis ke pengaju, dan pengiriman webhook ke sistem eksternal.
-- **Kustomisasi Merek** — Sunting token warna, tipografi, dan spasi tanpa kode, lalu pratinjau di atas tema aktif sebelum dipublikasikan.
-- **Logika Kondisional** — Menampilkan, menyembunyikan, mewajibkan, atau mengatur nilai field secara otomatis berdasarkan apa yang dimasukkan pengunjung, menggunakan aturan yang didefinisikan staf.
-- **Mode Gelap** — Buat CSS mode gelap secara otomatis dari token tema untuk pengunjung yang perangkatnya memilih skema warna gelap.
-- **Pembuat Header & Footer** — Susun zona header dan footer dari tata letak dan widget prasetel, dengan pratinjau per widget sebelum dipublikasikan.
-- **Menu Navigasi** — Tampilkan atau sembunyikan item navigasi per pengunjung menggunakan aturan visibilitas dan penguncian per pasar.
-- **Ekspor Respons** — Mengekspor respons formulir yang selesai ke CSV dengan metadata dan nilai field yang terurut, dengan sel rumus spreadsheet dinetralkan.
-- **Perlindungan Spam** — Memblokir pengajuan spam di sisi server dengan pemeriksaan honeypot dan reCAPTCHA, menjaga rahasia reCAPTCHA tetap terenkripsi saat disimpan.
-- **Komponen Toko & Integritas** — Render komponen toko yang dibatasi tier dari paket yang ditandatangani secara kriptografis, dengan integritas yang diverifikasi sebelum digunakan.
-- **Pengajuan & Validasi** — Mengumpulkan entri formulir publik dengan validasi field di sisi server, unggahan file, dan draf simpan-lanjut.
-- **Ruang Kerja Pengembang Tema** — Staf dapat membangun dan memvalidasi paket tema di ruang kerja terisolasi dengan cakupan token, sinkronisasi CSS langsung, dan muat ulang penuh.
-- **Sistem Tema** — Instal, ganti, dan perbarui paket tema berversi yang mengatur warna, tipografi, spasi, serta tata letak header/footer storefront.
-- **Pembuat Formulir Visual** — Membangun formulir multi-langkah dengan membuat, mengurutkan ulang, dan mengonfigurasi field di editor visual, lalu menduplikasi atau memulihkannya dari tempat sampah.
+- **Pengaturan Merek** — Ubah warna, tipografi, jarak, dan token desain lainnya tanpa kode dan lihat mereka dikompilasi menjadi stylesheet toko online secara langsung dengan pratinjau.
+- **Logika Kondisional** — Aturan mengubah keharusan, visibilitas, nilai yang dipaksa, dan pengabaian langkah berdasarkan apa yang dimasukkan pengunjung.
+- **Mode Gelap** — Tema dapat menyatakan token mode gelap dan mendapatkan CSS yang sesuai dihasilkan untuk pengaturan prefers-color-scheme.
+- **Pengaturan Token Desain** — Atur kembali nilai desain pada tingkat merek, tema, dan komponen dengan urutan prioritas yang ditentukan, yang dapat diedit dari builder merek atau sisi tema.
+- **Pembuat Formulir Seret-dan-Lepas** — Staf membangun dan menyusun ulang formulir dengan bidang bertipe, bagian multi-langkah, dan duplikasi satu klik, lalu merendernya ke storefront.
+- **Pembuat Header & Footer** — Susun zona header dan footer dari tata letak dan widget yang telah ditentukan, dengan pratinjau hidup setiap widget sebelum diterbitkan.
+- **Menu Navigasi** — Bangun navigasi header dan footer yang menampilkan atau menyembunyikan item berdasarkan pengguna berdasarkan aturan visibilitas perangkat dan sesi.
+- **Tingkatan Keamanan Halaman** — Atur komponen dan penyesuaian mana yang diizinkan pada halaman dengan memvalidasi izin jenis komponen, tingkat, dan penempatan.
+- **Template Halaman & Komponen** — Tampilkan halaman dari template komponen yang diverifikasi dan terdaftar dengan konteks instance dan halaman yang digabungkan untuk ditampilkan.
+- **Manajemen & Ekspor Respons** — Staf mengekspor respons yang selesai ke CSV dan memulihkan atau menghapus formulir yang dihapus dari tempat sampah.
+- **Perlindungan Spam** — Pemeriksaan honeypot dan reCAPTCHA secara diam-diam membuang atau menolak pengiriman spam sebelum disimpan.
+- **Aksi & Notifikasi Pengiriman** — Setiap pengiriman dapat memicu email notifikasi staf, balasan otomatis bertemplate, dan webhook bertanda tangan ke sistem eksternal.
+- **Penangkapan & Validasi Pengiriman** — Pengunjung mengirim formulir dengan bidang yang tervalidasi di sisi server, unggahan file yang aman, dan draf tersimpan untuk penyelesaian parsial.
+- **Alat Pengembangan Tema** — Pengembang mendapatkan workspace pengembangan yang diberi token yang menyinkronkan file tema dari SDK atau ZIP, mengkompilasi CSS token, dan memvalidasi tema sebelum rilis.
+- **Sistem Tema** — Jelajahi, pasang, dan perbarui tema toko online dari katalog server pembaruan, dengan preset header/footer yang dikemas saat pemasangan.
+- **Jenis Widget** — Tempatkan dan pratinjau widget toko online seperti logo, pencarian, keranjang mini, menu akun, dan selector bahasa/valuta.
 
 ## Pembuat Halaman
 
-- **Pembuat Elemen Kustom** — Buat, perbarui, atur, dan hapus elemen pembuat halaman yang dapat digunakan kembali dari satu tempat.
-- **Draf & Riwayat Versi** — Simpan draf bernomor, publikasikan satu versi aktif dengan catatan atribut, dan kembalikan ke snapshot sebelumnya kapan saja.
-- **Editor Halaman Seret & Letak** — Bangun dan atur halaman dari elemen yang dapat disarang, dengan menambahkan, menyunting, mengurutkan ulang, dan menyalinnya.
-- **Pengikatan Data Dinamis** — Petakan bidang elemen ke data produk, pesanan, atau pelanggan yang aktif agar konten terisi secara otomatis.
-- **Aturan Visibilitas Elemen** — Tampilkan, sembunyikan, atau tunda elemen individual per pengunjung berdasarkan geografi, bahasa, mata uang, perangkat, status, dan waktu.
-- **Pratinjau & Render Langsung** — Pratinjau elemen terhadap rekaman yang dipilih dan render dengan data yang telah diselesaikan sebelum dipublikasikan.
-- **Halaman Multibahasa** — Antrikan terjemahan latar belakang elemen teks halaman ke beberapa bahasa target.
-- **Templat Halaman & Elemen** — Mulai halaman baru dari templat tersimpan dan salin seluruh halaman atau elemen individual untuk digunakan kembali, dengan thumbnail pratinjau yang ditangkap otomatis.
-- **Pengaturan & SEO per Halaman** — Atur metadata SEO, tema, header/footer, desain, autentikasi, dan perilaku cache untuk setiap halaman.
-- **Komposer Elemen Visual** — Bangun tata letak elemen dengan menambahkan, menyarang, mengurutkan ulang, dan menerapkan prasetel kolom ke bagian anak.
+- **Pembuat Elemen Kustom** — Gabungkan elemen halaman yang dapat digunakan kembali dari primitif dalam editor pohon, menggunakan preset tata letak kolom untuk mengatur container anak.
+- **Draf, Terbitkan & Riwayat Versi** — Edit dalam draf, terbitkan satu versi hidup, pratinjau snapshot yang disimpan, dan kembalikan halaman ke versi sebelumnya.
+- **Pengikatan Data Model Langsung** — Petakan bidang konten elemen ke bidang model sehingga elemen menampilkan data catatan nyata, termasuk nilai yang dihitung, thumbnail media, harga, dan tanggal.
+- **Pratinjau Langsung dengan Catatan Nyata** — Pratinjau dan tampilkan elemen kustom terhadap catatan nyata yang dipilih sebelum meneruskannya ke toko online.
+- **Halaman Berbahasa Banyak** — Terjemahkan konten halaman dan elemen ke dalam berbagai bahasa, secara langsung atau melalui pekerjaan latar belakang yang dijadwalkan, kembali ke bahasa dasar ketika tidak ada terjemahan yang tepat.
+- **Template Halaman & Elemen** — Mulai halaman dari template yang disimpan dan ulang gunakan halaman atau elemen yang ada dengan menyalin struktur penuhnya.
+- **Pengaturan & SEO Per-Halaman** — Atur SEO, tema, header/footer, desain, otorisasi, cache, dan opsi terjemahan halaman, ditambah thumbnail pratinjau yang ditangkap.
+- **Perpustakaan Elemen yang Dapat Digunakan Kembali** — Simpan, jelajahi, cari, dan filter perpustakaan elemen kustom berdasarkan nama, model tujuan, dan status aktif.
+- **Aturan Visibilitas & Penargetan** — Tampilkan atau sembunyikan elemen berdasarkan pengguna menggunakan aturan geo, bahasa, valuta, waktu, dan jadwal, dengan konten pengguna hanya ditampilkan ketika rangkaian aturan lulus.
+- **Editor Halaman Visual** — Bangun dan susun halaman dari elemen yang dapat diatur ulang, lalu simpan, urutkan, duplikasi, atau hapus dengan draf halaman tetap sinkron.
 
 ## Perpustakaan Media
 
-- **Perpustakaan Media & Organisasi** — Unggah, cari, beri tag, dan atur media ke dalam folder bersarang, dengan tindakan massal dan pelacakan penggunaan di seluruh toko.
-- **Tong Sampah Media** — Hapus media secara lunak, tinjau item yang dihapus, pulihkan yang Anda butuhkan, dan bersihkan sisanya secara permanen.
-- **Pengiriman Gambar Responsif** — Gambar toko dioptimalkan dan disajikan sebagai sumber responsif AVIF/WebP dengan thumbnail yang dihasilkan untuk pemuatan halaman yang lebih cepat.
-- **Unggahan Media Aman** — Unggahan diperiksa untuk jenis file berbahaya dan skrip yang disamarkan sebelum aset disimpan.
-- **Video & Media Kaya** — Unggah video dan aset 3D yang ditranskode ke format web, diberi bingkai poster, dan diputar dengan dukungan seek.
+- **Perpustakaan Media** — Unggah, atur ke dalam folder, beri tag, edit massal, dan lacak di mana setiap gambar atau video digunakan di seluruh toko.
+- **Terjemahan Media** — Bidang teks aset seperti teks alternatif dan keterangan dapat diterjemahkan ke dalam beberapa bahasa dan ditandai sebagai terverifikasi.
+- **Tong Daur Ulang & Pemulihan Aset** — Aset yang dihapus masuk ke tong daur ulang di mana mereka dapat dipulihkan atau dihapus permanen, sehingga tidak ada yang hilang secara tidak sengaja.
+- **Optimasi Gambar Responsif** — Gambar dikonversi ke AVIF/WebP dengan beberapa ukuran thumbnail dan disajikan sebagai sumber gambar responsif yang disesuaikan dengan ukuran setiap perangkat.
+- **Hosting & Streaming Video** — Video yang diunggah ditranskode ke WebM/MP4, disajikan dengan dukungan seek dan bingkai poster untuk halaman produk dan konten.
 
 ## Pencarian & Penemuan
 
-- **Pencarian Dokumen** — Membuat indeks dan mencari teks dari file PDF, Word, Excel, dan teks yang diunggah dengan cuplikan hasil yang disorot.
-- **Analitik & Wawasan Pencarian** — Melacak volume pencarian, tingkat hasil nol, klik-lewat, waktu respons, kueri tren, dan mengekspor data ke CSV.
-- **Merchandising Pencarian** — Penjual mengarahkan hasil pencarian dengan aturan pengalihan dan sinonim yang didefinisikan penjual, plus saran sinonim berbasis data.
-- **Pencarian Situs Storefront** — Pembeli mencari produk, kategori, merek, dan artikel blog dengan pencocokan yang sadar bahasa, ekspansi sinonim, dan hasil yang toleran terhadap kesalahan ketik.
+- **Pencarian Dokumen** — Membuat indeks dan mencari teks di dalam file PDF, Word, Excel, dan teks polos yang diunggah.
+- **Analitik Pencarian** — Melihat kueri yang sedang tren dan tanpa hasil, tingkat klik, dan statistik dasbor, dengan ekspor CSV.
+- **Autocomplete Pencarian** — Menampilkan kecocokan prediktif saat pembeli mengetik, dikelompokkan berdasarkan produk, kategori, merek, dan artikel blog.
+- **Pengalihan Pencarian** — Mengarahkan istilah pencarian tertentu ke URL yang dipilih menggunakan aturan persis, mengandung, awalan, atau regex.
+- **Pencarian Situs** — Pelanggan mencari produk, kategori, merek, dan artikel blog dengan filter tipe, harga, dan stok, pengurutan, paginasi, dan hasil yang dilokalkan.
+- **Toleransi Typo & Sinonim** — Kueri yang hampir cocok dan salah ejaan tetap mengembalikan hasil melalui koreksi ejaan, pencocokan fuzzy, dan perluasan sinonim.
 
 ## Internasionalisasi
 

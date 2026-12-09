@@ -15,10 +15,13 @@ from drf_spectacular.utils import (
 )
 from rest_framework import status, viewsets
 from rest_framework.decorators import action
-from rest_framework.permissions import AllowAny, IsAdminUser, IsAuthenticated
+from rest_framework.permissions import AllowAny, IsAuthenticated
 from rest_framework.response import Response
 
 from core.api.authentication import HeadlessAPIMixin
+from core.api.throttling import ShoppingThrottleMixin
+from staff_roles.decorators import requires_category_access
+from staff_roles.permissions import category_access_permission
 
 from .models import (
     Cart,
@@ -120,7 +123,7 @@ from .services import CartService, CheckoutService, TaxService, WishlistService
         ),
     ),
 )
-class CartViewSet(HeadlessAPIMixin, viewsets.GenericViewSet):
+class CartViewSet(ShoppingThrottleMixin, HeadlessAPIMixin, viewsets.GenericViewSet):
     """
     ViewSet for cart operations
 
@@ -138,6 +141,7 @@ class CartViewSet(HeadlessAPIMixin, viewsets.GenericViewSet):
     queryset = Cart.objects.none()  # Required for schema generation
     serializer_class = CartSerializer
     permission_classes = [AllowAny]
+    limited_actions = ("apply_voucher",)
 
     def get_cart(self, request):
         """Get or create cart for current user/session"""
@@ -770,7 +774,7 @@ class WishlistViewSet(HeadlessAPIMixin, viewsets.ModelViewSet):
         ),
     ),
 )
-class CheckoutViewSet(HeadlessAPIMixin, viewsets.GenericViewSet):
+class CheckoutViewSet(ShoppingThrottleMixin, HeadlessAPIMixin, viewsets.GenericViewSet):
     """
     ViewSet for checkout operations
 
@@ -789,6 +793,7 @@ class CheckoutViewSet(HeadlessAPIMixin, viewsets.GenericViewSet):
     queryset = CheckoutSession.objects.none()  # Required for schema generation
     serializer_class = CheckoutSessionSerializer
     permission_classes = [IsAuthenticatedOrGuestCheckoutAllowed]
+    limited_actions = ("add_gift_card_tender", "contact", "complete")
 
     def get_session(self, request):
         """Get or create checkout session for user's cart"""
@@ -1391,7 +1396,7 @@ class TaxRateViewSet(viewsets.ModelViewSet):
     """CRUD API for tax rates (admin only)."""
 
     serializer_class = TaxRateSerializer
-    permission_classes = [IsAdminUser]
+    permission_classes = [category_access_permission("orders")]
     queryset = TaxRate.objects.all().order_by("-priority", "country", "state")
 
     @extend_schema(
@@ -1498,7 +1503,7 @@ class TaxPresetViewSet(viewsets.ReadOnlyModelViewSet):
     """Read-only API for tax preset groups and their rates (admin only)."""
 
     serializer_class = TaxPresetGroupSerializer
-    permission_classes = [IsAdminUser]
+    permission_classes = [category_access_permission("orders")]
     queryset = TaxPresetGroup.objects.filter(is_active=True).order_by("region", "name")
 
     @extend_schema(
@@ -1530,6 +1535,7 @@ from django.utils import timezone
 
 
 @staff_member_required
+@requires_category_access("orders")
 def filter_carts(request):
     """
     AJAX endpoint for filtering shopping carts in admin
@@ -1676,6 +1682,7 @@ def filter_carts(request):
 
 
 @staff_member_required
+@requires_category_access("orders")
 def filter_tax_rates(request):
     """AJAX endpoint for filtering tax rates in admin."""
     if request.headers.get("X-Requested-With") != "XMLHttpRequest":
@@ -1725,6 +1732,7 @@ def filter_tax_rates(request):
 
 
 @staff_member_required
+@requires_category_access("orders")
 def load_tax_preset(request):
     """AJAX endpoint for loading a tax preset group into active TaxRates."""
     if request.method != "POST":

@@ -1,0 +1,27 @@
+{% extends "admin/base_site.html" %}
+{% load i18n static %}
+
+{% block title %}{% trans "Home" %} | {{ site_title|default:_('Site Admin') }} | Spwig{% endblock %}
+
+{% block extrastyle %}
+{{ block.super }}
+<link rel="stylesheet" href="{% static 'management/css/shop_dashboard.css' %}">
+{% endblock %}
+
+{% block breadcrumbs %}
+<div class="breadcrumbs">{% trans 'Home' %}</div>
+{% endblock %}
+
+{% block content %}
+<div id="content-main">
+    <div class="dashboard-header">
+        <h1>
+            <i class="fas fa-home"></i>
+            {% blocktrans with name=user.get_short_name|default:user.get_username %}Welcome, {{ name }}{% endblocktrans %}
+        </h1>
+        <div class="subtitle">
+            {% trans "Use the menu to open the areas your role covers. Sales figures need access to Insights & Analytics or Orders; ask your store owner if you need them." %}
+        </div>
+    </div>
+</div>
+{% endblock %}

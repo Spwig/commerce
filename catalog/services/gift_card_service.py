@@ -8,6 +8,7 @@ from typing import TYPE_CHECKING
 
 from django.db import transaction
 from django.utils import timezone
+from django.utils.translation import gettext as _
 
 if TYPE_CHECKING:
     from catalog.models import GiftCard
@@ -88,6 +89,9 @@ class GiftCardService:
                         f"was never paid for."
                     )
                     paid_quantity = affordable
+
+            # This can run late, after some of them were refunded.
+            paid_quantity -= GiftCardService._refunded_quantity(order_item)
 
             for index in range(paid_quantity):
                 try:
@@ -171,6 +175,17 @@ class GiftCardService:
                 f"Delivery failed for gift card {gift_card.code}; the card is valid "
                 f"and will be retried by send_scheduled_gift_card_emails"
             )
+
+    @staticmethod
+    def _refunded_quantity(order_item):
+        """Units of this line that refunds name. Not every refund says what it was for."""
+        refunds = order_item.order.refunds.filter(status__in=["processing", "completed"])
+        return sum(
+            max(int(item.get("quantity") or 0), 0)
+            for refund in refunds
+            for item in refund.items_json or []
+            if item.get("order_item_id") == order_item.pk
+        )
 
     @staticmethod
     def _create_gift_card_from_order_item(order_item, order, issue_index) -> "GiftCard":
@@ -355,7 +370,11 @@ class GiftCardService:
 
         for gift_card in purchased_gift_cards:
             # Only refund if gift card hasn't been used yet
-            if gift_card.current_balance == gift_card.initial_value:
+            # A card that is held for another order will be used
+            held = gift_card.tender_transactions.filter(
+                transaction_type="authorize", status="authorized"
+            ).exists()
+            if gift_card.current_balance == gift_card.initial_value and not held:
                 # Zero the balance as well as deactivating. The ledger row below
                 # records -initial_value; leaving current_balance at its full
                 # face value made the two disagree, so reconciliation
@@ -388,6 +407,16 @@ class GiftCardService:
                     f"(balance: {gift_card.current_balance} of {gift_card.initial_value}). "
                     f"Cannot auto-refund. Manual adjustment required."
                 )
+                note = _(
+                    "The order was refunded, but gift card %(code)s from it was used and is still "
+                    "valid. It has %(balance)s of %(value)s left."
+                ) % {
+                    "code": gift_card.code,
+                    "balance": gift_card.current_balance,
+                    "value": gift_card.initial_value,
+                }
+                if not order.order_notes.filter(note__contains=gift_card.code).exists():
+                    order.order_notes.create(note=note, is_customer_note=False)
 
         # --- Part 2: gift cards USED AS PAYMENT — deliberately disabled ---
         #

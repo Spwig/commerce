@@ -75,7 +75,7 @@ class AgenticSettingsAdmin(admin.ModelAdmin):
 
     def has_add_permission(self, request):
         # Singleton — never more than one row.
-        return not AgenticSettings.objects.exists()
+        return super().has_add_permission(request) and not AgenticSettings.objects.exists()
 
     def has_delete_permission(self, request, obj=None):
         return False

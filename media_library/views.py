@@ -9,10 +9,12 @@ from django_filters.rest_framework import DjangoFilterBackend
 from drf_spectacular.utils import OpenApiResponse, extend_schema, extend_schema_view
 from rest_framework import filters, status, viewsets
 from rest_framework.decorators import action
-from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
 
+from staff_roles.permissions import staff_has_category
+
 from .models import MediaAsset, MediaFolder, MediaProcessingJob, MediaThumbnail, Tag
+from .permissions import MEDIA_PICKER_CATEGORIES, MediaLibraryPermission
 from .serializers import (
     BulkOperationSerializer,
     MediaAssetCreateSerializer,
@@ -64,7 +66,7 @@ class MediaAssetViewSet(viewsets.ModelViewSet):
     """
 
     queryset = MediaAsset.objects.all()
-    permission_classes = [IsAuthenticated]
+    permission_classes = [MediaLibraryPermission]
     filter_backends = [DjangoFilterBackend, filters.SearchFilter, filters.OrderingFilter]
     search_fields = ["title", "alt_text", "description", "tags__name"]
     ordering_fields = ["created_at", "title", "file_size", "usage_count"]
@@ -604,7 +606,7 @@ class MediaFolderViewSet(viewsets.ModelViewSet):
 
     queryset = MediaFolder.objects.annotate(asset_count=Count("assets"))
     serializer_class = MediaFolderSerializer
-    permission_classes = [IsAuthenticated]
+    permission_classes = [MediaLibraryPermission]
     filter_backends = [filters.SearchFilter, filters.OrderingFilter]
     search_fields = ["name", "path", "description"]
     ordering = ["path"]
@@ -660,7 +662,7 @@ class TagViewSet(viewsets.ModelViewSet):
 
     queryset = Tag.objects.annotate(asset_count=Count("assets"))
     serializer_class = TagSerializer
-    permission_classes = [IsAuthenticated]
+    permission_classes = [MediaLibraryPermission]
     filter_backends = [filters.SearchFilter, filters.OrderingFilter]
     search_fields = ["name"]
     ordering = ["name"]
@@ -705,7 +707,7 @@ class MediaProcessingJobViewSet(viewsets.ReadOnlyModelViewSet):
 
     queryset = MediaProcessingJob.objects.all()
     serializer_class = MediaProcessingJobSerializer
-    permission_classes = [IsAuthenticated]
+    permission_classes = [MediaLibraryPermission]
 
     def get_queryset(self):
         """Filter jobs by current user and optionally by status"""
@@ -974,6 +976,12 @@ class MediaFieldAutoSaveAPIView(APIView):
         except LookupError:
             return Response({"error": _("Model not found")}, status=status.HTTP_404_NOT_FOUND)
 
+        # IsAdminUser only proves the caller is staff; saving also needs change
+        # permission on the model being written.
+        opts = model_class._meta
+        if not request.user.has_perm(f"{opts.app_label}.change_{opts.model_name}"):
+            return Response({"error": _("Permission denied")}, status=status.HTTP_403_FORBIDDEN)
+
         # Validate field exists and is ForeignKey to MediaAsset
         try:
             field = model_class._meta.get_field(field_name)
@@ -1043,7 +1051,7 @@ def ckeditor_media_library_upload(request):
 
     Returns JSON: {"url": "..."} on success, {"error": {"message": "..."}} on failure.
     """
-    if not request.user.is_staff:
+    if not staff_has_category(request.user, *MEDIA_PICKER_CATEGORIES, level="full"):
         return JsonResponse({"error": {"message": "Permission denied."}}, status=403)
 
     uploaded_file = request.FILES.get("upload")

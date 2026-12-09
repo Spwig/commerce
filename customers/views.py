@@ -30,6 +30,7 @@ from core.api.api_descriptions import (
     INTERNAL_SERVER_ERROR,
 )
 from core.api.authentication import HeadlessAPIMixin
+from staff_roles.decorators import requires_category_access
 
 from .models import (
     AbandonedCart,
@@ -72,6 +73,7 @@ def _sanitize_csv_cell(value):
 
 
 @staff_member_required
+@requires_category_access("customers")
 def filter_customers(request):
     """
     AJAX endpoint for filtering customer profiles in admin
@@ -237,6 +239,7 @@ def filter_customers(request):
 
 
 @staff_member_required
+@requires_category_access("customers")
 def customer_dashboard(request):
     """Main customer analytics dashboard"""
     # Get key metrics
@@ -352,6 +355,7 @@ def customer_dashboard(request):
 
 
 @staff_member_required
+@requires_category_access("customers")
 def customer_analytics_api(request):
     """API endpoint for dashboard analytics data"""
     from customers.services.customer_service import CustomerService
@@ -444,6 +448,7 @@ def customer_analytics_api(request):
 
 
 @staff_member_required
+@requires_category_access("customers")
 def export_customers(request):
     """Export customer data as CSV"""
     response = HttpResponse(content_type="text/csv")
@@ -494,6 +499,7 @@ def export_customers(request):
 
 
 @staff_member_required
+@requires_category_access("customers")
 def refresh_customer_metrics(request):
     """Refresh metrics for all customers"""
     if request.method == "POST":
@@ -1499,6 +1505,7 @@ class CustomerDigitalProductsViewSet(HeadlessAPIMixin, viewsets.ViewSet):
 
 
 @staff_member_required
+@requires_category_access("customers")
 def add_customer_note(request):
     """
     AJAX endpoint for adding customer notes from the admin change form
@@ -1535,6 +1542,7 @@ def add_customer_note(request):
 
 
 @staff_member_required
+@requires_category_access("customers")
 def customer_profile_actions(request, object_id):
     """
     Handle custom actions for customer profiles
@@ -1647,15 +1655,11 @@ def customer_profile_actions(request, object_id):
                 )
 
             # Send the invitation email
-            from django.contrib.auth.tokens import default_token_generator
-            from django.utils.encoding import force_bytes
-            from django.utils.http import urlsafe_base64_encode
-
+            from accounts.services.guest_links import guest_path
             from email_system.services.email_sender import EmailSendingService
+            from email_system.utils.language import get_user_email_language
 
-            # Generate password reset token
-            token = default_token_generator.make_token(customer_profile.user)
-            uid = urlsafe_base64_encode(force_bytes(customer_profile.user.pk))
+            language = get_user_email_language(customer_profile.user)
 
             # Calculate total spent for context
             total_spent = customer_profile.total_spent
@@ -1667,19 +1671,17 @@ def customer_profile_actions(request, object_id):
                 "total_orders": customer_profile.total_orders,
                 "total_spent": total_spent,
                 "activation_url": request.build_absolute_uri(
-                    f"/accounts/activate-guest/{uid}/{token}/"
+                    guest_path(customer_profile.user, "activate_guest_account", language)
                 ),
                 "site_name": request.get_host(),
             }
 
             # Queue email using email system
-            from email_system.utils.language import get_user_email_language
-
             outbox = EmailSendingService.send_template_email(
                 template_type="account_invitation",
                 to_email=customer_profile.user.email,
                 context=context,
-                language=get_user_email_language(customer_profile.user),
+                language=language,
             )
 
             # Send the queued email immediately
@@ -1719,6 +1721,7 @@ def customer_profile_actions(request, object_id):
 
 @require_http_methods(["POST"])
 @staff_member_required
+@requires_category_access("customers")
 def set_address_default(request, address_id):
     """
     AJAX endpoint to set an address as default.
@@ -1750,6 +1753,7 @@ def set_address_default(request, address_id):
 
 
 @staff_member_required
+@requires_category_access("customers")
 def ltv_settings(request):
     """
     LTV Settings Admin View
@@ -1821,6 +1825,7 @@ def ltv_settings(request):
 
 
 @staff_member_required
+@requires_category_access("customers")
 def cohort_dashboard(request):
     """
     Deprecated: Redirects to the main dashboard's cohort tab.
@@ -1830,6 +1835,7 @@ def cohort_dashboard(request):
 
 
 @staff_member_required
+@requires_category_access("customers")
 def recalculate_ltv(request):
     """
     AJAX endpoint to trigger LTV recalculation
@@ -1969,6 +1975,7 @@ def recalculate_ltv(request):
 
 
 @staff_member_required
+@requires_category_access("customers")
 def cohort_data_api(request):
     """
     API endpoint for cohort dashboard charts

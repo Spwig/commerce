@@ -219,10 +219,9 @@ class EnhancedCustomerProfileAdmin(CustomFieldsAdminMixin, admin.ModelAdmin):
     def send_activation_invitations(self, request, queryset):
         """Send activation invitation emails to selected guest customers"""
         from django.conf import settings as django_settings
-        from django.contrib.auth.tokens import default_token_generator
         from django.contrib.sites.models import Site
-        from django.utils.encoding import force_bytes
-        from django.utils.http import urlsafe_base64_encode
+
+        from accounts.services.guest_links import guest_path
 
         try:
             site = Site.objects.get_current()
@@ -246,10 +245,8 @@ class EnhancedCustomerProfileAdmin(CustomFieldsAdminMixin, admin.ModelAdmin):
                 continue
 
             try:
-                uid = urlsafe_base64_encode(force_bytes(user.pk))
-                token = default_token_generator.make_token(user)
                 lang = request.LANGUAGE_CODE or "en"
-                activation_url = f"{site_url}/{lang}/accounts/activate-guest/{uid}/{token}/"
+                activation_url = f"{site_url}{guest_path(user, 'activate_guest_account', lang)}"
 
                 from email_system.services.email_sender import EmailSendingService
 
@@ -561,6 +558,7 @@ class EnhancedCustomerProfileAdmin(CustomFieldsAdminMixin, admin.ModelAdmin):
 
     refresh_customer_metrics.short_description = _("Refresh customer metrics")
 
+    @admin.action(permissions=["view"])
     def export_customer_data(self, request, queryset):
         """Export selected customers as CSV"""
         response = HttpResponse(content_type="text/csv")

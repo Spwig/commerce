@@ -16,6 +16,7 @@ from django.views.decorators.http import require_GET, require_POST
 
 from core.models import APIToken
 from core.utils.api_tokens import create_api_token, get_active_tokens_by_type, revoke_token
+from staff_roles.decorators import requires_permission
 
 from .authentication import SyncTokenAuthError, authenticate_sync_request
 from .category_registry import FEATURE_BOTH, SYNC_CATEGORIES, get_categories_for_feature
@@ -418,6 +419,7 @@ def sync_preflight(request):
 
 
 @staff_member_required
+@requires_permission("migration.view_syncconnection", ajax=True)
 @require_GET
 def sync_token_list(request):
     """
@@ -444,6 +446,7 @@ def sync_token_list(request):
 
 
 @staff_member_required
+@requires_permission("migration.change_syncconnection", ajax=True)
 @require_POST
 def sync_token_generate(request):
     """
@@ -488,6 +491,7 @@ def sync_token_generate(request):
 
 
 @staff_member_required
+@requires_permission("migration.change_syncconnection", ajax=True)
 @require_POST
 def sync_token_revoke(request, token_id):
     """

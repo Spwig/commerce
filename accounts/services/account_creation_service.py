@@ -180,31 +180,10 @@ class AccountCreationService:
             return False, _("An account with this email already exists"), None
 
         try:
-            # Check if a guest user exists — convert them instead of creating new
-            existing_guest = (
-                User.objects.filter(email__iexact=normalized_email, username__startswith="guest_")
-                .order_by("-date_joined")
-                .first()
-            )
-
-            if existing_guest:
-                # Merge any duplicates and convert the guest
-                if first_name:
-                    existing_guest.first_name = first_name
-                if last_name:
-                    existing_guest.last_name = last_name
-                existing_guest.save(update_fields=["first_name", "last_name"])
-
-                success, message = AccountCreationService.convert_guest_to_full_account(
-                    user=existing_guest,
-                    password=password,
-                    send_confirmation_email=send_confirmation,
-                )
-                if success:
-                    return True, message, existing_guest
-                return False, message, None
-
-            # No guest exists — create fresh account
+            # Always a new user. Nobody has proved here that the email is theirs, so an
+            # earlier guest's orders and addresses must not come with the account. A
+            # link sent to that email turns the guest itself into an account.
+            #
             # Generate username from email
             base_username = email.split("@")[0] if email else "user"
             username = base_username

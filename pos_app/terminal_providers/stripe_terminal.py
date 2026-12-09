@@ -243,22 +243,29 @@ class StripeTerminalProvider(TerminalProviderBase):
             logger.error(f"Stripe Terminal cancel error: {e}")
             return {"success": False, "message": str(e)}
 
-    def refund_payment(self, payment_intent_id, amount=None):
+    def refund_payment(self, payment_intent_id, amount=None, idempotency_key=None):
         s = self._get_stripe()
         try:
             params = {"payment_intent": payment_intent_id}
             if amount is not None:
                 intent = s.PaymentIntent.retrieve(payment_intent_id)
                 params["amount"] = _to_minor_units(amount, intent.currency)
+            if idempotency_key:
+                params["idempotency_key"] = idempotency_key
             refund = s.Refund.create(**params)
             return {
-                "success": True,
+                "success": refund.status in ("succeeded", "pending"),
                 "refund_id": refund.id,
                 "status": refund.status,
+                "message": f"Refund status: {refund.status}",
+                "outcome_unknown": False,
             }
         except Exception as e:
             logger.error(f"Stripe Terminal refund error: {e}")
-            return {"success": False, "message": str(e)}
+            # Only these say for certain that nothing was paid. Others, like a rate limit, can be
+            # the answer to the library's own second try, after the first one was paid.
+            refused = type(e).__name__ in ("InvalidRequestError", "CardError")
+            return {"success": False, "message": str(e), "outcome_unknown": not refused}
 
     # ── Splash Screen ─────────────────────────────────────────────────
 

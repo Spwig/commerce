@@ -103,7 +103,7 @@
                         <span class="dropdown-item-icon"><i class="fas fa-images"></i></span>
                         <span class="dropdown-item-text">{% trans "Media Library" %}</span>
                     </a>
-                    {% if not license_status.is_hosted %}
+                    {% if user.is_superuser and not license_status.is_hosted %}
                     <a href="{% url 'admin:management_database_browser' %}" class="dropdown-item">
                         <span class="dropdown-item-icon"><i class="fas fa-database"></i></span>
                         <span class="dropdown-item-text">{% trans "Database" %}</span>

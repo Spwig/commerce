@@ -49,6 +49,9 @@ class MinIODigitalAssetsStorage(S3Boto3Storage):
 
     bucket_name = settings.MINIO_DIGITAL_ASSETS_BUCKET
     default_acl = "private"  # Digital assets require signed URLs
+    # With USE_S3 the site-wide AWS_S3_OBJECT_PARAMETERS carry a public-read ACL, which
+    # would win over default_acl.
+    object_parameters = {}
     file_overwrite = False  # Never overwrite digital assets
     custom_domain = False  # Use MinIO endpoint directly
 
@@ -63,6 +66,11 @@ class MinIODigitalAssetsStorage(S3Boto3Storage):
         self.region_name = getattr(settings, "MINIO_REGION", "us-east-1")
         self.use_ssl = settings.MINIO_USE_SSL
         self.addressing_style = "path"  # Required for MinIO
+
+
+def digital_assets_storage():
+    """Storage for ``DigitalAsset.file``, as a callable so migrations don't record it."""
+    return MinIODigitalAssetsStorage()
 
 
 class MinIOMediaStorage(S3Boto3Storage):

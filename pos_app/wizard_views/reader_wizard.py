@@ -23,6 +23,7 @@ from django.utils.translation import gettext as _
 from django.views import View
 
 from pos_app.models import POSTerminal, POSTerminalProvider, POSTerminalReader
+from staff_roles.decorators import requires_category_access
 
 logger = logging.getLogger(__name__)
 
@@ -54,6 +55,7 @@ class ReaderWizardSessionMixin:
 
 
 @method_decorator(staff_member_required, name="dispatch")
+@method_decorator(requires_category_access("pos_admin"), name="dispatch")
 class ReaderWizardStep1View(PermissionRequiredMixin, ReaderWizardSessionMixin, View):
     """
     Step 1: Select Provider & Method
@@ -127,6 +129,7 @@ class ReaderWizardStep1View(PermissionRequiredMixin, ReaderWizardSessionMixin, V
 
 
 @method_decorator(staff_member_required, name="dispatch")
+@method_decorator(requires_category_access("pos_admin"), name="dispatch")
 class ReaderWizardStep2View(PermissionRequiredMixin, ReaderWizardSessionMixin, View):
     """
     Step 2: Register or Discover
@@ -381,6 +384,7 @@ class ReaderWizardStep2View(PermissionRequiredMixin, ReaderWizardSessionMixin, V
 
 
 @method_decorator(staff_member_required, name="dispatch")
+@method_decorator(requires_category_access("pos_admin"), name="dispatch")
 class ReaderWizardStep3View(PermissionRequiredMixin, ReaderWizardSessionMixin, View):
     """
     Step 3: Assign to Terminal & Save

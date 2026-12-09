@@ -14,6 +14,8 @@ from mozilla_django_oidc.views import (
 )
 from requests.adapters import HTTPAdapter
 
+from staff_roles.decorators import requires_permission
+
 from .backends import _get_db_setting
 
 logger = logging.getLogger(__name__)
@@ -166,6 +168,7 @@ class SpwigOIDCLogoutView(OIDCLogoutView):
 
 
 @staff_member_required
+@requires_permission("enterprise_sso.change_ssoproviderconfig", ajax=True)
 @require_POST
 def oidc_discover(request):
     """

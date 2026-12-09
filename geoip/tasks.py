@@ -135,6 +135,25 @@ def cleanup_old_pageviews(days=90):
         return 0
 
 
+def _delete_in_batches(rows, size=1000):
+    """
+    Delete the rows of a queryset a thousand at a time, and return how many there were.
+
+    Django loads rows that others refer to before it deletes them. A store with many visitors
+    had hundreds of thousands, and the worker was killed for using too much memory.
+    """
+    # Each batch continues after the last. In any other order, all rows that are left would
+    # be read and sorted again for every batch.
+    deleted, last = 0, None
+    rows = rows.order_by("pk")
+    while ids := list(
+        (rows if last is None else rows.filter(pk__gt=last)).values_list("pk", flat=True)[:size]
+    ):
+        rows.filter(pk__in=ids).delete()
+        deleted, last = deleted + len(ids), ids[-1]
+    return deleted
+
+
 @shared_task(name="geoip.cleanup_old_visitors", base=BackgroundDBTask, ignore_result=True)
 def cleanup_old_visitors(bot_days=30, human_days=180):
     """
@@ -158,17 +177,15 @@ def cleanup_old_visitors(bot_days=30, human_days=180):
 
         # Clean up old bot records
         bot_cutoff = now - timedelta(days=bot_days)
-        bot_deleted, _ = VisitorLocation.objects.filter(
-            is_bot=True,
-            last_seen__lt=bot_cutoff,
-        ).delete()
+        bot_deleted = _delete_in_batches(
+            VisitorLocation.objects.filter(is_bot=True, last_seen__lt=bot_cutoff)
+        )
 
         # Clean up old inactive human records
         human_cutoff = now - timedelta(days=human_days)
-        human_deleted, _ = VisitorLocation.objects.filter(
-            is_bot=False,
-            last_seen__lt=human_cutoff,
-        ).delete()
+        human_deleted = _delete_in_batches(
+            VisitorLocation.objects.filter(is_bot=False, last_seen__lt=human_cutoff)
+        )
 
         logger.info(
             f"Cleaned up visitors: {bot_deleted} bots (>{bot_days}d), "

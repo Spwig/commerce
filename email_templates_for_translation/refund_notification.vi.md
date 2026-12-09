@@ -22,9 +22,16 @@ Hoàn tiền đã được xử lý - Đơn hàng #{{ order_number }}
         <mj-text>
           <strong>Số tiền hoàn lại:</strong> {{ refund_amount }}
         </mj-text>
+        {% if refund_parts %}
+        <mj-text>
+          <strong>Hoàn tiền về:</strong>{% for part in refund_parts %}<br />{{ part.method }}: {{ part.amount }}{% endfor %}
+        </mj-text>
+        {% endif %}
+        {% if refund_days %}
         <mj-text>
           Số tiền hoàn lại sẽ xuất hiện trong tài khoản của bạn trong vòng {{ refund_days }} ngày làm việc.
         </mj-text>
+        {% endif %}
       </mj-column>
     </mj-section>
   </mj-body>
@@ -37,4 +44,7 @@ Một khoản hoàn tiền đã được xử lý cho đơn hàng #{{ order_numb
 
 Số tiền hoàn lại: {{ refund_amount }}
 
-Số tiền hoàn lại sẽ xuất hiện trong tài khoản của bạn trong vòng {{ refund_days }} ngày làm việc.
+{% if refund_parts %}Hoàn tiền về:
+{% for part in refund_parts %}- {{ part.method }}: {{ part.amount }}
+{% endfor %}
+{% endif %}{% if refund_days %}Số tiền hoàn lại sẽ xuất hiện trong tài khoản của bạn trong vòng {{ refund_days }} ngày làm việc.{% endif %}

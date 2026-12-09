@@ -16,6 +16,8 @@ from django.utils.html import format_html
 from django.utils.safestring import mark_safe
 from django.utils.translation import gettext_lazy as _
 
+from staff_roles.admin_gates import GatedAdminViewMixin
+
 from .models import SyncConnection, SyncJob
 from .sync.category_registry import SYNC_CATEGORIES, get_categories_grouped
 
@@ -95,7 +97,7 @@ class SyncConnectionAdmin(admin.ModelAdmin):
 
 
 @admin.register(SyncJob)
-class SyncJobAdmin(admin.ModelAdmin):
+class SyncJobAdmin(GatedAdminViewMixin, admin.ModelAdmin):
     """Admin for viewing sync/migration job history."""
 
     list_display = [
@@ -174,75 +176,75 @@ class SyncJobAdmin(admin.ModelAdmin):
             # Settings Sync Wizard
             path(
                 "sync/wizard/step1/",
-                self.admin_site.admin_view(self.sync_wizard_step1),
+                self.gated_view(self.sync_wizard_step1, "change"),
                 name="sync_wizard_step1",
             ),
             path(
                 "sync/wizard/step2/<uuid:job_id>/",
-                self.admin_site.admin_view(self.sync_wizard_step2),
+                self.gated_view(self.sync_wizard_step2, "change"),
                 name="sync_wizard_step2",
             ),
             path(
                 "sync/wizard/step3/<uuid:job_id>/",
-                self.admin_site.admin_view(self.sync_wizard_step3),
+                self.gated_view(self.sync_wizard_step3, "change"),
                 name="sync_wizard_step3",
             ),
             path(
                 "sync/wizard/step4/<uuid:job_id>/",
-                self.admin_site.admin_view(self.sync_wizard_step4),
+                self.gated_view(self.sync_wizard_step4, "change"),
                 name="sync_wizard_step4",
             ),
             # Full Migration Wizard
             path(
                 "fullmig/wizard/step1/",
-                self.admin_site.admin_view(self.fullmig_wizard_step1),
+                self.gated_view(self.fullmig_wizard_step1, "change"),
                 name="fullmig_wizard_step1",
             ),
             path(
                 "fullmig/wizard/step2/<uuid:job_id>/",
-                self.admin_site.admin_view(self.fullmig_wizard_step2),
+                self.gated_view(self.fullmig_wizard_step2, "change"),
                 name="fullmig_wizard_step2",
             ),
             path(
                 "fullmig/wizard/step3/<uuid:job_id>/",
-                self.admin_site.admin_view(self.fullmig_wizard_step3),
+                self.gated_view(self.fullmig_wizard_step3, "change"),
                 name="fullmig_wizard_step3",
             ),
             path(
                 "fullmig/wizard/step4/<uuid:job_id>/",
-                self.admin_site.admin_view(self.fullmig_wizard_step4),
+                self.gated_view(self.fullmig_wizard_step4, "change"),
                 name="fullmig_wizard_step4",
             ),
             path(
                 "fullmig/wizard/step5/<uuid:job_id>/",
-                self.admin_site.admin_view(self.fullmig_wizard_step5),
+                self.gated_view(self.fullmig_wizard_step5, "change"),
                 name="fullmig_wizard_step5",
             ),
             # Shared API endpoints
             path(
                 "api/test-connection/",
-                self.admin_site.admin_view(self.api_test_connection),
+                self.gated_view(self.api_test_connection, "change"),
                 name="sync_api_test_connection",
             ),
             path(
                 "api/sync-progress/<uuid:job_id>/",
-                self.admin_site.admin_view(self.api_sync_progress),
+                self.gated_view(self.api_sync_progress, "change"),
                 name="sync_api_progress",
             ),
             path(
                 "api/start-sync/<uuid:job_id>/",
-                self.admin_site.admin_view(self.api_start_sync),
+                self.gated_view(self.api_start_sync, "change"),
                 name="sync_api_start",
             ),
             path(
                 "api/rollback/<uuid:job_id>/",
-                self.admin_site.admin_view(self.api_rollback),
+                self.gated_view(self.api_rollback, "change"),
                 name="sync_api_rollback",
             ),
             # Token management
             path(
                 "tokens/",
-                self.admin_site.admin_view(self.token_management),
+                self.gated_view(self.token_management, "change"),
                 name="sync_token_management",
             ),
         ]

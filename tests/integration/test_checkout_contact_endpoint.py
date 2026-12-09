@@ -15,16 +15,28 @@ Two things are exercised here:
 
 2. That the logic behind the action is sound once wired: the underlying
    ``CheckoutService.ensure_checkout_user`` creates a real account when a
-   password is given and a guest otherwise, and the action persists the email
+   password is given and only then, and the action persists the email
    into session metadata without ever storing the password.
 """
 
 import pytest
-from rest_framework.test import APIRequestFactory, force_authenticate
+from allauth.account.models import EmailAddress
+from django.contrib.auth import get_user
+from django.urls import reverse
+from rest_framework.test import APIClient, APIRequestFactory, force_authenticate
 
+from accounts.services.account_creation_service import AccountCreationService
+from admin_api.models import CustomerMessage
 from cart.services.checkout_service import CheckoutService
 from cart.views import CheckoutViewSet
-from tests.factories import CartFactory, CartItemFactory
+from tests.factories import (
+    CartFactory,
+    CartItemFactory,
+    OrderFactory,
+    UserFactory,
+    VoucherFactory,
+)
+from vouchers.models import GiftCard
 
 pytestmark = [pytest.mark.django_db, pytest.mark.checkout, pytest.mark.integration]
 
@@ -137,7 +149,8 @@ class TestEnsureCheckoutUserAccountCreation:
         assert cart.user.password != "a-strong-passphrase-123"
         assert cart.user.check_password("a-strong-passphrase-123")
 
-    def test_no_password_creates_guest(self, digital_product, site_settings):
+    def test_no_password_leaves_the_cart_with_the_browser(self, digital_product, site_settings):
+        """Given to a guest user, the cart was not found again for the visitor."""
         site_settings.account_creation_timing = "during_checkout"
         site_settings.save(update_fields=["account_creation_timing"])
         cart = self._guest_cart(digital_product)
@@ -148,5 +161,71 @@ class TestEnsureCheckoutUserAccountCreation:
         )
         assert ok
         cart.refresh_from_db()
-        assert cart.user is not None
-        assert cart.user.username.startswith("guest_")
+        assert cart.user is None
+
+    def test_a_past_guests_orders_stay_private(self, digital_product, site_settings):
+        """Anybody can type that guest's email and a password of their own."""
+        site_settings.account_creation_timing = "during_checkout"
+        site_settings.save(update_fields=["account_creation_timing"])
+        guest = AccountCreationService.create_guest_user("gwen@example.com", "Gwen", "Guest")
+        order = OrderFactory(user=guest)
+        stranger = APIClient()
+        added = stranger.post(
+            "/api/cart/add/", {"product_id": digital_product.pk, "quantity": 1}, format="json"
+        )
+        assert added.status_code in (200, 201), added.content
+
+        response = stranger.post(
+            "/api/checkout/contact/",
+            {"email": "Gwen@example.com", "password": "a-Long-pass-4-me"},
+            format="json",
+        )
+
+        assert response.status_code == 200, response.content
+        order.refresh_from_db()
+        assert order.user == guest
+        guest.refresh_from_db()
+        assert not guest.has_usable_password()
+        signed_in_as = get_user(stranger)
+        assert signed_in_as.is_authenticated and signed_in_as != guest
+        assert not signed_in_as.orders.exists()
+
+    @pytest.mark.parametrize("confirmed", [False, True], ids=["typed only", "confirmed"])
+    def test_what_was_sent_to_an_address_is_shown_once_it_is_confirmed(
+        self, site_settings, confirmed
+    ):
+        """The portal and the gift card list trusted the address of any new account."""
+        site_settings.account_creation_timing = "during_checkout"
+        site_settings.save(update_fields=["account_creation_timing"])
+        message = CustomerMessage.objects.create(
+            name="Vera",
+            email="Vera@example.com",
+            subject="My order",
+            message="My door code is 4711",
+            reply_text="Thanks",
+            status="replied",
+        )
+        code = VoucherFactory(code="LEGACYGIFT", discount_type="gift_card", discount_value=50)
+        GiftCard.objects.create(
+            voucher=code, recipient_email="Vera@example.com", purchased_by=UserFactory()
+        )
+        browser = APIClient()
+        created = browser.post(
+            "/api/checkout/contact/",
+            {"email": "vera@example.com", "password": "a-Long-pass-4-me"},
+            format="json",
+        )
+        assert created.status_code == 200, created.content
+        user = get_user(browser)
+        EmailAddress.objects.update_or_create(
+            user=user, email=user.email, defaults={"verified": confirmed, "primary": True}
+        )
+
+        page = browser.get(reverse("accounts:message_detail", args=[message.pk]))
+        listing = browser.get(reverse("accounts:message_list"))
+        cards = browser.get("/api/vouchers/gift-cards/")
+
+        assert cards.status_code == 200
+        assert (b"4711" in page.content) is confirmed
+        assert (b"My order" in listing.content) is confirmed
+        assert (b"LEGACYGIFT" in cards.content) is confirmed

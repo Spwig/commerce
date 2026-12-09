@@ -7,10 +7,13 @@ from django.shortcuts import render
 from django.template.loader import render_to_string
 from django.views.decorators.http import require_GET
 
+from staff_roles.decorators import requires_category_access
+
 from .models import ImageSizePreset, MediaAsset
 
 
 @staff_member_required
+@requires_category_access("media")
 @require_GET
 def filter_image_size_presets(request):
     """AJAX endpoint for filtering image size presets."""
@@ -57,6 +60,7 @@ def filter_image_size_presets(request):
 
 
 @staff_member_required
+@requires_category_access("media")
 @require_GET
 def filter_media_assets(request):
     """AJAX endpoint for filtering media assets."""
@@ -111,6 +115,7 @@ def filter_media_assets(request):
 
 
 @staff_member_required
+@requires_category_access("media")
 def image_processing_view(request):
     """Standalone Image Processing admin page."""
     from core.models import SiteSettings
@@ -126,6 +131,7 @@ def image_processing_view(request):
 
 
 @staff_member_required
+@requires_category_access("media")
 @require_GET
 def thumbnail_sizes_api(request):
     """API endpoint for thumbnail sizes configuration."""
@@ -159,6 +165,7 @@ def thumbnail_sizes_api(request):
 
 
 @staff_member_required
+@requires_category_access("media")
 def save_thumbnail_sizes_api(request):
     """API endpoint to save thumbnail size changes."""
     from django.utils.text import slugify
@@ -209,6 +216,7 @@ def save_thumbnail_sizes_api(request):
 
 
 @staff_member_required
+@requires_category_access("media")
 def delete_thumbnail_size_api(request, size_id):
     """API endpoint to delete a thumbnail size."""
     if request.method != "DELETE":
@@ -232,6 +240,7 @@ def delete_thumbnail_size_api(request, size_id):
 
 
 @staff_member_required
+@requires_category_access("media")
 @require_GET
 def image_stats_api(request):
     """API endpoint for image library statistics."""
@@ -255,6 +264,7 @@ def image_stats_api(request):
 
 
 @staff_member_required
+@requires_category_access("media")
 def regenerate_thumbnails_view(request):
     """Start thumbnail regeneration process using Celery."""
     if request.method != "POST":
@@ -273,6 +283,7 @@ def regenerate_thumbnails_view(request):
 
 
 @staff_member_required
+@requires_category_access("media")
 @require_GET
 def regenerate_thumbnails_status_view(request):
     """Get status of thumbnail regeneration."""

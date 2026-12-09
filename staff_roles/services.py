@@ -270,6 +270,30 @@ def can_access_pos(user):
     return any(role.can_access_pos for role in roles)
 
 
+def can_act_on_model(user, opts):
+    """
+    Check if a user may run an admin action that changes ``opts``' model.
+
+    Normally that is the model's "change" permission. Some models are in a
+    category only to be viewed (webhook deliveries, abandoned carts, referral
+    rewards), so no role can hold "change" on them even though the category is
+    where their actions belong. For those, "full" access to the category is it.
+    """
+    if user.has_perm(f"{opts.app_label}.change_{opts.model_name}"):
+        return True
+
+    change = f"{opts.app_label}.change_{opts.model_name}"
+    view = f"{opts.app_label}.view_{opts.model_name}"
+    viewable_in = []
+    for key, category in PERMISSION_CATEGORIES.items():
+        granted = [*category["permissions"]["view"], *category["permissions"]["full"]]
+        if change in granted:
+            return False
+        if view in granted:
+            viewable_in.append(key)
+    return any(has_category_access(user, key, "full") for key in viewable_in)
+
+
 def is_effectively_read_only(user):
     """
     Determine if a user is effectively read-only across the admin.

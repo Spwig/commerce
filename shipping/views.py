@@ -6,10 +6,13 @@ from django.shortcuts import get_object_or_404
 from django.utils.translation import gettext as _
 from django.views.decorators.http import require_POST
 
+from staff_roles.decorators import requires_category
+
 from .models import CarrierPreset
 
 
 @staff_member_required
+@requires_category("orders", "full", ajax=True)
 @require_POST
 def toggle_carrier_active(request, carrier_id):
     """Toggle carrier active status via AJAX"""
@@ -34,6 +37,7 @@ def toggle_carrier_active(request, carrier_id):
 
 
 @staff_member_required
+@requires_category("orders", "full", ajax=True)
 @require_POST
 def set_carrier_default(request, carrier_id):
     """Set carrier as default via AJAX"""
@@ -55,6 +59,7 @@ def set_carrier_default(request, carrier_id):
 
 
 @staff_member_required
+@requires_category("orders", "full", ajax=True)
 @require_POST
 def delete_carrier(request, carrier_id):
     """Delete carrier via AJAX (custom carriers only)"""
@@ -81,6 +86,7 @@ def delete_carrier(request, carrier_id):
 
 
 @staff_member_required
+@requires_category("orders", "full", ajax=True)
 @require_POST
 def bulk_action(request):
     """Handle bulk actions on carriers via AJAX"""

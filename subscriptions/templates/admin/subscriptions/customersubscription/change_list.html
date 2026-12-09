@@ -119,6 +119,17 @@
                     {% endfor %}
                 </select>
             </div>
+
+            <!-- First order -->
+            <div class="filter-field">
+                <label for="filter-first-order">
+                    <i class="fas fa-receipt"></i> {% trans "First order" %}
+                </label>
+                <select id="filter-first-order" name="filter_first_order">
+                    <option value="">{% trans "All" %}</option>
+                    <option value="unpaid">{% trans "Never paid" %}</option>
+                </select>
+            </div>
         </div>
 
         <div class="filters-panel-footer">

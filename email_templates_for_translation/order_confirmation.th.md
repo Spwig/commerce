@@ -45,21 +45,25 @@ category: Core E-commerce
       </mj-column>
     </mj-section>
 
+    {% if estimated_delivery_start %}
     <!-- Delivery Estimate -->
     <mj-section background-color="{{ theme.color.info_light|default:'#dbeafe' }}" padding="20px">
       <mj-column>
         <mj-text font-size="14px" color="{{ theme.color.text|default:'#1f2937' }}" align="center">
-          <strong>ระยะเวลาการจัดส่งที่คาดการณ์:</strong> {{ estimated_delivery_start }} - {{ estimated_delivery_end }}
+          <strong>ระยะเวลาการจัดส่งที่คาดการณ์:</strong> {{ estimated_delivery_start }}{% if estimated_delivery_end != estimated_delivery_start %} - {{ estimated_delivery_end }}{% endif %}
         </mj-text>
       </mj-column>
     </mj-section>
+    {% endif %}
 
+    {% if shipping_address %}
     <!-- Shipping Address -->
     <mj-section background-color="{{ theme.color.background|default:'#ffffff' }}" padding="20px">
       <mj-column>
         {% include 'email_system/mjml_components/address_block.mjml' with address=shipping_address title="Shipping Address" %}
       </mj-column>
     </mj-section>
+    {% endif %}
 
     <!-- CTA Button -->
     {% include 'email_system/mjml_components/cta_button.mjml' with url=order_url text="View Order Status" %}
@@ -90,22 +94,23 @@ category: Core E-commerce
 หมายเลขการสั่งซื้อ #{{ order_number }}
 {{ order_date }}
 
-ระยะเวลาการจัดส่งที่คาดการณ์: {{ estimated_delivery_start }} - {{ estimated_delivery_end }}
+{% if estimated_delivery_start %}ระยะเวลาการจัดส่งที่คาดการณ์: {{ estimated_delivery_start }}{% if estimated_delivery_end != estimated_delivery_start %} - {{ estimated_delivery_end }}{% endif %}
 
-รายการสินค้า:
+{% endif %}รายการสินค้า:
 {% for item in items %}
 - {{ item.name }} (จำนวน: {{ item.quantity }}) - {{ item.subtotal }}
 {% endfor %}
 
 ยอดรวม: {{ subtotal }}
-ค่าจัดส่ง: {{ shipping }}
+{% if discount %}ส่วนลด: -{{ discount }}
+{% endif %}ค่าจัดส่ง: {{ shipping }}
 ภาษี: {{ tax }}
 ยอดรวมทั้งหมด: {{ total }}
 
-ที่อยู่จัดส่ง:
+{% if shipping_address %}ที่อยู่จัดส่ง:
 {{ shipping_address.full_address }}
 
-ดูสถานะการสั่งซื้อ: {{ order_url }}
+{% endif %}ดูสถานะการสั่งซื้อ: {{ order_url }}
 {% if activation_url %}
 
 สร้างบัญชีของคุณ

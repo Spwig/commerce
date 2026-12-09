@@ -260,8 +260,8 @@ def test_refund_uses_provider_refund_contract_with_idempotency_key(paid_order_wi
     # Decimal, not float — float risks money-precision drift converting to minor units.
     assert kwargs["amount"] == Decimal("40.00")
     assert isinstance(kwargs["amount"], Decimal)
-    # refund_id is the stored refund row's id, so a PSP-side retry de-dupes.
-    assert kwargs["metadata"]["refund_id"] == refund_txn.transaction_id
+    # The key is stored with the refund row, so a PSP-side retry de-dupes.
+    assert kwargs["metadata"]["refund_id"] == refund_txn.metadata["provider_key"]
 
 
 # --- Provider contract-drift guard --------------------------------------------
@@ -310,7 +310,7 @@ def test_conforming_provider_receives_idempotency_metadata(paid_order_with_charg
         ok, refund_txn, msg = RefundService.create_refund(charge, refund_amount=Decimal("40.00"))
 
     assert ok, msg
-    assert provider.calls[0]["metadata"]["refund_id"] == refund_txn.transaction_id
+    assert provider.calls[0]["metadata"]["refund_id"] == refund_txn.metadata["provider_key"]
 
 
 def test_provider_without_metadata_param_still_refunds(paid_order_with_charge, caplog):
@@ -389,7 +389,7 @@ def test_refund_with_idempotency_key_is_idempotent_across_calls(paid_order_with_
     # Deterministic id keyed off the capture + refund identity.
     assert txn1.transaction_id == f"rfnd:{charge.transaction_id}:4242"
     # PSP got the stable key, so it de-dupes even if our row had rolled back.
-    assert provider.calls[0]["metadata"]["idempotency_key"] == "4242"
+    assert provider.calls[0]["metadata"]["idempotency_key"] == txn1.metadata["provider_key"]
     # ...and only one refund row exists for the capture.
     assert (
         PaymentTransaction.objects.filter(

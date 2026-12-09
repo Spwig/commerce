@@ -14,6 +14,7 @@ from django.utils import timezone
 from django.utils.translation import gettext_lazy as _
 
 from core.models import SiteSettings
+from staff_roles.decorators import requires_category_access
 
 from ..services.analytics_service import PaymentAnalyticsService
 
@@ -32,6 +33,7 @@ def _json_for_script(value):
 
 
 @staff_member_required
+@requires_category_access("payments")
 def payment_dashboard_view(request):
     """
     Main Payment Dashboard view
@@ -158,6 +160,7 @@ def payment_dashboard_view(request):
 
 
 @staff_member_required
+@requires_category_access("payments")
 def payment_dashboard_api(request):
     """
     API endpoint for refreshing dashboard data via AJAX

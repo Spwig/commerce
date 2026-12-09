@@ -12,12 +12,15 @@ from django.http import JsonResponse
 from django.shortcuts import render
 from django.views.decorators.http import require_POST
 
+from staff_roles.decorators import requires_category_access
+
 from .theme_packager import ThemePackager
 
 logger = logging.getLogger(__name__)
 
 
 @staff_member_required
+@requires_category_access("design")
 def theme_package_view(request):
     """
     Main view for theme packaging interface.
@@ -31,6 +34,7 @@ def theme_package_view(request):
 
 
 @staff_member_required
+@requires_category_access("design")
 @require_POST
 def validate_theme_ajax(request):
     """
@@ -88,6 +92,7 @@ def validate_theme_ajax(request):
 
 
 @staff_member_required
+@requires_category_access("design")
 @require_POST
 def package_theme_ajax(request):
     """

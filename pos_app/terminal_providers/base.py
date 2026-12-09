@@ -257,10 +257,16 @@ class TerminalProviderBase(ABC):
     # ── Refunds ───────────────────────────────────────────────────────
 
     def refund_payment(
-        self, payment_intent_id: str, amount: Decimal | None = None
+        self,
+        payment_intent_id: str,
+        amount: Decimal | None = None,
+        idempotency_key: str | None = None,
     ) -> dict[str, Any]:
         """
         Refund a terminal payment. amount=None means full refund.
         Optional — not all providers support terminal refunds.
+
+        With the same idempotency_key, the provider must not pay a second time. Return
+        "outcome_unknown": True if it may have paid, for example after a timeout.
         """
         raise NotImplementedError(f"{self.provider_name} does not support refunds through terminal")

@@ -634,7 +634,7 @@
 
                 <!-- Multi-Currency Pricing Inline -->
                 {% for inline_admin_formset in inline_admin_formsets %}
-                    {% if inline_admin_formset.opts.verbose_name == 'Currency-Specific Price' %}
+                    {% if inline_admin_formset.formset.prefix == 'currency_prices' %}
                         <div class="form-card">
                             {% include inline_admin_formset.opts.template with inline_admin_formset=inline_admin_formset %}
                         </div>
@@ -968,7 +968,7 @@
 
                 <!-- Stock Items Inline (Multi-Warehouse) -->
                 {% for inline_admin_formset in inline_admin_formsets %}
-                    {% if inline_admin_formset.opts.verbose_name == 'stock item' %}
+                    {% if inline_admin_formset.formset.prefix == 'stock_items' %}
                         <div class="form-card">
                             {% include inline_admin_formset.opts.template with inline_admin_formset=inline_admin_formset %}
                         </div>
@@ -1089,13 +1089,13 @@
             <div class="tab-panel" data-panel="variations" role="tabpanel" id="panel-variations" aria-labelledby="tab-variations">
                 {# Hidden management forms for all inlines in this tab #}
                 {% for inline_admin_formset in inline_admin_formsets %}
-                    {% with vname=inline_admin_formset.opts.verbose_name|lower %}
-                    {% if 'attribute' in vname %}
+                    {% with prefix=inline_admin_formset.formset.prefix %}
+                    {% if prefix == 'attribute_assignments' %}
                         <div class="product-form-hidden">
                             {{ inline_admin_formset.formset.management_form }}
                         </div>
                     {% endif %}
-                    {% if vname == 'product variant' %}
+                    {% if prefix == 'variants' %}
                         {# Render management form but zero out counts since variant CRUD is AJAX-based #}
                         <div class="product-form-hidden" data-zero-formset="variants">
                             {{ inline_admin_formset.formset.management_form }}
@@ -1280,7 +1280,7 @@
                         {% trans "Add products to this bundle. Each component can have a fixed variant or allow customers to choose at checkout. Configure the bundle pricing strategy in the Pricing tab." %}
                     </p>
                     {% for inline_admin_formset in inline_admin_formsets %}
-                        {% if inline_admin_formset.opts.verbose_name == 'bundle item' %}
+                        {% if inline_admin_formset.formset.prefix == 'bundle_items' %}
                             {% include inline_admin_formset.opts.template with inline_admin_formset=inline_admin_formset %}
                         {% endif %}
                     {% endfor %}
@@ -1365,7 +1365,7 @@
                 </div>
                 {% else %}
                 {% for inline_admin_formset in inline_admin_formsets %}
-                    {% if inline_admin_formset.opts.verbose_name == 'digital asset' %}
+                    {% if inline_admin_formset.formset.prefix == 'digital_assets' %}
                         <div class="form-card">
                             {% include inline_admin_formset.opts.template with inline_admin_formset=inline_admin_formset %}
                         </div>
@@ -1558,7 +1558,7 @@
                 </div>
 
                 {% for inline_admin_formset in inline_admin_formsets %}
-                    {% if inline_admin_formset.opts.verbose_name == 'customization option' %}
+                    {% if inline_admin_formset.formset.prefix == 'customization_options' %}
                         <div class="form-card">
                             {% include inline_admin_formset.opts.template with inline_admin_formset=inline_admin_formset %}
                         </div>
@@ -1663,13 +1663,13 @@
             <div class="tab-panel" data-panel="configuration" role="tabpanel" id="panel-configuration" aria-labelledby="tab-configuration">
                 {# Hidden management forms for slot/preset inlines (required by Django formset validation) #}
                 {% for inline_admin_formset in inline_admin_formsets %}
-                    {% with vname=inline_admin_formset.opts.verbose_name|lower %}
-                    {% if vname == 'configuration slot' %}
+                    {% with prefix=inline_admin_formset.formset.prefix %}
+                    {% if prefix == 'configuration_slots' %}
                         <div class="product-form-hidden" data-zero-formset="configuration_slots">
                             {{ inline_admin_formset.formset.management_form }}
                         </div>
                     {% endif %}
-                    {% if vname == 'configuration preset' %}
+                    {% if prefix == 'configuration_presets' %}
                         <div class="product-form-hidden" data-zero-formset="configuration_presets">
                             {{ inline_admin_formset.formset.management_form }}
                         </div>
@@ -2048,8 +2048,8 @@
 
                 {# Hide Django inline management forms but keep them in DOM #}
                 {% for inline_admin_formset in inline_admin_formsets %}
-                    {% with vname=inline_admin_formset.opts.verbose_name|lower %}
-                    {% if vname == 'booking configuration' or vname == 'booking resource' or vname == 'person type' or vname == 'availability rule' or vname == 'recurrence rule' %}
+                    {% with prefix=inline_admin_formset.formset.prefix %}
+                    {% if prefix|slice:':8' == 'booking_' %}
                     <div class="product-form-force-hidden">
                         {% include inline_admin_formset.opts.template with inline_admin_formset=inline_admin_formset %}
                     </div>
@@ -2075,7 +2075,7 @@
                     <h2><i class="fas fa-link"></i> {% trans "Product Dependencies" %}</h2>
                     <p class="help-text">{% trans "Define products that a customer must own (or have in their cart) before purchasing this product, or products you recommend alongside this one." %}</p>
                     {% for inline_admin_formset in inline_admin_formsets %}
-                        {% if inline_admin_formset.opts.verbose_name == 'product dependency' %}
+                        {% if inline_admin_formset.formset.prefix == 'dependencies' %}
                             {% include inline_admin_formset.opts.template %}
                         {% endif %}
                     {% endfor %}

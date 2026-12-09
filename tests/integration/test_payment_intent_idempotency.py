@@ -6,9 +6,9 @@ to create an order. Without it, a double-clicked "Pay" (two requests in flight)
 could both find no existing intent and each raise a separate order + provider
 intent — a double charge and double stock allocation.
 
-With the lock, the second call finds the first call's live intent and reuses
-its order (same total), creating only a *new intent* against the *same order*.
-These tests drive two sequential `create_payment_intent` calls against a ready
+With the lock, the second call finds the first call's live intent and returns it,
+so that there is one payment to make. If that intent cannot be used any more, a
+*new intent* is created against the *same order*. These tests drive two sequential `create_payment_intent` calls against a ready
 digital session and assert exactly one order is created.
 
 The provider is stubbed (both the registry lookup and the provider instance) so
@@ -42,6 +42,11 @@ def _stub_provider(provider_intent_id="pi_stub"):
         "provider_intent_id": provider_intent_id,
         "status": "requires_payment_method",
     }
+    provider.retrieve_payment_intent.return_value = {
+        "success": True,
+        "status": "requires_payment_method",
+    }
+    provider.cancel_payment_intent.return_value = {"success": True, "status": "canceled"}
     return provider
 
 
@@ -105,10 +110,9 @@ def test_repeat_intent_creation_reuses_single_order(ready_digital_session):
     assert intent1.order_id is not None
     assert intent1.order_id == intent2.order_id
 
-    # Two distinct intent rows, both bound to this session and its one order.
-    session_intents = PaymentIntent.objects.filter(checkout_session=session)
-    assert session_intents.count() == 2
-    assert set(session_intents.values_list("order_id", flat=True)) == {intent1.order_id}
+    # And at one payment: two would let the customer pay twice.
+    assert intent1 == intent2
+    assert PaymentIntent.objects.filter(checkout_session=session).count() == 1
 
 
 def test_reused_order_charges_the_same_amount(ready_digital_session):
@@ -125,9 +129,11 @@ def test_reused_order_charges_the_same_amount(ready_digital_session):
             session, provider, "http://return", "http://cancel"
         )
         _, intent2, _ = PaymentOrchestrationService.create_payment_intent(
-            session, provider, "http://return", "http://cancel"
+            session, provider, "http://other-return", "http://cancel"
         )
 
+    assert intent1 != intent2
+    assert intent1.order_id == intent2.order_id
     assert expected_due > Decimal("0")
     assert intent1.amount.amount == expected_due
     assert intent2.amount.amount == expected_due

@@ -232,7 +232,7 @@ class SubscriptionManager:
         # paths — sync create_order and orchestration handle_payment_success).
         if originating_order is not None:
             existing = CustomerSubscription.objects.filter(
-                originating_order=originating_order, product=product, plan=plan
+                originating_order=originating_order, product=product, variant=variant, plan=plan
             ).first()
             if existing is not None:
                 logger.info(
@@ -762,7 +762,7 @@ class SubscriptionManager:
                 else ""
             ),
         }
-        subscription.save(update_fields=["scheduled_plan_change"])
+        subscription.save(update_fields=["scheduled_plan_change", "updated_at"])
 
         logger.info(
             f"Scheduled {change_type} for subscription {subscription.subscription_id} "

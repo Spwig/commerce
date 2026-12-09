@@ -499,8 +499,8 @@ class PushNotificationService:
             "order_id": order.id,
         }
 
-        # Payment alerts go to all active devices regardless of preferences
-        devices = DeviceRegistration.objects.filter(is_active=True)
+        # Payment alerts ignore notification preferences, but not staff roles
+        devices = DeviceRegistration.get_devices_for_notification("payment_alert")
 
         # Map each token to every device that shares it so duplicate
         # registrations all receive their status update.

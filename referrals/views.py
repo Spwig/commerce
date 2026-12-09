@@ -17,6 +17,8 @@ from django.template.loader import render_to_string
 from django.utils import timezone
 from django.utils.translation import gettext_lazy as _
 
+from staff_roles.decorators import requires_category_access
+
 from .models import (
     ReferralAttribution,
     ReferralEvent,
@@ -28,6 +30,7 @@ from .services import create_rewards, issue_reward, revoke_reward
 
 
 @staff_member_required
+@requires_category_access("marketing")
 def referral_dashboard(request):
     """
     Main referral program dashboard showing KPIs, analytics, and settings.
@@ -229,6 +232,7 @@ def referral_dashboard(request):
 
 
 @staff_member_required
+@requires_category_access("marketing")
 def approve_attribution(request, pk):
     """
     Approve a pending referral attribution and create rewards.
@@ -273,6 +277,7 @@ def approve_attribution(request, pk):
 
 
 @staff_member_required
+@requires_category_access("marketing")
 def reject_attribution(request, pk):
     """
     Reject a pending referral attribution.
@@ -310,6 +315,7 @@ def reject_attribution(request, pk):
 
 
 @staff_member_required
+@requires_category_access("marketing")
 def issue_reward_view(request, pk):
     """
     Issue a pending reward to customer.
@@ -355,6 +361,7 @@ def issue_reward_view(request, pk):
 
 
 @staff_member_required
+@requires_category_access("marketing")
 def revoke_reward_view(request, pk):
     """
     Revoke an issued reward.
@@ -405,6 +412,7 @@ def revoke_reward_view(request, pk):
 
 
 @staff_member_required
+@requires_category_access("marketing")
 def filter_referrers(request):
     """
     AJAX endpoint for filtering referrers (ReferralIdentity).
@@ -458,6 +466,7 @@ def filter_referrers(request):
 
 
 @staff_member_required
+@requires_category_access("marketing")
 def filter_attributions(request):
     """
     AJAX endpoint for filtering referral attributions.
@@ -522,6 +531,7 @@ def filter_attributions(request):
 
 
 @staff_member_required
+@requires_category_access("marketing")
 def filter_rewards(request):
     """
     AJAX endpoint for filtering referral rewards.
@@ -589,6 +599,7 @@ def filter_rewards(request):
 
 
 @staff_member_required
+@requires_category_access("marketing")
 def filter_events(request):
     """
     AJAX endpoint for filtering referral events.

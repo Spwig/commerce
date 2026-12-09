@@ -21,6 +21,7 @@ from rest_framework.response import Response
 
 from core.api.authentication import HeadlessAPIMixin
 from payment_providers.models import PaymentProviderAccount
+from staff_roles.permissions import staff_has_category
 
 from .manager import SubscriptionManager
 from .models import CustomerSubscription, PaymentToken, SubscriptionPlan
@@ -95,7 +96,7 @@ class SubscriptionPlanViewSet(HeadlessAPIMixin, viewsets.ReadOnlyModelViewSet):
 
     def get_queryset(self):
         """Filter plans based on user permissions"""
-        if self.request.user.is_staff:
+        if staff_has_category(self.request.user, "payments"):
             return SubscriptionPlan.objects.prefetch_related("pricing_tiers").all()
 
         return SubscriptionPlan.objects.filter(is_active=True, is_public=True).prefetch_related(

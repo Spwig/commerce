@@ -14,6 +14,7 @@ from django.views.decorators.http import require_http_methods
 from django.views.generic import TemplateView
 
 from shipping.models import ShippingZone
+from staff_roles.decorators import requires_category
 
 
 class ZoneWizardBasicForm(forms.Form):
@@ -36,6 +37,7 @@ class ZoneWizardBasicForm(forms.Form):
 
 
 @method_decorator(staff_member_required, name="dispatch")
+@method_decorator(requires_category("orders", "full"), name="dispatch")
 class ZoneWizardStep1View(TemplateView):
     """
     Step 1: Basic Information
@@ -75,6 +77,7 @@ class ZoneWizardStep1View(TemplateView):
 
 
 @method_decorator(staff_member_required, name="dispatch")
+@method_decorator(requires_category("orders", "full"), name="dispatch")
 class ZoneWizardStep2View(TemplateView):
     """
     Step 2: Geographic Coverage
@@ -213,6 +216,7 @@ class ZoneWizardStep2View(TemplateView):
 
 
 @method_decorator(staff_member_required, name="dispatch")
+@method_decorator(requires_category("orders", "full"), name="dispatch")
 class ZoneWizardStep3View(TemplateView):
     """
     Step 3: Review & Create
@@ -278,6 +282,7 @@ class ZoneWizardStep3View(TemplateView):
 
 # AJAX endpoint for country validation
 @staff_member_required
+@requires_category("orders", "full", ajax=True)
 @require_http_methods(["POST"])
 def validate_country_code(request):
     """Validate ISO country code via AJAX"""
@@ -298,6 +303,7 @@ def validate_country_code(request):
 
 # AJAX endpoint for postal pattern validation
 @staff_member_required
+@requires_category("orders", "full", ajax=True)
 @require_http_methods(["POST"])
 def validate_postal_pattern(request):
     """Validate regex postal pattern via AJAX"""
@@ -326,6 +332,7 @@ def validate_postal_pattern(request):
 
 # AJAX endpoint for fetching states by country
 @staff_member_required
+@requires_category("orders", "full", ajax=True)
 @require_http_methods(["POST"])
 def get_states_for_countries(request):
     """

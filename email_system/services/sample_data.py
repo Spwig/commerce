@@ -57,7 +57,7 @@ class SampleDataProvider:
                 "order_number": "ORD-2025-001234",
                 "invoice_number": "ORD-2025-001234",  # Same as order_number
                 "order_date": "2025-10-29",
-                "order_total": "$156.50",
+                "order_total": "$142.50",
                 "order_url": f"{shop_url}/orders/001234",
                 "estimated_delivery_date": "November 3, 2025",
                 "estimated_delivery_start": "November 3",
@@ -83,9 +83,10 @@ class SampleDataProvider:
                     },
                 ],
                 "subtotal": "$139.97",
+                "discount": "$14.00",
                 "shipping": "$10.00",
                 "tax": "$6.53",
-                "total": "$156.50",
+                "total": "$142.50",
                 "shipping_address": {
                     "full_address": "123 Main Street, New York, NY 10001",
                     "name": SampleDataProvider._get_name(language),
@@ -289,6 +290,11 @@ class SampleDataProvider:
                 "order_url": f"{shop_url}/orders/001234",
                 "refund_amount": "$156.50",
                 "refund_method": "Original payment method (Visa ending in 4242)",
+                "refund_parts": [
+                    {"method": "Gift Card", "amount": "$20.00"},
+                    {"method": "Credit/Debit Card •••• 4242", "amount": "$136.50"},
+                ],
+                "refund_days": "5-7",
                 "refund_date": "November 5, 2025",
                 "refund_reason": "Product returned in original condition",
                 "refund_timeline": "5-10 business days",

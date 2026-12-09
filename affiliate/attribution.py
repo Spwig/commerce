@@ -4,334 +4,170 @@ Handles conversion tracking and commission calculation for affiliate sales
 """
 
 import logging
+from datetime import timedelta
 from decimal import Decimal
 
 from django.db import transaction
 from django.utils import timezone
 
-from .models import Click, Commission
+from .models import Click, Commission, OrderReferral
 
 logger = logging.getLogger(__name__)
 
 
+COOKIE_PREFIX = "aff_"  # followed by the ID of the program
+
+
+def record_referral(order, request):
+    """
+    Remember which affiliate link brought the customer who is placing an order.
+
+    Call it when the order is placed, with the customer's own request: their browser keeps
+    a cookie for each program whose link they clicked. It cannot be found out later. When
+    the order is completed, the request is the one of a staff member.
+
+    Args:
+        order: The order being placed
+        request: The customer's request, or None if there is none
+
+    Returns:
+        OrderReferral or None: The referral, if the customer came through a valid link
+    """
+    click = _last_valid_click(request.COOKIES) if request is not None else None
+    if click is None:
+        return None
+    referral, _created = OrderReferral.objects.get_or_create(
+        order=order, defaults={"link": click.link, "click": click}
+    )
+    return referral
+
+
+def _last_valid_click(cookies):
+    """Return the newest click among a browser's cookies that can still earn a commission."""
+    programs = {
+        value: name.removeprefix(COOKIE_PREFIX)
+        for name, value in cookies.items()
+        if name.startswith(COOKIE_PREFIX) and value
+    }
+    if not programs:
+        return None
+    clicks = (
+        Click.objects.filter(
+            cookie_value__in=programs,
+            link__is_active=True,
+            link__program__status="active",
+            link__affiliate__status="active",
+        )
+        .select_related("link__program")
+        .order_by("-clicked_at")
+    )
+    for click in clicks:
+        program = click.link.program
+        expires_at = click.clicked_at + timedelta(days=program.cookie_lifetime_days)
+        if programs[click.cookie_value] == str(program.pk) and timezone.now() <= expires_at:
+            return click
+    return None
+
+
 class AttributionEngine:
     """
-    Attribution engine for tracking affiliate conversions and creating commissions.
-    Currently implements last-click attribution model.
+    Creates the affiliate commission of a completed order.
+
+    The last link that the customer clicked before they ordered earns it.
     """
 
-    def __init__(self, order, user=None):
+    def __init__(self, order):
         """
-        Initialize attribution engine for an order.
-
         Args:
-            order: The order instance to attribute
-            user: The user who placed the order, if known. Passed by the
-                completed-order signal; stored for reference. Existing
-                attribution falls back to ``order.user`` where relevant.
+            order: The completed order
         """
         self.order = order
-        self.user = user
-        self.session = getattr(order, "session", None)
-        self.request = getattr(order, "request", None)
-
-    def process_order(self):
-        """
-        Process order for affiliate attribution and create commissions.
-
-        Returns:
-            list: List of Commission objects created
-        """
-        # Find applicable affiliate clicks
-        clicks = self._find_applicable_clicks()
-
-        if not clicks:
-            logger.info(f"No affiliate clicks found for order {self.order.id}")
-            return []
-
-        # Create commissions for all applicable clicks
-        commissions = []
-        for click in clicks:
-            commission = self._create_commission(click)
-            if commission:
-                commissions.append(commission)
-
-        if commissions:
-            logger.info(f"Created {len(commissions)} commission(s) for order {self.order.id}")
-
-        return commissions
-
-    def _find_applicable_clicks(self):
-        """
-        Find affiliate clicks that should receive credit for this order.
-        Currently uses last-click attribution model.
-
-        Returns:
-            QuerySet: Click objects that should receive credit
-        """
-        clicks = []
-
-        # Method 1: Check for affiliate cookies in session/request
-        if self.request:
-            clicks_from_cookies = self._find_clicks_from_cookies()
-            if clicks_from_cookies:
-                clicks.extend(clicks_from_cookies)
-
-        # Method 2: Check for affiliate parameter in session
-        if self.session:
-            affiliate_code = self.session.get("affiliate_code")
-            if affiliate_code:
-                click = self._find_click_by_code(affiliate_code)
-                if click:
-                    clicks.append(click)
-
-        # Method 3: Check user's recent clicks (fallback)
-        if not clicks and hasattr(self.order, "user") and self.order.user:
-            click = self._find_click_by_user(self.order.user)
-            if click:
-                clicks.append(click)
-
-        # Deduplicate and return most recent valid click per program
-        return self._deduplicate_clicks(clicks)
-
-    def _find_clicks_from_cookies(self):
-        """
-        Find clicks from affiliate cookies in the request.
-
-        Returns:
-            list: List of Click objects found from cookies
-        """
-        clicks = []
-
-        if not self.request:
-            return clicks
-
-        # Check for affiliate cookies (format: aff_{program_id})
-        for cookie_name, cookie_value in self.request.COOKIES.items():
-            if cookie_name.startswith("aff_"):
-                try:
-                    # Extract program ID from cookie name
-                    program_id = int(cookie_name.split("_")[1])
-
-                    # Find click by cookie value and program
-                    click = (
-                        Click.objects.select_related("link", "link__affiliate", "link__program")
-                        .filter(
-                            cookie_value=cookie_value,
-                            link__program_id=program_id,
-                            link__is_active=True,
-                            link__program__status="active",
-                        )
-                        .first()
-                    )
-
-                    if click and self._is_click_valid(click):
-                        clicks.append(click)
-                        logger.debug(
-                            f"Found valid click from cookie: {cookie_name} for program {program_id}"
-                        )
-
-                except (ValueError, IndexError):
-                    logger.warning(f"Invalid affiliate cookie format: {cookie_name}")
-                    continue
-
-        return clicks
-
-    def _find_click_by_code(self, affiliate_code):
-        """
-        Find most recent valid click by affiliate code.
-
-        Args:
-            affiliate_code: The affiliate code from session
-
-        Returns:
-            Click or None: Most recent valid click
-        """
-        click = (
-            Click.objects.select_related("link", "link__affiliate", "link__program")
-            .filter(
-                link__affiliate__affiliate_code=affiliate_code,
-                link__is_active=True,
-                link__program__status="active",
-            )
-            .order_by("-clicked_at")
-            .first()
-        )
-
-        if click and self._is_click_valid(click):
-            return click
-
-        return None
-
-    def _find_click_by_user(self, user):
-        """
-        Find most recent valid click by user (if logged in).
-
-        Args:
-            user: The user who placed the order
-
-        Returns:
-            Click or None: Most recent valid click
-        """
-        # Get most recent click within cookie lifetime
-        # This is a fallback method if no cookies/session data available
-        click = (
-            Click.objects.select_related("link", "link__affiliate", "link__program")
-            .filter(link__is_active=True, link__program__status="active")
-            .order_by("-clicked_at")
-            .first()
-        )
-
-        if click and self._is_click_valid(click):
-            # Additional check: click should be recent enough
-            max_age_days = click.link.program.cookie_lifetime_days
-            age = timezone.now() - click.clicked_at
-            if age.days <= max_age_days:
-                return click
-
-        return None
-
-    def _is_click_valid(self, click):
-        """
-        Check if a click is still valid for attribution.
-
-        Args:
-            click: Click instance to validate
-
-        Returns:
-            bool: True if click is valid
-        """
-        # Check if click is within cookie lifetime
-        age = timezone.now() - click.clicked_at
-        max_age = click.link.program.cookie_lifetime_days
-
-        if age.days > max_age:
-            logger.debug(f"Click {click.id} is too old ({age.days} days, max {max_age} days)")
-            return False
-
-        # Check if link and program are active
-        if not click.link.is_active:
-            logger.debug(f"Click {click.id} has inactive link")
-            return False
-
-        if click.link.program.status != "active":
-            logger.debug(f"Click {click.id} has inactive program")
-            return False
-
-        # Check if affiliate is active
-        if click.link.affiliate.status != "active":
-            logger.debug(f"Click {click.id} has inactive affiliate")
-            return False
-
-        return True
-
-    def _deduplicate_clicks(self, clicks):
-        """
-        Deduplicate clicks, keeping the most recent per program.
-
-        Args:
-            clicks: List of Click objects
-
-        Returns:
-            list: Deduplicated list of Click objects
-        """
-        if not clicks:
-            return []
-
-        # Group by program, keep most recent
-        program_clicks = {}
-        for click in clicks:
-            program_id = click.link.program_id
-            if (
-                program_id not in program_clicks
-                or click.clicked_at > program_clicks[program_id].clicked_at
-            ):
-                program_clicks[program_id] = click
-
-        return list(program_clicks.values())
 
     @transaction.atomic
-    def _create_commission(self, click):
+    def process_order(self):
         """
-        Create a commission record for a click.
-
-        Args:
-            click: Click instance that should receive credit
+        Create the commission of the order, if a referral was recorded for it.
 
         Returns:
-            Commission or None: Created commission instance
+            list: The created commission, or an empty list
         """
-        try:
-            # Check if commission already exists for this order/click
-            existing = Commission.objects.filter(order=self.order, click=click).exists()
+        # Locked, so that two people who complete the order do not create two commissions
+        referral = (
+            OrderReferral.objects.select_for_update(of=("self",))
+            .select_related("link__affiliate", "link__program", "click")
+            .filter(order=self.order)
+            .first()
+        )
+        if referral is None:
+            logger.debug(f"Order {self.order.id} did not come through an affiliate link")
+            return []
+        if referral.link.affiliate.status != "active":
+            logger.info(f"Order {self.order.id}: the affiliate is not active any more")
+            return []
+        if Commission.objects.filter(order=self.order).exists():
+            return []
+        return [self._create_commission(referral)]
 
-            if existing:
-                logger.warning(
-                    f"Commission already exists for order {self.order.id} and click {click.id}"
-                )
-                return None
+    def _create_commission(self, referral):
+        """Create the commission for a referral."""
+        program = referral.link.program
+        amount = self._calculate_commission_amount(program, self.order)
 
-            # Calculate commission amount
-            amount = self._calculate_commission_amount(click.link.program, self.order)
+        # Determine currency and base-currency equivalent
+        from core.models import SiteSettings
 
-            # Determine currency and base-currency equivalent
-            from core.models import SiteSettings
+        settings = SiteSettings.get_settings()
+        order_currency = (
+            self.order.customer_currency or str(self.order.total_amount.currency)
+            if hasattr(self.order.total_amount, "currency")
+            else settings.default_currency
+        )
+        base_currency = settings.default_currency
+        commission_exchange_rate = self.order.exchange_rate_used
 
-            settings = SiteSettings.get_settings()
-            order_currency = (
-                self.order.customer_currency or str(self.order.total_amount.currency)
-                if hasattr(self.order.total_amount, "currency")
-                else settings.default_currency
-            )
-            base_currency = settings.default_currency
-            commission_exchange_rate = self.order.exchange_rate_used
+        if order_currency and order_currency != base_currency and commission_exchange_rate:
+            amount_base = (amount / commission_exchange_rate).quantize(Decimal("0.01"))
+        else:
+            amount_base = amount
 
-            if order_currency and order_currency != base_currency and commission_exchange_rate:
-                amount_base = (amount / commission_exchange_rate).quantize(Decimal("0.01"))
-            else:
-                amount_base = amount
-
-            # Create commission
-            commission = Commission.objects.create(
-                affiliate=click.link.affiliate,
-                program=click.link.program,
-                order=self.order,
-                click=click,
-                amount=amount,
-                currency=order_currency or base_currency,
-                amount_base=amount_base,
-                base_currency=base_currency,
-                exchange_rate_used=commission_exchange_rate,
-                status="pending",  # Requires approval
-                notes=f"Auto-generated from order {self.order.id}",
-            )
-
-            logger.info(
-                f"Created commission {commission.id} for {commission.currency} {amount} "
-                f"(base: {base_currency} {amount_base}, "
-                f"order {self.order.id}, affiliate {click.link.affiliate.affiliate_code})"
-            )
-
-            return commission
-
-        except Exception as e:
-            logger.error(f"Error creating commission for order {self.order.id}: {str(e)}")
-            return None
+        commission = Commission.objects.create(
+            affiliate=referral.link.affiliate,
+            program=program,
+            order=self.order,
+            click=referral.click,
+            amount=amount,
+            currency=order_currency or base_currency,
+            amount_base=amount_base,
+            base_currency=base_currency,
+            exchange_rate_used=commission_exchange_rate,
+            status="pending",  # Requires approval
+            notes=f"Auto-generated from order {self.order.id}",
+        )
+        logger.info(
+            f"Created commission {commission.id} for {commission.currency} {amount} "
+            f"(base: {base_currency} {amount_base}, "
+            f"order {self.order.id}, affiliate {commission.affiliate.affiliate_code})"
+        )
+        return commission
 
     def _commissionable_subtotal(self, order):
         """
         The part of an order an affiliate can earn a percentage of.
 
-        Subtotal, less any gift card lines. Tax and shipping are excluded by
+        What the goods were sold for: the subtotal, which has sale and member prices in it,
+        less voucher discounts and any gift card lines. Tax and shipping are excluded by
         using subtotal rather than total_amount: the merchant remits the tax
         and pays the carrier, so neither is theirs to share.
+
+        Paying with a gift card or store credit changes nothing. That is money, not a discount.
         """
         subtotal = order.subtotal.amount
         gift_cards = Decimal("0")
         for item in order.items.select_related("product").all():
             if getattr(item.product, "product_type", None) == "gift_card":
                 gift_cards += item.total_price.amount
-        return max(subtotal - gift_cards, Decimal("0"))
+        # Vouchers never apply to gift cards, so all of the discount is on the goods
+        return max(subtotal - gift_cards - order.discount_amount.amount, Decimal("0"))
 
     def _calculate_commission_amount(self, program, order):
         """

@@ -175,6 +175,16 @@
                             {% endif %}
                         </div>
                     </div>
+                    <div class="form-row field-headless_storefront_url">
+                        {{ adminform.form.headless_storefront_url.errors }}
+                        <div>
+                            {{ adminform.form.headless_storefront_url.label_tag }}
+                            {{ adminform.form.headless_storefront_url }}
+                            {% if adminform.form.headless_storefront_url.help_text %}
+                                <div class="help">{{ adminform.form.headless_storefront_url.help_text|safe }}</div>
+                            {% endif %}
+                        </div>
+                    </div>
                     <div class="form-row field-site_description">
                         {{ adminform.form.site_description.errors }}
                         <div>

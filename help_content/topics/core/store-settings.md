@@ -5,6 +5,8 @@ category: store-config
 component: core
 keywords:
   - settings
+  - headless storefront
+  - password reset link
   - configuration
   - store info
   - timezone
@@ -56,6 +58,7 @@ The **General** tab holds your store's core identity settings.
 - **Store Name** — The display name shown in page titles, emails, and the admin header.
 - **Tagline** — A short description of your store, used in SEO and social sharing.
 - **Site URL** — Your store's public web address. This is used in emails, sitemap generation, and link building.
+- **Headless storefront URL** — Only for stores whose customers shop on a separate site connected through the Spwig API. Enter that site's address, for example `https://shop.example.com`. When customers ask for a password reset there, the link in the email opens that site. Leave it empty if customers shop on your Spwig storefront.
 
 ### Contact Information
 
@@ -192,6 +195,10 @@ Control whether staff are required to use two-factor authentication:
 
 - **Grace Period (Days)** — How many days staff have to set up 2FA after enforcement is enabled
 - **Allow Trusted Devices** — Let staff skip 2FA verification on recognized devices for a set number of days
+
+Once someone has 2FA on their account, their password alone no longer signs them in. Until they enter a code, or use a trusted device, they stay signed out everywhere, including the storefront and the mobile app. When someone turns 2FA on, they stay signed in on the browser they used, and have to sign in again with a code in other browsers and in the mobile app.
+
+The point of sale is the exception: staff sign in to a POS terminal with just their password, and that sign-in only opens the POS, not the admin.
 
 ## Cookie Consent
 

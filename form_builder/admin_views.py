@@ -13,10 +13,13 @@ from django.template.loader import render_to_string
 from django.utils.translation import gettext_lazy as _
 from django.views.decorators.http import require_GET
 
+from staff_roles.decorators import requires_category_access
+
 from .models import Form
 
 
 @staff_member_required
+@requires_category_access("content")
 @require_GET
 def filter_forms(request):
     """AJAX filter endpoint for Form entries."""
@@ -64,6 +67,7 @@ def filter_forms(request):
 
 
 @staff_member_required
+@requires_category_access("content")
 def form_recycle_bin(request):
     """View for form recycle bin - manage soft-deleted forms."""
 

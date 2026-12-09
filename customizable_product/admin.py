@@ -12,6 +12,7 @@ from .models import (
     ProductSurface,
     SavedDesign,
 )
+from .tasks import render_design_snapshot
 
 # ─── Inlines ────────────────────────────────────────────────────────────────
 
@@ -213,6 +214,7 @@ class SavedDesignAdmin(admin.ModelAdmin):
 class DesignSnapshotAdmin(admin.ModelAdmin):
     list_display = ("order_item", "is_rendered", "render_completed_at", "created_at")
     list_filter = ("is_rendered",)
+    actions = ["create_print_files"]
     readonly_fields = (
         "order_item",
         "design_data",
@@ -225,3 +227,14 @@ class DesignSnapshotAdmin(admin.ModelAdmin):
 
     def has_add_permission(self, request):
         return False
+
+    @admin.action(description=_("Create missing print files"), permissions=["change"])
+    def create_print_files(self, request, queryset):
+        """Create the print files of designs that have none yet."""
+        missing = list(queryset.filter(is_rendered=False).values_list("pk", flat=True))
+        for pk in missing:
+            render_design_snapshot.delay(pk)
+        self.message_user(
+            request,
+            _("Print files are being created for %(count)d design(s).") % {"count": len(missing)},
+        )

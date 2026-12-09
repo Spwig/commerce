@@ -125,6 +125,21 @@ class UserLoginSerializer(serializers.Serializer):
         return attrs
 
 
+class MFALoginSerializer(serializers.Serializer):
+    """Second step of the headless sign-in for an account with 2FA."""
+
+    mfa_token = serializers.CharField(
+        required=True,
+        max_length=1024,
+        help_text=_("The mfa_token returned by the login endpoint."),
+    )
+    code = serializers.CharField(
+        required=True,
+        max_length=64,
+        help_text=_("Code from the authenticator app, or a recovery code."),
+    )
+
+
 class PasswordResetSerializer(serializers.Serializer):
     """Serializer for password reset request"""
 

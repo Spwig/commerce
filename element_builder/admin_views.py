@@ -18,6 +18,8 @@ from django.utils.encoding import force_str
 from django.utils.functional import Promise
 from django.utils.translation import gettext_lazy as _
 
+from staff_roles.decorators import requires_category, requires_category_access
+
 
 class LazyEncoder(DjangoJSONEncoder):
     """JSON encoder that handles Django's lazy translation strings."""
@@ -35,6 +37,7 @@ from .registry import BINDABLE_MODELS
 
 
 @staff_member_required
+@requires_category("content", "full")
 def quick_add_view(request):
     """
     Instantly creates a draft element and redirects to the visual builder.
@@ -74,6 +77,7 @@ def quick_add_view(request):
 
 
 @staff_member_required
+@requires_category_access("content")
 def filter_elements(request):
     """
     AJAX endpoint for filtering custom elements.
@@ -121,6 +125,7 @@ def filter_elements(request):
 
 
 @staff_member_required
+@requires_category_access("content")
 def visual_builder_view(request, pk):
     """
     Visual builder view for editing custom element structure.
@@ -204,6 +209,7 @@ def visual_builder_view(request, pk):
 
 
 @staff_member_required
+@requires_category_access("content")
 def search_model_items(request):
     """
     AJAX endpoint to search items from a bindable model.

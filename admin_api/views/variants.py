@@ -17,7 +17,7 @@ from rest_framework import status
 from rest_framework.decorators import api_view, permission_classes, throttle_classes
 from rest_framework.response import Response
 
-from admin_api.permissions import IsStaffWithWritePermission, category_permission
+from admin_api.permissions import category_permission
 from admin_api.serializers.auth import ErrorResponseSerializer
 from admin_api.serializers.variants import (
     AdminVariantListSerializer,
@@ -28,6 +28,7 @@ from admin_api.services.audit_service import AuditService
 from admin_api.throttling import AdminAPIThrottle, AdminSensitiveOperationThrottle
 from catalog.models import AttributeValue, Product, ProductVariant, StockItem, Warehouse
 from core.utils import get_default_currency
+from staff_roles.permissions import category_access_permission
 
 
 def generate_error_reference():
@@ -74,7 +75,7 @@ def _json_safe(value):
     responses={200: AdminVariantListSerializer(many=True), 404: ErrorResponseSerializer},
 )
 @api_view(["GET"])
-@permission_classes([IsStaffWithWritePermission])
+@permission_classes([category_access_permission("catalog", "orders")])
 @throttle_classes([AdminAPIThrottle])
 def variant_list(request, product_id):
     """Get all variants for a product."""

@@ -1,0 +1,13 @@
+{% load i18n %}{% get_current_language as LANGUAGE_CODE %}{% get_current_language_bidi as LANGUAGE_BIDI %}<!DOCTYPE html>
+<html lang="{{ LANGUAGE_CODE }}" dir="{% if LANGUAGE_BIDI %}rtl{% else %}ltr{% endif %}">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="robots" content="noindex">
+    <meta http-equiv="refresh" content="0;url={{ url }}">
+    <title>{% trans "Continue" %}</title>
+</head>
+<body>
+    <p><a href="{{ url }}">{% trans "Continue" %}</a></p>
+</body>
+</html>

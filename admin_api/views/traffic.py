@@ -17,11 +17,11 @@ from rest_framework import status
 from rest_framework.decorators import api_view, permission_classes, throttle_classes
 from rest_framework.response import Response
 
-from admin_api.permissions import IsStaffUser
 from admin_api.serializers.traffic import TrafficAnalyticsResponseSerializer
 from admin_api.throttling import AdminAPIThrottle
 from core.api.api_descriptions import AUTH_REQUIRED, PERMISSION_DENIED, RATE_LIMIT_EXCEEDED
 from geoip.services import analytics_service
+from staff_roles.permissions import category_access_permission
 
 VALID_PERIODS = ("7_days", "30_days", "90_days", "custom")
 
@@ -90,7 +90,7 @@ def _parse_date(date_str):
     },
 )
 @api_view(["GET"])
-@permission_classes([IsStaffUser])
+@permission_classes([category_access_permission("analytics")])
 @throttle_classes([AdminAPIThrottle])
 def traffic_analytics(request):
     """Combined web/visitor analytics wrapping geoip.analytics_service."""

@@ -22,7 +22,6 @@ from drf_spectacular.utils import (
     extend_schema_view,
 )
 from rest_framework import status
-from rest_framework.permissions import IsAdminUser
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
@@ -30,6 +29,7 @@ from core.api.api_descriptions import (
     FOOTER_NOT_FOUND,
     HEADER_NOT_FOUND,
 )
+from staff_roles.permissions import category_access_permission
 
 from .header_footer_models import FooterTemplate, HeaderTemplate, Menu, Widget, WidgetPlacement
 from .hf_serializers import (
@@ -106,7 +106,7 @@ logger = logging.getLogger(__name__)
 class HeaderBuilderAPIView(APIView):
     """Load and update header data for visual builder"""
 
-    permission_classes = [IsAdminUser]
+    permission_classes = [category_access_permission("design")]
 
     def get(self, request, header_id):
         """Get header template with all widget placements (draft data for editing)"""
@@ -233,7 +233,7 @@ class HeaderBuilderAPIView(APIView):
 class HeaderPublishAPIView(APIView):
     """Publish header draft to make it live"""
 
-    permission_classes = [IsAdminUser]
+    permission_classes = [category_access_permission("design")]
 
     def post(self, request, header_id):
         """Publish current draft"""
@@ -266,7 +266,7 @@ class HeaderPublishAPIView(APIView):
 class HeaderDiscardAPIView(APIView):
     """Discard header draft and revert to published state"""
 
-    permission_classes = [IsAdminUser]
+    permission_classes = [category_access_permission("design")]
 
     def post(self, request, header_id):
         """Discard draft and revert to published"""
@@ -333,7 +333,7 @@ class HeaderDiscardAPIView(APIView):
 class FooterBuilderAPIView(APIView):
     """Load and update footer data for visual builder"""
 
-    permission_classes = [IsAdminUser]
+    permission_classes = [category_access_permission("design")]
 
     def get(self, request, footer_id):
         """Get footer template with all widget placements (draft data for editing)"""
@@ -445,7 +445,7 @@ class FooterBuilderAPIView(APIView):
 class FooterPublishAPIView(APIView):
     """Publish footer draft to make it live"""
 
-    permission_classes = [IsAdminUser]
+    permission_classes = [category_access_permission("design")]
 
     def post(self, request, footer_id):
         """Publish current draft"""
@@ -478,7 +478,7 @@ class FooterPublishAPIView(APIView):
 class FooterDiscardAPIView(APIView):
     """Discard footer draft and revert to published state"""
 
-    permission_classes = [IsAdminUser]
+    permission_classes = [category_access_permission("design")]
 
     def post(self, request, footer_id):
         """Discard draft and revert to published"""
@@ -561,7 +561,7 @@ class FooterDiscardAPIView(APIView):
 class WidgetPlacementAPIView(APIView):
     """CRUD operations for widget placements"""
 
-    permission_classes = [IsAdminUser]
+    permission_classes = [category_access_permission("design")]
 
     def post(self, request):
         """Create a new widget placement"""
@@ -675,7 +675,7 @@ class WidgetPlacementAPIView(APIView):
 class ReorderPlacementsAPIView(APIView):
     """Reorder widget placements within a zone"""
 
-    permission_classes = [IsAdminUser]
+    permission_classes = [category_access_permission("design")]
 
     def post(self, request):
         """Update order of multiple placements"""
@@ -716,7 +716,7 @@ class ReorderPlacementsAPIView(APIView):
 class WidgetLibraryAPIView(APIView):
     """Get available widgets for library panel"""
 
-    permission_classes = [IsAdminUser]
+    permission_classes = [category_access_permission("design")]
 
     def get(self, request):
         """Return all active widgets grouped by type"""
@@ -771,7 +771,7 @@ class WidgetLibraryAPIView(APIView):
 class WidgetSchemasAPIView(APIView):
     """Serve widget property schemas from JSON files"""
 
-    permission_classes = [IsAdminUser]
+    permission_classes = [category_access_permission("design")]
 
     def get(self, request):
         """Return all widget schemas as JSON"""
@@ -826,7 +826,7 @@ class WidgetSchemasAPIView(APIView):
 class PresetGalleryAPIView(APIView):
     """Get preset header/footer templates"""
 
-    permission_classes = [IsAdminUser]
+    permission_classes = [category_access_permission("design")]
 
     def get(self, request, template_type):
         """Get presets for header or footer"""
@@ -893,7 +893,7 @@ class PresetGalleryAPIView(APIView):
 class ClonePresetAPIView(APIView):
     """Clone a preset template"""
 
-    permission_classes = [IsAdminUser]
+    permission_classes = [category_access_permission("design")]
 
     def post(self, request, template_type, preset_id):
         """Clone preset and return new template ID"""
@@ -1025,7 +1025,7 @@ class ClonePresetAPIView(APIView):
 class MenuListAPIView(APIView):
     """List all menus for widget configuration dropdowns"""
 
-    permission_classes = [IsAdminUser]
+    permission_classes = [category_access_permission("design")]
 
     def get(self, request):
         """Get list of all menus"""
@@ -1063,7 +1063,7 @@ class MenuListAPIView(APIView):
 class DuplicateHeaderAPIView(APIView):
     """Duplicate a header template with all widget placements"""
 
-    permission_classes = [IsAdminUser]
+    permission_classes = [category_access_permission("design")]
 
     def post(self, request, header_id):
         """Duplicate header and return new header ID"""
@@ -1150,7 +1150,7 @@ class DuplicateHeaderAPIView(APIView):
 class DeleteHeaderAPIView(APIView):
     """Delete a header template with validation checks"""
 
-    permission_classes = [IsAdminUser]
+    permission_classes = [category_access_permission("design")]
 
     def delete(self, request, header_id):
         """Delete header after validation"""
@@ -1210,7 +1210,7 @@ class DeleteHeaderAPIView(APIView):
 class SetDefaultHeaderAPIView(APIView):
     """Set a header template as the site default"""
 
-    permission_classes = [IsAdminUser]
+    permission_classes = [category_access_permission("design")]
 
     def post(self, request, header_id):
         """Set header as default"""
@@ -1292,7 +1292,7 @@ class SetDefaultHeaderAPIView(APIView):
 class SiteLogoAPIView(APIView):
     """API for site logo operations in the header/footer builder"""
 
-    permission_classes = [IsAdminUser]
+    permission_classes = [category_access_permission("design")]
 
     def get(self, request):
         """Get current site logo URL and metadata"""
@@ -1389,7 +1389,7 @@ class SiteLogoAPIView(APIView):
 class WidgetPreviewAPIView(APIView):
     """Render widget HTML for builder preview using actual templates"""
 
-    permission_classes = [IsAdminUser]
+    permission_classes = [category_access_permission("design")]
 
     def post(self, request):
         """Render widget with given configuration"""

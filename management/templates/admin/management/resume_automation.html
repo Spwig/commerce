@@ -1,0 +1,15 @@
+{% extends "admin/base_site.html" %}
+{% load i18n %}
+
+{% block title %}{% trans "Automatic Jobs" %} | {{ site_title|default:_('Site Admin') }} | Spwig{% endblock %}
+
+{% block content %}
+<div id="content-main">
+    <h1>{% trans "Automatic Jobs" %}</h1>
+    {% if automation %}
+    {% include "admin/management/includes/paused_automation.html" %}
+    {% else %}
+    <p>{% trans "Automatic jobs are running." %}</p>
+    {% endif %}
+</div>
+{% endblock %}

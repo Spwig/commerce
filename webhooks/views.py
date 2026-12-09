@@ -10,6 +10,8 @@ from django.shortcuts import redirect, render
 from django.template.loader import render_to_string
 from django.utils.translation import gettext as _
 
+from staff_roles.decorators import requires_category
+
 from .events import WebhookEventCategory, get_events_by_category
 from .models import WebhookEndpoint
 
@@ -23,6 +25,7 @@ def _parse_int(value, default):
 
 
 @staff_member_required
+@requires_category("settings", "full")
 def endpoint_wizard(request):
     """
     Wizard view for creating a new webhook endpoint.
@@ -113,6 +116,7 @@ def endpoint_wizard(request):
 
 
 @staff_member_required
+@requires_category("settings", "view", ajax=True)
 def filter_endpoints(request):
     """
     AJAX endpoint for filtering webhook endpoints.
@@ -159,6 +163,7 @@ def filter_endpoints(request):
 
 
 @staff_member_required
+@requires_category("settings", "view")
 def webhook_documentation(request):
     """
     Developer documentation page for webhooks.

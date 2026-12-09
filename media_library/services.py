@@ -148,7 +148,9 @@ class ImageProcessor:
         else:
             return (255, 255, 255), False  # Default to white
 
-    def generate_thumbnail(self, image_file, width, height, crop_mode="cover", padding_color=None):
+    def generate_thumbnail(
+        self, image_file, width, height, crop_mode="cover", padding_color=None, quality=None
+    ):
         """
         Generate a thumbnail of specified size
 
@@ -158,10 +160,12 @@ class ImageProcessor:
             height: Target height
             crop_mode: 'contain', 'cover', 'crop', 'pad', or 'smart'
             padding_color: For 'pad' mode - 'transparent', 'white', 'black', or '#RRGGBB'
+            quality: WebP quality (1-100); falls back to the processor default when None
 
         Returns:
             Tuple of (image_content, webp_content)
         """
+        webp_quality = quality if quality is not None else self.webp_quality
         try:
             img = Image.open(image_file)
             img.load()  # Force PIL to fully load image data into memory
@@ -255,7 +259,7 @@ class ImageProcessor:
             elif webp_img.mode not in ("RGB", "L"):
                 webp_img = webp_img.convert("RGB")
 
-            webp_img.save(webp_output, format="WEBP", quality=self.webp_quality, method=6)
+            webp_img.save(webp_output, format="WEBP", quality=webp_quality, method=6)
             webp_output.seek(0)
             webp_content = ContentFile(webp_output.read())
 

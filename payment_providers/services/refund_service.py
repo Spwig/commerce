@@ -5,17 +5,28 @@ Supports full and partial refunds
 
 import inspect
 import logging
+import re
 import uuid
+from collections.abc import Callable
+from datetime import timedelta
 from decimal import Decimal
 from typing import Any
 
 from django.conf import settings
-from django.db import transaction
+from django.db import OperationalError, transaction
 from django.db.models import Sum
 from django.utils import timezone
+from django.utils.dateparse import parse_datetime
 from django.utils.translation import gettext_lazy as _
 from djmoney.money import Money
 
+from core.utils.currency_helpers import get_currency_decimal_places
+from orders.services.refund_totals import (
+    is_paid,
+    lock_for_refund,
+    record_refunded,
+    refund_totals,
+)
 from payment_providers.models import PaymentIntent, PaymentTransaction
 
 logger = logging.getLogger(__name__)
@@ -98,275 +109,390 @@ class RefundService:
         return True, ""
 
     @staticmethod
-    @transaction.atomic
     def create_refund(
         original_transaction: PaymentTransaction,
         refund_amount: Decimal | None = None,
         reason: str = "",
         metadata: dict[str, Any] | None = None,
         idempotency_key: str | int | None = None,
+        remember: dict[str, Any] | None = None,
     ) -> tuple[bool, PaymentTransaction | None, str]:
         """
-        Create a refund for a successful payment.
+        Refund a payment through its provider. See ``pay_out`` for how that is kept safe.
 
         Args:
             original_transaction: Original payment transaction to refund
             refund_amount: Amount to refund (None for full refund)
             reason: Reason for refund
             metadata: Additional metadata
-            idempotency_key: Stable identifier for THIS logical refund attempt.
-                Pass the caller's refund identity (e.g. the parent Refund pk) —
-                the SAME stance GiftCardTenderService/WalletTenderService take via
-                ``refund_ref``. When supplied it (a) makes the refund row's
-                ``transaction_id`` deterministic, so a retry collides on the
-                unique constraint instead of paying out again, and (b) is sent to
-                the PSP as its idempotency key, so a retry whose first row rolled
-                back after the PSP succeeded is de-duplicated by the PSP too.
-                Without it the id is random and the refund is NOT idempotent
-                across separate invocations — only within one PSP call.
+            idempotency_key: Stable identifier for THIS logical refund attempt: the ID of the
+                ``Refund``. A second call with the same one continues the first instead of paying
+                again. Without it, every call is a refund of its own.
+            remember: Saved with the transaction. The provider does not get it.
 
         Returns:
-            Tuple of (success: bool, refund_transaction: PaymentTransaction|None, message: str)
+            Whether it was paid, the refund transaction, and a message. The transaction is also
+            returned if it is unclear whether the provider has paid. It is "pending" then.
         """
-        # Validate original transaction can be refunded.
-        #
-        # These two guards were the last survivors of the dead status
-        # vocabulary. The aggregate filters below were fixed to "completed", but
-        # these were left on "succeeded" — which is not in STATUS_CHOICES — and
-        # "charge" — which excludes the "capture" rows the tender rail writes.
-        # So every gateway refund routed here returned "Only successful payments
-        # can be refunded", the allocator raised, and the whole refund failed.
-        # The tests missed it because none exercised a refund large enough to
-        # spill onto the gateway leg.
         if original_transaction.status != "completed":
             return False, None, _("Only successful payments can be refunded")
 
         if original_transaction.transaction_type not in ("charge", "capture"):
             return False, None, _("Only charge transactions can be refunded")
 
-        # Default to full refund, then normalise to a Decimal in the captured
-        # transaction's currency. Callers pass either a Money or a bare Decimal;
-        # downstream we need a Decimal for validation/comparison and provider
-        # amounts, and a Money for the stored MoneyField rows.
-        # `is None`, not truthiness: a Decimal("0") must fall through to
-        # validation (and be rejected as non-positive), not be silently
-        # promoted to a full refund.
+        # `is None`, not truthiness: a Decimal("0") must fall through to validation (and be
+        # rejected as non-positive), not be silently promoted to a full refund.
         if refund_amount is None:
             refund_amount = original_transaction.amount
-        refund_currency = original_transaction.amount.currency
         if isinstance(refund_amount, Money):
             refund_amount = refund_amount.amount
         refund_amount = Decimal(refund_amount)
-        refund_money = Money(refund_amount, refund_currency)
-        # settlement_amount is denominated in the ORDER currency (see
-        # PaymentTransaction.settlement_amount); use the original row's
-        # settlement currency. Cross-currency FX conversion is out of scope for
-        # this fix — single-currency stores (the common case) have tender and
-        # order currency equal, so amount and settlement coincide.
+        # settlement_amount is denominated in the ORDER currency. Cross-currency conversion is
+        # out of scope: single-currency stores have the same tender and order currency.
         settlement_currency = (
             original_transaction.settlement_amount or original_transaction.amount
         ).currency
-        refund_settlement = Money(refund_amount, settlement_currency)
 
-        # provider_account is read from the row-locked transaction inside the
-        # atomic block below (see the select_for_update note).
-
-        # Refund-row id. With a caller idempotency key, derive it DETERMINISTICALLY
-        # from (capture, key) so a retry of the same logical refund reuses the id
-        # and collides on the unique `transaction_id` constraint instead of paying
-        # out a second time — mirroring the gift-card/wallet tender rails. Keying
-        # on the capture too keeps distinct legs of one multi-tender refund from
-        # colliding with each other. Without a key, fall back to a random id (no
-        # cross-invocation idempotency; see the docstring).
         if idempotency_key is not None:
-            refund_transaction_id = f"rfnd:{original_transaction.transaction_id}:{idempotency_key}"
+            transaction_id = f"rfnd:{original_transaction.transaction_id}:{idempotency_key}"
         else:
-            refund_transaction_id = f"rfnd_{uuid.uuid4().hex[:16]}"
+            transaction_id = f"rfnd_{uuid.uuid4().hex[:16]}"
+
+        def check() -> str:
+            if idempotency_key is not None and is_paid(idempotency_key):
+                return _("This refund is paid.")
+            # Locked by now, so the capacity cannot change until the refund is reserved
+            payment = PaymentTransaction.objects.select_for_update().get(pk=original_transaction.pk)
+            return RefundService.validate_refund_amount(payment, refund_amount)[1]
+
+        provider_account = original_transaction.provider_account
+        try:
+            # The account decrypts its credentials and applies the sandbox guard
+            provider = provider_account.get_provider_instance()
+        except Exception as e:
+            logger.exception(f"Could not load the provider of {original_transaction.pk}")
+            return False, None, _("Refund processing error: {error}").format(error=str(e))
+
+        # Providers are pluggable, and some do not accept `metadata`. Without it they get no key,
+        # so sending a refund again could pay it again. Airwallex takes it in another method.
+        accepts = RefundService._callable_accepts_kwarg
+        pay, payment_argument = provider.refund, "transaction_id"
+        other = getattr(type(provider), "refund_payment", None)
+        if not accepts(pay, "metadata") and other and accepts(other, "metadata"):
+            pay, payment_argument = provider.refund_payment, "payment_intent_id"
+        slug = provider_account.component.slug if provider_account.component_id else ""
+        repeatable = accepts(pay, "metadata")
+        # Whether these two look at the key they are sent is not certain
+        sure = slug not in ("razorpay", "revolut") or getattr(provider, "repeats_refunds", False)
+        if not repeatable:
+            logger.warning(
+                "Provider %s refund() does not accept a `metadata` argument; sending refund "
+                "without an idempotency key. Update the provider to the base "
+                "refund(transaction_id, amount, reason, metadata) contract so retried refunds "
+                "cannot double-pay.",
+                provider_account.component.slug,
+            )
+
+        def call(refund: PaymentTransaction) -> dict[str, Any]:
+            key = refund.metadata["provider_key"]
+            # A Decimal, not a float: float risks drift when it is converted to minor units
+            data = {
+                payment_argument: original_transaction.provider_transaction_id,
+                "amount": refund_amount,
+                # As it was sent the first time. Some providers refuse a key with other content
+                "reason": refund.metadata["refund_reason"],
+            }
+            if repeatable:
+                # Providers read one or the other
+                data["metadata"] = {**(metadata or {}), "idempotency_key": key, "refund_id": key}
+            return pay(**data)
+
+        return RefundService.pay_out(
+            call,
+            order_id=original_transaction.order_id,
+            transaction_id=transaction_id,
+            amount=Money(refund_amount, original_transaction.amount.currency),
+            settlement=Money(refund_amount, settlement_currency),
+            repeatable=repeatable and sure,
+            check=check,
+            metadata={
+                **(metadata or {}),
+                **(remember or {}),
+                "original_transaction_id": original_transaction.transaction_id,
+                "refund_reason": reason,
+            },
+            provider_account=provider_account,
+            # There is no capacity for each payment without this
+            parent_transaction=original_transaction,
+            tender_type=original_transaction.tender_type,
+            customer_name=original_transaction.customer_name,
+            customer_email=original_transaction.customer_email,
+        )
+
+    # Providers forget the key of a request, Stripe after 24 hours. Then it would pay again.
+    REPEATABLE_FOR = timedelta(hours=20)
+
+    # Answers that are certainly a refusal. After anything else, also a text that nobody knows
+    # yet, the provider may have paid.
+    REFUSED = re.compile(
+        r"insufficient (available )?(funds|balance)|not enough (funds|balance)"
+        r"|already (been )?(fully )?refunded|fully[ _]refunded|REFUND_AMOUNT_EXCEEDED"
+        r"|greater than (the )?(unrefunded|remaining|available)|exceeds (the )?(available|remaining)"
+        r"|has been (disputed|charged back)|no such (payment|charge)"
+        r"|\b4(?!08|09|29)\d\d Client Error"
+        # The provider has a refund, and that has failed
+        r"|^Refund (status: )?(rejected|failed|cancell?ed)$"
+        # PayPal
+        r"|must be less than or equal to the capture amount|over the time limit to perform a refund"
+        r"|cannot (initiate a|do a) refund|you cannot refund this|maximum number of refund attempts"
+        r"|must be in the same currency as|account is (locked|restricted)"
+        r"|payer account cannot be used|partial refunds cannot be offered"
+        r"|only be processed by the API caller|do not have permission to|resource ID does not exist",
+        re.IGNORECASE,
+    )
+    # The provider still works on the same request, whatever else it says
+    IN_PROGRESS = re.compile(r"idempoten|in[ -]progress|being processed|already processing", re.I)
+    REFUSED_CODES = (
+        # These come before anything is sent
+        "PAYMENT_LOOKUP_FAILED",
+        "CURRENCY_UNKNOWN",
+        "AMOUNT_UNKNOWN",
+    )
+
+    @classmethod
+    def is_refusal(cls, answer: dict[str, Any]) -> bool:
+        """Whether an answer that is no success says for certain that nothing was paid."""
+        message = str(answer.get("message") or answer.get("error") or "")
+        if cls.IN_PROGRESS.search(message):
+            return False
+        if "outcome_unknown" in answer:
+            return not answer["outcome_unknown"]
+        return answer.get("error_code") in cls.REFUSED_CODES or bool(cls.REFUSED.search(message))
+
+    @staticmethod
+    def _is_other_amount(answer: Any, asked: Money) -> bool:
+        """Whether a provider says that it has paid another amount. It can be text or a float."""
+        try:
+            unit = Decimal(1).scaleb(-get_currency_decimal_places(str(asked.currency)))
+            said = abs(Decimal(str(answer))).quantize(unit)
+        except ArithmeticError:  # Nothing that can be read
+            return False
+        return bool(said) and said != asked.amount.quantize(unit)
+
+    @classmethod
+    def pay_out(
+        cls,
+        call: Callable[[PaymentTransaction], dict[str, Any]],
+        *,
+        order_id,
+        transaction_id: str,
+        amount: Money,
+        settlement: Money,
+        repeatable: bool,
+        check: Callable[[], str],
+        metadata: dict[str, Any],
+        **fields,
+    ) -> tuple[bool, PaymentTransaction | None, str]:
+        """
+        Let a provider pay back money, so that it is recorded whatever goes wrong.
+
+        The refund is saved as "pending" before the provider is asked, and counts as paid from
+        then on. If the answer is lost, or cannot be recorded, it stays like that. Calling this
+        again with the same ``transaction_id`` continues it. The provider gets the same key as
+        before, so it does not pay twice.
+
+        Args:
+            call: Asks the provider. Gets the transaction, with the key in ``metadata``.
+            order_id: The order, if there is one
+            transaction_id: The ID of this refund
+            amount: How much, in the currency of the payment
+            settlement: How much, in the currency of the order
+            repeatable: Whether the provider gets the key
+            check: Returns why the payment cannot be refunded, or nothing. The payments of the
+                order are locked.
+            metadata, fields: For the transaction
+
+        Returns:
+            The same as ``create_refund``
+        """
+        # "durable": it must be in the database before the provider is asked
+        with transaction.atomic(durable=True):
+            order = lock_for_refund(order_id) if order_id else None
+            refund = PaymentTransaction.objects.filter(transaction_id=transaction_id).first()
+            if refund and refund.status in ("pending", "completed") and refund.amount != amount:
+                return False, refund, cls.settle_message(refund)
+            if refund and refund.status == "completed":
+                return True, refund, _("Refund already processed")
+            if refund and refund.status == "pending":
+                if not cls.can_repeat(refund):
+                    return False, refund, cls.settle_message(refund)
+                refund.metadata["attempts"] += 1
+                refund.save(update_fields=["metadata", "updated_at"])
+            else:
+                problem = check()
+                if not problem and order:
+                    left = refund_totals(order).left
+                    if settlement.amount > left:
+                        problem = _("Only {left} of this order is left to refund.").format(
+                            left=Money(left, settlement.currency)
+                        )
+                if problem:
+                    return False, None, problem
+                refund = refund or PaymentTransaction(transaction_id=transaction_id)
+                for name, value in fields.items():
+                    setattr(refund, name, value)
+                refund.order = order
+                refund.transaction_type = "refund"
+                refund.status = "pending"
+                refund.amount, refund.settlement_amount = amount, settlement
+                refund.error_message = ""
+                refund.metadata = {
+                    **metadata,
+                    # Random and short: stores can share an account at a provider, and some
+                    # providers cut long keys
+                    "provider_key": f"rfnd_{uuid.uuid4().hex[:16]}",
+                    "repeatable": repeatable,
+                    "attempts": 1,
+                    "sent_at": timezone.now().isoformat(),
+                }
+                refund.save()
 
         try:
-            # Serialize refunds against THIS capture row. Capacity is checked
-            # per capture (parent_transaction) by reading already-refunded and
-            # comparing to the captured amount; without a row lock two
-            # concurrent refunds (a double-tapped POS button, or a POS refund
-            # racing an admin refund) can both read the same remaining capacity,
-            # both pass validation, and both pay out — an over-refund. The admin
-            # path locks the Order in TenderRefundAllocator.execute; POS calls
-            # this service directly, so the lock has to live here to cover every
-            # caller. select_for_update() is held for the rest of this atomic
-            # block, across the capacity read and the refund-row insert.
-            original_transaction = PaymentTransaction.objects.select_for_update().get(
-                pk=original_transaction.pk
-            )
-            provider_account = original_transaction.provider_account
-
-            # Validated INSIDE the try. Raising out of here escapes the
-            # documented (success, transaction, message) contract that POS
-            # unpacks, turning a refused refund into a 500.
-            is_valid, message = RefundService.validate_refund_amount(
-                original_transaction, refund_amount
-            )
-            if not is_valid:
-                return False, None, message
-
-            # Idempotent short-circuit. With a caller key the refund-row id is
-            # deterministic, so a retry of an ALREADY-COMPLETED refund is caught
-            # here — under the parent row lock, so it can't race the original —
-            # and returns that row WITHOUT hitting the PSP again. (The random-id
-            # path can't dedupe and skips this.)
-            if idempotency_key is not None:
-                existing = PaymentTransaction.objects.filter(
-                    transaction_id=refund_transaction_id
-                ).first()
-                if existing is not None:
-                    return True, existing, _("Refund already processed")
-
-            # Build the provider client the SAME way every live payment path
-            # does. PaymentProviderAccount.get_provider_instance() decrypts the
-            # stored credentials, applies the sandbox guard, and constructs the
-            # provider with `credentials=` — its actual __init__ contract.
-            #
-            # This path used to call `provider_class(provider_account)`, handing
-            # the account MODEL where the constructor expects a credentials dict.
-            # That raised TypeError inside _select_credentials ("argument of type
-            # 'PaymentProviderAccount' is not iterable"), the broad except below
-            # swallowed it, and every gateway refund came back as a generic
-            # "Refund processing error". The invariant tests missed it because
-            # they stub the provider with a MagicMock, which both accepts any
-            # constructor args and auto-vivifies whatever method is called.
-            provider_instance = provider_account.get_provider_instance()
-
-            # Refund via the provider. The provider contract is `refund(...)`
-            # (there is no `create_refund` on the base class or any provider).
-            # Amount is a Decimal (not float — float risks money-precision drift
-            # converting to minor units).
-            #
-            # `refund_id` rides in the metadata so a provider can build a stable
-            # PSP idempotency key (Stripe/Square/PayPal/Revolut/RazorPay read
-            # `metadata['idempotency_key'] or metadata['refund_id']`). When the
-            # caller supplied an idempotency key we also set `idempotency_key`
-            # explicitly: that closes the window the DB collision can't — a retry
-            # whose first row rolled back AFTER the PSP succeeded is de-duplicated
-            # by the PSP itself. A caller-provided `metadata['idempotency_key']`
-            # still wins (we spread `metadata` first).
-            refund_metadata = {
-                **(metadata or {}),
-                "refund_id": refund_transaction_id,
-            }
-            if idempotency_key is not None:
-                refund_metadata.setdefault("idempotency_key", str(idempotency_key))
-
-            # Providers are pluggable and marketplace-distributed, so their
-            # `refund()` signatures can drift from the base contract. The base
-            # declares `metadata`, but a provider may omit it (Airwallex's
-            # wrapper historically did). Passing an unaccepted kwarg would raise
-            # TypeError, and the broad except below would turn a legitimate
-            # refund into a generic failure. Send `metadata` only when the
-            # callee actually accepts it; otherwise refund WITHOUT it (idempotency
-            # unavailable for that provider) and log loudly so the drift is
-            # visible rather than silently swallowed.
-            refund_kwargs: dict[str, Any] = {
-                "transaction_id": original_transaction.provider_transaction_id,
-                "amount": refund_amount,
-                "reason": reason,
-            }
-            if RefundService._callable_accepts_kwarg(provider_instance.refund, "metadata"):
-                refund_kwargs["metadata"] = refund_metadata
-            else:
-                logger.warning(
-                    "Provider %s refund() does not accept a `metadata` argument; "
-                    "sending refund without an idempotency key. Update the provider "
-                    "to the base refund(transaction_id, amount, reason, metadata) "
-                    "contract so retried refunds cannot double-pay.",
-                    provider_account.component.slug,
-                )
-            refund_response = provider_instance.refund(**refund_kwargs)
-
-            if not refund_response.get("success"):
-                return False, None, refund_response.get("message", _("Refund failed"))
-
-            # Create refund transaction record
-            refund_transaction = PaymentTransaction.objects.create(
-                transaction_id=refund_transaction_id,
-                provider_account=provider_account,
-                order=original_transaction.order,
-                amount=refund_money,
-                status="completed",
-                transaction_type="refund",
-                # Link the refund to the capture it draws against. Without this
-                # there is no per-row capacity: refund capacity can only be
-                # checked against the order in aggregate, which permits
-                # refunding gift card value out through the gateway.
-                # GiftCardTenderService.refund_to_card already does this.
-                parent_transaction=original_transaction,
-                settlement_amount=refund_settlement,
-                tender_type=original_transaction.tender_type,
-                provider_transaction_id=refund_response.get("provider_refund_id", ""),
-                provider_response=PaymentIntent._json_safe(refund_response),
-                metadata={
-                    **(metadata or {}),
-                    "original_transaction_id": original_transaction.transaction_id,
-                    "refund_reason": reason,
-                    **(
-                        {"idempotency_key": str(idempotency_key)}
-                        if idempotency_key is not None
-                        else {}
-                    ),
-                },
-                customer_name=original_transaction.customer_name,
-                customer_email=original_transaction.customer_email,
-                completed_at=timezone.now(),
-            )
-
-            # Log to Sales Bell (HQ only)
-            if getattr(settings, "SPWIG_IS_HQ", False):
-                try:
-                    from core.models import SalesBellEvent
-
-                    SalesBellEvent.log_refund(refund_transaction)
-                except Exception as e:
-                    logger.error(f"Failed to log sales bell refund event: {e}")
-
-            # Update order
-            if original_transaction.order:
-                order = original_transaction.order
-
-                # Total refunded. Label the order-level field with the ORDER
-                # currency (order.amount_paid), not the tender currency. Sum()
-                # yields a Decimal; normalise defensively in case a money-aware
-                # backend returns a Money. (Cross-currency stores where a
-                # refund row's tender currency differs from the order currency
-                # need FX-aware settlement totalling — out of scope here; the
-                # single-currency common case is correct.)
-                order_currency = order.amount_paid.currency
-                total_refunded = PaymentTransaction.objects.filter(
-                    order=order, transaction_type="refund", status="completed"
-                ).aggregate(total=Sum("amount"))["total"] or Decimal("0")
-                if isinstance(total_refunded, Money):
-                    total_refunded = total_refunded.amount
-
-                order.amount_refunded = Money(total_refunded, order_currency)
-
-                # Update payment status. Compare Decimal-to-Decimal — this line
-                # fires AFTER the provider refund has already moved money, so a
-                # Money/Decimal comparison error here would strand a real refund
-                # (provider paid out, order left showing unpaid).
-                if total_refunded >= order.amount_paid.amount:
-                    order.payment_status = "refunded"
-                else:
-                    order.payment_status = "partially_refunded"
-
-                order.save(update_fields=["amount_refunded", "payment_status"])
-
-            logger.info(
-                f"Refund created: {refund_transaction_id} for original transaction "
-                f"{original_transaction.transaction_id} amount: {refund_amount}"
-            )
-
-            return True, refund_transaction, _("Refund processed successfully")
-
+            answer = call(refund)
+            if not isinstance(answer, dict):
+                raise TypeError(f"The provider answered {answer!r}")
+        except NotImplementedError as e:
+            answer = {"success": False, "message": str(e), "outcome_unknown": False}
         except Exception as e:
-            logger.error(f"Error creating refund: {str(e)}", exc_info=True)
-            return False, None, _("Refund processing error: {error}").format(error=str(e))
+            logger.exception(f"No answer to refund {transaction_id}")
+            answer = {"success": False, "message": str(e), "outcome_unknown": True}
+        return cls.record_answer(refund, answer)
+
+    @classmethod
+    def record_answer(
+        cls, refund: PaymentTransaction, answer: dict[str, Any], by_staff: bool = False
+    ) -> tuple[bool, PaymentTransaction | None, str]:
+        """
+        Record what a provider said about a pending refund.
+
+        Args:
+            refund: The pending refund transaction
+            answer: What ``refund()`` of the provider returned
+            by_staff: Whether staff say so, who have looked in the dashboard of the provider
+
+        Returns:
+            The same as ``create_refund``
+        """
+        # Some providers report a refund that has failed as a success
+        bad = ("FAILED", "CANCELLED", "CANCELED")
+        failed = str(answer.get("status") or "").upper() in bad and answer.get("success")
+        paid = bool(answer.get("success")) and not failed
+        message = str(answer.get("message") or answer.get("error") or _("Refund failed"))
+        if paid and cls._is_other_amount(answer.get("amount"), refund.amount):
+            paid, message = False, f"The provider says that it has paid {answer['amount']}"
+        refund.provider_response = PaymentIntent._json_safe(answer)
+        # If it was sent before, "no" does not say what happened then. "Already refunded" could even
+        # have been us.
+        first = refund.metadata.get("attempts", 1) == 1
+        refused = first and not answer.get("success") and cls.is_refusal(answer)
+        certain = paid or failed or by_staff or refused
+        if not certain:
+            refund.error_message = message
+            refund.save(update_fields=["provider_response", "error_message", "updated_at"])
+            return False, refund, cls.settle_message(refund)
+
+        if paid:
+            refund.status, refund.completed_at = "completed", timezone.now()
+            refund.provider_transaction_id = (
+                answer.get("provider_refund_id") or answer.get("refund_id") or ""
+            )
+        else:
+            refund.status, refund.error_message = "failed", message
+        changed = ["status", "completed_at", "provider_transaction_id", "provider_response"]
+        changed += ["error_message", "updated_at"]
+        if not cls._save_answer(refund, changed, paid):
+            return False, None, message
+
+        if getattr(settings, "SPWIG_IS_HQ", False):
+            try:
+                from core.models import SalesBellEvent
+
+                SalesBellEvent.log_refund(refund)
+            except Exception as e:
+                logger.error(f"Failed to log sales bell refund event: {e}")
+        logger.info(f"Refund {refund.transaction_id} of {refund.amount} was paid")
+        return True, refund, _("Refund processed successfully")
+
+    @classmethod
+    def _save_answer(cls, refund: PaymentTransaction, changed: list[str], paid: bool) -> bool:
+        """Save a refund that is settled, and its order. Returns whether it counts as paid."""
+        for _attempt in range(3):
+            try:
+                with transaction.atomic():
+                    order = lock_for_refund(refund.order_id) if refund.order_id else None
+                    now = PaymentTransaction.objects.select_for_update().get(pk=refund.pk).status
+                    if now == "completed" or (now == "failed" and not paid):  # Staff were faster
+                        return now == "completed"
+                    before = refund_totals(order) if order else None
+                    refund.save(update_fields=changed)
+                    if order and paid:
+                        record_refunded(order, before.refunded + refund.settlement_amount.amount)
+                        if now == "failed":
+                            cls._tell_staff(order, refund)
+                return paid
+            except OperationalError:
+                # The database has stopped this because of a deadlock, or the connection is gone
+                logger.exception(f"Trying to save refund {refund.transaction_id} again")
+            except Exception:
+                logger.exception(f"Could not update the order of refund {refund.transaction_id}")
+                break
+        # Something that reacts to the order failed. Keep at least that the money is gone:
+        # refund_totals() counts it, and Refund.execute() corrects the order.
+        refund.save(update_fields=changed)
+        return paid
+
+    @staticmethod
+    def _tell_staff(order, refund: PaymentTransaction) -> None:
+        """Say on an order that a refund was paid that counted as failed."""
+        from orders.models import OrderNote
+
+        OrderNote.objects.create(
+            order=order,
+            note=_(
+                "The payment provider has paid back {amount} after all. Check whether the customer "
+                "got this money twice."
+            ).format(amount=refund.amount),
+            is_customer_note=False,
+        )
+
+    @classmethod
+    def can_repeat(cls, refund: PaymentTransaction) -> bool:
+        """Whether a pending refund can be sent to the provider again without paying twice."""
+        sent_at = parse_datetime(refund.metadata.get("sent_at", ""))
+        return bool(
+            refund.metadata.get("repeatable")
+            and sent_at
+            and timezone.now() - sent_at < cls.REPEATABLE_FOR
+        )
+
+    @classmethod
+    def settle_message(cls, refund: PaymentTransaction) -> str:
+        """Tell staff what to do about a refund that the provider may have paid."""
+        message = _("It is not clear whether the payment provider has paid back {amount}.").format(
+            amount=refund.amount
+        )
+        if refund.error_message:
+            message = f"{message} " + _("It said: {answer}.").format(
+                answer=refund.error_message.rstrip(". ")
+            )
+        if cls.can_repeat(refund):
+            advice = _("Refund the same amount again. It will not be paid twice.")
+        else:
+            advice = _(
+                "Look in the dashboard of the provider. Then choose in the list of refunds "
+                "whether it was paid."
+            )
+        return f"{message} {advice}"
 
     @staticmethod
     def get_refund_status(refund_transaction: PaymentTransaction) -> dict[str, Any]:

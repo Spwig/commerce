@@ -540,7 +540,9 @@ class SystemStatusService:
             obj.disk_free = disk_data.get("free")
             obj.disk_percent = disk_data.get("percent")
 
-            obj.save()
+            # Not the fields a restore sets: this copy of them may be out of date.
+            ours = {"id", "automation_paused_at", "automation_note", "database_restored_at"}
+            obj.save(update_fields=[f.name for f in obj._meta.fields if f.name not in ours])
 
         except Exception:
             logger.exception("Failed to update SystemStatus model")
