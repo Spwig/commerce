@@ -71,6 +71,8 @@ A license key template defines the *format* of generated keys. Templates use a p
 | `{PRODUCT_SKU}` | The product's SKU | `SOFTPRO` |
 | `{DATE:FORMAT}` | Formatted date | `{DATE:YYMMDD}` → `260318` |
 
+> **Keys must be hard to guess.** A template is only saved or used when its keys have at least 60 bits of randomness, and the admin tells you if it doesn't. Add more `{RANDOM:N}` characters or more characters to the character set (12 random characters from the default set is enough). Each character in the character set must be listed only once, and each is equally likely in a key. Existing templates that are too weak can't be used to issue keys until you fix them.
+
 **Example pattern**: `{PREFIX}-{RANDOM:5}-{RANDOM:5}-{RANDOM:5}-{CHECKSUM:2}`
 
 This produces keys like: `MYAPP-K7JXQ-M3TPR-9BWKN-47`
@@ -118,6 +120,30 @@ A license pool is a batch of pre-generated keys for a product. Pools are useful 
 ### Monitoring a pool
 
 The pool list shows how many keys have been distributed vs. total keys generated. Open a pool to see the full list of keys and their individual statuses.
+
+## Device activations and limits
+
+Each key can be active on at most **Max Activations** devices, even when several devices activate at the same moment. A few things to know:
+
+- Activating a device that is already active returns "Device already activated" and doesn't use another slot
+- A deactivated device can activate again
+- The public licence API only lets people who hold a key deactivate up to twice the key's device limit per key per day, and it allows 30 requests a minute and 500 an hour from one address. Customers can always manage their devices in their account
+- The public licence API shows counts only (used, maximum, remaining) and the caller's own activation. It no longer shows other devices' IP addresses or details. You still see everything in the admin
+- A key checked with a product ID only validates for its own product. Keys with no product, and keys in a pool that haven't been issued, fail that check
+
+**After upgrading to 1.9.2**, ask your server administrator to run this once, so stored device counts match the real activations:
+
+```
+docker exec spwig_shop python manage.py recount_license_activations
+```
+
+On a store installed from source, run `docker compose exec web python manage.py recount_license_activations` from the store's folder. It only sets each key's count from its device records. A key found active on more devices than it allows is listed but not changed, and no device is deactivated. The licence key list in the admin flags keys at or over their limit.
+
+### Licence webhooks
+
+Webhook subscriptions for licence events (the **Webhook Subscriptions** list in the admin's Catalog section; it has no sidebar link) now deliver `license.activated`, `license.deactivated`, `device.activated` and `device.deactivated` events, including activations made from a customer's account, which also reach your licence providers. Before 1.9.2 these were not sent.
+
+A subscription's URL must be an `https://` address on the public internet. Saving is refused for an address on a private network or a cloud metadata address, and Spwig checks again before every delivery. A delivery to an unsafe address counts as failed and isn't retried. Deliveries never follow redirects, so a 3xx reply counts as failed. Update older subscriptions that point to an internal address.
 
 ## External license providers
 

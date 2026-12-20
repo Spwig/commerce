@@ -318,7 +318,7 @@
       return generateSkuForCombination(combination);
     });
 
-    let html = examples.join('<br>');
+    let html = examples.map(sku => escapeHtml(sku)).join('<br>');
     if (combinations.length > 3) {
       html += `<br><em>... and ${combinations.length - 3} more</em>`;
     }

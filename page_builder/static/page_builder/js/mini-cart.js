@@ -24,6 +24,7 @@
     footer: null,
     countEl: null,
     subtotalEl: null,
+    noticesEl: null,
 
     // API endpoints (no language prefix per rules_llm.md)
     endpoints: {
@@ -56,6 +57,7 @@
       this.footer = document.getElementById('mini-cart-footer');
       this.countEl = document.getElementById('mini-cart-count');
       this.subtotalEl = document.getElementById('mini-cart-subtotal');
+      this.noticesEl = document.getElementById('mini-cart-notices');
     },
 
     /**
@@ -167,6 +169,8 @@
     update(data) {
       if (!data) return;
 
+      this.showVoucherNotices(data.voucher_notices);
+
       const count = data.item_count || data.cart_count || 0;
 
       // Update count badges
@@ -198,6 +202,25 @@
 
       // Notify other components (e.g. checkout) that the cart changed
       document.dispatchEvent(new CustomEvent('cart:updated', { detail: data }));
+    },
+
+    /**
+     * Show why vouchers were taken off the cart (it no longer qualified after a
+     * change). The server sends each notice once, translated; the next update
+     * without any clears them.
+     * @param {string[]} notices - Notices from the cart API, if any
+     */
+    showVoucherNotices(notices) {
+      if (!this.noticesEl) return;
+      if (!notices || notices.length === 0) {
+        this.noticesEl.innerHTML = '';
+        this.noticesEl.hidden = true;
+        return;
+      }
+      this.noticesEl.innerHTML = notices
+        .map(notice => `<p class="mini-cart__notice">${this.escapeHtml(notice)}</p>`)
+        .join('');
+      this.noticesEl.hidden = false;
     },
 
     /**
@@ -315,8 +338,8 @@
         const total = item.item_total_formatted || item.price_formatted || item.price;
         priceEl.innerHTML =
           item.is_on_sale && item.regular_total_formatted
-            ? `${total} <del class="cart-item__price-original">${item.regular_total_formatted}</del>`
-            : total;
+            ? `${this.escapeHtml(total)} <del class="cart-item__price-original">${this.escapeHtml(item.regular_total_formatted)}</del>`
+            : this.escapeHtml(total);
       }
 
       // Update just_added class
@@ -330,14 +353,14 @@
       const variantEl = element.querySelector('.cart-item__variant');
       if (item.variant_name) {
         if (variantEl) {
-          variantEl.textContent = this.escapeHtml(item.variant_name);
+          variantEl.textContent = item.variant_name;
         } else {
           const detailsDiv = element.querySelector('.cart-item__details');
           const nameLink = detailsDiv?.querySelector('.cart-item__name');
           if (nameLink && detailsDiv) {
             const variantP = document.createElement('p');
             variantP.className = 'cart-item__variant';
-            variantP.textContent = this.escapeHtml(item.variant_name);
+            variantP.textContent = item.variant_name;
             nameLink.insertAdjacentElement('afterend', variantP);
           }
         }
@@ -384,17 +407,17 @@
       }
 
       const template = `
-                <div class="cart-item ${item.just_added ? 'cart-item--added' : ''}" data-item-id="${item.id}">
+                <div class="cart-item ${item.just_added ? 'cart-item--added' : ''}" data-item-id="${this.escapeHtml(item.id)}">
                     ${window.buildPictureMarkup(item.image_sources, {
                       fallbackSrc: item.image_url || '/static/img/placeholder-product-thumb.png',
                       alt: item.name,
                       className: 'cart-item__image',
                     })}
                     <div class="cart-item__details">
-                        <a href="${item.url || '#'}" class="cart-item__name">${this.escapeHtml(item.name)}</a>
+                        <a href="${this.escapeHtml(item.url || '#')}" class="cart-item__name">${this.escapeHtml(item.name)}</a>
                         ${item.variant_name ? `<p class="cart-item__variant">${this.escapeHtml(item.variant_name)}</p>` : ''}
                         ${componentsHtml}
-                        <p class="cart-item__price">${item.item_total_formatted || item.price_formatted || item.price}${item.is_on_sale && item.regular_total_formatted ? ` <del class="cart-item__price-original">${item.regular_total_formatted}</del>` : ''}</p>
+                        <p class="cart-item__price">${this.escapeHtml(item.item_total_formatted || item.price_formatted || item.price)}${item.is_on_sale && item.regular_total_formatted ? ` <del class="cart-item__price-original">${this.escapeHtml(item.regular_total_formatted)}</del>` : ''}</p>
                         <div class="cart-item__actions">
                             <div class="cart-item__quantity">
                                 <button type="button"
@@ -527,7 +550,7 @@
             container.innerHTML = data.sections
               .map(
                 section => `
-                        <div class="mini-cart__recommendation-section" data-type="${section.type}">
+                        <div class="mini-cart__recommendation-section" data-type="${this.escapeHtml(section.type)}">
                             <h4 class="mini-cart__section-title">${this.escapeHtml(section.label)}</h4>
                             <div class="mini-cart__recommendations-list">
                                 ${section.products.map(product => this.renderRecommendationItem(product)).join('')}
@@ -560,13 +583,13 @@
 
       const priceDisplay =
         product.on_sale && product.sale_price_formatted
-          ? `<span class="recommendation-item__price recommendation-item__price--sale">${product.sale_price_formatted}</span>
-                   <span class="recommendation-item__price recommendation-item__price--original">${product.price_formatted}</span>`
-          : `<span class="recommendation-item__price">${product.price_formatted}</span>`;
+          ? `<span class="recommendation-item__price recommendation-item__price--sale">${this.escapeHtml(product.sale_price_formatted)}</span>
+                   <span class="recommendation-item__price recommendation-item__price--original">${this.escapeHtml(product.price_formatted)}</span>`
+          : `<span class="recommendation-item__price">${this.escapeHtml(product.price_formatted)}</span>`;
 
       return `
-                <div class="recommendation-item" data-product-id="${product.id}">
-                    <a href="${product.url}" class="recommendation-item__link">
+                <div class="recommendation-item" data-product-id="${this.escapeHtml(product.id)}">
+                    <a href="${this.escapeHtml(product.url)}" class="recommendation-item__link">
                         ${window.buildPictureMarkup(product.image_sources, {
                           fallbackSrc:
                             product.image_url || '/static/img/placeholder-product-thumb.png',
@@ -584,7 +607,7 @@
                     </a>
                     <button type="button"
                             class="recommendation-item__quick-add"
-                            data-product-id="${product.id}"
+                            data-product-id="${this.escapeHtml(product.id)}"
                             aria-label="Add to cart"
                             title="Add to cart">
                         <i class="fas fa-plus"></i>
@@ -707,14 +730,18 @@
     },
 
     /**
-     * Escape HTML to prevent XSS
+     * Escape HTML to prevent XSS (safe in text and in quoted attribute values)
      * @param {string} text - Text to escape
      * @returns {string} Escaped HTML string
      */
     escapeHtml(text) {
-      const div = document.createElement('div');
-      div.textContent = text;
-      return div.innerHTML;
+      if (text === null || text === undefined) return '';
+      return String(text)
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;');
     },
   };
 

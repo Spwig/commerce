@@ -34,6 +34,9 @@ class AirwallexPayoutProvider(BasePayoutProvider):
     Both SWIFT and LOCAL transfer methods are supported.
     """
 
+    # Returns a failure only when the payout was certainly not taken; raises otherwise
+    REPORTS_DEFINITE_FAILURES = True
+
     DEMO_API_BASE = "https://api-demo.airwallex.com/api/v1"
     PRODUCTION_API_BASE = "https://api.airwallex.com/api/v1"
 
@@ -338,11 +341,89 @@ class AirwallexPayoutProvider(BasePayoutProvider):
             logger.error(f"Error creating beneficiary: {e}")
             return None
 
+    def _find_transfer(self, request_id: str) -> dict[str, Any] | None:
+        """The transfer Airwallex already has under ``request_id``, if any.
+
+        Raises when Airwallex cannot be asked, as it is then unknown.
+        """
+        result = self._make_request("GET", "/transfers", params={"request_id": request_id})
+        if result["status_code"] != 200:
+            raise RuntimeError(
+                f"Airwallex could not be asked about transfer {request_id}: "
+                f"HTTP {result['status_code']}"
+            )
+        items = (result["data"] or {}).get("items") or []
+        # Only a transfer that says it has this request_id: never assume a filter worked
+        matches = [t for t in items if t.get("request_id") == request_id]
+        return matches[0] if matches else None
+
+    def find_payout(
+        self, reference: str, request: PayoutRequest | None = None
+    ) -> PayoutResult | None:
+        """Look a transfer up by its request_id: the reference the payout was sent under.
+
+        Given the request, a transfer whose amount or currency differs is not
+        taken as this payout's: it is reported as not found, so staff check it.
+        """
+        transfer = self._find_transfer(reference)
+        if transfer is None:
+            return PayoutResult(
+                success=False,
+                status=PayoutStatus.FAILED,
+                message=f"Airwallex has no transfer under {reference}",
+            )
+        if request is not None:
+            amount = transfer.get("transfer_amount")
+            currency = transfer.get("transfer_currency")
+            if (amount is not None and Decimal(str(amount)) != Decimal(str(request.amount))) or (
+                currency and currency != request.currency
+            ):
+                return PayoutResult(
+                    success=False,
+                    status=PayoutStatus.FAILED,
+                    message=(
+                        f"Airwallex's transfer under {reference} is for {amount} {currency}, "
+                        f"not {request.amount} {request.currency}"
+                    ),
+                    raw_response=transfer,
+                )
+        return self._existing_transfer_result(transfer)
+
+    def _existing_transfer_result(self, transfer: dict[str, Any]) -> PayoutResult:
+        status = transfer.get("status", "NEW")
+        logger.info(f"Airwallex already had transfer {transfer.get('id')} ({status})")
+        return PayoutResult(
+            success=True,
+            provider_reference=transfer.get("id"),
+            status=self.STATUS_MAP.get(status, PayoutStatus.PENDING),
+            message=f"Airwallex already had this transfer, with status: {status}",
+            raw_response=transfer,
+        )
+
     def create_payout(self, request: PayoutRequest) -> PayoutResult:
         """
         Create a single bank transfer payout via Airwallex.
+
+        The transfer is created under the payout's reference as its request_id,
+        and a transfer Airwallex already has under that id is reported instead of
+        creating another, so sending a payout again (a retry) never pays it
+        twice. Returns a failed result only when Airwallex certainly did not take
+        the payout; when the outcome is unknown it raises, so the caller sends it
+        again under the same reference.
         """
         recipient = request.recipient
+
+        if not request.reference:
+            return PayoutResult(
+                success=False,
+                status=PayoutStatus.FAILED,
+                message="Payout has no reference to send it under; not sent",
+            )
+
+        # An earlier attempt may have created the transfer without us hearing back
+        existing = self._find_transfer(request.reference)
+        if existing:
+            return self._existing_transfer_result(existing)
 
         # Validate bank details
         if not all(
@@ -380,33 +461,44 @@ class AirwallexPayoutProvider(BasePayoutProvider):
         if request.note:
             transfer_data["reference"] = request.note[:140]
 
-        try:
-            result = self._make_request("POST", "/transfers/create", data=transfer_data)
+        # A lost connection or a server error leaves it unknown whether the
+        # transfer was created: those raise.
+        result = self._make_request("POST", "/transfers/create", data=transfer_data)
 
-            if result["status_code"] in (200, 201):
-                data = result["data"]
-                transfer_id = data.get("id")
-                status = data.get("status", "NEW")
+        if result["status_code"] in (200, 201):
+            data = result["data"]
+            transfer_id = data.get("id")
+            status = data.get("status", "NEW")
 
-                return PayoutResult(
-                    success=True,
-                    provider_reference=transfer_id,
-                    status=self.STATUS_MAP.get(status, PayoutStatus.PENDING),
-                    message=f"Transfer created with status: {status}",
-                    raw_response=data,
-                )
-            else:
-                error = result["data"]
-                return PayoutResult(
-                    success=False,
-                    status=PayoutStatus.FAILED,
-                    message=error.get("message", f"HTTP {result['status_code']}"),
-                    raw_response=error,
-                )
+            return PayoutResult(
+                success=True,
+                provider_reference=transfer_id,
+                status=self.STATUS_MAP.get(status, PayoutStatus.PENDING),
+                message=f"Transfer created with status: {status}",
+                raw_response=data,
+            )
 
-        except Exception as e:
-            logger.error(f"Airwallex transfer creation failed: {e}")
-            return PayoutResult(success=False, status=PayoutStatus.FAILED, message=str(e))
+        if result["status_code"] >= 500:
+            raise RuntimeError(
+                f"Airwallex answered HTTP {result['status_code']}; transfer "
+                f"{request.reference} may have been created"
+            )
+
+        error = result["data"] or {}
+        if error.get("code") == "request_id_duplicate":
+            existing = self._find_transfer(request.reference)
+            if existing:
+                return self._existing_transfer_result(existing)
+            raise RuntimeError(
+                f"Airwallex already has transfer {request.reference} but did not list it"
+            )
+
+        return PayoutResult(
+            success=False,
+            status=PayoutStatus.FAILED,
+            message=error.get("message", f"HTTP {result['status_code']}"),
+            raw_response=error,
+        )
 
     def get_payout_status(self, provider_reference: str) -> PayoutResult:
         """
@@ -548,6 +640,8 @@ class AirwallexPayoutProvider(BasePayoutProvider):
         return {
             "event_type": event_name,
             "payout_reference": transfer_id,
+            # The reference the payout was sent under, for one never confirmed
+            "request_reference": data.get("request_id"),
             "status": self.STATUS_MAP.get(status, PayoutStatus.PENDING),
             "message": status,
             "raw_data": event_data,

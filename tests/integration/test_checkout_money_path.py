@@ -85,14 +85,17 @@ def _gc_hold(
 class TestSettleDecision:
     def test_exact_cover_marks_paid(self, gift_card_product):
         order = _order(total="50.00")
-        _gc_hold(order, _card(gift_card_product), "50.00")
+        card = _card(gift_card_product)
+        _gc_hold(order, card, "50.00")
         assert CheckoutService._settle_if_fully_tendered(order) is True
         order.refresh_from_db()
         assert order.payment_status == "paid"
         assert order.paid_at is not None
-        # Seeds net-due (0) in isolation; the receiver credits the real figure
-        # (see TestSettleAmountPaidInvariant).
-        assert order.amount_paid == Money("0.00", "USD")
+        # The card is charged before the order is marked paid, and amount_paid is
+        # what it took (see TestSettleAmountPaidInvariant for the receiver).
+        assert order.amount_paid == Money("50.00", "USD")
+        card.refresh_from_db()
+        assert card.current_balance == Money("50.00", "USD")
 
     def test_under_cover_does_not_settle(self, gift_card_product):
         order = _order(total="50.00")

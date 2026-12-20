@@ -5,7 +5,6 @@ Handles exporting communication preferences for GDPR Article 15 (Right to Access
 Provides complete preference data including change history in JSON/CSV formats.
 """
 
-import csv
 import logging
 from datetime import timedelta
 from io import StringIO
@@ -13,6 +12,8 @@ from io import StringIO
 from django.contrib.auth import get_user_model
 from django.http import HttpResponse
 from django.utils import timezone
+
+from core.spreadsheet_safety import safe_csv_writer
 
 logger = logging.getLogger(__name__)
 User = get_user_model()
@@ -78,7 +79,9 @@ class PreferenceExportService:
                     "email_verified_at": prefs.email_verified_at.isoformat()
                     if prefs.email_verified_at
                     else None,
-                    "sms_verified": prefs.sms_verified,
+                    # Only while the number on the profile is the one that was verified,
+                    # as in the preferences section
+                    "sms_verified": prefs.sms_current_number_is_verified(),
                     "sms_verified_at": prefs.sms_verified_at.isoformat()
                     if prefs.sms_verified_at
                     else None,
@@ -136,7 +139,7 @@ class PreferenceExportService:
             flattened = cls._flatten_for_csv(data)
 
             output = StringIO()
-            writer = csv.writer(output)
+            writer = safe_csv_writer(output)
 
             # Write header
             writer.writerow(["Field", "Value"])

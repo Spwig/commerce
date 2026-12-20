@@ -21,9 +21,8 @@
   }
 
   function escapeHtml(text) {
-    const div = document.createElement('div');
-    div.textContent = text || '';
-    return div.innerHTML;
+    // Escapes quotes too, so it is safe inside attribute values.
+    return AdminUtils.escapeHtml(text || '');
   }
 
   function showNotification(message, type) {
@@ -305,14 +304,14 @@
           const checked = selectedIds.has(val.id) ? 'checked' : '';
           if (attr.type === 'color') {
             const colorStyle = val.color_hex
-              ? `background-color: ${val.color_hex}`
+              ? `background-color: ${escapeHtml(val.color_hex)}`
               : 'background-color: #ccc';
             html += `
                         <label class="variant-attr-option variant-attr-option-color ${checked ? 'selected' : ''}" data-value-id="${val.id}">
                             <input type="checkbox" name="attr_${attr.id}" value="${val.id}" ${checked} class="variant-attr-checkbox">
                             <span class="variant-attr-swatch" style="${colorStyle}"></span>
                             <span class="variant-attr-text">${escapeHtml(val.value)}</span>
-                            <input type="color" class="variant-color-picker" data-value-id="${val.id}" value="${val.color_hex || '#cccccc'}" title="Edit color">
+                            <input type="color" class="variant-color-picker" data-value-id="${val.id}" value="${escapeHtml(val.color_hex || '#cccccc')}" title="Edit color">
                         </label>`;
           } else {
             html += `
@@ -375,19 +374,19 @@
             <div class="variant-modal-fields variant-modal-fields-4">
                 <div class="variant-modal-field">
                     <label for="vm-weight">Weight (kg)</label>
-                    <input type="number" id="vm-weight" value="${data?.weight || ''}" step="0.001" min="0" placeholder="${defaults.weight || 'Inherit'}">
+                    <input type="number" id="vm-weight" value="${data?.weight || ''}" step="0.001" min="0" placeholder="${escapeHtml(defaults.weight || 'Inherit')}">
                 </div>
                 <div class="variant-modal-field">
                     <label for="vm-length">Length (cm)</label>
-                    <input type="number" id="vm-length" value="${data?.length || ''}" step="0.01" min="0" placeholder="${defaults.length || 'Inherit'}">
+                    <input type="number" id="vm-length" value="${data?.length || ''}" step="0.01" min="0" placeholder="${escapeHtml(defaults.length || 'Inherit')}">
                 </div>
                 <div class="variant-modal-field">
                     <label for="vm-width">Width (cm)</label>
-                    <input type="number" id="vm-width" value="${data?.width || ''}" step="0.01" min="0" placeholder="${defaults.width || 'Inherit'}">
+                    <input type="number" id="vm-width" value="${data?.width || ''}" step="0.01" min="0" placeholder="${escapeHtml(defaults.width || 'Inherit')}">
                 </div>
                 <div class="variant-modal-field">
                     <label for="vm-height">Height (cm)</label>
-                    <input type="number" id="vm-height" value="${data?.height || ''}" step="0.01" min="0" placeholder="${defaults.height || 'Inherit'}">
+                    <input type="number" id="vm-height" value="${data?.height || ''}" step="0.01" min="0" placeholder="${escapeHtml(defaults.height || 'Inherit')}">
                 </div>
             </div>
             <div class="variant-modal-fields">

@@ -152,7 +152,7 @@
           typeClass +
           '">' +
           '<i class="fas fa-tag"></i> ' +
-          typeText +
+          AdminUtils.escapeHtml(typeText) +
           '</span>';
       }
       if (isActiveField) {
@@ -211,7 +211,9 @@
     } else {
       const iconClass = iconField && iconField.value ? iconField.value : 'fa-gift';
       previewImageContainer.innerHTML =
-        '<i class="fas ' + iconClass + ' reward-preview-icon-placeholder" id="preview-icon"></i>';
+        '<i class="fas ' +
+        AdminUtils.escapeHtml(iconClass) +
+        ' reward-preview-icon-placeholder" id="preview-icon"></i>';
     }
   }
 

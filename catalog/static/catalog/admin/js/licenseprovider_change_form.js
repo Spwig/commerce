@@ -100,7 +100,7 @@
             renderMappings(data.mappings);
           } else {
             mappingsContainer.innerHTML =
-              '<div class="mappings-empty"><p>' + data.error + '</p></div>';
+              '<div class="mappings-empty"><p>' + escapeHtml(data.error) + '</p></div>';
           }
         })
         .catch(function (error) {
@@ -128,7 +128,9 @@
                   escapeHtml(product.name) +
                   '">' +
                   (product.thumbnail
-                    ? '<img src="' + product.thumbnail + '" class="product-thumb" alt="">'
+                    ? '<img src="' +
+                      escapeHtml(product.thumbnail) +
+                      '" class="product-thumb" alt="">'
                     : '<div class="product-thumb"></div>') +
                   '<div class="product-info">' +
                   '<div class="product-name">' +
@@ -300,9 +302,8 @@
     }
 
     function escapeHtml(text) {
-      const div = document.createElement('div');
-      div.textContent = text;
-      return div.innerHTML;
+      // Escapes quotes too, so it is safe inside attribute values.
+      return AdminUtils.escapeHtml(text);
     }
 
     function getCsrfToken() {

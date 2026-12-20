@@ -4,7 +4,7 @@ Admin views for subscription management AJAX endpoints
 
 from django.contrib.admin.views.decorators import staff_member_required
 from django.core.exceptions import ValidationError
-from django.db.models import Count, OuterRef, Q, Subquery, Sum
+from django.db.models import Count, Exists, OuterRef, Q, Subquery, Sum
 from django.db.models.functions import Coalesce
 from django.http import JsonResponse
 from django.template.loader import render_to_string
@@ -191,6 +191,71 @@ def filter_customer_subscriptions(request):
         queryset = queryset.filter(
             originating_order__payment_status__in=["unpaid", "pending", "failed", "cancelled"]
         )
+    elif first_order == "no_payment":
+        # Up to 1.9.1, a customer could start one through the API with no order at all.
+        # Nothing paid for it: no paid order, no charged cycle, no provider payment.
+        queryset = queryset.exclude(CustomerSubscription.recorded_payment_filter())
+    elif first_order == "unconfirmed":
+        # A charge left "processing" (or a retry left "retrying") for a while: the money
+        # may have been taken without being recorded. Staff settle these by hand.
+        from django.utils import timezone
+
+        from .manager import SubscriptionManager
+
+        now = timezone.now()
+        stuck = BillingCycleLog.objects.filter(
+            subscription=OuterRef("pk"),
+            status__in=["processing", "retrying"],
+            updated_at__lt=now - SubscriptionManager.UNSETTLED_AFTER,
+        )
+        # Explicitly left for staff (its provider's key window is past, the card changed,
+        # or no confirmation round is left): nothing will be sent for it again, so it is
+        # listed at once (SubscriptionManager.leave_for_staff)
+        left = BillingCycleLog.objects.filter(
+            subscription=OuterRef("pk"),
+            status__in=["processing", "retrying"],
+            billing_breakdown__has_key="left_for_staff",
+        )
+        # A cycle recorded failed whose last charge's outcome is unknown (as recorded
+        # before such charges were left processing): not confirmed either way, whatever
+        # its age. How long it may still be repeated depends on the provider's key window
+        # (SubscriptionManager.repeat_limit), so it is listed from the start.
+        unanswered = BillingCycleLog.objects.filter(
+            subscription=OuterRef("pk"),
+            status="failed",
+            billing_breakdown__last_attempt__outcome="unknown",
+        )
+        # An upgrade charge with no outcome: once its confirmation has had UNSETTLED_AFTER,
+        # or at once when left for staff
+        upgrade_unconfirmed = Q(metadata__proration_attempt__outcome="unknown") & (
+            Q(updated_at__lt=now - SubscriptionManager.UNSETTLED_AFTER)
+            | Q(metadata__proration_attempt__has_key="left_for_staff")
+        )
+        # Paid for a change that could no longer be made: to refund or apply
+        upgrade_paid_not_applied = Q(metadata__proration_attempt__outcome="succeeded")
+        queryset = queryset.filter(
+            Exists(stuck)
+            | Exists(left)
+            | Exists(unanswered)
+            | upgrade_unconfirmed
+            | upgrade_paid_not_applied
+        )
+    elif first_order == "refund_due":
+        # A cycle paid after the subscription was canceled or had expired (its charge was
+        # confirmed late): not fulfilled, for staff to refund (or reactivate it)
+        refund_due = BillingCycleLog.objects.filter(
+            subscription=OuterRef("pk"),
+            status="successful",
+            billing_breakdown__has_key="refund_due",
+        )
+        queryset = queryset.filter(Exists(refund_due))
+    elif first_order == "held":
+        # Held at renewal for review: a plan not offered with its product, from the old API
+        queryset = queryset.filter(metadata__has_key="held_for_review")
+    elif first_order == "plan_not_offered":
+        # Up to 1.9.1 the API paired any plan with any product (a dear plan renewing at
+        # a cheap product's price)
+        queryset = queryset.filter(CustomerSubscription.unoffered_plan_filter())
 
     # Order by created date (newest first)
     queryset = queryset.order_by("-created_at")

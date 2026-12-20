@@ -11,6 +11,7 @@ sellable/visible/available queryset split, the ship-to widget context, and the
 listing marking + toggle.
 """
 
+import html
 import json
 
 import pytest
@@ -210,7 +211,8 @@ def test_pdp_shows_destination_worded_notice_for_restricted_product(client, site
     assert resp.context["region_unavailable"] is True
     # Destination-worded, not the old "not available in your region" geo message.
     assert resp.context["ship_destination_name"]  # non-empty region/country name
-    content = resp.content.decode()
+    # The storefront translation is shown as escaped text, so the apostrophe is an entity.
+    content = html.unescape(resp.content.decode())
     assert "doesn't ship to" in content
 
 

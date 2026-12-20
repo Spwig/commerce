@@ -7,6 +7,8 @@ from datetime import datetime
 from django.utils import timezone
 from rest_framework import serializers
 
+from catalog.license_serializers import validate_device_info
+
 from .models import CustomerMetrics, CustomerSegment
 
 
@@ -433,4 +435,6 @@ class LicenseActivationRequestSerializer(serializers.Serializer):
 
     device_identifier = serializers.CharField(required=True, max_length=255)
     device_name = serializers.CharField(required=False, allow_blank=True, max_length=255)
-    device_info = serializers.JSONField(required=False, default=dict)
+    device_info = serializers.JSONField(
+        required=False, default=dict, validators=[validate_device_info]
+    )

@@ -9,7 +9,15 @@ from django.contrib.auth import get_user_model
 from django.db import IntegrityError
 from django.utils import timezone
 
+from accounts.models import CustomerProfile
 from tests.factories import UserFactory
+
+
+def _give_verified_number(prefs, number="+12025550101"):
+    """SMS counts as verified only for the verified number on the profile, so give one."""
+    CustomerProfile.objects.update_or_create(user=prefs.user, defaults={"phone": number})
+    prefs.sms_verified_phone = number
+
 
 User = get_user_model()
 
@@ -226,6 +234,7 @@ def test_should_send_sms_requires_opt_in(db):
     # (TCPA compliance) *before* per-category flags are consulted.
     prefs.sms_enabled = True
     prefs.sms_verified = True
+    _give_verified_number(prefs)
     prefs.sms_transactional = True
     prefs.save()
 
@@ -247,6 +256,7 @@ def test_should_send_sms_master_toggle(db):
     # Enable both transactional and marketing + verification
     prefs.sms_enabled = True
     prefs.sms_verified = True
+    _give_verified_number(prefs)
     prefs.sms_transactional = True
     prefs.sms_marketing = True
     prefs.save()

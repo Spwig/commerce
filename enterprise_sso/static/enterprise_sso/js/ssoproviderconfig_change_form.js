@@ -96,6 +96,7 @@
             id_oidc_userinfo_endpoint: data.userinfo_endpoint,
             id_oidc_jwks_endpoint: data.jwks_uri,
             id_oidc_end_session_endpoint: data.end_session_endpoint,
+            id_oidc_issuer: data.issuer,
           };
 
           let populated = 0;
@@ -153,7 +154,7 @@
     const icon = type === 'success' ? 'fa-check-circle' : 'fa-exclamation-triangle';
     const color = type === 'success' ? 'var(--success-fg)' : 'var(--error-fg)';
 
-    notification.innerHTML = '<i class="fas ' + icon + '"></i> ' + message;
+    notification.innerHTML = '<i class="fas ' + icon + '"></i> ' + AdminUtils.escapeHtml(message);
     notification.style.cssText =
       'position: fixed; top: 20px; right: 20px; z-index: 9999; ' +
       'padding: 14px 20px; border-radius: 8px; font-size: 14px; ' +

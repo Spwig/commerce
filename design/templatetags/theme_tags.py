@@ -2,12 +2,12 @@
 Template tags for theme system
 """
 
-import json
-
 from django import template
 from django.conf import settings
 from django.core.cache import cache
 from django.utils.safestring import mark_safe
+
+from core.templatetags.script_json import dumps_for_script
 
 register = template.Library()
 
@@ -456,7 +456,8 @@ def json_encode(value):
     Usage: {{ my_dict|json_encode }}
     """
     try:
-        return mark_safe(json.dumps(value))
+        # Escaped like json_script, so the output can sit inside a <script> element.
+        return mark_safe(dumps_for_script(value))
     except Exception:
         return "{}"
 
@@ -730,6 +731,15 @@ def render_widget(context, placement):
         sanitizer = ContentSanitizer(tier="C")
         content = sanitizer.sanitize_html(content)
 
+    # A custom widget's script (only the owner can set it) is loaded as a file,
+    # never printed into the page.
+    custom_script_url = ""
+    if widget.widget_type == "custom":
+        from ..services.custom_widgets import placement_script_url, without_script
+
+        config = without_script(config)
+        custom_script_url = placement_script_url(placement)
+
     # Sanitize map_embed in contact widget config
     if widget.widget_type == "contact" and config.get("map_embed"):
         from ..content_sanitizer import ContentSanitizer
@@ -745,6 +755,7 @@ def render_widget(context, placement):
             "config": config,
             "content": content,
             "placement": placement,
+            "custom_script_url": custom_script_url,
         }
     )
 

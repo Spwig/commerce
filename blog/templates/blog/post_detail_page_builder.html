@@ -1,5 +1,5 @@
 {% extends "blog/post_detail.html" %}
-{% load i18n merchant_trans %}
+{% load i18n merchant_trans rich_text_tags %}
 
 {% block blog_content %}
 <article class="blog-article">
@@ -40,7 +40,7 @@
                 {% include "page_builder/sections/generic.html" with section=section %}
             {% endfor %}
         {% elif post.simple_content %}
-            {{ post.simple_content|safe }}
+            {{ post.simple_content|rich_text }}
         {% endif %}
     </div>
 

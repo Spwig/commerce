@@ -5,10 +5,13 @@ Provides REST endpoints for menu management with full CRUD operations
 Following rules_llm.md API documentation standards with drf-spectacular.
 """
 
+import logging
+
 from django.db import transaction
 from django.db.models import Count, Q
 from django.shortcuts import get_object_or_404
 from django.template.loader import render_to_string
+from django.utils.html import format_html
 from django.utils.translation import gettext_lazy as _
 from drf_spectacular.utils import (
     OpenApiExample,
@@ -33,6 +36,8 @@ from .menu_serializers import (
     MenuStructureSerializer,
     MenuTokensSerializer,
 )
+
+logger = logging.getLogger(__name__)
 
 
 @extend_schema_view(
@@ -592,13 +597,20 @@ class MenuPreviewAPIView(APIView):
         }
 
         # If popup mode, return full HTML page
+        # Rendering errors are logged, never shown: their text can carry menu
+        # item values that other staff typed.
         if popup:
             try:
                 html = render_to_string("design/menu_builder/preview_popup.html", context)
                 return HttpResponse(html, content_type="text/html")
-            except Exception as e:
+            except Exception:
+                logger.exception("Menu preview (popup) failed for menu %s", menu.pk)
                 return HttpResponse(
-                    f"<html><body><h1>Preview Error</h1><p>{str(e)}</p></body></html>",
+                    format_html(
+                        "<html><body><h1>{}</h1><p>{}</p></body></html>",
+                        _("Preview Error"),
+                        _("The menu preview could not be shown."),
+                    ),
                     content_type="text/html",
                     status=500,
                 )
@@ -606,8 +618,12 @@ class MenuPreviewAPIView(APIView):
         # Standard JSON response for AJAX preview
         try:
             html = render_to_string("design/menu_builder/partials/menu_preview.html", context)
-        except Exception as e:
-            html = f'<div class="menu-preview-error">Preview error: {str(e)}</div>'
+        except Exception:
+            logger.exception("Menu preview failed for menu %s", menu.pk)
+            html = format_html(
+                '<div class="menu-preview-error">{}</div>',
+                _("The menu preview could not be shown."),
+            )
 
         return Response({"html": html, "item_count": menu.items.filter(is_active=True).count()})
 
@@ -707,7 +723,12 @@ class MenuTokensAPIView(APIView):
         # Regenerate CSS with new tokens
         branding.generate_css()
 
-        return Response({"success": True, "tokens": tokens})
+        payload = {"success": True, "tokens": tokens}
+        from .branding_builder_view import token_sync_warning
+
+        if warning := token_sync_warning(branding):
+            payload["warning"] = warning
+        return Response(payload)
 
 
 @extend_schema(

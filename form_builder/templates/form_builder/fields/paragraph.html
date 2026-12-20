@@ -1,4 +1,5 @@
+{% load rich_text_tags %}
 {# Descriptive Text - Display only, no input #}
 <div class="field-paragraph">
-    {{ field.translated_label|safe }}
+    {{ field.translated_label|rich_text }}
 </div>

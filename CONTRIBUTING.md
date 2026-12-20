@@ -89,8 +89,8 @@ npm install
 docker compose -f docker-compose.dev.yml up -d
 
 # 5. Environment
-cp .env.example .env
-# edit .env — DB_*, REDIS_*, SECRET_KEY at minimum
+cp .env.example .env && chmod 600 .env
+# edit .env — DEBUG=True for development, DB_*, REDIS_* at minimum
 
 # 6. Migrate, seed baseline data, create a superuser
 ./manage.py migrate

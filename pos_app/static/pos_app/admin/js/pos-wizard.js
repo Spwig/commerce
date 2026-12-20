@@ -71,9 +71,11 @@
               (T.connectionFailed || 'Connection Failed') +
               '</h3>' +
               '<p>' +
-              (data.message ||
-                T.checkCredentials ||
-                'Unable to connect. Please check your credentials.') +
+              AdminUtils.escapeHtml(
+                data.message ||
+                  T.checkCredentials ||
+                  'Unable to connect. Please check your credentials.'
+              ) +
               '</p>';
           }
         }

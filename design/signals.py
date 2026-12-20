@@ -157,8 +157,11 @@ def sync_branding_to_design_tokens(sender, instance, created, **kwargs):
             f"Branding token sync completed: {created_count} created, "
             f"{updated_count} updated, {deleted_count} deleted"
         )
-    except Exception as e:
-        logger.error(f"Failed to sync branding tokens: {e}")
+    except Exception:
+        # The branding is saved, but emails and the token resolver keep the old values:
+        # say so, here and to whoever saved it (see branding_builder_view.token_sync_warning)
+        instance.token_sync_failed = True
+        logger.exception("Failed to sync branding tokens; emails keep the previous branding")
 
 
 # =============================================================================

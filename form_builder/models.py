@@ -11,6 +11,7 @@ A powerful form creation system for merchants with:
 
 from django.conf import settings
 from django.db import models
+from django.utils.html import escape, strip_tags
 from django.utils.translation import gettext_lazy as _
 
 from core.models import SoftDeleteModel
@@ -406,6 +407,27 @@ class FormField(models.Model):
 
     def __str__(self):
         return f"{self.form.name} - {self.label}"
+
+    def save(self, *args, **kwargs):
+        if self.field_type == "paragraph":
+            # A "Descriptive Text" field's label is editor HTML shown on the form.
+            self.sanitize_paragraph_text()
+        super().save(*args, **kwargs)
+
+    def sanitize_paragraph_text(self):
+        """Clean a descriptive-text label (and its translations) to the editor's formatting."""
+        from design.content_sanitizer import sanitize_rich_text, sanitize_translated_fields
+
+        def clean(value):
+            cleaned = sanitize_rich_text(value)
+            limit = self._meta.get_field("label").max_length
+            if len(cleaned) > limit:
+                # Cleaning can lengthen markup (quotes, entities); keep the text.
+                cleaned = escape(strip_tags(cleaned))[:limit]
+            return cleaned
+
+        self.label = clean(self.label)
+        self.translations = sanitize_translated_fields(self.translations, ("label",), clean)
 
     def get_translated_field(self, field_name, language_code=None):
         """Get translated value for a field with fallback logic."""

@@ -16,10 +16,15 @@
   /*  Helpers                                                            */
   /* ------------------------------------------------------------------ */
 
+  // Escapes quotes too: prompt() puts values inside attributes.
   function escapeHtml(str) {
-    const div = document.createElement('div');
-    div.appendChild(document.createTextNode(str));
-    return div.innerHTML;
+    if (str === null || str === undefined) return '';
+    return String(str)
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;')
+      .replace(/'/g, '&#39;');
   }
 
   function createEl(tag, className, attrs) {

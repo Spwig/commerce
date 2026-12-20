@@ -1533,8 +1533,8 @@ class BrandingBuilder {
 
         return `<div class="tooltip-row">
                 <span class="tooltip-label">${row.label}</span>
-                <span class="tooltip-computed">${computedValue}</span>
-                ${hasVariable ? `<span class="tooltip-variable">${row.value}</span>` : ''}
+                <span class="tooltip-computed">${this.escapeHtml(computedValue)}</span>
+                ${hasVariable ? `<span class="tooltip-variable">${this.escapeHtml(row.value)}</span>` : ''}
             </div>`;
       })
       .join('');
@@ -3195,6 +3195,8 @@ class BrandingBuilder {
       if (!data.success) {
         console.error('Update failed:', data.error);
         this.showError(data.error);
+      } else if (data.warning) {
+        this.showError(data.warning);
       }
     } catch (error) {
       console.error('Update error:', error);
@@ -3519,7 +3521,11 @@ class BrandingBuilder {
 
       const data = await response.json();
 
-      if (data.success) {
+      if (data.success && data.warning) {
+        // Saved, but the tokens didn't all reach the emails: say so and stay on the page
+        this.hideSavingIndicator();
+        this.showError(data.warning);
+      } else if (data.success) {
         this.hideSavingIndicator();
         this.showSuccess(data.message);
 
@@ -3661,6 +3667,18 @@ class BrandingBuilder {
     return styles.join('; ');
   }
 
+  // Escape text for HTML markup or a quoted attribute value (& < > " ').
+  // This standalone page does not load the shared admin helpers.
+  escapeHtml(value) {
+    if (value === null || value === undefined) return '';
+    return String(value)
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;')
+      .replace(/'/g, '&#39;');
+  }
+
   loadPreviewContent() {
     const previewFrame = document.getElementById('preview-frame');
     if (!previewFrame) return;
@@ -3675,22 +3693,22 @@ class BrandingBuilder {
                 <section class="canvas-preview-section">
                     <h3 class="canvas-preview-section-title">Basic Colors</h3>
                     <div class="canvas-preview-color-swatches">
-                        <div class="canvas-preview-color-swatch swatch-primary" style="background: var(--theme-color-primary, ${colors.primary || '#3B82F6'});">
+                        <div class="canvas-preview-color-swatch swatch-primary" style="background: var(--theme-color-primary, ${this.escapeHtml(colors.primary || '#3B82F6')});">
                             <span>Primary</span>
                         </div>
-                        <div class="canvas-preview-color-swatch swatch-secondary" style="background: var(--theme-color-secondary, ${colors.secondary || '#8B5CF6'});">
+                        <div class="canvas-preview-color-swatch swatch-secondary" style="background: var(--theme-color-secondary, ${this.escapeHtml(colors.secondary || '#8B5CF6')});">
                             <span>Secondary</span>
                         </div>
-                        <div class="canvas-preview-color-swatch swatch-accent" style="background: var(--theme-color-accent, ${colors.accent || '#EC4899'});">
+                        <div class="canvas-preview-color-swatch swatch-accent" style="background: var(--theme-color-accent, ${this.escapeHtml(colors.accent || '#EC4899')});">
                             <span>Accent</span>
                         </div>
-                        <div class="canvas-preview-color-swatch swatch-success" style="background: var(--theme-color-success, ${colors.success || '#10b981'});">
+                        <div class="canvas-preview-color-swatch swatch-success" style="background: var(--theme-color-success, ${this.escapeHtml(colors.success || '#10b981')});">
                             <span>Success</span>
                         </div>
-                        <div class="canvas-preview-color-swatch swatch-warning" style="background: var(--theme-color-warning, ${colors.warning || '#f59e0b'});">
+                        <div class="canvas-preview-color-swatch swatch-warning" style="background: var(--theme-color-warning, ${this.escapeHtml(colors.warning || '#f59e0b')});">
                             <span>Warning</span>
                         </div>
-                        <div class="canvas-preview-color-swatch swatch-error" style="background: var(--theme-color-error, ${colors.error || '#ef4444'});">
+                        <div class="canvas-preview-color-swatch swatch-error" style="background: var(--theme-color-error, ${this.escapeHtml(colors.error || '#ef4444')});">
                             <span>Error</span>
                         </div>
                     </div>
@@ -3703,16 +3721,16 @@ class BrandingBuilder {
                     <!-- Primary Color Family -->
                     <p style="font-size: 0.7rem; color: var(--theme-color-text-muted, #6b7280); margin-bottom: 0.5rem; margin-top: 0;">Primary</p>
                     <div style="display: flex; gap: 0.5rem; align-items: center; margin-bottom: 1rem;">
-                        <div style="background: var(--theme-color-primary-dark, ${colors['primary-dark'] || '#1e40af'}); padding: 0.75rem 1rem; border-radius: 0.25rem; flex: 1; text-align: center;">
+                        <div style="background: var(--theme-color-primary-dark, ${this.escapeHtml(colors['primary-dark'] || '#1e40af')}); padding: 0.75rem 1rem; border-radius: 0.25rem; flex: 1; text-align: center;">
                             <small style="background: rgba(255,255,255,0.9); padding: 2px 6px; border-radius: 4px; color: #1f2937;">dark</small>
                         </div>
-                        <div style="background: var(--theme-color-primary, ${colors.primary || '#3B82F6'}); padding: 0.75rem 1rem; border-radius: 0.25rem; flex: 1; text-align: center;">
+                        <div style="background: var(--theme-color-primary, ${this.escapeHtml(colors.primary || '#3B82F6')}); padding: 0.75rem 1rem; border-radius: 0.25rem; flex: 1; text-align: center;">
                             <small style="background: rgba(255,255,255,0.9); padding: 2px 6px; border-radius: 4px; color: #1f2937;">base</small>
                         </div>
-                        <div style="background: var(--theme-color-primary-hover, ${colors['primary-hover'] || '#2563eb'}); padding: 0.75rem 1rem; border-radius: 0.25rem; flex: 1; text-align: center;">
+                        <div style="background: var(--theme-color-primary-hover, ${this.escapeHtml(colors['primary-hover'] || '#2563eb')}); padding: 0.75rem 1rem; border-radius: 0.25rem; flex: 1; text-align: center;">
                             <small style="background: rgba(255,255,255,0.9); padding: 2px 6px; border-radius: 4px; color: #1f2937;">hover</small>
                         </div>
-                        <div style="background: var(--theme-color-primary-light, ${colors['primary-light'] || '#dbeafe'}); padding: 0.75rem 1rem; border-radius: 0.25rem; flex: 1; text-align: center;">
+                        <div style="background: var(--theme-color-primary-light, ${this.escapeHtml(colors['primary-light'] || '#dbeafe')}); padding: 0.75rem 1rem; border-radius: 0.25rem; flex: 1; text-align: center;">
                             <small style="background: rgba(255,255,255,0.9); padding: 2px 6px; border-radius: 4px; color: #1f2937;">light</small>
                         </div>
                     </div>
@@ -3720,16 +3738,16 @@ class BrandingBuilder {
                     <!-- Secondary Color Family -->
                     <p style="font-size: 0.7rem; color: var(--theme-color-text-muted, #6b7280); margin-bottom: 0.5rem; margin-top: 0;">Secondary</p>
                     <div style="display: flex; gap: 0.5rem; align-items: center; margin-bottom: 1rem;">
-                        <div style="background: var(--theme-color-secondary-dark, ${colors['secondary-dark'] || '#334155'}); padding: 0.75rem 1rem; border-radius: 0.25rem; flex: 1; text-align: center;">
+                        <div style="background: var(--theme-color-secondary-dark, ${this.escapeHtml(colors['secondary-dark'] || '#334155')}); padding: 0.75rem 1rem; border-radius: 0.25rem; flex: 1; text-align: center;">
                             <small style="background: rgba(255,255,255,0.9); padding: 2px 6px; border-radius: 4px; color: #1f2937;">dark</small>
                         </div>
-                        <div style="background: var(--theme-color-secondary, ${colors.secondary || '#64748B'}); padding: 0.75rem 1rem; border-radius: 0.25rem; flex: 1; text-align: center;">
+                        <div style="background: var(--theme-color-secondary, ${this.escapeHtml(colors.secondary || '#64748B')}); padding: 0.75rem 1rem; border-radius: 0.25rem; flex: 1; text-align: center;">
                             <small style="background: rgba(255,255,255,0.9); padding: 2px 6px; border-radius: 4px; color: #1f2937;">base</small>
                         </div>
-                        <div style="background: var(--theme-color-secondary-hover, ${colors['secondary-hover'] || '#475569'}); padding: 0.75rem 1rem; border-radius: 0.25rem; flex: 1; text-align: center;">
+                        <div style="background: var(--theme-color-secondary-hover, ${this.escapeHtml(colors['secondary-hover'] || '#475569')}); padding: 0.75rem 1rem; border-radius: 0.25rem; flex: 1; text-align: center;">
                             <small style="background: rgba(255,255,255,0.9); padding: 2px 6px; border-radius: 4px; color: #1f2937;">hover</small>
                         </div>
-                        <div style="background: var(--theme-color-secondary-light, ${colors['secondary-light'] || '#f1f5f9'}); padding: 0.75rem 1rem; border-radius: 0.25rem; flex: 1; text-align: center;">
+                        <div style="background: var(--theme-color-secondary-light, ${this.escapeHtml(colors['secondary-light'] || '#f1f5f9')}); padding: 0.75rem 1rem; border-radius: 0.25rem; flex: 1; text-align: center;">
                             <small style="background: rgba(255,255,255,0.9); padding: 2px 6px; border-radius: 4px; color: #1f2937;">light</small>
                         </div>
                     </div>
@@ -3737,16 +3755,16 @@ class BrandingBuilder {
                     <!-- Accent Color Family -->
                     <p style="font-size: 0.7rem; color: var(--theme-color-text-muted, #6b7280); margin-bottom: 0.5rem; margin-top: 0;">Accent</p>
                     <div style="display: flex; gap: 0.5rem; align-items: center;">
-                        <div style="background: var(--theme-color-accent-dark, ${colors['accent-dark'] || '#a16207'}); padding: 0.75rem 1rem; border-radius: 0.25rem; flex: 1; text-align: center;">
+                        <div style="background: var(--theme-color-accent-dark, ${this.escapeHtml(colors['accent-dark'] || '#a16207')}); padding: 0.75rem 1rem; border-radius: 0.25rem; flex: 1; text-align: center;">
                             <small style="background: rgba(255,255,255,0.9); padding: 2px 6px; border-radius: 4px; color: #1f2937;">dark</small>
                         </div>
-                        <div style="background: var(--theme-color-accent, ${colors.accent || '#F59E0B'}); padding: 0.75rem 1rem; border-radius: 0.25rem; flex: 1; text-align: center;">
+                        <div style="background: var(--theme-color-accent, ${this.escapeHtml(colors.accent || '#F59E0B')}); padding: 0.75rem 1rem; border-radius: 0.25rem; flex: 1; text-align: center;">
                             <small style="background: rgba(255,255,255,0.9); padding: 2px 6px; border-radius: 4px; color: #1f2937;">base</small>
                         </div>
-                        <div style="background: var(--theme-color-accent-hover, ${colors['accent-hover'] || '#d97706'}); padding: 0.75rem 1rem; border-radius: 0.25rem; flex: 1; text-align: center;">
+                        <div style="background: var(--theme-color-accent-hover, ${this.escapeHtml(colors['accent-hover'] || '#d97706')}); padding: 0.75rem 1rem; border-radius: 0.25rem; flex: 1; text-align: center;">
                             <small style="background: rgba(255,255,255,0.9); padding: 2px 6px; border-radius: 4px; color: #1f2937;">hover</small>
                         </div>
-                        <div style="background: var(--theme-color-accent-light, ${colors['accent-light'] || '#fef3c7'}); padding: 0.75rem 1rem; border-radius: 0.25rem; flex: 1; text-align: center;">
+                        <div style="background: var(--theme-color-accent-light, ${this.escapeHtml(colors['accent-light'] || '#fef3c7')}); padding: 0.75rem 1rem; border-radius: 0.25rem; flex: 1; text-align: center;">
                             <small style="background: rgba(255,255,255,0.9); padding: 2px 6px; border-radius: 4px; color: #1f2937;">light</small>
                         </div>
                     </div>
@@ -3778,8 +3796,8 @@ class BrandingBuilder {
                     <p class="canvas-preview-body-muted">
                         Muted text (text-muted): Hints, placeholders, and disabled states.
                     </p>
-                    <div style="background: var(--theme-color-primary, ${colors.primary || '#3B82F6'}); padding: 1rem; border-radius: 0.25rem; margin-top: 0.5rem;">
-                        <p style="color: var(--theme-color-text-inverse, ${colors['text-inverse'] || '#FFFFFF'}); margin: 0;">
+                    <div style="background: var(--theme-color-primary, ${this.escapeHtml(colors.primary || '#3B82F6')}); padding: 1rem; border-radius: 0.25rem; margin-top: 0.5rem;">
+                        <p style="color: var(--theme-color-text-inverse, ${this.escapeHtml(colors['text-inverse'] || '#FFFFFF')}); margin: 0;">
                             Inverse text (text-inverse): Used on colored backgrounds for contrast.
                         </p>
                     </div>
@@ -3789,16 +3807,16 @@ class BrandingBuilder {
                 <section class="canvas-preview-section">
                     <h3 class="canvas-preview-section-title">Header</h3>
                     <div id="preview-header" style="
-                        background: var(--theme-header-background, ${colors['header-bg'] || '#FFFFFF'});
+                        background: var(--theme-header-background, ${this.escapeHtml(colors['header-bg'] || '#FFFFFF')});
                         border-bottom: 1px solid var(--theme-header-border-color, var(--theme-color-border, #E5E7EB));
                         padding: var(--theme-header-padding-y, 1rem) var(--theme-header-padding-x, 1rem);
                         display: flex;
                         align-items: center;
                         gap: 1.5rem;
                         border-radius: 0.25rem;">
-                        <span style="color: var(--theme-header-text-color, ${colors.text || '#1F2937'}); font-weight: 600;">Header Text</span>
-                        <a href="#" onclick="return false;" style="color: var(--theme-header-link-color, ${colors.primary || '#3B82F6'}); text-decoration: none;">Link</a>
-                        <a href="#" onclick="return false;" style="color: var(--theme-header-link-hover-color, ${colors['primary-hover'] || '#2563eb'}); text-decoration: none; border-bottom: 2px solid currentColor;">Hover Link</a>
+                        <span style="color: var(--theme-header-text-color, ${this.escapeHtml(colors.text || '#1F2937')}); font-weight: 600;">Header Text</span>
+                        <a href="#" onclick="return false;" style="color: var(--theme-header-link-color, ${this.escapeHtml(colors.primary || '#3B82F6')}); text-decoration: none;">Link</a>
+                        <a href="#" onclick="return false;" style="color: var(--theme-header-link-hover-color, ${this.escapeHtml(colors['primary-hover'] || '#2563eb')}); text-decoration: none; border-bottom: 2px solid currentColor;">Hover Link</a>
                     </div>
                 </section>
 
@@ -3806,14 +3824,14 @@ class BrandingBuilder {
                 <section class="canvas-preview-section">
                     <h3 class="canvas-preview-section-title">Footer</h3>
                     <div id="preview-footer" style="
-                        background: var(--theme-footer-background, ${colors['footer-bg'] || '#1F2937'});
+                        background: var(--theme-footer-background, ${this.escapeHtml(colors['footer-bg'] || '#1F2937')});
                         border-top: 1px solid var(--theme-footer-border-color, var(--theme-color-border, #374151));
                         padding: var(--theme-footer-padding-top, 1.5rem) 1rem var(--theme-footer-padding-bottom, 1rem);
                         border-radius: 0.25rem;">
-                        <h4 style="color: var(--theme-footer-heading-color, ${colors['text-inverse'] || '#FFFFFF'}); margin: 0 0 0.5rem 0; font-size: 1rem;">Footer Heading</h4>
-                        <p style="color: var(--theme-footer-text-color, ${colors['text-inverse'] || '#D1D5DB'}); margin: 0 0 0.5rem 0; font-size: 0.875rem;">Footer text content</p>
-                        <a href="#" onclick="return false;" style="color: var(--theme-footer-link-color, ${colors['primary-light'] || '#93C5FD'}); text-decoration: none; font-size: 0.875rem;">Footer Link</a>
-                        <a href="#" onclick="return false;" style="color: var(--theme-footer-link-hover-color, ${colors['accent'] || '#F59E0B'}); text-decoration: underline; margin-left: 1rem; font-size: 0.875rem;">Hover Link</a>
+                        <h4 style="color: var(--theme-footer-heading-color, ${this.escapeHtml(colors['text-inverse'] || '#FFFFFF')}); margin: 0 0 0.5rem 0; font-size: 1rem;">Footer Heading</h4>
+                        <p style="color: var(--theme-footer-text-color, ${this.escapeHtml(colors['text-inverse'] || '#D1D5DB')}); margin: 0 0 0.5rem 0; font-size: 0.875rem;">Footer text content</p>
+                        <a href="#" onclick="return false;" style="color: var(--theme-footer-link-color, ${this.escapeHtml(colors['primary-light'] || '#93C5FD')}); text-decoration: none; font-size: 0.875rem;">Footer Link</a>
+                        <a href="#" onclick="return false;" style="color: var(--theme-footer-link-hover-color, ${this.escapeHtml(colors['accent'] || '#F59E0B')}); text-decoration: underline; margin-left: 1rem; font-size: 0.875rem;">Hover Link</a>
                     </div>
                 </section>
 
@@ -3831,22 +3849,22 @@ class BrandingBuilder {
                         border: 1px solid var(--theme-color-border, #E5E7EB);
                         border-radius: 0.25rem;">
                         <span style="
-                            color: var(--theme-menu-text-color, ${colors.text || '#1F2937'});
+                            color: var(--theme-menu-text-color, ${this.escapeHtml(colors.text || '#1F2937')});
                             padding: 0.5rem 1rem;
                             border-radius: 0.25rem;">Menu Item</span>
                         <span style="
-                            color: var(--theme-menu-text-hover-color, ${colors.primary || '#3B82F6'});
-                            background: var(--theme-menu-background-hover, ${colors['surface-variant'] || '#F3F4F6'});
+                            color: var(--theme-menu-text-hover-color, ${this.escapeHtml(colors.primary || '#3B82F6')});
+                            background: var(--theme-menu-background-hover, ${this.escapeHtml(colors['surface-variant'] || '#F3F4F6')});
                             padding: 0.5rem 1rem;
                             border-radius: 0.25rem;">Hover State</span>
                         <div style="
-                            background: var(--theme-menu-dropdown-background, ${colors.surface || '#FFFFFF'});
+                            background: var(--theme-menu-dropdown-background, ${this.escapeHtml(colors.surface || '#FFFFFF')});
                             box-shadow: var(--theme-menu-dropdown-shadow, 0 4px 6px -1px rgba(0, 0, 0, 0.1));
                             padding: 0.5rem 1rem;
                             border-radius: 0.25rem;
                             margin-left: 0.5rem;
                             font-size: 0.85rem;
-                            color: var(--theme-menu-text-color, ${colors.text || '#1F2937'});">
+                            color: var(--theme-menu-text-color, ${this.escapeHtml(colors.text || '#1F2937')});">
                             Dropdown Menu
                         </div>
                     </nav>
@@ -3856,27 +3874,27 @@ class BrandingBuilder {
                 <section class="canvas-preview-section">
                     <h3 class="canvas-preview-section-title">Surfaces & Backgrounds</h3>
                     <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 0.5rem; margin-bottom: 1rem;">
-                        <div style="background: var(--theme-color-surface, ${colors.surface || '#FFFFFF'}); border: 1px solid var(--theme-color-border, ${colors.border || '#E5E7EB'}); padding: 0.75rem; border-radius: 0.25rem;">
+                        <div style="background: var(--theme-color-surface, ${this.escapeHtml(colors.surface || '#FFFFFF')}); border: 1px solid var(--theme-color-border, ${this.escapeHtml(colors.border || '#E5E7EB')}); padding: 0.75rem; border-radius: 0.25rem;">
                             <small style="background: rgba(255,255,255,0.9); padding: 2px 6px; border-radius: 4px; color: #1f2937;">surface</small>
                         </div>
-                        <div style="background: var(--theme-color-surface-secondary, ${colors['surface-secondary'] || '#F9FAFB'}); border: 1px solid var(--theme-color-border, ${colors.border || '#E5E7EB'}); padding: 0.75rem; border-radius: 0.25rem;">
+                        <div style="background: var(--theme-color-surface-secondary, ${this.escapeHtml(colors['surface-secondary'] || '#F9FAFB')}); border: 1px solid var(--theme-color-border, ${this.escapeHtml(colors.border || '#E5E7EB')}); padding: 0.75rem; border-radius: 0.25rem;">
                             <small style="background: rgba(255,255,255,0.9); padding: 2px 6px; border-radius: 4px; color: #1f2937;">surface-secondary</small>
                         </div>
-                        <div style="background: var(--theme-color-surface-variant, ${colors['surface-variant'] || '#F3F4F6'}); border: 1px solid var(--theme-color-border, ${colors.border || '#E5E7EB'}); padding: 0.75rem; border-radius: 0.25rem;">
+                        <div style="background: var(--theme-color-surface-variant, ${this.escapeHtml(colors['surface-variant'] || '#F3F4F6')}); border: 1px solid var(--theme-color-border, ${this.escapeHtml(colors.border || '#E5E7EB')}); padding: 0.75rem; border-radius: 0.25rem;">
                             <small style="background: rgba(255,255,255,0.9); padding: 2px 6px; border-radius: 4px; color: #1f2937;">surface-variant</small>
                         </div>
-                        <div style="background: var(--theme-color-surface-dark, ${colors['surface-dark'] || '#E5E7EB'}); border: 1px solid var(--theme-color-border, ${colors.border || '#E5E7EB'}); padding: 0.75rem; border-radius: 0.25rem;">
+                        <div style="background: var(--theme-color-surface-dark, ${this.escapeHtml(colors['surface-dark'] || '#E5E7EB')}); border: 1px solid var(--theme-color-border, ${this.escapeHtml(colors.border || '#E5E7EB')}); padding: 0.75rem; border-radius: 0.25rem;">
                             <small style="background: rgba(255,255,255,0.9); padding: 2px 6px; border-radius: 4px; color: #1f2937;">surface-dark</small>
                         </div>
                     </div>
                     <div style="display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 0.5rem;">
-                        <div style="background: var(--theme-color-background, ${colors.background || '#FFFFFF'}); border: 1px solid var(--theme-color-border, ${colors.border || '#E5E7EB'}); padding: 0.75rem; border-radius: 0.25rem;">
+                        <div style="background: var(--theme-color-background, ${this.escapeHtml(colors.background || '#FFFFFF')}); border: 1px solid var(--theme-color-border, ${this.escapeHtml(colors.border || '#E5E7EB')}); padding: 0.75rem; border-radius: 0.25rem;">
                             <small style="background: rgba(255,255,255,0.9); padding: 2px 6px; border-radius: 4px; color: #1f2937;">background</small>
                         </div>
-                        <div style="background: var(--theme-color-background-secondary, ${colors['background-secondary'] || '#F9FAFB'}); border: 1px solid var(--theme-color-border, ${colors.border || '#E5E7EB'}); padding: 0.75rem; border-radius: 0.25rem;">
+                        <div style="background: var(--theme-color-background-secondary, ${this.escapeHtml(colors['background-secondary'] || '#F9FAFB')}); border: 1px solid var(--theme-color-border, ${this.escapeHtml(colors.border || '#E5E7EB')}); padding: 0.75rem; border-radius: 0.25rem;">
                             <small style="background: rgba(255,255,255,0.9); padding: 2px 6px; border-radius: 4px; color: #1f2937;">background-secondary</small>
                         </div>
-                        <div style="background: var(--theme-color-background-tertiary, ${colors['background-tertiary'] || '#F3F4F6'}); border: 1px solid var(--theme-color-border, ${colors.border || '#E5E7EB'}); padding: 0.75rem; border-radius: 0.25rem;">
+                        <div style="background: var(--theme-color-background-tertiary, ${this.escapeHtml(colors['background-tertiary'] || '#F3F4F6')}); border: 1px solid var(--theme-color-border, ${this.escapeHtml(colors.border || '#E5E7EB')}); padding: 0.75rem; border-radius: 0.25rem;">
                             <small style="background: rgba(255,255,255,0.9); padding: 2px 6px; border-radius: 4px; color: #1f2937;">background-tertiary</small>
                         </div>
                     </div>
@@ -3886,14 +3904,14 @@ class BrandingBuilder {
                 <section class="canvas-preview-section">
                     <h3 class="canvas-preview-section-title">Border Variants</h3>
                     <div style="display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 0.5rem;">
-                        <div style="background: var(--theme-color-surface, ${colors.surface || '#FFFFFF'}); border: 2px solid var(--theme-color-border-light, ${colors['border-light'] || '#F3F4F6'}); padding: 0.75rem; border-radius: 0.25rem;">
-                            <small style="color: var(--theme-color-text-muted, ${colors['text-muted'] || '#9CA3AF'});">border-light</small>
+                        <div style="background: var(--theme-color-surface, ${this.escapeHtml(colors.surface || '#FFFFFF')}); border: 2px solid var(--theme-color-border-light, ${this.escapeHtml(colors['border-light'] || '#F3F4F6')}); padding: 0.75rem; border-radius: 0.25rem;">
+                            <small style="color: var(--theme-color-text-muted, ${this.escapeHtml(colors['text-muted'] || '#9CA3AF')});">border-light</small>
                         </div>
-                        <div style="background: var(--theme-color-surface, ${colors.surface || '#FFFFFF'}); border: 2px solid var(--theme-color-border, ${colors.border || '#E5E7EB'}); padding: 0.75rem; border-radius: 0.25rem;">
-                            <small style="color: var(--theme-color-text-muted, ${colors['text-muted'] || '#9CA3AF'});">border</small>
+                        <div style="background: var(--theme-color-surface, ${this.escapeHtml(colors.surface || '#FFFFFF')}); border: 2px solid var(--theme-color-border, ${this.escapeHtml(colors.border || '#E5E7EB')}); padding: 0.75rem; border-radius: 0.25rem;">
+                            <small style="color: var(--theme-color-text-muted, ${this.escapeHtml(colors['text-muted'] || '#9CA3AF')});">border</small>
                         </div>
-                        <div style="background: var(--theme-color-surface, ${colors.surface || '#FFFFFF'}); border: 2px solid var(--theme-color-border-dark, ${colors['border-dark'] || '#D1D5DB'}); padding: 0.75rem; border-radius: 0.25rem;">
-                            <small style="color: var(--theme-color-text-muted, ${colors['text-muted'] || '#9CA3AF'});">border-dark</small>
+                        <div style="background: var(--theme-color-surface, ${this.escapeHtml(colors.surface || '#FFFFFF')}); border: 2px solid var(--theme-color-border-dark, ${this.escapeHtml(colors['border-dark'] || '#D1D5DB')}); padding: 0.75rem; border-radius: 0.25rem;">
+                            <small style="color: var(--theme-color-text-muted, ${this.escapeHtml(colors['text-muted'] || '#9CA3AF')});">border-dark</small>
                         </div>
                     </div>
                 </section>
@@ -3968,23 +3986,23 @@ class BrandingBuilder {
                 <section class="canvas-preview-section">
                     <h3 class="canvas-preview-section-title">Shadows</h3>
                     <div style="display: grid; grid-template-columns: repeat(3, 1fr); gap: 1rem;">
-                        <div style="background: var(--theme-color-surface, ${colors.surface || '#FFFFFF'}); padding: 1rem; border-radius: 0.5rem; box-shadow: var(--theme-shadow-sm, 0 1px 2px 0 rgba(0, 0, 0, 0.05)); text-align: center;">
+                        <div style="background: var(--theme-color-surface, ${this.escapeHtml(colors.surface || '#FFFFFF')}); padding: 1rem; border-radius: 0.5rem; box-shadow: var(--theme-shadow-sm, 0 1px 2px 0 rgba(0, 0, 0, 0.05)); text-align: center;">
                             <small style="background: rgba(255,255,255,0.9); padding: 2px 6px; border-radius: 4px; color: #1f2937;">sm</small>
                         </div>
-                        <div style="background: var(--theme-color-surface, ${colors.surface || '#FFFFFF'}); padding: 1rem; border-radius: 0.5rem; box-shadow: var(--theme-shadow-base, 0 1px 3px 0 rgba(0, 0, 0, 0.1)); text-align: center;">
+                        <div style="background: var(--theme-color-surface, ${this.escapeHtml(colors.surface || '#FFFFFF')}); padding: 1rem; border-radius: 0.5rem; box-shadow: var(--theme-shadow-base, 0 1px 3px 0 rgba(0, 0, 0, 0.1)); text-align: center;">
                             <small style="background: rgba(255,255,255,0.9); padding: 2px 6px; border-radius: 4px; color: #1f2937;">base</small>
                         </div>
-                        <div style="background: var(--theme-color-surface, ${colors.surface || '#FFFFFF'}); padding: 1rem; border-radius: 0.5rem; box-shadow: var(--theme-shadow-md, 0 4px 6px -1px rgba(0, 0, 0, 0.1)); text-align: center;">
+                        <div style="background: var(--theme-color-surface, ${this.escapeHtml(colors.surface || '#FFFFFF')}); padding: 1rem; border-radius: 0.5rem; box-shadow: var(--theme-shadow-md, 0 4px 6px -1px rgba(0, 0, 0, 0.1)); text-align: center;">
                             <small style="background: rgba(255,255,255,0.9); padding: 2px 6px; border-radius: 4px; color: #1f2937;">md</small>
                         </div>
-                        <div style="background: var(--theme-color-surface, ${colors.surface || '#FFFFFF'}); padding: 1rem; border-radius: 0.5rem; box-shadow: var(--theme-shadow-lg, 0 10px 15px -3px rgba(0, 0, 0, 0.1)); text-align: center;">
+                        <div style="background: var(--theme-color-surface, ${this.escapeHtml(colors.surface || '#FFFFFF')}); padding: 1rem; border-radius: 0.5rem; box-shadow: var(--theme-shadow-lg, 0 10px 15px -3px rgba(0, 0, 0, 0.1)); text-align: center;">
                             <small style="background: rgba(255,255,255,0.9); padding: 2px 6px; border-radius: 4px; color: #1f2937;">lg</small>
                         </div>
-                        <div style="background: var(--theme-color-surface, ${colors.surface || '#FFFFFF'}); padding: 1rem; border-radius: 0.5rem; box-shadow: var(--theme-shadow-xl, 0 20px 25px -5px rgba(0, 0, 0, 0.1)); text-align: center;">
+                        <div style="background: var(--theme-color-surface, ${this.escapeHtml(colors.surface || '#FFFFFF')}); padding: 1rem; border-radius: 0.5rem; box-shadow: var(--theme-shadow-xl, 0 20px 25px -5px rgba(0, 0, 0, 0.1)); text-align: center;">
                             <small style="background: rgba(255,255,255,0.9); padding: 2px 6px; border-radius: 4px; color: #1f2937;">xl</small>
                         </div>
-                        <div style="position: relative; background: var(--theme-color-surface, ${colors.surface || '#FFFFFF'}); padding: 1rem; border-radius: 0.5rem; overflow: hidden; text-align: center;">
-                            <div style="position: absolute; top: 0; left: 0; right: 0; bottom: 0; background: var(--theme-color-overlay, ${colors.overlay || 'rgba(0, 0, 0, 0.5)'});"></div>
+                        <div style="position: relative; background: var(--theme-color-surface, ${this.escapeHtml(colors.surface || '#FFFFFF')}); padding: 1rem; border-radius: 0.5rem; overflow: hidden; text-align: center;">
+                            <div style="position: absolute; top: 0; left: 0; right: 0; bottom: 0; background: var(--theme-color-overlay, ${this.escapeHtml(colors.overlay || 'rgba(0, 0, 0, 0.5)')});"></div>
                             <small style="position: relative; z-index: 1; background: rgba(255,255,255,0.9); padding: 2px 6px; border-radius: 4px; color: #1f2937;">overlay</small>
                         </div>
                     </div>

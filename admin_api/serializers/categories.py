@@ -244,3 +244,17 @@ class CategoryImageUploadSerializer(serializers.Serializer):
     alt_text = serializers.CharField(
         max_length=255, required=False, allow_blank=True, help_text=_("Alt text for accessibility")
     )
+
+    def validate_image(self, value):
+        """The image must really be a JPEG, PNG, GIF or WebP.
+
+        It is stored under the detected type's extension, never the name it
+        was sent with (a PNG named "photo.html" would be served as a page).
+        """
+        from media_library.upload_validation import InvalidImage, store_as_detected_image
+
+        try:
+            store_as_detected_image(value)
+        except InvalidImage as exc:
+            raise serializers.ValidationError(exc.message) from exc
+        return value

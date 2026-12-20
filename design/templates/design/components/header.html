@@ -1,4 +1,4 @@
-{% load i18n static theme_tags announcements_tags merchant_trans %}
+{% load i18n static theme_tags announcements_tags merchant_trans rich_text_tags style_css %}
 {# Dynamic Header Component - Renders widgets from HeaderTemplate #}
 {# Supports page-specific header selection and hidden state #}
 
@@ -29,9 +29,9 @@
                          {% if ann.show_modal %}data-modal-id="{{ ann.id }}"{% endif %}
                          {% if ann.show_modal %}role="button" tabindex="0"{% endif %}>
                         {% if not ann.show_modal and ann.resolved_url %}
-                            <a href="{{ ann.resolved_url }}" class="announcement-item-text announcement-link">{{ ann.title|safe }}</a>
+                            <a href="{{ ann.resolved_url }}" class="announcement-item-text announcement-link">{{ ann.title|basic_text }}</a>
                         {% else %}
-                            <span class="announcement-item-text">{{ ann.title|safe }}</span>
+                            <span class="announcement-item-text">{{ ann.title|basic_text }}</span>
                         {% endif %}
                         {% if ann.show_modal and ann.link_text %}
                             <button type="button" class="announcement-modal-trigger" data-announcement-id="{{ ann.id }}">{{ ann.link_text }}</button>
@@ -238,7 +238,7 @@
 
     {# Custom CSS #}
     {% if header.custom_css %}
-    <style>{{ header.custom_css|safe }}</style>
+    <style>{{ header.custom_css|style_css }}</style>
     {% endif %}
 </header>
 

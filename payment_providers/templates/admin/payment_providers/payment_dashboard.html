@@ -1,5 +1,5 @@
 {% extends "admin/base_site.html" %}
-{% load i18n static humanize currency_tags %}
+{% load i18n static humanize currency_tags script_json %}
 
 {% block title %}{% trans "Payment Dashboard" %} | {{ site_settings.site_name }} | Spwig{% endblock %}
 
@@ -511,9 +511,9 @@
 
 <script type="application/json" id="payment-dashboard-data">
 {
-    "revenueOverTime": {{ revenue_over_time_json|safe }},
-    "transactionByStatus": {{ transaction_by_status_json|safe }},
-    "paymentMethods": {{ payment_methods_json|safe }},
+    "revenueOverTime": {{ revenue_over_time_json|script_json }},
+    "transactionByStatus": {{ transaction_by_status_json|script_json }},
+    "paymentMethods": {{ payment_methods_json|script_json }},
     "currentPeriod": "{{ current_period|escapejs }}",
     "compareEnabled": {{ compare_enabled|yesno:"true,false" }},
     "currentGrouping": "{{ current_grouping|escapejs }}",

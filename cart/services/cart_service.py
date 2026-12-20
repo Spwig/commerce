@@ -24,6 +24,9 @@ from ..models import Cart, CartItem
 
 logger = logging.getLogger(__name__)
 
+# Told when placing an order finds a price changed since it was added
+PRICES_CHANGED = _("Prices in your cart changed; please review your cart.")
+
 
 class CartService:
     """Service class for cart operations"""
@@ -451,7 +454,9 @@ class CartService:
                     # Validate that the selected variant belongs to the product
                     selected_variant_id = variant_selections[bundle_item.id]
                     if not ProductVariant.objects.filter(
-                        id=selected_variant_id, product=bundle_item.component_product
+                        id=selected_variant_id,
+                        product=bundle_item.component_product,
+                        is_active=True,
                     ).exists():
                         return (
                             False,
@@ -1104,6 +1109,13 @@ class CartService:
                 logger.exception("Could not reserve stock for cart item %s", target.pk)
 
     @staticmethod
+    def _move_voucher_notices(source: Cart, target: Cart) -> None:
+        """Carry notices about vouchers taken off ``source`` over to ``target``."""
+        notices = source.pop_voucher_notices()
+        if notices:
+            target._keep_voucher_notices(notices)
+
+    @staticmethod
     def _merge_duplicate_carts(carts: list[Cart]) -> Cart:
         """
         Merge a list of duplicate Cart rows into one keeper.
@@ -1151,11 +1163,168 @@ class CartService:
                     v.cart = keeper
                     v.save(update_fields=["cart"])
 
+            # Notices not yet shown are for the same customer: keep them
+            CartService._move_voucher_notices(loser, keeper)
             loser.delete()
 
-        keeper.recalculate_voucher_discounts()
+        # Vouchers from two carts may not go together, and the keeper's customer
+        # may not qualify for one applied to the other: check them all again.
+        keeper.recalculate_voucher_discounts(customer=keeper.user)
         keeper.save(update_fields=["updated_at"])
         return keeper
+
+    @staticmethod
+    def _unit_price_now(
+        cart, product, variant, access_ctx, pricing_tier=None, subscription_plan=None, currency=None
+    ):
+        """
+        What one of this product costs in this cart now, as add_item charges it.
+
+        The member-aware effective (sale) price in the cart's currency (or
+        ``currency``), less a subscription tier's "Subscribe & Save" discount.
+        Placement prices the cart again with this, so a price changed since adding
+        is never charged stale. A subscription plan with a trial costs its trial price
+        here (``subscription_plan``): the first full cycle is charged when the trial ends.
+        """
+
+        from subscriptions.trials import checkout_unit_price, cycle_unit_price
+
+        # Important: use the *member-aware effective* price. The get_member_price*
+        # wrappers return the public effective (sale) price for non-members, so
+        # anonymous carts are unchanged; for an active member they apply the tier
+        # discount. This is the authoritative charged price — it must equal what
+        # the storefront shows, which resolves through the same methods.
+        cart_currency = str(currency or cart.effective_currency)
+        if cart_currency != str(product.price.currency):
+            if variant:
+                unit_price = variant.get_member_price_in_currency(cart_currency, access_ctx)
+            else:
+                unit_price = product.get_member_price_in_currency(cart_currency, access_ctx)
+        elif variant:
+            unit_price = variant.get_member_price(access_ctx)
+        else:
+            unit_price = product.get_member_price(access_ctx)
+
+        # Subscription lines carry the plan tier's "Subscribe & Save" discount
+        # from the very first cycle, so the checkout order matches every renewal
+        # (the fallback billing engine prices renewals via the same tier
+        # discount). We apply discount_percentage to the currency-correct
+        # effective price rather than PlanPricingTier.calculate_price(), which
+        # returns the product's base currency and would break a multi-currency
+        # cart total.
+        unit_price = cycle_unit_price(unit_price, pricing_tier)
+        if subscription_plan is not None:
+            unit_price = checkout_unit_price(subscription_plan, unit_price)
+        return unit_price
+
+    @staticmethod
+    def _in_cart_currency(cart: Cart, price):
+        """A price in the cart's currency, converted at the current rate, or None without a rate."""
+        from djmoney.money import Money
+
+        from exchange_rates.services.exchange_service import ExchangeRateService
+
+        target = str(cart.effective_currency)
+        try:
+            amount = ExchangeRateService().convert(price.amount, str(price.currency), target)
+            return Money(Decimal(str(amount)), target)
+        except Exception:
+            logger.exception("No rate to price a cart line from %s to %s", price.currency, target)
+            return None
+
+    @staticmethod
+    def reprice(cart: Cart) -> list[str]:
+        """
+        Price the cart's lines again as add_item would now, and update those that changed.
+
+        A line keeps the price it was added at until the cart changes, so a price
+        raised since then was charged at the old one. Lines priced from what the
+        customer chose are left as they are: bookings, gift card amounts, bundles
+        and configured products. When anything changed, the vouchers are worked out
+        again and the customer is told (see Cart.pop_voucher_notices).
+
+        Returns:
+            The names of the products whose price changed.
+        """
+        from djmoney.money import Money
+
+        from membership.pricing import resolve_access_context
+
+        access_ctx = resolve_access_context(cart.user)
+        cent = Decimal("0.01")
+        changed = []
+        lines = cart.items.filter(parent_bundle__isnull=True).select_related(
+            "product", "variant", "pricing_tier"
+        )
+        for item in lines:
+            product = item.product
+            if item.booking_data or product.product_type in ("bundle", "configurable", "gift_card"):
+                continue
+            try:
+                now = CartService._unit_price_now(
+                    cart,
+                    product,
+                    item.variant,
+                    access_ctx,
+                    item.pricing_tier if item.is_subscription else None,
+                    item.subscription_plan if item.is_subscription else None,
+                )
+            except Exception:
+                logger.exception("Could not price cart line %s again", item.pk)
+                continue
+            if str(now.currency) != str(cart.effective_currency):
+                now = CartService._in_cart_currency(cart, now)
+                if now is None:
+                    # No rate to convert at: sync_cart_currency's job. The line is
+                    # reported as changed so checkout stops and the customer looks
+                    # again, rather than paying a price that could not be checked.
+                    changed.append(product.name)
+                    continue
+            now = Money(now.amount.quantize(cent), now.currency)
+            was = item.unit_price
+            if was is not None and str(was.currency) == str(now.currency):
+                if was.amount.quantize(cent) == now.amount:
+                    continue
+            item.unit_price = now
+            # The anchor a currency switch converts from keeps its currency: a
+            # customised line's customisation anchors are in it too. So it is
+            # priced again in that currency, not replaced by the cart's.
+            anchor = item.base_unit_price
+            if anchor is None or str(anchor.currency) == str(now.currency):
+                item.base_unit_price = now
+            else:
+                try:
+                    in_anchor = CartService._unit_price_now(
+                        cart,
+                        product,
+                        item.variant,
+                        access_ctx,
+                        item.pricing_tier if item.is_subscription else None,
+                        item.subscription_plan if item.is_subscription else None,
+                        currency=str(anchor.currency),
+                    )
+                    if str(in_anchor.currency) == str(anchor.currency):
+                        item.base_unit_price = Money(
+                            in_anchor.amount.quantize(cent), in_anchor.currency
+                        )
+                except Exception:
+                    logger.exception("Could not price cart line %s in its anchor currency", item.pk)
+            item.save(
+                update_fields=[
+                    "unit_price",
+                    "unit_price_currency",
+                    "base_unit_price",
+                    "base_unit_price_currency",
+                    "updated_at",
+                ]
+            )
+            changed.append(product.name)
+
+        if changed:
+            cart.recalculate_voucher_discounts()
+            cart._keep_voucher_notices([str(PRICES_CHANGED)])
+            CartService._sync_checkout_session(cart)
+        return changed
 
     @staticmethod
     @transaction.atomic
@@ -1209,8 +1378,10 @@ class CartService:
         except Product.DoesNotExist:
             return False, _("Product not found"), None
 
-        # Validate product is not deleted
-        if product.is_deleted:
+        # Only what the store sells through this channel: published, not deleted, and
+        # not kept for the other channel. Bundle and configurator parts are added below
+        # without coming through here, so a hidden or till-only part still sells as one.
+        if not product.sellable_on(channel):
             return False, _("This product is no longer available"), None
 
         # Gift card sales are live as of P2.3 (the issuance receiver in
@@ -1260,7 +1431,7 @@ class CartService:
         variant = None
         if variant_id:
             try:
-                variant = ProductVariant.objects.get(id=variant_id, product=product)
+                variant = ProductVariant.objects.get(id=variant_id, product=product, is_active=True)
             except ProductVariant.DoesNotExist:
                 return False, _("Product variant not found"), None
 
@@ -1296,8 +1467,6 @@ class CartService:
         # Get unit price — use customer's currency when multi-currency is enabled
         from core.utils import get_default_currency
 
-        cart_currency = cart.effective_currency
-
         # If cart has no currency yet, set it from the customer's preference
         # or fall back to store default
         if not cart.currency:
@@ -1308,44 +1477,22 @@ class CartService:
                 # Display-only mode: cart always operates in base currency
                 if getattr(settings, "multi_currency_checkout_mode", "full") == "display_only":
                     cart.currency = settings.default_currency
-                    cart_currency = settings.default_currency
                 else:
                     cart.currency = customer_currency
-                    cart_currency = customer_currency
             else:
                 cart.currency = get_default_currency()
-                cart_currency = cart.currency
             cart.save(update_fields=["currency"])
 
-        # Get price in the cart's operating currency.
-        # Important: use the *member-aware effective* price. The get_member_price*
-        # wrappers return the public effective (sale) price for non-members, so
-        # anonymous carts are unchanged; for an active member they apply the tier
-        # discount. This is the authoritative charged price — it must equal what
-        # the storefront shows, which resolves through the same methods.
+        # Get price in the cart's operating currency (see _unit_price_now).
         # access_ctx was resolved for the purchase gate above; reuse it.
-        if cart_currency != str(product.price.currency):
-            if variant:
-                unit_price = variant.get_member_price_in_currency(cart_currency, access_ctx)
-            else:
-                unit_price = product.get_member_price_in_currency(cart_currency, access_ctx)
-        elif variant:
-            unit_price = variant.get_member_price(access_ctx)
-        else:
-            unit_price = product.get_member_price(access_ctx)
-
-        # Subscription lines carry the plan tier's "Subscribe & Save" discount
-        # from the very first cycle, so the checkout order matches every renewal
-        # (the fallback billing engine prices renewals via the same tier
-        # discount). We apply discount_percentage to the currency-correct
-        # effective price rather than PlanPricingTier.calculate_price(), which
-        # returns the product's base currency and would break a multi-currency
-        # cart total.
-        if is_subscription and pricing_tier and pricing_tier.discount_percentage:
-            from djmoney.money import Money
-
-            multiplier = Decimal("1.00") - (pricing_tier.discount_percentage / Decimal("100"))
-            unit_price = Money(unit_price.amount * multiplier, unit_price.currency)
+        unit_price = CartService._unit_price_now(
+            cart,
+            product,
+            variant,
+            access_ctx,
+            pricing_tier if is_subscription else None,
+            subscription_plan if is_subscription else None,
+        )
 
         # Handle bundle products - split into components
         if product.product_type == "bundle":
@@ -1848,11 +1995,15 @@ class CartService:
                 items_merged += 1
                 continue
 
-            # Check if identical item (same product, variant, AND customizations) exists in target cart
+            # Check if identical item (same product, variant, AND customizations) exists in target cart.
+            # A one-time line never joins a subscription line (or one on another plan): it
+            # would be billed as the subscription, at its trial price when it has a trial.
             existing_items = target_cart.items.filter(
                 product=item.product,
                 variant=item.variant,
                 parent_bundle__isnull=True,  # Only match standalone items
+                is_subscription=item.is_subscription,
+                subscription_plan=item.subscription_plan,
             )
 
             # Find item with matching customizations
@@ -1879,11 +2030,14 @@ class CartService:
                 voucher.cart = target_cart
                 voucher.save()
 
-        # Delete source cart
+        # Delete source cart, keeping any notices not yet shown
+        CartService._move_voucher_notices(source_cart, target_cart)
         source_cart.delete()
 
-        # Recalculate target cart
-        target_cart.recalculate_voucher_discounts()
+        # Recalculate target cart. The vouchers carried across were applied to
+        # another cart, maybe as a guest: check them all again, against the
+        # target's customer and the vouchers already there.
+        target_cart.recalculate_voucher_discounts(customer=target_cart.user)
         target_cart.save(update_fields=["updated_at"])
 
         message = _("{count} items merged into cart").format(count=items_merged)

@@ -1,5 +1,5 @@
 ---
-title: Começando com o POS
+title: Primeiros passos com o POS
 ---
 
 <!-- screenshots-needed:
@@ -17,115 +17,122 @@ title: Começando com o POS
   save-to: core/static/core/admin/img/help/pos/
 -->
 
-O Spwig POS transforma qualquer tablet ou navegador em um caixa registrador completo — conectado ao seu catálogo de produtos, estoque e histórico de pedidos. Este checklist guia você desde uma instalação nova até realizar sua primeira venda. Cada etapa vincula-se a um tópico dedicado se você quiser os detalhes completos.
+O Spwig POS transforma qualquer tablet ou navegador em um caixa completo para loja física — conectado ao seu catálogo de produtos, estoque e histórico de pedidos. Esta lista de verificação o guia desde uma instalação nova até a realização da sua primeira venda. Cada etapa possui um link para um tópico dedicado, caso deseje os detalhes completos.
 
-![Dashboard do POS](/static/core/admin/img/help/pos/getting-started-dashboard.webp)
+![Painel do POS](/static/core/admin/img/help/pos/getting-started-dashboard.webp)
 
-## Etapa 1: Ativar o POS para um local de loja
+## Etapa 1: Ativar o POS para uma localização da loja
 
-Os terminais POS estão vinculados a um local físico de loja. No Spwig, os locais de loja são armazéns marcados como locais de varejo.
+Os terminais do POS estão vinculados a uma localização física da loja. No Spwig, as localizações da loja são armazéns marcados como localizações de varejo.
 
-1. Navegue até **Catálogo > Armazéns** no seu menu lateral de administração.
-2. Abra o armazém que deseja usar como loja, ou crie um novo.
-3. Ative o interruptor **Local de varejo** e insira um **nome de exibição do POS** (ex: "Loja da Avenida Principal"). Esse nome aparece nos recibos e no seletor de terminal.
+1. Navegue até **Catálogo > Armazéns** na barra lateral do seu painel administrativo.
+2. Abra o armazém que deseja usar como loja ou crie um novo.
+3. Marque a opção **Localização de varejo** e insira um **Nome de exibição do POS** (ex.: "Loja da Rua Principal"). Este nome aparecerá nos recibos e no seletor de terminais.
 4. Salve o armazém.
 
-Se você tiver várias lojas ou quiser agrupá-las para relatórios regionais, crie primeiro um **Grupo de Lojas** em **POS > Grupos de Lojas**, depois atribua cada armazém a esse grupo. Os grupos de lojas permitem que você defina uma moeda, fuso horário e modelo de recibo compartilhados que todos os locais no grupo herdam.
+Se você tiver várias lojas ou desejar agrupá-las para relatórios regionais, crie primeiro um **Grupo de Lojas** em **POS > Grupos de Lojas** e, em seguida, atribua cada armazém a esse grupo. Os grupos de lojas permitem definir uma moeda, fuso horário e modelo de recibo compartilhados, que todas as localizações do grupo herdarão.
 
 ## Etapa 2: Criar ou verificar pelo menos uma conta de funcionário com acesso ao POS
 
-Seus funcionários logam no POS usando as mesmas credenciais que usam para o admin do Spwig. Qualquer conta de funcionário com status **Ativo** e pelo menos a permissão `pos_admin` pode acessar o POS.
+Seus funcionários fazem login no POS usando as mesmas credenciais que utilizam para o painel administrativo do Spwig. Qualquer conta de funcionário com status **Ativo** e pelo menos a permissão `pos_admin` pode acessar o POS.
 
-Para verificar ou conceder acesso, vá até **Configurações > Gerenciamento de Funcionários**, abra a conta do funcionário e confirme se ele tem o papel de POS adequado atribuído. Não é necessário uma conta de POS separada.
+Para verificar ou conceder acesso, vá para **Configurações > Gerenciamento de Funcionários**, abra a conta do funcionário e confirme se ele tem o papel de POS apropriado atribuído. Não é necessária uma conta separada para o POS.
+
+> **Login com verificação em duas etapas no caixa:** se uma conta usar login com verificação em duas etapas, o caixa solicitará o código do aplicativo autenticador após a senha. Um código de recuperação também funciona.
 
 ## Etapa 3: Registrar seu primeiro terminal POS
 
-Um terminal representa um único caixa ou dispositivo. Você o registra no admin, depois associa um dispositivo físico a ele usando um código de emparelhamento único.
+Um terminal representa um único caixa ou dispositivo. Você o registra no painel administrativo e, em seguida, vincula um dispositivo físico a ele usando um código de pareamento de uso único.
 
 1. Navegue até **POS > Terminais POS** e clique em **+ Adicionar Terminal POS**.
-2. Dê ao terminal um nome (ex: "Caixa da Frente") e atribua-o ao local de loja que ativou na Etapa 1.
-3. Salve o terminal. O Spwig gera um **código de emparelhamento de 8 caracteres** — você verá ele na página de detalhes do terminal.
+2. Dê um nome ao terminal (ex.: "Caixa da Frente") e atribua-o à localização da loja que você ativou na Etapa 1.
+3. Salve o terminal. O Spwig gera um **código de pareamento de 8 caracteres** — você o verá na página de detalhes do terminal.
 4. No dispositivo que deseja usar como caixa, abra um navegador e acesse `/pos/`.
-5. Insira o código de emparelhamento quando solicitado. O dispositivo agora está vinculado a este terminal.
+5. Insira o código de pareamento quando solicitado. O dispositivo agora está vinculado a este terminal.
 
-O código de emparelhamento é de uso único. Se você precisar reemparelhar um dispositivo, abra o terminal no admin e clique em **Regenerar código de emparelhamento**.
+O código de pareamento é de uso único. Se precisar vincular novamente um dispositivo, abra o terminal no painel administrativo e clique em **Regenerar código de pareamento**.
 
-Para opções de configuração de hardware (impressoras de recibos, leitores de código de barras, caixas registradoras), consulte [Configuração do Terminal POS](pos-terminal-setup).
+Para opções de configuração de hardware (impressora de recibos, leitor de código de barras, gaveta de dinheiro), consulte [Configuração do Terminal POS](pos-terminal-setup).
 
 ## Etapa 4: Configurar um provedor de pagamento
 
-O provedor de pagamento conecta seus leitores de cartão a uma rede de pagamento, como o Stripe Terminal ou o Square. Use o assistente de configuração de 5 etapas para inserir suas credenciais.
+O provedor de pagamento conecta seus leitores de cartão a uma rede de pagamento, como Stripe Terminal ou Square. Use o assistente de configuração em 5 etapas para inserir suas credenciais.
 
 1. Navegue até **POS > Provedores de Pagamento** e clique em **Configurar provedor**.
 2. O assistente abre em `/admin/pos/terminal-provider/wizard/step1/`.
 
-![Assistente do Provedor de Pagamento](/static/core/admin/img/help/pos/getting-started-provider-wizard-step1.webp)
+![Assistente de Provedor de Pagamento](/static/core/admin/img/help/pos/getting-started-provider-wizard-step1.webp)
 
-3. Selecione seu provedor (ex: **Stripe Terminal**) e siga as instruções na tela por todas as cinco etapas: selecionar provedor → instruções de configuração → inserir credenciais → testar conexão → configurar local.
-4. Um distintivo verde **Conectado** confirma que a integração está ativa.
+3.
 
-Se você precisar apenas de dinheiro e entrada manual de cartão, selecione **Manual** como provedor — nenhuma credencial é necessária.
+Selecione seu provedor (por exemplo, **Stripe Terminal**) e siga as instruções na tela por todos os cinco passos: selecionar provedor → instruções de configuração → inserir credenciais → testar conexão → configurar localização.
+4.
 
-Para campos de credenciais detalhados para cada provedor compatível, veja [Configuração do Provedor de Pagamento POS](pos-payment-provider-setup).
+Um selo verde **Conectado** confirma que a integração está ativa.
 
-## Etapa 5: Emparelhar um leitor de cartão
+Se você precisar apenas de dinheiro e entrada manual de cartão, selecione **Manual** como o provedor — nenhuma credencial é necessária.
 
-Com um provedor de pagamento conectado, você pode emparelhar um leitor de cartão físico a um de seus terminais usando o assistente de 3 etapas do leitor.
+Para obter detalhes sobre os campos de credenciais para cada provedor compatível, consulte [Configuração do Provedor de Pagamento do Ponto de Venda](pos-payment-provider-setup).
 
-1. Navegue até **POS > Leitores de Cartão** e clique em **Adicionar leitor**.
+## Etapa 5: Associar um leitor de cartões
+
+Com um provedor de pagamento conectado, você pode associar um leitor de cartão físico a um dos seus terminais usando o assistente de leitor de 3 etapas.
+
+1. Navegue até **POS > Leitores de Cartões** e clique em **Adicionar leitor**.
 2. O assistente de leitor começa em `/admin/pos/reader/wizard/step1/`.
-3. Selecione seu provedor, depois escolha **Registrar novo dispositivo** (insira o código mostrado na tela do leitor) ou **Descobrir existente** (Spwig busca leitores já registrados com o provedor).
+3. Selecione seu provedor e escolha entre **Registrar novo dispositivo** (insira o código exibido na tela do leitor) ou **Descobrir existente** (o Spwig busca leitores já registrados com o provedor).
 4. Na etapa final, atribua o leitor ao terminal que você criou na Etapa 3.
 
-Cada terminal suporta um leitor de cartão atribuído. Você pode reatribuir leitores a qualquer momento da lista de Leitores de Cartão.
+Cada terminal suporta um leitor de cartão atribuído. Você pode reatribuir leitores a qualquer momento a partir da lista de leitores de cartões.
 
-## Etapa 6: Projetar seu recibo (opcional para o primeiro dia)
+## Etapa 6: Projete seu comprovante (opcional para o primeiro dia)
 
-Spwig cria um modelo de recibo padrão automaticamente. Você pode começar a vender imediatamente sem tocar nele — o padrão imprime o nome da sua loja, endereço, venda detalhada, método de pagamento e um rodapé "Obrigado pela sua compra!".
+O Spwig cria automaticamente um modelo de comprovante padrão. Você pode começar a vender imediatamente sem tocá-lo — o comprovante padrão imprime o nome da sua loja, endereço, venda detalhada, método de pagamento e um rodapé com "Obrigado pela sua compra!".
 
-Quando estiver pronto para personalizar, vá até **POS > Modelos de Recibo**. As opções incluem seu logotipo, número de identificação fiscal, promoção de código QR, política de devolução e largura de papel (58mm ou 80mm para impressoras térmicas). Você pode criar modelos separados por loja ou por grupo de lojas.
+Quando estiver pronto para personalizar, acesse **POS > Modelos de Comprovante**. As opções incluem seu logotipo, número de identificação fiscal, código QR de promoção, política de devolução e largura do papel (58mm ou 80mm para impressoras térmicas). Você pode criar modelos separados por loja ou grupo de lojas.
 
-## Etapa 7: Abrir seu primeiro turno
+## Etapa 7: Abra seu primeiro turno
 
-Turnos rastreiam quem processou as vendas e quanto dinheiro deve estar na caixa. Os caixas abrem e fecham turnos no próprio POS.
+Os turnos rastreiam quem processou as vendas e quanto dinheiro deve estar no caixa. Atendentes abrem e encerram os turnos no próprio POS.
 
-1. No dispositivo emparelhado, vá para `/pos/` e faça login com suas credenciais de funcionário.
+1. Em um dispositivo associado, acesse `/pos/` e faça login com suas credenciais de funcionário.
 2. Selecione o terminal e a localização da loja.
-3. Spwig solicita que você **conte o saldo inicial** — insira o valor em dinheiro já presente na caixa (insira `0` se a caixa estiver vazia).
+3. O Spwig solicita que você **conte o valor inicial** — insira o valor em dinheiro já no caixa (insira `0` se o caixa estiver vazio).
 4. Toque em **Abrir Turno**. O caixa agora está pronto para vender.
 
-Para uma explicação completa sobre turnos, movimentos de dinheiro e relatórios de reconciliação, veja [Gerenciamento de Turnos POS](pos-shifts).
+Para uma explicação completa sobre os turnos, movimentações de caixa e relatórios de conciliação, consulte [Gerenciando os Turnos do POS](pos-shifts).
 
-## Etapa 8: Efetuar sua primeira venda
+## Etapa 8: Registre sua primeira venda
 
-Uma vez que um turno esteja aberto, vender é direto:
+Assim que um turno estiver aberto, vender é simples:
 
-1. Procure produtos pelo nome, escaneie um código de barras ou navegue por categorias para adicionar itens ao carrinho.
-2. Aplique um desconto ou um código de voucher, se necessário.
-3. Toque em **Cobrar** para iniciar o pagamento. Escolha o método de pagamento (dinheiro, cartão via leitor ou pagamento dividido).
-4. Para pagamentos com cartão, o leitor solicita ao cliente que toque ou insira seu cartão.
-5. O recibo é impresso automaticamente (ou exibe uma opção de recibo digital). O pedido é salvo no seu histórico de pedidos em tempo real.
+1. Procure produtos pelo nome, varra o código de barras ou navegue pelas categorias para adicionar itens ao carrinho.
+2. Aplique um desconto ou código de cupom, se necessário.
+3. Toque em **Cobrar** para iniciar o pagamento. Escolha o método de pagamento (dinheiro, cartão pelo leitor ou pagamento misto).
+4. Para pagamentos com cartão, o leitor pede ao cliente que toque ou insira seu cartão.
+5. O comprovante é impresso automaticamente (ou exibe uma opção de comprovante digital). O pedido é salvo em seu histórico de pedidos em tempo real.
 
-## Etapa 9: Fechar o turno no final do dia
+## Etapa 9: Encerre o turno ao final do dia
 
-Fechar um turno bloqueia o caixa e gera um resumo de reconciliação.
+Encerrar um turno trava o caixa e produz um resumo de conciliação.
 
-1. No menu POS, toque em **Fechar Turno**.
-2. Conte o dinheiro na caixa e insira o total quando solicitado.
-3. Spwig calcula o dinheiro esperado com base no saldo inicial, vendas em dinheiro e quaisquer movimentos de dinheiro durante o turno, e mostra a diferença para você.
-4. Confirme para fechar. O relatório do turno é salvo e visível em **POS > Turnos** no seu painel de administração.
+1. A partir do menu do POS, toque em **Encerrar Turno**.
+2. Conte o dinheiro no caixa e insira o total quando solicitado.
+3. O Spwig calcula o dinheiro esperado com base no valor inicial, vendas em dinheiro e quaisquer movimentações de caixa durante o turno e mostra a diferença para você.
+4. Confirme para encerrar. O relatório do turno é salvo e visível em **POS > Turnos** no seu admin.
 
-Registre qualquer dinheiro removido ou adicionado à caixa durante o dia como **movimentos de dinheiro** (via menu de turno) em vez de ajustar o total de fechamento — isso mantém sua reconciliação precisa.
+Registre qualquer dinheiro removido ou adicionado ao caixa durante o dia como **movimentações de caixa** (por meio do menu do turno) em vez de ajustar a contagem final — isso mantém sua conciliação precisa.
 
 ## Dicas
 
-- Conclua as Etapas 1 a 5 antes do seu primeiro dia de negócios.
+- Conclua os Passos 1 a 5 antes do primeiro dia de negócios.
 
-As Etapas 6 a 9 podem ser feitas no dia.
-- Use uma senha forte, mas memorável para os funcionários — os funcionários do POS digitam suas credenciais no caixa, então senhas excessivamente complexas os atrasam.
-- Se o leitor de cartão não aparecer online, clique em **Sincronizar leitores** na página de Leitores de Cartão para buscar o status mais recente do seu provedor.
-- Teste o fluxo completo (abrir turno → venda → recibo → fechar turno) com uma transação de teste de $0,01 antes do período de negócios movimentado.
-- O POS funciona offline para vendas básicas em dinheiro.
 
-Pagamentos com terminal de cartão requerem uma conexão com a internet para autorizar.
-- Você pode ter múltiplos terminais em uma única localização de loja — adicione um novo registro de terminal no administrador e associe-o a um dispositivo diferente.
+Os passos 6 a 9 podem ser feitos no dia.
+- Use uma senha forte, mas fácil de lembrar — os funcionários do POS digitam suas credenciais no balcão, então senhas excessivamente complexas os atrapalham.
+- Se o leitor de cartões não aparecer online, clique em **Sincronizar leitores** na página de leitores de cartões para buscar o status mais recente do seu provedor.
+- Teste o fluxo completo (abrir turno → venda → comprovante → encerrar turno) com uma transação de teste de $0,01 antes da sua alta temporada de negócios.
+- O POS funciona offline para vendas básicas à vista.
+
+Pagamentos com terminal de cartão exigem uma conexão com a internet para autorização.
+- Você pode ter múltiplos terminais em um mesmo local da loja — adicione um novo registro de terminal no painel de administração e o associe a um dispositivo diferente.

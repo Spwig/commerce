@@ -73,7 +73,11 @@ class TestNoDrift:
             result = OrderPlacementService.place_order(PlacementRequest(session=priced_session))
 
         m.assert_called_once_with(
-            priced_session, clear_session=True, channel="web", earlier_attempts_closed=False
+            priced_session,
+            clear_session=True,
+            channel="web",
+            earlier_attempts_closed=False,
+            payment_provider=None,
         )
         assert result.ok is True
         assert result.order is SENTINEL_ORDER
@@ -85,7 +89,11 @@ class TestNoDrift:
                 PlacementRequest(session=priced_session, clear_session=False)
             )
         m.assert_called_once_with(
-            priced_session, clear_session=False, channel="web", earlier_attempts_closed=False
+            priced_session,
+            clear_session=False,
+            channel="web",
+            earlier_attempts_closed=False,
+            payment_provider=None,
         )
 
     def test_channel_is_forwarded_to_create_order(self, priced_session):
@@ -94,7 +102,11 @@ class TestNoDrift:
                 PlacementRequest(session=priced_session, channel="agent")
             )
         m.assert_called_once_with(
-            priced_session, clear_session=True, channel="agent", earlier_attempts_closed=False
+            priced_session,
+            clear_session=True,
+            channel="agent",
+            earlier_attempts_closed=False,
+            payment_provider=None,
         )
 
     def test_closed_earlier_attempts_are_not_closed_again(self, priced_session):

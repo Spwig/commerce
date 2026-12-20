@@ -166,6 +166,7 @@
                         </div>
                     </div>
                     <div class="form-row field-site_url">
+                        {% if "site_url" in adminform.form.fields %}
                         {{ adminform.form.site_url.errors }}
                         <div>
                             {{ adminform.form.site_url.label_tag }}
@@ -174,8 +175,16 @@
                                 <div class="help">{{ adminform.form.site_url.help_text|safe }}</div>
                             {% endif %}
                         </div>
+                        {% else %}
+                        {% comment %}Only the owner changes it; other staff see what it is{% endcomment %}
+                        <div>
+                            <label>{% trans "Site URL" %}:</label>
+                            <div class="readonly">{{ original.site_url|default:_("Not set") }}</div>
+                        </div>
+                        {% endif %}
                     </div>
                     <div class="form-row field-headless_storefront_url">
+                        {% if "headless_storefront_url" in adminform.form.fields %}
                         {{ adminform.form.headless_storefront_url.errors }}
                         <div>
                             {{ adminform.form.headless_storefront_url.label_tag }}
@@ -184,6 +193,13 @@
                                 <div class="help">{{ adminform.form.headless_storefront_url.help_text|safe }}</div>
                             {% endif %}
                         </div>
+                        {% else %}
+                        {% comment %}Only the owner changes it; other staff see what it is{% endcomment %}
+                        <div>
+                            <label>{% trans "Headless Storefront URL" %}:</label>
+                            <div class="readonly">{{ original.headless_storefront_url|default:_("Not set") }}</div>
+                        </div>
+                        {% endif %}
                     </div>
                     <div class="form-row field-site_description">
                         {{ adminform.form.site_description.errors }}
@@ -405,9 +421,9 @@
             <h2><i class="fas fa-mail-bulk"></i> {% trans "Email Delivery Mode" %}</h2>
             <p class="help form-card-spacer">{% trans "Control how outgoing emails are handled across your entire store." %}</p>
 
-            {% if adminform.form.email_delivery_mode.value != "live" %}
+            {% if original.email_delivery_mode != "live" %}
             <div class="messagelist form-card-spacer">
-                {% if adminform.form.email_delivery_mode.value == "paused" %}
+                {% if original.email_delivery_mode == "paused" %}
                 <li class="warning">
                     <i class="fas fa-pause-circle"></i>
                     {% trans "Email delivery is currently paused. Emails will be held and released when you switch back to Live." %}
@@ -415,7 +431,7 @@
                     <strong>{{ held_email_count }} {% trans "email(s) currently held." %}</strong>
                     {% endif %}
                 </li>
-                {% elif adminform.form.email_delivery_mode.value == "log_only" %}
+                {% elif original.email_delivery_mode == "log_only" %}
                 <li class="warning">
                     <i class="fas fa-file-alt"></i>
                     {% trans "Email delivery is in Log Only mode. Emails are recorded in the outbox for review but will never be delivered." %}
@@ -427,6 +443,7 @@
             <div class="two-column-layout">
                 <div class="column">
                     <div class="form-row field-email_delivery_mode">
+                        {% if "email_delivery_mode" in adminform.form.fields %}
                         {{ adminform.form.email_delivery_mode.errors }}
                         <div>
                             {{ adminform.form.email_delivery_mode.label_tag }}
@@ -435,10 +452,18 @@
                                 <div class="help">{{ adminform.form.email_delivery_mode.help_text|safe }}</div>
                             {% endif %}
                         </div>
+                        {% else %}
+                        {% comment %}Only the owner changes it; other staff see what it is{% endcomment %}
+                        <div>
+                            <label>{% trans "Email Delivery Mode" %}:</label>
+                            <div class="readonly">{{ original.get_email_delivery_mode_display }}</div>
+                        </div>
+                        {% endif %}
                     </div>
                 </div>
                 <div class="column">
                     <div class="form-row field-email_test_redirect_address">
+                        {% if "email_test_redirect_address" in adminform.form.fields %}
                         {{ adminform.form.email_test_redirect_address.errors }}
                         <div>
                             {{ adminform.form.email_test_redirect_address.label_tag }}
@@ -447,6 +472,14 @@
                                 <div class="help">{{ adminform.form.email_test_redirect_address.help_text|safe }}</div>
                             {% endif %}
                         </div>
+                        {% else %}
+                        {# Only the owner changes it; other staff see what it is #}
+                        <div>
+                            <label>{% trans "Test Redirect Email" %}:</label>
+                            <div class="readonly">{{ original.email_test_redirect_address|default:_("Not set") }}</div>
+                            <div class="help">{{ test_redirect_help }}</div>
+                        </div>
+                        {% endif %}
                     </div>
                 </div>
             </div>
@@ -2016,6 +2049,49 @@
                     </div>
                 </div>
                 <div class="column"></div>
+            </div>
+        </div>
+
+        <div class="form-card">
+            <h2><i class="fas fa-mobile-alt"></i> {% trans "Phone Verification by SMS" %}</h2>
+            <p class="help-text">
+                {% trans "Customers verify their phone number with a code sent by text message. Each code is a text you pay for, so codes go only to mobile numbers in the countries below, and only up to your daily limit." %}
+            </p>
+            <div class="two-column-layout">
+                <div class="column">
+                    <div class="form-row field-sms_verification_enabled">
+                        {{ adminform.form.sms_verification_enabled.errors }}
+                        <div>
+                            {{ adminform.form.sms_verification_enabled.label_tag }}
+                            {{ adminform.form.sms_verification_enabled }}
+                            {% if adminform.form.sms_verification_enabled.help_text %}
+                                <div class="help">{{ adminform.form.sms_verification_enabled.help_text|safe }}</div>
+                            {% endif %}
+                        </div>
+                    </div>
+                    <div class="form-row field-sms_verification_daily_limit">
+                        {{ adminform.form.sms_verification_daily_limit.errors }}
+                        <div>
+                            {{ adminform.form.sms_verification_daily_limit.label_tag }}
+                            {{ adminform.form.sms_verification_daily_limit }}
+                            {% if adminform.form.sms_verification_daily_limit.help_text %}
+                                <div class="help">{{ adminform.form.sms_verification_daily_limit.help_text|safe }}</div>
+                            {% endif %}
+                        </div>
+                    </div>
+                </div>
+                <div class="column">
+                    <div class="form-row field-sms_verification_countries">
+                        {{ adminform.form.sms_verification_countries.errors }}
+                        <div>
+                            {{ adminform.form.sms_verification_countries.label_tag }}
+                            {{ adminform.form.sms_verification_countries }}
+                            {% if adminform.form.sms_verification_countries.help_text %}
+                                <div class="help">{{ adminform.form.sms_verification_countries.help_text|safe }}</div>
+                            {% endif %}
+                        </div>
+                    </div>
+                </div>
             </div>
         </div>
     </div>

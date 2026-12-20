@@ -4,6 +4,7 @@ REST API endpoints for help system
 """
 
 import re
+import secrets
 from datetime import UTC, datetime
 
 from django.conf import settings
@@ -20,7 +21,7 @@ from drf_spectacular.utils import (
 )
 from rest_framework import status, viewsets
 from rest_framework.decorators import action, api_view, permission_classes
-from rest_framework.permissions import BasePermission, IsAdminUser
+from rest_framework.permissions import BasePermission
 from rest_framework.response import Response
 
 from core.api.help_serializers import (
@@ -33,7 +34,10 @@ from core.api.help_serializers import (
     HelpTopicDetailSerializer,
     HelpTopicListSerializer,
 )
+from core.client_ip import client_ip
 from core.models import HelpCategory, HelpFeedback, HelpTopic, HelpView
+from staff_roles.permissions import IsStaffMember
+from staff_roles.storefront_tokens import acts_as_staff
 
 
 @extend_schema_view(
@@ -60,7 +64,7 @@ class HelpCategoryViewSet(viewsets.ReadOnlyModelViewSet):
         published_topics_count=Count("topics", filter=Q(topics__is_published=True))
     ).order_by("order", "name")
     serializer_class = HelpCategorySerializer
-    permission_classes = [IsAdminUser]
+    permission_classes = [IsStaffMember]
     lookup_field = "slug"
     pagination_class = None  # Disable pagination for help categories
 
@@ -115,7 +119,7 @@ class HelpTopicViewSet(viewsets.ReadOnlyModelViewSet):
     ``core/static/core/admin/js/help-system.js``.
     """
 
-    permission_classes = [IsAdminUser]
+    permission_classes = [IsStaffMember]
     lookup_field = "slug"
     pagination_class = None  # Disable pagination for help topics
 
@@ -426,7 +430,7 @@ class HelpFeedbackViewSet(viewsets.ReadOnlyModelViewSet):
 
     queryset = HelpFeedback.objects.all().select_related("topic", "user").order_by("-created_at")
     serializer_class = HelpFeedbackSerializer
-    permission_classes = [IsAdminUser]
+    permission_classes = [IsStaffMember]
     pagination_class = None  # Disable pagination for help feedback
 
     def get_queryset(self):
@@ -451,8 +455,8 @@ class IsAdminOrHasAPIToken(BasePermission):
     """
 
     def has_permission(self, request, view):
-        # Check if user is authenticated admin
-        if request.user and request.user.is_authenticated and request.user.is_staff:
+        # Check if user is authenticated admin (never by a storefront API token)
+        if acts_as_staff(request.user):
             return True
 
         # Check if request has valid API token
@@ -477,12 +481,8 @@ def _check_api_token(request):
 
     token_string = auth_header.replace("Bearer ", "").strip()
 
-    # Get client IP for tracking
-    x_forwarded_for = request.META.get("HTTP_X_FORWARDED_FOR")
-    if x_forwarded_for:
-        ip_address = x_forwarded_for.split(",")[0].strip()
-    else:
-        ip_address = request.META.get("REMOTE_ADDR")
+    # The caller's address for tracking and the token's IP allowlist
+    ip_address = client_ip(request)
 
     # Method 1: Check database tokens (preferred)
     from core.models import APIToken
@@ -502,7 +502,9 @@ def _check_api_token(request):
 
     # Method 2: Check environment variable (legacy fallback)
     env_token = getattr(settings, "ADMIN_METADATA_API_TOKEN", None)
-    return bool(env_token and token_string == env_token)
+    return bool(
+        env_token and secrets.compare_digest(token_string.encode(), str(env_token).encode())
+    )
 
 
 def _extract_fieldsets_data(model_admin):

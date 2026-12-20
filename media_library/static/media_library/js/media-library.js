@@ -5,6 +5,21 @@
  */
 
 class MediaLibrary {
+  /**
+   * Escape text for markup or a quoted attribute. Local rather than
+   * AdminUtils.escapeHtml because the page builder loads this file without
+   * the admin utilities.
+   */
+  static escapeHtml(value) {
+    if (value === null || value === undefined) return '';
+    return String(value)
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;')
+      .replace(/'/g, '&#39;');
+  }
+
   constructor(options = {}) {
     // Singleton pattern: prevent multiple instances
     // Return early if instance already exists
@@ -33,6 +48,8 @@ class MediaLibrary {
         'image/gif',
         'image/webp',
         'image/svg+xml',
+        'image/x-icon',
+        'image/vnd.microsoft.icon',
         // Video formats
         'video/mp4',
         'video/webm',
@@ -539,43 +556,78 @@ class MediaLibrary {
       displayUrl = item.url || '';
     }
 
-    // Build dimensions text - only show if available
-    let dimensionsHTML = '';
-    if (item.width && item.height) {
-      let dimensionsText = `${item.width} × ${item.height}`;
-      if (isVideo && item.duration) {
-        dimensionsText += ` • ${Math.round(item.duration)}s`;
+    // Titles, alt text and MIME types are typed or uploaded by staff: build the
+    // tile with DOM properties so none of it is ever read as markup.
+    const imageContainer = document.createElement('div');
+    imageContainer.className = 'image-container';
+    const altText = item.alt_text || item.title || '';
+
+    const addImage = src => {
+      const img = document.createElement('img');
+      img.setAttribute('src', src);
+      img.setAttribute('alt', altText);
+      img.setAttribute('loading', 'lazy');
+      img.setAttribute('draggable', 'false');
+      imageContainer.appendChild(img);
+    };
+    const addBadge = (className, content, title) => {
+      const badge = document.createElement('div');
+      badge.className = className;
+      if (title) badge.title = title;
+      if (content instanceof Node) {
+        badge.appendChild(content);
+      } else {
+        badge.textContent = content;
       }
-      dimensionsHTML = `<div class="dimensions">${dimensionsText}</div>`;
-    } else if (isVideo && item.duration) {
-      dimensionsHTML = `<div class="dimensions">${Math.round(item.duration)}s</div>`;
-    }
+      imageContainer.appendChild(badge);
+    };
+    const faIcon = className => {
+      const icon = document.createElement('i');
+      icon.className = className;
+      return icon;
+    };
 
     // For 3D models, prefer poster_url if available
     const posterUrl = item.poster_url || item.poster_image || '';
 
-    div.innerHTML = `
-            <div class="image-container">
-                ${
-                  is3D
-                    ? posterUrl
-                      ? `<img src="${posterUrl}" alt="${item.alt_text || item.title}" loading="lazy" draggable="false">
-                         <div class="model-badge" title="3D Model"><i class="fas fa-cube"></i></div>`
-                      : '<div class="no-image"><i class="fas fa-cube fa-3x"></i></div>'
-                    : displayUrl
-                      ? `<img src="${displayUrl}" alt="${item.alt_text || item.title}" loading="lazy" draggable="false">
-                     ${isVideo ? '<div class="video-indicator">🎬</div>' : ''}`
-                      : `<div class="no-image">${isVideo ? '🎬' : '📄'}</div>`
-                }
-                ${dimensionsHTML}
-            </div>
-            <div class="info">
-                <div class="title" title="${item.title}">${item.title}</div>
-                <div class="meta">
-                    ${item.mime_type || 'Unknown'} • ${this.formatFileSize(item.file_size || 0)}
-                </div>
-            </div>
-        `;
+    if (is3D) {
+      if (posterUrl) {
+        addImage(posterUrl);
+        addBadge('model-badge', faIcon('fas fa-cube'), '3D Model');
+      } else {
+        addBadge('no-image', faIcon('fas fa-cube fa-3x'));
+      }
+    } else if (displayUrl) {
+      addImage(displayUrl);
+      if (isVideo) addBadge('video-indicator', '🎬');
+    } else {
+      addBadge('no-image', isVideo ? '🎬' : '📄');
+    }
+
+    // Dimensions - only show if available
+    let dimensionsText = '';
+    if (item.width && item.height) {
+      dimensionsText = `${item.width} × ${item.height}`;
+      if (isVideo && item.duration) {
+        dimensionsText += ` • ${Math.round(item.duration)}s`;
+      }
+    } else if (isVideo && item.duration) {
+      dimensionsText = `${Math.round(item.duration)}s`;
+    }
+    if (dimensionsText) addBadge('dimensions', dimensionsText);
+
+    const info = document.createElement('div');
+    info.className = 'info';
+    const titleEl = document.createElement('div');
+    titleEl.className = 'title';
+    titleEl.title = item.title || '';
+    titleEl.textContent = item.title || '';
+    const meta = document.createElement('div');
+    meta.className = 'meta';
+    meta.textContent = `${item.mime_type || 'Unknown'} • ${this.formatFileSize(item.file_size || 0)}`;
+    info.append(titleEl, meta);
+
+    div.append(imageContainer, info);
 
     return div;
   }
@@ -961,6 +1013,7 @@ class MediaLibrary {
     if (file.type) return file.type;
     const ext = file.name.split('.').pop().toLowerCase();
     const extMap = {
+      ico: 'image/x-icon',
       glb: 'model/gltf-binary',
       gltf: 'model/gltf+json',
       hdr: 'image/hdr',
@@ -1189,11 +1242,13 @@ class MediaLibrary {
     const progressContainer = document.createElement('div');
     progressContainer.className = 'upload-progress';
     progressContainer.innerHTML = `
-            <div class="progress-label">${filename}</div>
+            <div class="progress-label"></div>
             <div class="progress-bar">
                 <div class="progress-fill" style="width: 100%"></div>
             </div>
         `;
+    // The file name is the uploader's own text: set it as text, not markup.
+    progressContainer.querySelector('.progress-label').textContent = filename;
 
     const uploadZone = document.querySelector('.upload-zone');
     uploadZone.appendChild(progressContainer);
@@ -1759,7 +1814,7 @@ class MediaLibrary {
     modal.innerHTML = `
             <div class="preview-overlay">
                 <div class="preview-header">
-                    <h3 class="preview-title">${title}</h3>
+                    <h3 class="preview-title"></h3>
                     <div class="preview-controls">
                         <button class="preview-nav prev" title="Previous (←)">‹</button>
                         <button class="preview-nav next" title="Next (→)">›</button>
@@ -1781,6 +1836,9 @@ class MediaLibrary {
             </div>
         `;
 
+    // The title was read back as text from the tile; it must go back in as text.
+    modal.querySelector('.preview-title').textContent = title;
+
     document.body.appendChild(modal);
 
     // Trigger progressive image load after modal renders
@@ -1795,6 +1853,7 @@ class MediaLibrary {
   createVideoPreview(itemId) {
     // Create video element with error handling
     // Try optimized WebM first, then fallback to MP4
+    itemId = encodeURIComponent(itemId);
     const videoHtml = `
             <div class="video-preview-container">
                 <video controls class="preview-video" id="preview-video-${itemId}">
@@ -1833,12 +1892,13 @@ class MediaLibrary {
   }
 
   createImagePreview(smallUrl, previewUrl, altText) {
+    const esc = MediaLibrary.escapeHtml;
     return `
             <div class="image-preview-container">
-                <img src="${smallUrl}"
-                     alt="${altText}"
+                <img src="${esc(smallUrl)}"
+                     alt="${esc(altText)}"
                      class="preview-image preview-placeholder"
-                     data-preview-src="${previewUrl}">
+                     data-preview-src="${esc(previewUrl)}">
                 <div class="preview-loading">
                     <div class="spinner"></div>
                 </div>

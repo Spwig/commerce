@@ -11,6 +11,8 @@ from io import BytesIO
 
 from django.utils import timezone
 
+from core.client_ip import client_ip
+
 from ..models import ReferralEvent, ReferralIdentity, ReferralProgram
 
 
@@ -330,18 +332,8 @@ def _extract_tracking_data(request):
 
 
 def _get_client_ip(request):
-    """
-    Get client IP address from request.
-
-    Args:
-        request (HttpRequest): HTTP request object
-
-    Returns:
-        str: Client IP address
-    """
-    x_forwarded_for = request.META.get("HTTP_X_FORWARDED_FOR")
-    ip = x_forwarded_for.split(",")[0] if x_forwarded_for else request.META.get("REMOTE_ADDR")
-    return ip
+    """The visitor's IP address (core.client_ip), never one a header claims."""
+    return client_ip(request)
 
 
 def _parse_user_agent(user_agent):

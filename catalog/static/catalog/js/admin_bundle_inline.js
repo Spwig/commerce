@@ -172,7 +172,7 @@
     const thumbnailContainer = card.find('.bundle-item-thumbnail');
     if (productInfo && productInfo.thumbnail) {
       thumbnailContainer.html(
-        `<img src="${productInfo.thumbnail}" alt="${productInfo.name}" class="bundle-product-image">`
+        `<img src="${AdminUtils.escapeHtml(productInfo.thumbnail)}" alt="${AdminUtils.escapeHtml(productInfo.name)}" class="bundle-product-image">`
       );
     } else {
       thumbnailContainer.html(
@@ -184,8 +184,8 @@
     const nameContainer = card.find('.bundle-item-product-name');
     if (productInfo) {
       nameContainer.html(`
-                <span class="product-name-text">${productInfo.name}</span>
-                <span class="product-sku-text">${productInfo.sku || ''}</span>
+                <span class="product-name-text">${AdminUtils.escapeHtml(productInfo.name)}</span>
+                <span class="product-sku-text">${AdminUtils.escapeHtml(productInfo.sku || '')}</span>
             `);
     } else {
       nameContainer.html('<span class="product-name-text placeholder">Select a product...</span>');

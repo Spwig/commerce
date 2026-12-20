@@ -4,8 +4,8 @@ Membership ↔ subscription lifecycle sync and self-serve enrolment.
 Paid membership tiers are sold as subscriptions (``MembershipTier.is_paid`` +
 ``subscription_plan``). Rather than poll, membership status is kept in step with
 the subscription by reconciling on every subscription save (see
-``membership.signals``): an active/trial subscription grants the tier; a
-cancelled/expired one expires the grant. Access is always *derived* from the
+``membership.signals``): an active/trial subscription that has been paid for grants
+the tier; a cancelled/expired one expires the grant. Access is always *derived* from the
 grant, so this only persists status — reads never trust a flag.
 """
 
@@ -47,7 +47,8 @@ def sync_membership_from_subscription(subscription):
 
     Idempotent: an active subscription whose grant is already active is a no-op
     (so repeated billing-cycle saves don't churn audit entries). Only acts when
-    the subscription's plan maps to a paid tier.
+    the subscription's plan maps to a paid tier, and only grants once the
+    subscription has a payment on record (``has_recorded_payment``).
     """
     tier = tier_for_subscription(subscription)
     if tier is None:
@@ -56,11 +57,6 @@ def sync_membership_from_subscription(subscription):
     status = subscription.status
 
     if status in _ACTIVE_SUB_STATUSES:
-        # Defence-in-depth: never confer paid benefits on a subscription with no
-        # payment instrument on file (guards against a tokenless/uncaptured row
-        # reaching 'trial'/'active' without money ever being taken).
-        if getattr(subscription, "payment_token_id", None) is None:
-            return
         existing = Membership.objects.filter(customer=user).first()
         if (
             existing is not None
@@ -69,6 +65,16 @@ def sync_membership_from_subscription(subscription):
             and existing.tier_id == tier.id
         ):
             return  # already in sync
+        # Paid benefits only once money has been taken: a paid order, a charged billing
+        # cycle or a payment the provider confirmed. A status alone proves nothing: up to
+        # 1.9.1 a customer could create an active subscription without paying. Only new
+        # grants wait for it; a grant already made is left alone.
+        if not subscription.has_recorded_payment():
+            logger.info(
+                "Subscription %s has no payment on record; membership not granted yet",
+                getattr(subscription, "pk", None),
+            )
+            return
         GrantService.convert_customer(
             user, tier, source=Membership.SOURCE_SUBSCRIPTION, subscription=subscription
         )

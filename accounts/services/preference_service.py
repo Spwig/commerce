@@ -94,7 +94,7 @@ class PreferenceService:
             return is_allowed
 
     @classmethod
-    def check_sms_permission(cls, user, message_type: str) -> bool:
+    def check_sms_permission(cls, user, message_type: str, phone: str | None = None) -> bool:
         """
         Check if user should receive SMS for given message type.
 
@@ -103,28 +103,29 @@ class PreferenceService:
         Args:
             user: User instance
             message_type: SMS type key
+            phone: The number the text would go to. It must be the verified number, so the
+                answer isn't cached.
 
         Returns:
             bool: True if SMS should be sent
         """
         # Check cache first
         cache_key = f"sms_pref:{user.id}:{message_type}"
-        cached_result = cache.get(cache_key)
-        if cached_result is not None:
-            return cached_result
+        if phone is None:
+            cached_result = cache.get(cache_key)
+            if cached_result is not None:
+                return cached_result
 
         try:
             prefs = CommunicationPreference.objects.get(user=user)
-            result = prefs.should_send_sms(message_type)
-
-            # Cache the result
-            cache.set(cache_key, result, cls.CACHE_TTL)
-            return result
-
+            result = prefs.should_send_sms(message_type, phone=phone)
         except CommunicationPreference.DoesNotExist:
             # No SMS without explicit consent
-            cache.set(cache_key, False, cls.CACHE_TTL)
-            return False
+            result = False
+
+        if phone is None:
+            cache.set(cache_key, result, cls.CACHE_TTL)
+        return result
 
     @classmethod
     def update_preference(

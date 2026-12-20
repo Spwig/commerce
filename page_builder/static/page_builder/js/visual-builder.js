@@ -1764,7 +1764,7 @@ class VisualPageBuilder {
 
               // Add a drop zone at the end if we don't have one
               const newDropZone = `
-                                <div class="container-drop-zone" data-container-id="${containerId}" style="
+                                <div class="container-drop-zone" data-container-id="${escapeHtml(containerId)}" style="
                                     min-height: 60px;
                                     border: 2px dashed #e2e8f0;
                                     border-radius: 6px;
@@ -1817,12 +1817,12 @@ class VisualPageBuilder {
 
             const wrapperHTML = `
                             <div class="container-child-wrapper" style="${wrapperStyle}">
-                                <div class="element-wrapper" data-element-id="${elementData.element.id}" data-element-type="container">
+                                <div class="element-wrapper" data-element-id="${escapeHtml(elementData.element.id)}" data-element-type="container">
                                     <div class="element-controls">
-                                        <button class="control-btn edit-btn" data-action="edit-element" data-element-id="${elementData.element.id}">
+                                        <button class="control-btn edit-btn" data-action="edit-element" data-element-id="${escapeHtml(elementData.element.id)}">
                                             <i class="fas fa-edit"></i>
                                         </button>
-                                        <button class="control-btn delete-btn" data-action="delete-element" data-element-id="${elementData.element.id}">
+                                        <button class="control-btn delete-btn" data-action="delete-element" data-element-id="${escapeHtml(elementData.element.id)}">
                                             <i class="fas fa-trash"></i>
                                         </button>
                                     </div>
@@ -1969,21 +1969,21 @@ class VisualPageBuilder {
     }
 
     return `
-            <div class="section-wrapper" data-section-id="${section.id}">
+            <div class="section-wrapper" data-section-id="${escapeHtml(section.id)}">
                 <div class="section-controls">
                     <button class="control-btn move-btn">
                         <i class="fas fa-arrows-alt"></i>
                     </button>
-                    <button class="control-btn delete-btn" data-action="delete-section" data-section-id="${section.id}">
+                    <button class="control-btn delete-btn" data-action="delete-section" data-section-id="${escapeHtml(section.id)}">
                         <i class="fas fa-trash"></i>
                     </button>
                 </div>
 
                 <div class="section-content">
                     <div class="section-generic">
-                        <h4>${section.name}</h4>
+                        <h4>${escapeHtml(section.name)}</h4>
 
-                        <div class="elements-container" data-section-id="${section.id}">
+                        <div class="elements-container" data-section-id="${escapeHtml(section.id)}">
                             ${elementsHTML}
                             <div class="element-drop-zone">
                                 <i class="fas fa-plus"></i>
@@ -2047,7 +2047,7 @@ class VisualPageBuilder {
         let innerContent = '';
         if (showLayoutPicker) {
           innerContent = `
-                        <div class="container-layout-picker" data-container-id="${element.id}">
+                        <div class="container-layout-picker" data-container-id="${escapeHtml(element.id)}">
                             <div class="layout-picker-header">
                                 <i class="fas fa-th-large"></i>
                                 <h4>Choose a Layout</h4>
@@ -2119,7 +2119,7 @@ class VisualPageBuilder {
                                 </div>
                             </div>
                             <div class="layout-picker-footer">
-                                <button type="button" class="skip-layout-btn" data-container-id="${element.id}">
+                                <button type="button" class="skip-layout-btn" data-container-id="${escapeHtml(element.id)}">
                                     <i class="fas fa-forward"></i>
                                     Skip - Empty Container
                                 </button>
@@ -2128,7 +2128,7 @@ class VisualPageBuilder {
                     `;
         } else {
           innerContent = `
-                        <div class="container-drop-zone" data-container-id="${element.id}">
+                        <div class="container-drop-zone" data-container-id="${escapeHtml(element.id)}">
                             <i class="fas fa-plus"></i> Add element
                         </div>
                     `;
@@ -2136,10 +2136,10 @@ class VisualPageBuilder {
 
         contentHTML = `
                     <div class="pb-container"
-                         id="container-${element.id}"
-                         data-element-id="${element.id}"
+                         id="container-${escapeHtml(element.id)}"
+                         data-element-id="${escapeHtml(element.id)}"
                          data-element-type="container"
-                         style="${containerStyles}">
+                         style="${escapeHtml(containerStyles)}">
                       <div class="pb-container-content">
                         ${innerContent}
                       </div>
@@ -2151,18 +2151,18 @@ class VisualPageBuilder {
         const meta = window.elementMetadata?.[element.element_type];
         const icon = meta?.icon || 'fas fa-puzzle-piece';
         const name = meta?.name || element.element_type;
-        contentHTML = `<div class="element-placeholder"><i class="${icon}"></i> ${name}</div>`;
+        contentHTML = `<div class="element-placeholder"><i class="${escapeHtml(icon)}"></i> ${escapeHtml(name)}</div>`;
         break;
       }
     }
 
     return `
-            <div class="element-wrapper" data-element-id="${element.id}" data-element-type="${element.element_type}">
+            <div class="element-wrapper" data-element-id="${escapeHtml(element.id)}" data-element-type="${escapeHtml(element.element_type)}">
                 <div class="element-controls">
-                    <button class="control-btn edit-btn" data-action="edit-element" data-element-id="${element.id}">
+                    <button class="control-btn edit-btn" data-action="edit-element" data-element-id="${escapeHtml(element.id)}">
                         <i class="fas fa-edit"></i>
                     </button>
-                    <button class="control-btn delete-btn" data-action="delete-element" data-element-id="${element.id}">
+                    <button class="control-btn delete-btn" data-action="delete-element" data-element-id="${escapeHtml(element.id)}">
                         <i class="fas fa-trash"></i>
                     </button>
                 </div>
@@ -2213,7 +2213,7 @@ class VisualPageBuilder {
   createDragPreview(element, event) {
     const preview = document.createElement('div');
     preview.className = 'drag-preview';
-    preview.innerHTML = element.querySelector('.component-info strong').textContent;
+    preview.textContent = element.querySelector('.component-info strong').textContent;
     preview.style.left = event.clientX + 'px';
     preview.style.top = event.clientY + 'px';
     document.body.appendChild(preview);
@@ -2359,7 +2359,7 @@ class VisualPageBuilder {
     panel.innerHTML = `
             <div class="properties-container">
                 <div class="properties-header">
-                    <h4><i class="fas fa-cube"></i> ${elementData.element_type} Properties</h4>
+                    <h4><i class="fas fa-cube"></i> ${escapeHtml(elementData.element_type)} Properties</h4>
                 </div>
                 <p>Basic element properties will be implemented here.</p>
             </div>
@@ -2432,7 +2432,7 @@ class VisualPageBuilder {
     notification.className = `notification notification-${type}`;
     notification.innerHTML = `
             <i class="fas fa-${type === 'success' ? 'check' : type === 'error' ? 'exclamation-triangle' : 'info-circle'}"></i>
-            <span>${message}</span>
+            <span>${escapeHtml(message)}</span>
         `;
 
     // Add to page
@@ -3089,18 +3089,18 @@ class VisualPageBuilder {
 
     sectionWrapper.innerHTML = `
             <div class="section-controls">
-                <button data-action="delete-section" data-section-id="${sectionData.id}" title="Delete Section">🗑️</button>
+                <button data-action="delete-section" data-section-id="${escapeHtml(sectionData.id)}" title="Delete Section">🗑️</button>
                 <span class="drag-handle" title="Drag to reorder">⋮⋮</span>
             </div>
             <div class="section-content">
-                <h3>${sectionData.title}</h3>
-                <p>Type: ${sectionData.template_type}</p>
+                <h3>${escapeHtml(sectionData.title)}</h3>
+                <p>Type: ${escapeHtml(sectionData.template_type)}</p>
                 ${
                   sectionData.elements
                     ? sectionData.elements
                         .map(
                           element =>
-                            `<div class="element-preview">${element.content || element.type}</div>`
+                            `<div class="element-preview">${escapeHtml(element.content || element.type)}</div>`
                         )
                         .join('')
                     : ''
@@ -3289,9 +3289,10 @@ class VisualPageBuilder {
 
       // If still no content, try to extract from HTML
       if (!textContent && element.content?.html) {
-        const tempDiv = document.createElement('div');
-        tempDiv.innerHTML = element.content.html;
-        textContent = tempDiv.textContent || '';
+        // Parse in an inert document: markup in a live detached div can still
+        // run handlers (e.g. <img onerror>).
+        const parsed = new DOMParser().parseFromString(element.content.html, 'text/html');
+        textContent = parsed.body.textContent || '';
       }
 
       // Clean up and truncate
@@ -3308,9 +3309,8 @@ class VisualPageBuilder {
       if (typeof element.content === 'object' && element.content) {
         buttonText = element.content.text || element.content.html || '';
       } else if (typeof element.content === 'string') {
-        const tempDiv = document.createElement('div');
-        tempDiv.innerHTML = element.content;
-        buttonText = tempDiv.textContent || '';
+        const parsed = new DOMParser().parseFromString(element.content, 'text/html');
+        buttonText = parsed.body.textContent || '';
       }
       return buttonText || `Button #${element.id}`;
     } else if (element.type === 'html') {
@@ -3467,18 +3467,18 @@ class VisualPageBuilder {
     const indent = level * 16;
 
     let html = `
-            <div class="structure-node" data-element-id="${node.id}" data-level="${level}" data-node-type="${node.type}">
-                <div class="structure-item" data-element-id="${node.id}" data-node-type="${node.type}">
+            <div class="structure-node" data-element-id="${escapeHtml(node.id)}" data-level="${level}" data-node-type="${escapeHtml(node.type)}">
+                <div class="structure-item" data-element-id="${escapeHtml(node.id)}" data-node-type="${escapeHtml(node.type)}">
                     <button class="structure-expand-btn ${hasChildren || isContainer ? (isExpanded ? 'expanded' : '') : 'hidden'}"
-                            data-node-id="${node.id}">
+                            data-node-id="${escapeHtml(node.id)}">
                         <i class="fas fa-chevron-right"></i>
                     </button>
-                    <div class="structure-element-icon ${node.type}">
+                    <div class="structure-element-icon ${escapeHtml(node.type)}">
                         ${this.getElementIcon(node.type)}
                     </div>
                     <div class="structure-element-details">
-                        <div class="structure-element-name">${node.name}</div>
-                        <div class="structure-element-type">${node.type}</div>
+                        <div class="structure-element-name">${escapeHtml(node.name)}</div>
+                        <div class="structure-element-type">${escapeHtml(node.type)}</div>
                     </div>
                 </div>
         `;
@@ -3494,7 +3494,7 @@ class VisualPageBuilder {
       } else {
         // Add placeholder for empty containers/sections
         html += `
-                    <div class="structure-empty-placeholder" data-parent-id="${node.id}" data-parent-type="${node.type}" data-level="${level + 1}" style="cursor: pointer;">
+                    <div class="structure-empty-placeholder" data-parent-id="${escapeHtml(node.id)}" data-parent-type="${escapeHtml(node.type)}" data-level="${level + 1}" style="cursor: pointer;">
                         <i class="fas fa-plus-circle"></i>
                         <span>Drop elements here or click to add</span>
                     </div>
@@ -3521,7 +3521,7 @@ class VisualPageBuilder {
     if (type === 'section') return '<i class="fas fa-layer-group"></i>';
     // Data-driven from config.json via window.elementMetadata
     if (window.elementMetadata && window.elementMetadata[type]) {
-      return `<i class="${window.elementMetadata[type].icon}"></i>`;
+      return `<i class="${escapeHtml(window.elementMetadata[type].icon)}"></i>`;
     }
     return '<i class="fas fa-puzzle-piece"></i>';
   }
@@ -4933,10 +4933,15 @@ function renderVersionHistory(versions) {
     .join('');
 }
 
+// Escape text for HTML markup or a quoted attribute value (escapes quotes too).
 function escapeHtml(str) {
-  const div = document.createElement('div');
-  div.textContent = str;
-  return div.innerHTML;
+  if (str === null || str === undefined) return '';
+  return String(str)
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
 }
 
 function getRelativeTime(dateOrTimestamp) {
@@ -4976,7 +4981,17 @@ async function revertToVersion(versionId) {
     if (!response.ok) throw new Error('Revert failed');
 
     const data = await response.json();
-    builderInstance.showNotification(data.message || 'Reverted successfully', 'success');
+    const needsAttention =
+      (data.hidden_elements && data.hidden_elements.length) ||
+      (data.rules_from_current_page && data.rules_from_current_page.length) ||
+      data.sign_in_no_longer_required;
+    if (needsAttention) {
+      // The revert changed who can see something; the merchant must read why
+      // before the reload.
+      await AdminModal.alert({ message: data.message, type: 'warning' });
+    } else {
+      builderInstance.showNotification(data.message || 'Reverted successfully', 'success');
+    }
 
     // Reload the page to reflect the reverted state
     window.location.reload();
@@ -5192,7 +5207,7 @@ function createHistoryItem(item, index, type, totalCount) {
             <i class="${icon}"></i>
         </div>
         <div class="history-content">
-            <div class="history-action">${item.description}</div>
+            <div class="history-action">${escapeHtml(item.description)}</div>
             <div class="history-time">${relativeTime}</div>
         </div>
         <div class="history-meta">
@@ -6779,9 +6794,15 @@ class PageSettingsManager {
   }
 
   /**
-   * Get CSRF token from cookies
+   * Get the CSRF token. The csrftoken cookie is HttpOnly, so the token the
+   * builder page renders (meta tag or form input) comes first.
    */
   getCsrfToken() {
+    const meta = document.querySelector('meta[name="csrf-token"]');
+    if (meta && meta.content) return meta.content;
+    const input = document.querySelector('[name=csrfmiddlewaretoken]');
+    if (input && input.value) return input.value;
+
     const name = 'csrftoken';
     let cookieValue = null;
     if (document.cookie && document.cookie !== '') {

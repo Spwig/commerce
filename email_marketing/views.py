@@ -15,6 +15,9 @@ token matches, so the endpoint cannot be used to enumerate subscribers.
 Subscribe: CSRF-protected (both callers supply a token), rate-limited, and
 non-enumerating — the response depends only on the merchant's double opt-in
 policy, never on whether the address was already known.
+
+Confirm: like unsubscribe, GET shows a page with a button and POST confirms, so a
+mail scanner that opens the emailed link cannot subscribe anyone.
 """
 
 import json
@@ -63,6 +66,11 @@ def unsubscribe(request, token):
         )
 
     subscriber = Subscriber.objects.filter(unsubscribe_token=token).first()
+    if subscriber and subscriber.verification_token:
+        # An unused confirmation link must not opt them back in, also one asked for after
+        # they had unsubscribed already
+        subscriber.verification_token = ""
+        subscriber.save(update_fields=["verification_token", "updated_at"])
     if subscriber and subscriber.status != Subscriber.STATUS_UNSUBSCRIBED:
         subscriber.status = Subscriber.STATUS_UNSUBSCRIBED
         subscriber.marketing_opt_in = False
@@ -174,13 +182,44 @@ def subscribe(request):
     return _subscribe_response(request, ok=True, message=message)
 
 
-@require_http_methods(["GET"])
+@csrf_exempt
+@require_http_methods(["GET", "POST"])
 def confirm(request, token):
-    """Complete a double opt-in from the emailed confirmation link."""
-    from .services.subscriptions import confirm_subscription
+    """Complete a double opt-in from the emailed confirmation link.
 
-    subscriber = confirm_subscription(token)
-    if subscriber is not None:
+    GET → a page with a button (no state change), so a mail scanner that opens the link
+    confirms nothing. POST → confirm. CSRF-exempt like ``unsubscribe``: the token is a
+    256-bit capability, so a forged POST would need the link itself.
+    """
+    from translations.templatetags.merchant_trans import merchant_gettext
+
+    from .services.subscriptions import (
+        LINK_CONFIRMED,
+        LINK_CONFIRMS,
+        confirm_subscription,
+        confirmation_link_state,
+    )
+
+    if request.method == "GET":
+        state = confirmation_link_state(token)
+        if state == LINK_CONFIRMS:
+            heading = escape(merchant_gettext("Confirm your subscription"))
+            prompt = escape(
+                merchant_gettext(
+                    "Click the button below to confirm that you want to receive our emails."
+                )
+            )
+            button = escape(merchant_gettext("Confirm subscription"))
+            return _page(
+                merchant_gettext("Confirm your subscription"),
+                f"<h1>{heading}</h1><p>{prompt}</p>"
+                f"<form method='post'><button type='submit'>{button}</button></form>",
+            )
+        confirmed = state == LINK_CONFIRMED
+    else:
+        confirmed = confirm_subscription(token, request=request) is not None
+
+    if confirmed:
         heading = _("Subscription confirmed")
         body = _("Thanks for confirming — you're now subscribed to our updates.")
         return _page(heading, f"<h1>{escape(heading)}</h1><p>{escape(body)}</p>")

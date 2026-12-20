@@ -1758,22 +1758,20 @@ class TestIPUtils:
         ip = get_client_ip(request)
         assert ip == "127.0.0.1"
 
-    def test_get_client_ip_from_x_forwarded_for(self):
-        """get_client_ip reads X-Forwarded-For header (first public IP)."""
-        request = RequestFactory().get("/")
-        # 8.8.8.8 is truly public (not private in Python 3.12)
+    def test_get_client_ip_ignores_x_forwarded_for(self):
+        """A visitor writes X-Forwarded-For, so it never changes their address."""
+        request = RequestFactory().get("/", REMOTE_ADDR="8.8.4.4")
         request.META["HTTP_X_FORWARDED_FOR"] = "8.8.8.8, 10.0.0.1"
         ip = get_client_ip(request)
-        assert ip == "8.8.8.8"
+        assert ip == "8.8.4.4"
 
-    def test_get_client_ip_from_cf_connecting_ip(self):
-        """get_client_ip prefers Cloudflare CF-Connecting-IP header."""
-        request = RequestFactory().get("/")
-        # 1.1.1.1 is truly public (not private in Python 3.12)
+    def test_get_client_ip_ignores_cf_connecting_ip_and_true_client_ip(self):
+        """Cloudflare's headers count only through ClientIPMiddleware, from Cloudflare."""
+        request = RequestFactory().get("/", REMOTE_ADDR="8.8.4.4")
         request.META["HTTP_CF_CONNECTING_IP"] = "1.1.1.1"
-        request.META["HTTP_X_FORWARDED_FOR"] = "10.0.0.1"
+        request.META["HTTP_TRUE_CLIENT_IP"] = "1.0.0.1"
         ip = get_client_ip(request)
-        assert ip == "1.1.1.1"
+        assert ip == "8.8.4.4"
 
     def test_get_client_ip_skips_private(self):
         """get_client_ip skips private IPs in forwarded headers."""

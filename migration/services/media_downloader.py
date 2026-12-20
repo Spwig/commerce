@@ -7,7 +7,6 @@ Handles duplicate detection, retry logic, and progress tracking.
 
 import hashlib
 import logging
-import mimetypes
 import os
 from collections.abc import Callable
 from io import BytesIO
@@ -19,6 +18,8 @@ from django.db import transaction
 
 from media_library.models import MediaAsset, MediaFolder
 from media_library.services import ImageProcessor
+from media_library.upload_validation import check_media_content
+from migration.utils.outbound import MIGRATION_MAX_IMAGE_BYTES, migration_http_session
 
 logger = logging.getLogger(__name__)
 
@@ -37,7 +38,9 @@ class MediaDownloader:
         self.job = migration_job
         self.user = user
         self.image_processor = ImageProcessor()
-        self.session = requests.Session()
+        # Public addresses only (unless the store allows private hosts), pinned,
+        # redirects re-checked, each file size-capped.
+        self.session = migration_http_session(max_bytes=MIGRATION_MAX_IMAGE_BYTES)
         self.session.headers.update({"User-Agent": "Mozilla/5.0 (compatible; ShopMigration/1.0)"})
 
         # Stats tracking
@@ -150,12 +153,13 @@ class MediaDownloader:
                 self.stats["duplicates"] += 1
                 return existing
 
-            # Determine file extension and mime type
+            # The type comes from the content, never the URL or the server's
+            # Content-Type; anything the media library doesn't accept is skipped.
             ext = self._get_extension_from_url(image_url) or ".jpg"
-            mime_type = content_type or mimetypes.guess_type(image_url)[0] or "image/jpeg"
+            filename, image_data, mime_type = check_media_content(image_data, f"image{ext}")
 
             # Create file object
-            image_file = ContentFile(image_data, name=f"{image_name}{ext}")
+            image_file = ContentFile(image_data, name=filename)
 
             # Extract metadata
             metadata = self.image_processor.extract_metadata(BytesIO(image_data))

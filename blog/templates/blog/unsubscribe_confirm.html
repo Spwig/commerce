@@ -1,5 +1,5 @@
 {% extends "blog/blog_base.html" %}
-{% load i18n static merchant_trans %}
+{% load i18n merchant_trans %}
 
 {% block blog_title %}{% mtrans "Unsubscribe" %}{% endblock %}
 
@@ -29,20 +29,22 @@
         {% blocktrans with email=subscriber.email %}Are you sure you want to unsubscribe {{ email }} from blog notifications?{% endblocktrans %}
     </p>
 
-    <div class="blog-unsubscribe__reason-wrapper">
-        <label for="unsubscribe-reason" class="blog-unsubscribe__reason-label">
-            {% mtrans "Reason (optional):" %}
-        </label>
-        <textarea id="unsubscribe-reason" rows="2"
-                  class="blog-unsubscribe__reason-textarea"
-                  placeholder="{% mtrans 'Tell us why you are leaving...' %}"></textarea>
-    </div>
+    <form method="post" action="{% url 'blog:unsubscribe' token=subscriber.unsubscribe_token %}">
+        {% csrf_token %}
+        <div class="blog-unsubscribe__reason-wrapper">
+            <label for="unsubscribe-reason" class="blog-unsubscribe__reason-label">
+                {% mtrans "Reason (optional):" %}
+            </label>
+            <textarea id="unsubscribe-reason" name="reason" rows="2" maxlength="1000"
+                      class="blog-unsubscribe__reason-textarea"
+                      placeholder="{% mtrans 'Tell us why you are leaving...' %}"></textarea>
+        </div>
 
-    <a href="{% url 'blog:unsubscribe' token=subscriber.unsubscribe_token %}?confirm=1"
-       id="confirm-unsubscribe-btn"
-       class="blog-message-card__btn blog-message-card__btn--danger">
-        {% mtrans "Yes, Unsubscribe" %}
-    </a>
+        <button type="submit" id="confirm-unsubscribe-btn"
+                class="blog-message-card__btn blog-message-card__btn--danger">
+            {% mtrans "Yes, Unsubscribe" %}
+        </button>
+    </form>
 
     <a href="{% url 'blog:list' %}" class="blog-message-card__link">
         {% mtrans "No, keep me subscribed" %} &rarr;
@@ -50,6 +52,3 @@
 </div>
 {% endblock %}
 
-{% block blog_scripts %}
-<script src="{% static 'blog/js/blog-unsubscribe.js' %}" defer></script>
-{% endblock %}

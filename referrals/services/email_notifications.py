@@ -166,13 +166,14 @@ def send_referral_successful_email(attribution):
         return False
 
 
-def send_reward_expiring_email(reward, days_until_expiration):
+def send_reward_expiring_email(reward, days_until_expiration, amount=None):
     """
     Send email notification when a reward is about to expire.
 
     Args:
         reward (ReferralReward): The reward instance
         days_until_expiration (int): Days remaining until expiration
+        amount (Money, optional): The amount to mention; defaults to the reward's amount
 
     Returns:
         bool: True if email sent successfully, False otherwise
@@ -185,7 +186,7 @@ def send_reward_expiring_email(reward, days_until_expiration):
         # Build context
         context = {
             "customer_name": reward.customer.get_full_name() or reward.customer.email,
-            "reward_amount": str(reward.amount),
+            "reward_amount": str(amount if amount is not None else reward.amount),
             "reward_type_display": reward.get_kind_display(),
             "days_until_expiration": days_until_expiration,
             "expiration_date": reward.expires_at.strftime("%B %d, %Y"),

@@ -54,6 +54,25 @@ def _tax_by_rates(order):
     )[0]
 
 
+def _goods_lines(order):
+    """The lines a voucher can take something off: not gift cards, which are money."""
+    lines = order.items.filter(parent_bundle=None, exclude_from_vouchers=False)
+    return lines.exclude(product__product_type="gift_card").select_related("product", "variant")
+
+
+def voucher_goods_total(order, voucher):
+    """What an order's goods come to for a voucher's minimum order, as for a cart."""
+    goods = sum(
+        (
+            item.total_price.amount
+            for item in _goods_lines(order)
+            if not (voucher.exclude_sale_items and _on_sale(item))
+        ),
+        ZERO,
+    )
+    return Money(goods, order.subtotal.currency)
+
+
 def _voucher_discount(order, voucher):
     """
     Calculate what a voucher takes off an order, with the same rules as in the cart.
@@ -61,9 +80,7 @@ def _voucher_discount(order, voucher):
     Returns:
         tuple: (discount, amount of the goods it is for)
     """
-    lines = order.items.filter(parent_bundle=None, exclude_from_vouchers=False)
-    # A gift card is money, and not goods that can be reduced
-    lines = lines.exclude(product__product_type="gift_card").select_related("product", "variant")
+    lines = _goods_lines(order)
     if voucher.application_scope == "products":
         lines = lines.filter(product__in=voucher.eligible_products.all())
     elif voucher.application_scope == "categories":
@@ -117,13 +134,18 @@ def _vouchers_of(order):
     """Return the records of the vouchers on an order: from checkout, and added by staff."""
     from vouchers.models import AppliedVoucher, VoucherUsage
 
+    by_staff = list(
+        AppliedVoucher.objects.filter(order=order)
+        .exclude(voucher__discount_type="gift_card")
+        .select_related("voucher")
+    )
+    # A voucher staff added also has a use recorded: its discount is counted once
     return [
         *VoucherUsage.objects.filter(order=order)
         .exclude(voucher__discount_type="gift_card")
+        .exclude(voucher_id__in=[row.voucher_id for row in by_staff])
         .select_related("voucher"),
-        *AppliedVoucher.objects.filter(order=order)
-        .exclude(voucher__discount_type="gift_card")
-        .select_related("voucher"),
+        *by_staff,
     ]
 
 
@@ -235,7 +257,7 @@ def apply_voucher_to_order(order, voucher_code_str):
     """
     from django.utils import timezone
 
-    from vouchers.models import AppliedVoucher, VoucherCode
+    from vouchers.models import AppliedVoucher, VoucherCode, VoucherUsage
 
     # Normalize code
     code = voucher_code_str.strip().upper()
@@ -266,7 +288,7 @@ def apply_voucher_to_order(order, voucher_code_str):
     if voucher.max_uses_total and voucher.current_uses >= voucher.max_uses_total:
         raise ValidationError(_("This voucher has reached its usage limit"))
 
-    if voucher.min_order_value and order.subtotal < voucher.min_order_value:
+    if voucher.min_order_value and voucher_goods_total(order, voucher) < voucher.min_order_value:
         raise ValidationError(
             _("Minimum order value of %(amount)s required for this voucher")
             % {"amount": voucher.min_order_value}
@@ -279,11 +301,15 @@ def apply_voucher_to_order(order, voucher_code_str):
     # code (REF + 8 chars, single use) could be applied to anyone's order by
     # whoever learned the string.
     #
-    # Caveat: no `context` is passed, so VoucherRestriction rules
-    # (shipping country, payment method, day/time, user group, email domain)
-    # are still NOT evaluated here. Enforcing those needs order context threaded
-    # through — tracked separately, not fixed by this call.
-    can_use, message = voucher.can_be_used_by_customer(order.user, order_total=order.subtotal)
+    # The order is known in full, so every VoucherRestriction rule (shipping
+    # country, payment method, day/time, user group, email domain) is checked.
+    can_use, message = voucher.can_be_used_by_customer(
+        order.user,
+        order_total=voucher_goods_total(order, voucher),
+        context=voucher_context_for_order(order),
+        others=vouchers_on_order(order),
+        currency=str(order.subtotal.currency),
+    )
     if not can_use:
         raise ValidationError(message)
 
@@ -313,11 +339,27 @@ def apply_voucher_to_order(order, voucher_code_str):
             currency = order.subtotal.currency
             if voucher.discount_type == "gift_card":
                 amount = Money(voucher.discount_value, currency)
-                order.gift_card_discount += amount
             else:
                 amount = Money(_voucher_discount(order, voucher)[0], currency)
+            # Nothing off (only gift cards or excluded lines): refused, as checkout
+            # refuses it, so that it uses up nothing
+            if amount.amount <= 0:
+                raise ValidationError(_("This voucher takes nothing off this order"))
+            # Counted as checkout counts it, under the same lock: the cap, and the
+            # customer's own uses, every order they placed with it, paid or not
+            locked = _use_voucher_on(order, voucher)
+            if voucher.discount_type == "gift_card":
+                order.gift_card_discount += amount
+            else:
                 order.discount_amount += amount
             AppliedVoucher.objects.create(order=order, voucher=voucher, discount_amount=amount)
+            VoucherUsage.objects.create(
+                voucher=locked,
+                user=order.user,
+                order=order,
+                discount_amount=amount,
+                cart_total=order.subtotal,
+            )
 
             # Recalculate totals
             order = recalculate_order_totals(order)
@@ -325,9 +367,68 @@ def apply_voucher_to_order(order, voucher_code_str):
 
             return True, _("Voucher applied successfully"), voucher
 
+    except ValidationError:
+        raise
     except Exception as e:
         logger.error(f"Error applying voucher {code} to order {order.order_number}: {e}")
         raise ValidationError(_("Error applying voucher. Please try again."))
+
+
+def vouchers_on_order(order):
+    """The vouchers already on an order, from checkout or added by staff."""
+    from vouchers.models import VoucherCode
+
+    return list(
+        VoucherCode.objects.filter(Q(uses__order=order) | Q(appliedvoucher__order=order)).distinct()
+    )
+
+
+def voucher_context_for_order(order):
+    """
+    What voucher restrictions are checked against for an order staff are editing.
+
+    As at checkout (CheckoutService.order_country): the country it ships to when
+    it ships, its billing country when nothing does, with no fallback between
+    them, so a shipping address left on a digital order doesn't decide; the
+    provider and type of payment; its email; and who the customer is is settled,
+    even without an account.
+    """
+    from vouchers.models import payment_method_names
+
+    ships = order.items.filter(product__requires_shipping=True).exists()
+    # An order billed to its shipping address has no billing fields of its own
+    billing_country = order.billing_country
+    if not billing_country and order.billing_same_as_shipping:
+        billing_country = order.shipping_country
+    return {
+        "shipping_country": (order.shipping_country if ships else billing_country) or "",
+        "payment_method": payment_method_names(order.payment_provider, order.payment_method_type),
+        "email": order.email,
+        "user": order.user,
+        "customer_known": True,
+    }
+
+
+def _use_voucher_on(order, voucher):
+    """
+    Lock the voucher and count one more use of it, for an order staff are editing.
+
+    Raises:
+        ValidationError: it has been used up, in all or by this customer.
+    """
+    from vouchers.models import VoucherCode
+
+    locked = VoucherCode.objects.select_for_update().get(pk=voucher.pk)
+    if locked.max_uses_total and locked.current_uses >= locked.max_uses_total:
+        raise ValidationError(_("This voucher has reached its usage limit"))
+    per_customer = locked.max_uses_per_customer
+    if locked.first_time_customers_only:
+        per_customer = 1
+    if per_customer and (order.user is not None or order.email):
+        if locked.count_uses_for_order(order.user, order.email) >= per_customer:
+            raise ValidationError(_("This customer has reached the usage limit for this voucher"))
+    VoucherCode.objects.filter(pk=locked.pk).update(current_uses=F("current_uses") + 1)
+    return locked
 
 
 def remove_voucher_from_order(order, voucher):
@@ -341,17 +442,30 @@ def remove_voucher_from_order(order, voucher):
     Returns:
         tuple: (success, message)
     """
-    from vouchers.models import AppliedVoucher
+    from vouchers.models import AppliedVoucher, VoucherUsage
 
     try:
         with transaction.atomic():
             _lock_for_editing(order)
+            removed = 0
             for applied in AppliedVoucher.objects.filter(order=order, voucher=voucher):
                 if voucher.discount_type == "gift_card":
                     order.gift_card_discount -= applied.discount_amount
                 else:
                     order.discount_amount -= applied.discount_amount
                 applied.delete()
+                removed += 1
+
+            # Staff applied it here, so the use recorded with it is given back too
+            if removed:
+                from vouchers.models import VoucherCode
+
+                VoucherCode.objects.select_for_update().get(pk=voucher.pk)
+                uses, _details = VoucherUsage.objects.filter(order=order, voucher=voucher).delete()
+                if uses:
+                    VoucherCode.objects.filter(pk=voucher.pk).update(
+                        current_uses=Greatest(F("current_uses") - uses, 0)
+                    )
 
             # Recalculate totals
             order = recalculate_order_totals(order)
@@ -404,6 +518,46 @@ def sync_address_to_customer(customer, address_data, address_type="shipping"):
     return address
 
 
+def find_or_create_customer_for_email(email):
+    """
+    Find the account an order's email belongs to, or make a checkout guest for it.
+
+    The email matches in any letter case. Only an account whose owner confirmed the
+    address gets the order: anyone can sign up with someone else's address, and the
+    order would then show in their account. Several accounts can share the address
+    (checkout leaves a guest beside the full account the customer made later), so a
+    confirmed full account comes first, newest first, then a checkout guest. With
+    neither, a checkout guest is made, as at checkout: a guest_ username and no
+    password.
+    """
+    from allauth.account.models import EmailAddress
+    from django.contrib.auth import get_user_model
+
+    from accounts.services.account_creation_service import AccountCreationService
+    from accounts.services.email_matching import accounts_with_email, same_email
+    from accounts.services.guest_accounts import guest_accounts
+
+    User = get_user_model()
+    email = email.strip()
+    matches = accounts_with_email(User.objects.order_by("-date_joined", "-pk"), email)
+    pks = [user.pk for user in matches]
+    guest_pks = set(guest_accounts(User.objects.filter(pk__in=pks)).values_list("pk", flat=True))
+    confirmed_pks = {
+        user_id
+        for user_id, address in EmailAddress.objects.filter(
+            user_id__in=pks, email__iexact=email, verified=True
+        ).values_list("user_id", "email")
+        if same_email(address, email)
+    }
+    for user in matches:
+        if user.pk not in guest_pks and user.pk in confirmed_pks:
+            return user
+    for user in matches:
+        if user.pk in guest_pks:
+            return user
+    return AccountCreationService.create_guest_user(email)
+
+
 def update_order_customer(order, new_user=None, guest_email=None, guest_phone=None):
     """
     Change the customer associated with an order
@@ -428,18 +582,7 @@ def update_order_customer(order, new_user=None, guest_email=None, guest_phone=No
             if not guest_email:
                 raise ValidationError(_("Guest email is required"))
 
-            from django.contrib.auth import get_user_model
-
-            User = get_user_model()
-
-            # Try to find existing guest user or create new one
-            guest_user, created = User.objects.get_or_create(
-                email=guest_email,
-                defaults={
-                    "username": guest_email,
-                    "is_active": True,
-                },
-            )
+            guest_user = find_or_create_customer_for_email(guest_email)
 
             order.user = guest_user
             order.email = guest_email

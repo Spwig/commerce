@@ -28,7 +28,8 @@
     const banner = document.querySelector('.confirmation__banner');
     const successDiv = document.createElement('div');
     successDiv.className = 'confirmation__success-message';
-    successDiv.innerHTML = '<i class="fas fa-check-circle"></i><span>' + message + '</span>';
+    successDiv.innerHTML = '<i class="fas fa-check-circle"></i><span></span>';
+    successDiv.querySelector('span').textContent = message;
     if (banner && banner.parentNode) {
       banner.parentNode.insertBefore(successDiv, banner.nextSibling);
     }
@@ -39,7 +40,8 @@
     if (existingError) existingError.remove();
     const errorDiv = document.createElement('div');
     errorDiv.className = 'confirmation__error-message';
-    errorDiv.innerHTML = '<i class="fas fa-exclamation-circle"></i><span>' + message + '</span>';
+    errorDiv.innerHTML = '<i class="fas fa-exclamation-circle"></i><span></span>';
+    errorDiv.querySelector('span').textContent = message;
     form.insertBefore(errorDiv, form.firstChild);
   }
 

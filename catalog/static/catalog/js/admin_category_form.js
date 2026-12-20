@@ -78,7 +78,8 @@
       if (!box) return;
 
       if (e.detail.imageUrl) {
-        box.innerHTML = '<img src="' + e.detail.imageUrl + '" alt="Preview">';
+        box.innerHTML =
+          '<img src="' + AdminUtils.escapeHtml(e.detail.imageUrl) + '" alt="Preview">';
       } else {
         box.innerHTML =
           '<div class="placeholder"><i class="fas ' +

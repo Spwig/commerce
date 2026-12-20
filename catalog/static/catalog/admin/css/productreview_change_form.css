@@ -161,6 +161,40 @@
   background: #dc3545;
 }
 
+/* Flag on a picture the storefront doesn't show */
+.productreview-change-form .review-image-flag {
+  position: absolute;
+  left: 6px;
+  bottom: 6px;
+}
+
+/* Stored image items that aren't image links, listed as text */
+.productreview-change-form .review-image-other-list {
+  list-style: none;
+  margin: 12px 0 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.productreview-change-form .review-image-item {
+  aspect-ratio: auto;
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding: 8px 40px 8px 8px;
+}
+
+.productreview-change-form .review-image-item code {
+  word-break: break-all;
+}
+
+.productreview-change-form .review-image-thumb.review-image-item.marked {
+  opacity: 0.5;
+}
+
 .productreview-change-form .review-image-hint {
   margin: 12px 0 0;
   font-size: 12px;

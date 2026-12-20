@@ -153,6 +153,30 @@
 
       return options;
     },
+
+    /**
+     * Escape text for use inside HTML markup or a quoted attribute value.
+     *
+     * Use it for every value that comes from the server or the page (names,
+     * titles, alt text, file names, notes, anything a member of staff or a
+     * customer typed) before it goes into innerHTML or insertAdjacentHTML.
+     * Building the element with textContent / setAttribute is better still.
+     *
+     * @param {*} value - Any value; null and undefined become ''
+     * @returns {string} The value with & < > " ' replaced by entities
+     *
+     * @example
+     * el.innerHTML = `<span title="${AdminUtils.escapeHtml(item.title)}">${AdminUtils.escapeHtml(item.title)}</span>`;
+     */
+    escapeHtml(value) {
+      if (value === null || value === undefined) return '';
+      return String(value)
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;');
+    },
   };
 
   // Export to window for global access

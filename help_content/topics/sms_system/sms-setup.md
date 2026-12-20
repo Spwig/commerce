@@ -77,6 +77,12 @@ After entering credentials, configure how this account is used:
 - **Default SMS Account** — when checked, all SMS notifications from your store use this account. Only one account can be the default SMS account at a time
 - **Default WhatsApp Account** — if this provider supports WhatsApp (e.g., Twilio via WhatsApp Business API), check this to use it as the default for WhatsApp messages
 
+### Who can change the default accounts
+
+The default SMS and WhatsApp accounts send your store's sign-in and verification codes. Only the store owner can choose the default accounts, or change a default account's provider or credentials (which include the number it sends from). Other staff with full access to communications can add and change the other accounts; an account they add in the setup wizard is not made a default.
+
+Whenever the way your store's texts are sent changes, Spwig records it in the audit log and emails the store owner. If you receive such an email and did not expect it, check your SMS accounts and change your password.
+
 ## Testing the connection
 
 After saving a provider account, test that the credentials work:

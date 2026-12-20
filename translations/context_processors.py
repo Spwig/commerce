@@ -11,6 +11,11 @@ from django.utils.translation import get_language, gettext
 
 logger = logging.getLogger(__name__)
 
+# The JSON goes inside <script type="application/json">. Escape what could end
+# that tag or start markup, as Django's json_script does, so a merchant's
+# translation containing "</script>" stays text.
+_JSON_SCRIPT_ESCAPES = {ord("<"): "\\u003C", ord(">"): "\\u003E", ord("&"): "\\u0026"}
+
 
 def js_ui_translations(request):
     """
@@ -40,7 +45,9 @@ def js_ui_translations(request):
     translated = {}
     for key, english in js_strings.items():
         override = overrides.get(english)
-        if override:
+        # Only text: a stored list or number would make the scripts that read
+        # these strings (checkout, cart, search) throw.
+        if override and isinstance(override, str):
             translated[key] = override
         elif is_builtin and language_code != "en":
             po_val = gettext(english)
@@ -48,4 +55,8 @@ def js_ui_translations(request):
         else:
             translated[key] = english
 
-    return {"js_ui_translations": json.dumps(translated, ensure_ascii=False)}
+    return {
+        "js_ui_translations": json.dumps(translated, ensure_ascii=False).translate(
+            _JSON_SCRIPT_ESCAPES
+        )
+    }

@@ -108,6 +108,7 @@ class TwilioSMSProvider(SMSProviderBase):
         Returns:
             Dict with success status and message ID
         """
+        sending = False
         try:
             self.validate_credentials()
             client = self._get_client()
@@ -128,6 +129,7 @@ class TwilioSMSProvider(SMSProviderBase):
                 params["from_"] = self.credentials["from_number"]
 
             # Send message
+            sending = True
             msg = client.messages.create(**params)
 
             logger.info(f"Twilio SMS sent: {msg.sid} to {to_number}")
@@ -142,10 +144,23 @@ class TwilioSMSProvider(SMSProviderBase):
             return {
                 "success": False,
                 "error": "Twilio SDK not installed",
+                "refused": True,
             }
         except Exception as e:
             logger.error(f"Twilio SMS send failed: {e}")
             return {
                 "success": False,
                 "error": str(e),
+                # Certainly not sent if it failed before sending, or Twilio answered no. A
+                # timeout or lost connection while sending may follow a message Twilio took.
+                "refused": not sending or _twilio_refused(e),
             }
+
+
+def _twilio_refused(error):
+    """Whether Twilio answered a request with an error, so it took no message."""
+    try:
+        from twilio.base.exceptions import TwilioRestException
+    except ImportError:
+        return False
+    return isinstance(error, TwilioRestException)

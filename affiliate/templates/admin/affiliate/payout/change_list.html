@@ -58,6 +58,14 @@
             <div class="label">{% trans "Failed/Cancelled" %}</div>
             <small class="stat-meta">{% trans "requires attention" %}</small>
         </div>
+        {% if needs_check_count %}
+        <div class="dashboard-stat-card">
+            <div class="icon"><i class="fas fa-exclamation-triangle"></i></div>
+            <div class="value">{{ needs_check_count }}</div>
+            <div class="label">{% trans "Needs checking with provider" %}</div>
+            <small class="stat-meta">{% trans "the provider did not confirm these" %}</small>
+        </div>
+        {% endif %}
     </div>
 
     {# Filters Panel #}
@@ -96,6 +104,7 @@
                     <option value="completed">{% trans "Completed" %}</option>
                     <option value="failed">{% trans "Failed" %}</option>
                     <option value="cancelled">{% trans "Cancelled" %}</option>
+                    <option value="needs_check">{% trans "Needs checking with provider" %}</option>
                 </select>
             </div>
 

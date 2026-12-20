@@ -72,6 +72,8 @@ Click **Customize** on your active theme to access the token editor. Available t
 
 Changes preview in real-time before you save.
 
+Token values are plain CSS values, because they are also used in your store's emails: colors as hex (`#1a73e8`), `rgb()`, `rgba()`, `hsl()` or `hsla()`, font families as font names (`'Inter', sans-serif`), and sizes as a number with a unit (`1rem`, `16px`). A value with braces, semicolons, angle brackets, backslashes, comments, `url()` or `@import` is refused when you save.
+
 ## Header Builder
 
 The Header Builder lets you design your store's header using a drag-and-drop interface.
@@ -93,9 +95,13 @@ The Header Builder lets you design your store's header using a drag-and-drop int
 - **Language Selector** — Language switcher for multi-language stores
 - **Currency Selector** — Currency switcher for multi-currency stores
 - **Ship-To Selector** — Lets shoppers choose their shipping destination country, switching their sales region (and currency, for multi-currency stores). See the **Region Availability** guide for details
-- **Custom HTML** — Add any custom content
+- **Custom HTML** — Add any custom content (see **Custom widgets** below)
 - **Social Icons** — Links to your social media profiles
 - **Announcement Bar** — Promotional messages and offers
+
+### Custom widgets
+
+A custom widget's HTML and JavaScript run on every storefront page that shows it, for every visitor and for you. Only the store owner (a superuser account) can create a custom widget or change its code, in **Design > Widgets**, or change the **Scripts** field of a custom widget in the header or footer builder. Other staff can still place an existing custom widget in a header or footer; any script changes they make are not saved. Code that loads libraries from public CDN hosts (jsdelivr, cdnjs or unpkg) is blocked by your store's content security policy: download the file and host it in the media library instead. Scripts load as files, and any that existed before 1.9.2 should be reviewed after upgrading.
 
 ### Header Settings
 

@@ -22,11 +22,22 @@ class ConnectionTokenResponseSerializer(serializers.Serializer):
     secret = serializers.CharField()
 
 
+TILL_TENDERS = ["cash", "card", "terminal_card", "gift_card"]
+
+
 class CreatePaymentIntentSerializer(serializers.Serializer):
     """Request to create a PaymentIntent for terminal collection."""
 
     amount = serializers.DecimalField(max_digits=10, decimal_places=2, min_value=Decimal("0.01"))
     currency = serializers.CharField(max_length=3, required=False, allow_blank=True)
+    tenders = serializers.ListField(
+        child=serializers.ChoiceField(choices=TILL_TENDERS),
+        required=False,
+        help_text=_(
+            "Every tender the sale will be paid with, the reader included, when it is a "
+            "split payment. Voucher payment-method rules are checked against them."
+        ),
+    )
 
 
 class PaymentIntentResponseSerializer(serializers.Serializer):
@@ -54,6 +65,14 @@ class InitiateCloudPaymentSerializer(serializers.Serializer):
 
     amount = serializers.DecimalField(max_digits=10, decimal_places=2, min_value=Decimal("0.01"))
     currency = serializers.CharField(max_length=3, required=False, allow_blank=True)
+    tenders = serializers.ListField(
+        child=serializers.ChoiceField(choices=TILL_TENDERS),
+        required=False,
+        help_text=_(
+            "Every tender the sale will be paid with, the reader included, when it is a "
+            "split payment. Voucher payment-method rules are checked against them."
+        ),
+    )
     reader_id = serializers.CharField(
         max_length=255,
         help_text=_("Provider-specific reader ID (e.g. Adyen POIID, Square device_id)"),

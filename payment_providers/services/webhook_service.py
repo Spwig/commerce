@@ -192,7 +192,11 @@ class WebhookService:
             # Process webhook through provider
             processing_result = provider_instance.process_webhook(payload, event_type)
 
-            if not processing_result.get("success"):
+            # An event that the provider has no use for is not a failure: accounts often
+            # report more events than they need. It may still be about a subscription,
+            # which comes further down.
+            ignored = processing_result.get("handled") is False
+            if not processing_result.get("success") and not ignored:
                 raise Exception(processing_result.get("message", "Webhook processing failed"))
 
             # Handle payment intent events for orchestration flow

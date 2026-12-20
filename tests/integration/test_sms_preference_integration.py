@@ -10,7 +10,7 @@ import pytest
 from django.contrib.auth import get_user_model
 
 from accounts.models import CustomerProfile
-from sms_system.models import SMSOutbox, SMSProviderAccount
+from sms_system.models import SMSOutbox, SMSProviderAccount, SMSTemplate
 from sms_system.services.sms_sender import SMSSendingService
 from tests.factories import UserFactory
 
@@ -36,6 +36,9 @@ def _disable_sandbox_mode():
         yield
 
 
+# Real US numbers (area code 202): texts go only to numbers that can be mobile numbers
+
+
 @pytest.fixture
 def sms_service():
     """SMS sending service instance."""
@@ -56,7 +59,7 @@ def sms_account(db, _integration_django_site):
         {
             "account_sid": "test_sid",
             "auth_token": "test_token",
-            "from_number": "+15555551234",
+            "from_number": "+12025551234",
         }
     )
     account.save()
@@ -72,10 +75,11 @@ def user_with_sms_opted_in(db):
     prefs.sms_transactional = True
     prefs.sms_marketing = True
     prefs.sms_verified = True
+    prefs.sms_verified_phone = "+12025555555"
     prefs.save()
 
     # Create CustomerProfile with phone
-    CustomerProfile.objects.update_or_create(user=user, defaults={"phone": "+15555555555"})
+    CustomerProfile.objects.update_or_create(user=user, defaults={"phone": "+12025555555"})
 
     return user
 
@@ -91,7 +95,7 @@ def user_without_sms(db):
     prefs.save()
 
     # Create CustomerProfile with phone
-    CustomerProfile.objects.update_or_create(user=user, defaults={"phone": "+15555555556"})
+    CustomerProfile.objects.update_or_create(user=user, defaults={"phone": "+12025555556"})
 
     return user
 
@@ -160,9 +164,10 @@ def test_send_sms_marketing_requires_opt_in(sms_service, sms_account, mock_sms_p
     prefs.sms_transactional = True
     prefs.sms_marketing = False  # Not opted into marketing
     prefs.sms_verified = True
+    prefs.sms_verified_phone = "+12025555557"
     prefs.save()
 
-    CustomerProfile.objects.update_or_create(user=user, defaults={"phone": "+15555555557"})
+    CustomerProfile.objects.update_or_create(user=user, defaults={"phone": "+12025555557"})
     phone = user.profile.phone
 
     result = sms_service.send_sms(
@@ -198,7 +203,7 @@ def test_send_sms_marketing_sent_when_opted_in(
 
 def test_send_sms_guest_user_sent_normally(sms_service, sms_account, mock_sms_provider):
     """SMS to non-registered phone numbers (guests) are sent normally."""
-    guest_phone = "+15555559999"
+    guest_phone = "+12025559999"
 
     # Phone doesn't exist in CustomerProfile
     assert not CustomerProfile.objects.filter(phone=guest_phone).exists()
@@ -225,17 +230,16 @@ def test_send_template_sms_passes_message_type(sms_service, sms_account, user_wi
     """send_template_sms passes template_type as message_type for preference check."""
     phone = user_without_sms.profile.phone
 
-    with patch("sms_system.models.SMSTemplate.objects.get") as mock_get_template:
-        # Mock template
-        template = Mock()
-        template.render.return_value = "Your order has shipped!"
-        mock_get_template.return_value = template
+    # A real template: the outbox records which template a message came from
+    template = SMSTemplate.objects.create(
+        template_type="order_shipped", name="Order shipped", message="Order {order_number} shipped"
+    )
 
-        result = sms_service.send_template_sms(
-            phone=phone,
-            template_type="order_shipped",
-            context={"order_number": "12345"},
-        )
+    result = sms_service.send_template_sms(
+        phone=phone,
+        template_type="order_shipped",
+        context={"order_number": "12345"},
+    )
 
     # Should be skipped due to preferences (send_template_sms calls send_sms
     # internally which enforces the preference guard).
@@ -244,6 +248,7 @@ def test_send_template_sms_passes_message_type(sms_service, sms_account, user_wi
 
     outbox = SMSOutbox.objects.get(pk=result["outbox_id"])
     assert outbox.status == "skipped"
+    assert outbox.template == template
 
 
 # ============================================================
@@ -329,7 +334,7 @@ def test_master_sms_toggle_blocks_all_sms(sms_service, sms_account):
     prefs.sms_verified = True
     prefs.save()
 
-    CustomerProfile.objects.update_or_create(user=user, defaults={"phone": "+15555555558"})
+    CustomerProfile.objects.update_or_create(user=user, defaults={"phone": "+12025555558"})
     phone = user.profile.phone
 
     # Transactional should be blocked
@@ -364,7 +369,7 @@ def test_sms_to_user_without_customer_profile(sms_service, sms_account, mock_sms
 
     # Try to send to a phone that doesn't match any profile
     result = sms_service.send_sms(
-        phone="+15555550000",
+        phone="+12025550000",
         message="Test message",
         message_type="order_shipped",
     )
@@ -380,7 +385,7 @@ def test_sms_lookup_by_phone_number(sms_service, sms_account):
     prefs.sms_enabled = False
     prefs.save()
 
-    phone = "+15555551111"
+    phone = "+12025551111"
     CustomerProfile.objects.update_or_create(user=user, defaults={"phone": phone})
 
     result = sms_service.send_sms(
@@ -401,9 +406,10 @@ def test_sms_provider_error_still_creates_outbox(sms_service, sms_account):
     prefs.sms_enabled = True
     prefs.sms_transactional = True
     prefs.sms_verified = True
+    prefs.sms_verified_phone = "+12025551112"
     prefs.save()
 
-    CustomerProfile.objects.update_or_create(user=user, defaults={"phone": "+15555551112"})
+    CustomerProfile.objects.update_or_create(user=user, defaults={"phone": "+12025551112"})
     phone = user.profile.phone
 
     # Mock provider that returns error

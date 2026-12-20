@@ -6,6 +6,8 @@ Implements OIDC authorization code flow with one-time code exchange for
 mobile token authentication.
 """
 
+import base64
+import hashlib
 import logging
 import re
 import secrets
@@ -30,6 +32,8 @@ from admin_api.serializers.auth import (
 )
 from admin_api.services.audit_service import AuditService
 from admin_api.throttling import AdminAPIThrottle, AdminAuthThrottle
+from admin_api.views.auth import refuse_pos_device_id
+from core.outbound_http import identity_provider_request
 
 logger = logging.getLogger(__name__)
 
@@ -38,6 +42,29 @@ SSO_STATE_CACHE_PREFIX = "sso_mobile_state:"
 SSO_STATE_TTL = 300  # 5 minutes
 SSO_CODE_CACHE_PREFIX = "sso_mobile_code:"
 SSO_CODE_TTL = 60  # 60 seconds
+# One answer for every refusal about accounts (none, several, unconfirmed, disabled,
+# not staff), so the app's sign-in never tells which accounts exist.
+SSO_ACCOUNT_REFUSED_URL = f"{MOBILE_SSO_CALLBACK_SCHEME}://callback?error=sign_in_refused"
+
+
+class AppCallbackRedirect(HttpResponseRedirect):
+    """A redirect back into the Merchant app, through its own spwig-sso:// URL scheme.
+
+    HttpResponseRedirect only allows http, https and ftp, and refuses any other
+    scheme with DisallowedRedirect (a 400). Only the mobile SSO callback uses this.
+    """
+
+    allowed_schemes = [MOBILE_SSO_CALLBACK_SCHEME]
+
+
+# RFC 7636: a code_verifier, or an S256 code_challenge, uses these characters.
+_PKCE_VALUE = re.compile(r"^[A-Za-z0-9\-._~]{43,128}$")
+
+
+def _pkce_s256(verifier):
+    """The S256 code challenge for a PKCE code verifier (RFC 7636)."""
+    digest = hashlib.sha256(verifier.encode("ascii")).digest()
+    return base64.urlsafe_b64encode(digest).rstrip(b"=").decode("ascii")
 
 
 def _generate_error_reference():
@@ -118,7 +145,9 @@ def sso_config(request):
 
     **Public** — no authentication required.
     The iOS app opens this URL in ASWebAuthenticationSession. Returns a 302 redirect
-    to the identity provider's authorization endpoint.
+    to the identity provider's authorization endpoint. The store uses PKCE (S256)
+    with the identity provider. The app may send its own code_challenge too; the
+    token exchange then needs the matching code_verifier.
     """),
     parameters=[
         OpenApiParameter(
@@ -127,6 +156,23 @@ def sso_config(request):
             location=OpenApiParameter.QUERY,
             description=_("Unique device identifier"),
             required=True,
+        ),
+        OpenApiParameter(
+            name="code_challenge",
+            type=str,
+            location=OpenApiParameter.QUERY,
+            description=_(
+                "Optional PKCE code challenge (S256) from the app. When given, the token "
+                "exchange must send the matching code_verifier. Will become required."
+            ),
+            required=False,
+        ),
+        OpenApiParameter(
+            name="code_challenge_method",
+            type=str,
+            location=OpenApiParameter.QUERY,
+            description=_("Must be S256 when code_challenge is given"),
+            required=False,
         ),
     ],
     responses={
@@ -152,6 +198,27 @@ def sso_mobile_authorize(request):
             },
             status=status.HTTP_400_BAD_REQUEST,
         )
+    refusal = refuse_pos_device_id(device_id)
+    if refusal is not None:
+        return refusal
+
+    # Optional PKCE between the app and the store (required once the app sends it).
+    app_code_challenge = request.query_params.get("code_challenge", "").strip()
+    app_challenge_method = request.query_params.get("code_challenge_method", "S256").strip()
+    if app_code_challenge and (
+        app_challenge_method != "S256" or not _PKCE_VALUE.match(app_code_challenge)
+    ):
+        return Response(
+            {
+                "success": False,
+                "error": {
+                    "code": 400,
+                    "message": _("code_challenge must be an S256 PKCE code challenge."),
+                    "reference": _generate_error_reference(),
+                },
+            },
+            status=status.HTTP_400_BAD_REQUEST,
+        )
 
     enabled, config = _get_sso_status()
     if not enabled:
@@ -181,11 +248,17 @@ def sso_mobile_authorize(request):
             status=status.HTTP_400_BAD_REQUEST,
         )
 
-    # Generate state nonce and store with device_id
+    # Generate state nonce and store it with device_id and the PKCE code verifier
+    # for the identity provider, so a code stolen from another sign-in is useless.
     state = secrets.token_urlsafe(32)
+    code_verifier = secrets.token_urlsafe(64)
     cache.set(
         f"{SSO_STATE_CACHE_PREFIX}{state}",
-        {"device_id": device_id},
+        {
+            "device_id": device_id,
+            "code_verifier": code_verifier,
+            "app_code_challenge": app_code_challenge,
+        },
         timeout=SSO_STATE_TTL,
     )
 
@@ -200,6 +273,8 @@ def sso_mobile_authorize(request):
         "redirect_uri": callback_url,
         "scope": config.oidc_scopes or "openid email profile",
         "state": state,
+        "code_challenge": _pkce_s256(code_verifier),
+        "code_challenge_method": "S256",
     }
     authorize_url = f"{endpoints['authorization']}?{urlencode(params)}"
 
@@ -222,7 +297,7 @@ def sso_mobile_callback(request):
     if error:
         error_desc = request.query_params.get("error_description", error)
         logger.warning("SSO mobile callback received IdP error: %s - %s", error, error_desc)
-        return HttpResponseRedirect(
+        return AppCallbackRedirect(
             f"{MOBILE_SSO_CALLBACK_SCHEME}://callback?error=idp_error&detail={quote(error, safe='')}"
         )
 
@@ -230,51 +305,52 @@ def sso_mobile_callback(request):
     state = request.query_params.get("state", "")
 
     if not code or not state:
-        return HttpResponseRedirect(f"{MOBILE_SSO_CALLBACK_SCHEME}://callback?error=missing_params")
+        return AppCallbackRedirect(f"{MOBILE_SSO_CALLBACK_SCHEME}://callback?error=missing_params")
 
     # Validate state
     cache_key = f"{SSO_STATE_CACHE_PREFIX}{state}"
     state_data = cache.get(cache_key)
     if not state_data:
         logger.warning("SSO mobile callback: invalid or expired state")
-        return HttpResponseRedirect(f"{MOBILE_SSO_CALLBACK_SCHEME}://callback?error=invalid_state")
+        return AppCallbackRedirect(f"{MOBILE_SSO_CALLBACK_SCHEME}://callback?error=invalid_state")
 
     # Delete state (single-use, atomic check to prevent race conditions)
     if not cache.delete(cache_key):
         logger.warning("SSO mobile callback: state already consumed (concurrent request)")
-        return HttpResponseRedirect(f"{MOBILE_SSO_CALLBACK_SCHEME}://callback?error=invalid_state")
+        return AppCallbackRedirect(f"{MOBILE_SSO_CALLBACK_SCHEME}://callback?error=invalid_state")
     device_id = state_data["device_id"]
 
     # Get SSO config
     enabled, config = _get_sso_status()
     if not enabled:
-        return HttpResponseRedirect(f"{MOBILE_SSO_CALLBACK_SCHEME}://callback?error=sso_disabled")
+        return AppCallbackRedirect(f"{MOBILE_SSO_CALLBACK_SCHEME}://callback?error=sso_disabled")
 
     endpoints = _resolve_oidc_endpoints()
     if endpoints is None:
-        return HttpResponseRedirect(f"{MOBILE_SSO_CALLBACK_SCHEME}://callback?error=sso_disabled")
+        return AppCallbackRedirect(f"{MOBILE_SSO_CALLBACK_SCHEME}://callback?error=sso_disabled")
 
     # Exchange IdP code for tokens (server-to-server)
     callback_path = "/api/admin/auth/sso/mobile/callback/"
     callback_url = request.build_absolute_uri(callback_path)
 
+    token_request = {
+        "grant_type": "authorization_code",
+        "code": code,
+        "redirect_uri": callback_url,
+        "client_id": config.oidc_client_id,
+        "client_secret": config.get_client_secret(),
+    }
+    if state_data.get("code_verifier"):
+        token_request["code_verifier"] = state_data["code_verifier"]
     try:
-        token_response = http_requests.post(
-            endpoints["token"],
-            data={
-                "grant_type": "authorization_code",
-                "code": code,
-                "redirect_uri": callback_url,
-                "client_id": config.oidc_client_id,
-                "client_secret": config.get_client_secret(),
-            },
-            timeout=15,
+        token_response = identity_provider_request(
+            "POST", endpoints["token"], credentialed=True, data=token_request, timeout=15
         )
         token_response.raise_for_status()
         token_data = token_response.json()
     except http_requests.RequestException as e:
         logger.error("SSO mobile token exchange failed: %s", e)
-        return HttpResponseRedirect(
+        return AppCallbackRedirect(
             f"{MOBILE_SSO_CALLBACK_SCHEME}://callback?error=token_exchange_failed"
         )
 
@@ -282,13 +358,15 @@ def sso_mobile_callback(request):
     access_token = token_data.get("access_token")
     if not access_token:
         logger.error("SSO mobile token exchange: no access_token in response")
-        return HttpResponseRedirect(
+        return AppCallbackRedirect(
             f"{MOBILE_SSO_CALLBACK_SCHEME}://callback?error=token_exchange_failed"
         )
 
     try:
-        userinfo_response = http_requests.get(
+        userinfo_response = identity_provider_request(
+            "GET",
             endpoints["userinfo"],
+            credentialed=True,
             headers={"Authorization": f"Bearer {access_token}"},
             timeout=10,
         )
@@ -296,43 +374,49 @@ def sso_mobile_callback(request):
         claims = userinfo_response.json()
     except http_requests.RequestException as e:
         logger.error("SSO mobile userinfo fetch failed: %s", e)
-        return HttpResponseRedirect(
-            f"{MOBILE_SSO_CALLBACK_SCHEME}://callback?error=userinfo_failed"
-        )
+        return AppCallbackRedirect(f"{MOBILE_SSO_CALLBACK_SCHEME}://callback?error=userinfo_failed")
 
-    # Verify email is confirmed by the IdP
-    email_verified = claims.get("email_verified", False)
-    if not email_verified:
+    # Verify email is confirmed by the IdP (same rule as the web sign-in)
+    from enterprise_sso.claims import is_email_verified_by_idp, mask_email
+
+    if not is_email_verified_by_idp(claims, config):
         logger.warning("SSO mobile callback: email not verified by IdP")
-        return HttpResponseRedirect(
+        return AppCallbackRedirect(
             f"{MOBILE_SSO_CALLBACK_SCHEME}://callback?error=email_not_verified"
         )
 
     # Extract email from claims
-    email = claims.get(config.claim_email, "").strip()
+    email = claims.get(config.claim_email, "")
+    email = email.strip() if isinstance(email, str) else ""
     if not email:
         logger.warning("SSO mobile callback: no email in claims")
-        return HttpResponseRedirect(f"{MOBILE_SSO_CALLBACK_SCHEME}://callback?error=no_email")
+        return AppCallbackRedirect(f"{MOBILE_SSO_CALLBACK_SCHEME}://callback?error=no_email")
 
-    # Find or create user
+    # Find the account: by its SSO link, or on a first sign-in by an email match
+    # the store trusts (enterprise_sso.identities); else maybe create one. Every
+    # refusal about accounts gives the app one code, as the web sign-in gives one
+    # message, so the reply never tells which accounts exist.
     from django.contrib.auth import get_user_model
 
-    User = get_user_model()
-    user = User.objects.filter(email__iexact=email).first()
+    from enterprise_sso.identities import (
+        confirm_email_vouched_for_by_idp,
+        find_sso_account,
+        link_sso_identity,
+    )
 
-    if not user and config.auto_create_users:
+    User = get_user_model()
+    match = find_sso_account(config, claims)
+    user = match.user
+    created = False
+
+    if user is None and match.may_create and config.auto_create_users:
         first_name = claims.get(config.claim_first_name, "")
         last_name = claims.get(config.claim_last_name, "")
-        username = email.split("@")[0]
-        # Ensure unique username (capped to prevent DoS)
-        base_username = username
-        counter = 1
-        while User.objects.filter(username=username).exists():
-            if counter > 100:
-                username = f"{base_username}_{secrets.token_hex(4)}"
-                break
-            username = f"{base_username}{counter}"
-            counter += 1
+        from accounts.services.guest_accounts import available_username
+
+        # Never a username the store keeps for guests and walk-ins; numbered if taken
+        # (capped, then a random suffix, so it cannot be made slow)
+        username = available_username(email.split("@")[0])
 
         user = User.objects.create_user(
             username=username,
@@ -340,20 +424,18 @@ def sso_mobile_callback(request):
             first_name=first_name,
             last_name=last_name,
         )
+        created = True
         logger.info("SSO mobile: auto-created user %s", username)
 
-    if not user:
+    if user is None:
         logger.warning(
-            "SSO mobile callback: no user found for email %s***@%s",
-            email[:2],
-            email.split("@")[1] if "@" in email else "?",
+            "SSO mobile callback: refused (%s) for the email %s", match.reason, mask_email(email)
         )
-        return HttpResponseRedirect(f"{MOBILE_SSO_CALLBACK_SCHEME}://callback?error=user_not_found")
+        return AppCallbackRedirect(SSO_ACCOUNT_REFUSED_URL)
 
     if not user.is_active:
-        return HttpResponseRedirect(
-            f"{MOBILE_SSO_CALLBACK_SCHEME}://callback?error=account_disabled"
-        )
+        logger.warning("SSO mobile callback: refused, account %s is disabled", user.pk)
+        return AppCallbackRedirect(SSO_ACCOUNT_REFUSED_URL)
 
     # Apply role mapping from IdP group claims before the staff check (same
     # order as web SSO), so a user in a configured staff/superuser group is
@@ -364,25 +446,32 @@ def sso_mobile_callback(request):
         user.save()
 
     if config.restrict_to_staff and not user.is_staff:
-        logger.warning(
-            "SSO mobile callback: user %s***@%s is not staff",
-            email[:2],
-            email.split("@")[1] if "@" in email else "?",
-        )
-        return HttpResponseRedirect(f"{MOBILE_SSO_CALLBACK_SCHEME}://callback?error=unauthorized")
+        logger.warning("SSO mobile callback: refused, account %s is not staff", user.pk)
+        if created:
+            # Made by this sign-in and refused by it: remove it, as the web
+            # sign-in does, so refused sign-ins leave no accounts behind.
+            user.delete()
+        return AppCallbackRedirect(SSO_ACCOUNT_REFUSED_URL)
+
+    link_sso_identity(config, claims, user)
+    confirm_email_vouched_for_by_idp(claims, user)
 
     # Generate one-time code for the iOS app
     one_time_code = secrets.token_urlsafe(32)
     cache.set(
         f"{SSO_CODE_CACHE_PREFIX}{one_time_code}",
-        {"user_id": user.id, "device_id": device_id},
+        {
+            "user_id": user.id,
+            "device_id": device_id,
+            "app_code_challenge": state_data.get("app_code_challenge", ""),
+        },
         timeout=SSO_CODE_TTL,
     )
 
     logger.info(
         "SSO mobile: generated one-time code for user_id=%s (device %s)", user.id, device_id[:8]
     )
-    return HttpResponseRedirect(f"{MOBILE_SSO_CALLBACK_SCHEME}://callback?code={one_time_code}")
+    return AppCallbackRedirect(f"{MOBILE_SSO_CALLBACK_SCHEME}://callback?code={one_time_code}")
 
 
 @extend_schema(
@@ -402,6 +491,13 @@ def sso_mobile_callback(request):
                 "code": {"type": "string", "description": "One-time SSO code"},
                 "device_id": {"type": "string", "description": "Device identifier"},
                 "device_name": {"type": "string", "description": "Human-readable device name"},
+                "code_verifier": {
+                    "type": "string",
+                    "description": (
+                        "PKCE code verifier. Required when the app sent a code_challenge "
+                        "to the authorize endpoint; will become required for every app."
+                    ),
+                },
             },
             "required": ["code", "device_id"],
         }
@@ -457,6 +553,10 @@ def sso_mobile_token(request):
             status=status.HTTP_400_BAD_REQUEST,
         )
 
+    refusal = refuse_pos_device_id(device_id)
+    if refusal is not None:
+        return refusal
+
     # Look up one-time code
     cache_key = f"{SSO_CODE_CACHE_PREFIX}{code}"
     code_data = cache.get(cache_key)
@@ -486,6 +586,28 @@ def sso_mobile_token(request):
             },
             status=status.HTTP_400_BAD_REQUEST,
         )
+
+    # PKCE: an app that sent a code_challenge must prove it holds the verifier.
+    app_code_challenge = code_data.get("app_code_challenge") or ""
+    if app_code_challenge:
+        code_verifier = request.data.get("code_verifier", "")
+        if (
+            not isinstance(code_verifier, str)
+            or not _PKCE_VALUE.match(code_verifier)
+            or not secrets.compare_digest(_pkce_s256(code_verifier), app_code_challenge)
+        ):
+            logger.warning("SSO mobile token: PKCE code_verifier missing or wrong")
+            return Response(
+                {
+                    "success": False,
+                    "error": {
+                        "code": 400,
+                        "message": _("Invalid or expired SSO code."),
+                        "reference": _generate_error_reference(),
+                    },
+                },
+                status=status.HTTP_400_BAD_REQUEST,
+            )
 
     # Validate device_id matches
     if code_data["device_id"] != device_id:

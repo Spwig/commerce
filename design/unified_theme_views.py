@@ -224,7 +224,7 @@ def activate_theme_ajax(request, slug):
     if result["success"]:
         messages.success(request, result["message"])
 
-    return JsonResponse(result)
+    return JsonResponse(result, status=400 if result.get("invalid_version") else 200)
 
 
 @staff_member_required
@@ -236,14 +236,14 @@ def rollback_theme_ajax(request, slug):
     """
     to_version = request.POST.get("to_version")
 
-    result = ThemeVersionManager.rollback_theme(slug, to_version)
+    result = ThemeVersionManager.rollback_theme(slug, to_version or None)
 
     if result["success"]:
         messages.success(request, result["message"])
     else:
         messages.error(request, result.get("error", "Rollback failed"))
 
-    return JsonResponse(result)
+    return JsonResponse(result, status=400 if result.get("invalid_version") else 200)
 
 
 @staff_member_required
@@ -337,7 +337,7 @@ def uninstall_theme_ajax(request, slug):
     else:
         messages.error(request, result.get("error", "Uninstall failed"))
 
-    return JsonResponse(result)
+    return JsonResponse(result, status=400 if result.get("invalid_version") else 200)
 
 
 @staff_member_required

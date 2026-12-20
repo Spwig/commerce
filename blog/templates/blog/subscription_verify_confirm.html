@@ -1,0 +1,41 @@
+{% extends "blog/blog_base.html" %}
+{% load i18n merchant_trans %}
+
+{% block blog_title %}{% mtrans "Confirm your subscription" %}{% endblock %}
+
+{% block blog_breadcrumb %}
+<nav class="blog-breadcrumb" aria-label="{% mtrans 'Breadcrumb' %}">
+    <ol class="blog-breadcrumb__list">
+        <li class="blog-breadcrumb__item">
+            <a href="/" class="blog-breadcrumb__link">{% mtrans "Home" %}</a>
+        </li>
+        <li class="blog-breadcrumb__item">
+            <a href="{% url 'blog:list' %}" class="blog-breadcrumb__link">{% mtrans "Blog" %}</a>
+        </li>
+        <li class="blog-breadcrumb__item blog-breadcrumb__item--active">{% mtrans "Confirm your subscription" %}</li>
+    </ol>
+</nav>
+{% endblock %}
+
+{% block blog_sidebar_wrapper %}{% endblock %}
+
+{% block blog_content %}
+<div class="blog-message-card">
+    <div class="blog-message-card__icon blog-message-card__icon--success">
+        <i class="fas fa-envelope-open-text"></i>
+    </div>
+    <h1 class="blog-message-card__title">{% mtrans "Confirm your subscription" %}</h1>
+    <p class="blog-message-card__text">
+        {% mtrans "Click the button below to confirm that you want to receive notifications about new blog posts." %}
+    </p>
+    <form method="post" action="{% url 'blog:verify' token=token %}">
+        {% csrf_token %}
+        <button type="submit" class="blog-message-card__btn">
+            {% mtrans "Confirm subscription" %}
+        </button>
+    </form>
+    <a href="{% url 'blog:list' %}" class="blog-message-card__link">
+        {% mtrans "Back to Blog" %} &rarr;
+    </a>
+</div>
+{% endblock %}

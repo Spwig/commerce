@@ -7,7 +7,6 @@ import logging
 from decimal import Decimal
 from typing import Any
 
-import requests
 from django.contrib.auth import get_user_model
 from django.core.files.base import ContentFile
 from django.db import transaction
@@ -16,6 +15,7 @@ from django.utils.html import strip_tags
 from tqdm import tqdm
 
 from accounts.models import CustomerProfile
+from accounts.services.email_ownership import record_email_set_by_staff
 from catalog.models import (
     Category,
     Product,
@@ -26,6 +26,7 @@ from catalog.models import (
     Warehouse,
 )
 from media_library.models import MediaAsset
+from media_library.upload_validation import check_media_content
 from migration.fetchers.spwig_bridge_api import SpwigBridgeAPIClient
 from migration.fetchers.woocommerce_api import WooCommerceAPIClient
 from migration.importers.affiliate_importer import AffiliateImporter
@@ -36,6 +37,7 @@ from migration.mapping_config import IGNORE_META_PREFIXES
 from migration.models import MigrationJob, MigrationLog, MigrationStagedItem, MigrationStep
 from migration.services.attribute_service import AttributeService
 from migration.services.extension_import_service import WooCommerceExtensionImportService
+from migration.utils.outbound import fetch_migration_url
 from migration.utils.pricing import apply_price_adjustment, get_adjustment
 from migration.utils.transformers import (
     detect_addon_product,
@@ -901,8 +903,9 @@ class ImportExecutor(CancellationMixin):
                 if not img_url:
                     continue
 
-                # Download image
-                response = requests.get(img_url, timeout=30)
+                # Download image: public addresses only (unless the store allows
+                # private hosts), pinned, redirects re-checked, size capped.
+                response = fetch_migration_url("GET", img_url, timeout=30)
                 response.raise_for_status()
 
                 # Get filename from URL
@@ -910,17 +913,9 @@ class ImportExecutor(CancellationMixin):
                 if not filename:
                     filename = f"product_{product.id}_image_{idx}.jpg"
 
-                # Detect MIME type from filename extension
-                ext = filename.lower().split(".")[-1] if "." in filename else "jpg"
-                mime_type_map = {
-                    "jpg": "image/jpeg",
-                    "jpeg": "image/jpeg",
-                    "png": "image/png",
-                    "gif": "image/gif",
-                    "webp": "image/webp",
-                    "svg": "image/svg+xml",
-                }
-                mime_type = mime_type_map.get(ext, "image/jpeg")
+                # The type comes from the content, never the URL; anything the
+                # media library doesn't accept is skipped (InvalidMedia).
+                filename, content, mime_type = check_media_content(response.content, filename)
 
                 # Create MediaAsset
                 media_asset = MediaAsset.objects.create(
@@ -929,11 +924,11 @@ class ImportExecutor(CancellationMixin):
                     title=img_data.get("name") or f"{product.name} - Image {idx + 1}",
                     alt_text=img_data.get("alt") or product.name,
                     mime_type=mime_type,
-                    file_size=len(response.content),
+                    file_size=len(content),
                 )
 
                 # Save original file to MediaAsset
-                media_asset.original_file.save(filename, ContentFile(response.content), save=True)
+                media_asset.original_file.save(filename, ContentFile(content), save=True)
 
                 # HIGH PERFORMANCE: Generate WebP version for faster loading
                 if media_asset.is_image() and mime_type != "image/svg+xml":
@@ -1224,8 +1219,9 @@ class ImportExecutor(CancellationMixin):
                     variant.save(update_fields=["image_asset"])
                     return
 
-            # Download image
-            response = requests.get(img_url, timeout=30)
+            # Download image: public addresses only (unless the store allows
+            # private hosts), pinned, redirects re-checked, size capped.
+            response = fetch_migration_url("GET", img_url, timeout=30)
             response.raise_for_status()
 
             # Get filename
@@ -1233,16 +1229,9 @@ class ImportExecutor(CancellationMixin):
             if not filename:
                 filename = f"variant_{variant.id}_image.jpg"
 
-            # Detect MIME type
-            ext = filename.lower().split(".")[-1] if "." in filename else "jpg"
-            mime_type_map = {
-                "jpg": "image/jpeg",
-                "jpeg": "image/jpeg",
-                "png": "image/png",
-                "gif": "image/gif",
-                "webp": "image/webp",
-            }
-            mime_type = mime_type_map.get(ext, "image/jpeg")
+            # The type comes from the content, never the URL; anything the
+            # media library doesn't accept is skipped (InvalidMedia).
+            filename, content, mime_type = check_media_content(response.content, filename)
 
             # Create MediaAsset
             media_asset = MediaAsset.objects.create(
@@ -1251,11 +1240,11 @@ class ImportExecutor(CancellationMixin):
                 title=image_data.get("name") or f"{variant.name} Image",
                 alt_text=image_data.get("alt") or variant.name,
                 mime_type=mime_type,
-                file_size=len(response.content),
+                file_size=len(content),
             )
 
             # Save original file
-            media_asset.original_file.save(filename, ContentFile(response.content), save=True)
+            media_asset.original_file.save(filename, ContentFile(content), save=True)
 
             # Generate WebP version
             try:
@@ -1482,15 +1471,13 @@ class ImportExecutor(CancellationMixin):
                     linked_existing = True
                     user = existing_user
                 else:
-                    # Generate username from email or use WooCommerce username
-                    username = customer_data.get("username") or email.split("@")[0]
+                    # Generate username from email or use WooCommerce username; unique,
+                    # and never one the store keeps for guests
+                    from accounts.services.guest_accounts import available_username
 
-                    # Ensure username is unique
-                    original_username = username
-                    counter = 1
-                    while User.objects.filter(username=username).exists():
-                        username = f"{original_username}{counter}"
-                        counter += 1
+                    username = available_username(
+                        customer_data.get("username") or email.split("@")[0]
+                    )
 
                     # Create User
                     user = User.objects.create(
@@ -1509,6 +1496,8 @@ class ImportExecutor(CancellationMixin):
                     # Set unusable password (users will need to reset)
                     user.set_unusable_password()
                     user.save()
+                    # Imported: nobody here has confirmed the address is the customer's
+                    record_email_set_by_staff(user)
 
                     # Create CustomerProfile with external_id
                     CustomerProfile.objects.create(
@@ -1732,6 +1721,8 @@ class ImportExecutor(CancellationMixin):
                     )
                     user.set_unusable_password()
                     user.save()
+                    # Imported: nobody here has confirmed the address is the customer's
+                    record_email_set_by_staff(user)
 
             order = Order.objects.create(
                 order_number=order_data.get("number", external_id),
@@ -1949,6 +1940,8 @@ class ImportExecutor(CancellationMixin):
             )
             user.set_unusable_password()
             user.save()
+            # Imported: nobody here has confirmed the address is the reviewer's
+            record_email_set_by_staff(user)
 
             logger.debug(f"Created anonymous guest user for reviewer: {reviewer_name}")
 

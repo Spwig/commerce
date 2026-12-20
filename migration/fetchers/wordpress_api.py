@@ -13,6 +13,8 @@ from urllib.parse import urlparse
 import requests
 from requests.auth import HTTPBasicAuth
 
+from migration.utils.outbound import migration_http_session
+
 logger = logging.getLogger(__name__)
 
 
@@ -46,7 +48,10 @@ class WordPressAPIClient:
         self.site_url = site_url.rstrip("/")
         self.base_url = f"{self.site_url}/wp-json/wp/v2"
         self.timeout = timeout
-        self.session = requests.Session()
+        # Public addresses only (unless the store allows private hosts), pinned
+        # to the checked address, redirects re-checked, responses capped.
+        # It carries the store's API credentials: redirects stay on the same host.
+        self.session = migration_http_session(credentialed=True)
 
         # Set up authentication if provided
         if username and password:

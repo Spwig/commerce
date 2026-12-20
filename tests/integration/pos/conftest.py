@@ -191,7 +191,7 @@ def pos_refresh_token(db, pos_staff_user, pos_terminal):
     return MobileAuthTokenFactory(
         user=pos_staff_user,
         refresh=True,
-        device_id=f"terminal-{pos_terminal.uuid}",
+        device_id=f"pos-{pos_terminal.uuid}",
     )
 
 
@@ -365,3 +365,26 @@ def manager_discount_config(db, pos_manager_user):
         manager=True,
         cashier_pin="5678",
     )
+
+
+# ============================================================
+# Customer display WebSocket
+# ============================================================
+
+
+@pytest.fixture
+def display_channel_layer(settings, monkeypatch):
+    """An in-memory channel layer for the customer display's WebSocket.
+
+    The display consumer's database work runs on the calling thread and its
+    connection. Channels closes "old" connections around that work, which would
+    end the test's transaction, so that is switched off here.
+    """
+    from channels.layers import channel_layers, get_channel_layer
+
+    settings.CHANNEL_LAYERS = {"default": {"BACKEND": "channels.layers.InMemoryChannelLayer"}}
+    channel_layers.backends = {}
+    get_channel_layer()  # made here once, so sockets on other threads share it
+    monkeypatch.setattr("channels.db.close_old_connections", lambda: None)
+    yield
+    channel_layers.backends = {}

@@ -26,6 +26,7 @@ from rest_framework.throttling import AnonRateThrottle, UserRateThrottle
 
 from admin_api.models import CustomerMessage, MessageReply
 from core.api.authentication import HeadlessAPIMixin
+from core.client_ip import client_ip
 from staff_roles.permissions import staff_has_category
 
 
@@ -231,12 +232,7 @@ def submit_contact_form(request):
                 order = candidate
 
     # Create the message
-    forwarded_for = request.META.get("HTTP_X_FORWARDED_FOR", "")
-    ip_address = (
-        forwarded_for.split(",")[0].strip()
-        if forwarded_for
-        else request.META.get("REMOTE_ADDR", "")
-    )
+    ip_address = client_ip(request) or ""
 
     create_kwargs = {
         "name": data["name"],

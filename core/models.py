@@ -1076,6 +1076,33 @@ class SiteSettings(models.Model):
             "opt-in alone is enough to start sending."
         ),
     )
+    sms_verification_enabled = models.BooleanField(
+        default=False,
+        verbose_name=_("Let customers verify their phone by SMS"),
+        help_text=_(
+            "Customers can ask for a one-time code by text message to verify their phone "
+            "number. Your SMS provider charges you for each code sent."
+        ),
+    )
+    sms_verification_daily_limit = models.PositiveIntegerField(
+        default=100,
+        verbose_name=_("Verification codes a day"),
+        help_text=_(
+            "The most verification codes the store sends in a day, to all customers "
+            "together. When it is reached, customers are asked to try again tomorrow and "
+            "you get an email."
+        ),
+    )
+    sms_verification_countries = models.CharField(
+        max_length=500,
+        blank=True,
+        default="",
+        verbose_name=_("Countries codes may be sent to"),
+        help_text=_(
+            "Two-letter country codes, separated by commas (for example: US, CA). Leave "
+            "empty for your store's own country only; add every other country yourself."
+        ),
+    )
 
     show_unsubscribe_reasons = models.BooleanField(
         default=True,
@@ -1429,8 +1456,11 @@ class SiteSettings(models.Model):
                     }
                 )
 
-    def compute_installation_fingerprint(self):
-        """Compute HMAC of installation date using SECRET_KEY to detect tampering."""
+    def compute_installation_fingerprint(self, secret_key=None):
+        """Compute HMAC of installation date using SECRET_KEY to detect tampering.
+
+        ``secret_key`` replaces SECRET_KEY, for moving the fingerprint to a new key.
+        """
         import hashlib
         import hmac
 
@@ -1438,8 +1468,9 @@ class SiteSettings(models.Model):
 
         if not self.installed_at:
             return ""
+        key = settings.SECRET_KEY if secret_key is None else secret_key
         payload = f"{self.installed_at.isoformat()}:{self.pk}:{self.geocoder_installation_uuid}"
-        return hmac.new(settings.SECRET_KEY.encode(), payload.encode(), hashlib.sha256).hexdigest()
+        return hmac.new(key.encode(), payload.encode(), hashlib.sha256).hexdigest()
 
     def verify_installation_fingerprint(self):
         """Returns True if the stored fingerprint matches the computed one."""
@@ -2605,11 +2636,10 @@ class TrustedDevice(models.Model):
 
     @classmethod
     def _get_client_ip(cls, request):
-        """Get client IP address from request."""
-        x_forwarded_for = request.META.get("HTTP_X_FORWARDED_FOR")
-        if x_forwarded_for:
-            return x_forwarded_for.split(",")[0].strip()
-        return request.META.get("REMOTE_ADDR")
+        """The visitor's IP address (core.client_ip), never one a header claims."""
+        from core.client_ip import client_ip
+
+        return client_ip(request)
 
     @classmethod
     def _parse_device_name(cls, user_agent):

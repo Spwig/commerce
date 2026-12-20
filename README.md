@@ -95,7 +95,7 @@ You want to build from this repo, hack on it, or ship a fork:
 ```bash
 git clone https://github.com/Spwig/commerce.git spwig
 cd spwig
-cp .env.example .env
+cp .env.example .env && chmod 600 .env
 docker compose up -d
 docker compose exec web ./manage.py migrate --noinput
 docker compose exec web ./manage.py createsuperuser
@@ -105,6 +105,11 @@ Storefront on `http://localhost`, admin on `http://localhost/en/admin/`.
 Community edition auto-activates on first boot — no licence server
 round-trip, no key required. Upgrade later with `git pull` and
 `docker compose build`.
+
+On first start the store makes its own secret key and email encryption
+key and keeps them in the `secrets` Docker volume. To use keys of your own,
+set `SPWIG_SECRET_KEY` and `EMAIL_ENCRYPTION_KEY` in `.env` before the first
+start (see `.env.example`).
 
 ### Option 3 — From source, without Docker
 

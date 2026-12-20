@@ -48,10 +48,7 @@ jobs:
       DB_PASSWORD: spwig
       REDIS_HOST: localhost
       REDIS_PORT: "6379"
-      # Django reads SPWIG_SECRET_KEY (see .github/workflows/test.yml); a bare
-      # SECRET_KEY env is ignored and settings fall back to the insecure default.
-      SPWIG_SECRET_KEY: ci-test-secret-key-not-for-production
-      EMAIL_ENCRYPTION_KEY: "wFUuMXZIwn5s2SAAi1hd4b9Jl0cAzyHl8Z7_fNZKeHk="
+      # SPWIG_SECRET_KEY and EMAIL_ENCRYPTION_KEY: made by the first step.
       SPWIG_TELEMETRY: "0"
       # Give the inventory run its own test database so it never collides with a
       # concurrent test.yml run (conftest._test_db_suffix appends this).
@@ -87,6 +84,16 @@ jobs:
         python-version: ["3.12"]
 
     steps:
+      - name: Make this run's keys
+        # Fresh for every run: a key written into this file is public, and settings
+        # refuse a published key with DEBUG off (core/secret_key.py).
+        run: |
+          secret_key=$(python3 -c 'import secrets; print(secrets.token_urlsafe(50))')
+          email_key=$(python3 -c 'import base64, os; print(base64.urlsafe_b64encode(os.urandom(32)).decode())')
+          echo "::add-mask::$secret_key"
+          echo "::add-mask::$email_key"
+          echo "SPWIG_SECRET_KEY=$secret_key" >> "$GITHUB_ENV"
+          echo "EMAIL_ENCRYPTION_KEY=$email_key" >> "$GITHUB_ENV"
       - name: Configure env for Gitea Actions (act)
         # Mirrors test.yml: act networks services by DNS alias and needs the HQ
         # apps enabled. No-op on GitHub Actions.

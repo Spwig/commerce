@@ -68,7 +68,10 @@ class SMSProviderBase(ABC):
 
         Returns:
             Dict with 'success' boolean, 'message_id' on success,
-            'error' on failure
+            'error' on failure, and 'refused': True when the message certainly didn't go
+            out (the provider answered no, or it was never sent). Without 'refused', a
+            failure may still have been delivered and billed, such as a timeout after the
+            provider took the message.
         """
         pass
 
@@ -94,6 +97,7 @@ class SMSProviderBase(ABC):
         return {
             "success": False,
             "error": "WhatsApp not supported by this provider",
+            "refused": True,
         }
 
     def normalize_phone(self, phone: str) -> str:

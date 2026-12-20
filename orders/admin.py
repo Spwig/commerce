@@ -18,7 +18,15 @@ from core.utils import get_default_currency, get_shipping_origin_country
 from core.utils.currency_helpers import format_money
 from custom_fields.mixins import CustomFieldsAdminMixin
 
-from .models import Address, Order, OrderItem, OrderNote, Refund, ReturnRequest
+from .models import (
+    Address,
+    Order,
+    OrderItem,
+    OrderNote,
+    Refund,
+    ReturnRequest,
+    ReturnStatusConflict,
+)
 from .services.order_service import OrderService
 from .services.order_shipping import choose_status
 from .services.placement import set_accepted_status
@@ -2051,6 +2059,71 @@ class RefundAdmin(admin.ModelAdmin):
             super().save_model(request, obj, form, change)
 
 
+class ReturnRequestAdminForm(forms.ModelForm):
+    """
+    The return request change form, with the status the page was opened with.
+
+    Django admin saves every field it shows, status included, so a page opened
+    while the return was pending would put "pending" back over a cancellation
+    the customer made in the meantime. The hidden loaded_status field lets the
+    save see that the status moved on, and refuse.
+    """
+
+    loaded_status = forms.CharField(widget=forms.HiddenInput, required=False)
+
+    class Meta:
+        model = ReturnRequest
+        fields = "__all__"
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        if self.instance.pk and not self.is_bound:
+            self.fields["loaded_status"].initial = self.instance.status
+        self.current_status = None
+
+    def clean(self):
+        cleaned = super().clean()
+        if not self.instance.pk:
+            return cleaned
+        # Locked: the admin saves inside one transaction, so the status read here
+        # is still the status when save_model runs.
+        with transaction.atomic():
+            current = (
+                ReturnRequest.objects.select_for_update()
+                .filter(pk=self.instance.pk)
+                .values_list("status", flat=True)
+                .first()
+            )
+        self.current_status = current
+        labels = dict(ReturnRequest.STATUS_CHOICES)
+        loaded = cleaned.get("loaded_status")
+        if loaded and current != loaded:
+            raise forms.ValidationError(
+                _(
+                    "This return request is now %(status)s: it changed after you opened "
+                    "this page, so nothing was saved. Reload the page and make your "
+                    "changes again."
+                )
+                % {"status": labels.get(current, current)}
+            )
+        new_status = cleaned.get("status")
+        if new_status and new_status != current:
+            if current not in ReturnRequest.STATUS_CHANGES_FROM.get(new_status, ()):
+                raise forms.ValidationError(
+                    _("A return request can't go from %(current)s to %(new)s.")
+                    % {
+                        "current": labels.get(current, current),
+                        "new": labels.get(new_status, new_status),
+                    }
+                )
+            if new_status == "rejected" and not (cleaned.get("rejection_reason") or "").strip():
+                self.add_error(
+                    "rejection_reason",
+                    _("Give the customer a reason when rejecting a return."),
+                )
+        return cleaned
+
+
 @admin.register(ReturnRequest)
 class ReturnRequestAdmin(admin.ModelAdmin):
     """
@@ -2058,6 +2131,7 @@ class ReturnRequestAdmin(admin.ModelAdmin):
     Supports full return workflow from request to completion.
     """
 
+    form = ReturnRequestAdminForm
     change_list_template = "admin/orders/returnrequest/change_list.html"
     change_form_template = "admin/orders/returnrequest/change_form.html"
 
@@ -2100,6 +2174,8 @@ class ReturnRequestAdmin(admin.ModelAdmin):
         "received_at",
         "inspected_at",
         "completed_at",
+        "cancelled_at",
+        "cancelled_by",
         "updated_at",
         "suggested_refund_amount",
         "items_summary",
@@ -2171,7 +2247,7 @@ class ReturnRequestAdmin(admin.ModelAdmin):
         (
             _("Workflow Tracking"),
             {
-                "fields": ("approved_by",),
+                "fields": ("approved_by", "cancelled_by"),
                 "classes": ("tab-workflow",),
             },
         ),
@@ -2186,6 +2262,7 @@ class ReturnRequestAdmin(admin.ModelAdmin):
                     "received_at",
                     "inspected_at",
                     "completed_at",
+                    "cancelled_at",
                     "updated_at",
                 ),
                 "classes": ("tab-timestamps",),
@@ -2323,13 +2400,46 @@ class ReturnRequestAdmin(admin.ModelAdmin):
     suggested_refund_amount.short_description = _("Suggested Refund Amount")
 
     # Bulk actions
+    def _apply_to_each(self, request, return_requests, change):
+        """
+        Run ``change`` on each return request and count how many it applied to.
+
+        Each change locks the row and checks its status again, so a return whose
+        status changed after the list was loaded (a customer withdrew it, another
+        staff member moved it on) is skipped rather than overwritten. Skipped ones
+        are reported to the staff member.
+        """
+        updated, skipped = 0, []
+        for return_request in return_requests:
+            try:
+                change(return_request)
+            except ReturnStatusConflict:
+                skipped.append(return_request)
+            else:
+                updated += 1
+        if skipped:
+            self.message_user(
+                request,
+                _(
+                    "%(count)d return request(s) skipped because their status changed "
+                    "meanwhile: %(returns)s. Reload the list and check them."
+                )
+                % {
+                    "count": len(skipped),
+                    "returns": ", ".join(f"#{rr.pk} ({rr.get_status_display()})" for rr in skipped),
+                },
+                level="warning",
+            )
+        return updated
+
     @admin.action(description=_("Approve selected return requests"))
     def approve_returns(self, request, queryset):
         """Bulk approve return requests"""
-        updated = 0
-        for return_request in queryset.filter(status="pending"):
-            return_request.approve(user=request.user)
-            updated += 1
+        updated = self._apply_to_each(
+            request,
+            queryset.filter(status="pending"),
+            lambda return_request: return_request.approve(user=request.user),
+        )
         self.message_user(
             request,
             _(
@@ -2357,10 +2467,11 @@ class ReturnRequestAdmin(admin.ModelAdmin):
     @admin.action(description=_("Mark return labels as sent"))
     def mark_label_sent(self, request, queryset):
         """Bulk mark return labels as sent"""
-        updated = 0
-        for return_request in queryset.filter(status="approved"):
-            return_request.mark_label_sent()
-            updated += 1
+        updated = self._apply_to_each(
+            request,
+            queryset.filter(status="approved"),
+            lambda return_request: return_request.mark_label_sent(),
+        )
         self.message_user(
             request,
             _("%(count)d return label(s) marked as sent.") % {"count": updated},
@@ -2370,10 +2481,11 @@ class ReturnRequestAdmin(admin.ModelAdmin):
     @admin.action(description=_("Mark returns as received"))
     def mark_received(self, request, queryset):
         """Bulk mark returns as received at warehouse"""
-        updated = 0
-        for return_request in queryset.filter(status__in=["label_sent", "in_transit"]):
-            return_request.mark_received(user=request.user)
-            updated += 1
+        updated = self._apply_to_each(
+            request,
+            queryset.filter(status__in=["label_sent", "in_transit"]),
+            lambda return_request: return_request.mark_received(user=request.user),
+        )
         self.message_user(
             request,
             _("%(count)d return(s) marked as received. Please inspect items and process refunds.")
@@ -2384,10 +2496,11 @@ class ReturnRequestAdmin(admin.ModelAdmin):
     @admin.action(description=_("Cancel selected return requests"))
     def cancel_returns(self, request, queryset):
         """Bulk cancel return requests"""
-        updated = 0
-        for return_request in queryset.exclude(status__in=["completed", "cancelled"]):
-            return_request.cancel()
-            updated += 1
+        updated = self._apply_to_each(
+            request,
+            queryset.exclude(status__in=["completed", "cancelled"]),
+            lambda return_request: return_request.cancel(user=request.user),
+        )
         self.message_user(
             request,
             _("%(count)d return request(s) cancelled.") % {"count": updated},
@@ -2395,22 +2508,22 @@ class ReturnRequestAdmin(admin.ModelAdmin):
         )
 
     def save_model(self, request, obj, form, change):
-        """Auto-set approved_by/inspected_by when status changes"""
-        if change:  # Existing return request
-            # Get original object to compare
-            original = ReturnRequest.objects.get(pk=obj.pk)
+        """
+        Save the form, sending a status change through the return's own change
+        (approve(), mark_received()...), so the same checks, timestamps, staff
+        attribution and customer emails apply as for the bulk actions.
 
-            # Auto-set approved_by if status changed to approved/rejected
-            if obj.status in ["approved", "rejected"] and original.status == "pending":
-                if not obj.approved_by:
-                    obj.approved_by = request.user
-
-            # Auto-set inspected_by if status changed to inspected
-            if obj.status == "inspected" and original.status != "inspected":
-                if not obj.inspected_by:
-                    obj.inspected_by = request.user
-
+        The form's clean() has already refused a page opened before the status
+        moved on, and holds the row lock until this request's transaction ends.
+        """
+        current = getattr(form, "current_status", None)
+        if not change or current is None or obj.status == current:
+            super().save_model(request, obj, form, change)
+            return
+        new_status = obj.status
+        obj.status = current  # every other field saves as edited; the status moves below
         super().save_model(request, obj, form, change)
+        obj.change_status_to(new_status, user=request.user)
 
     def changelist_view(self, request, extra_context=None):
         """Add context for the custom change list template"""

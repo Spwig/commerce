@@ -21,9 +21,8 @@
   }
 
   function escapeHtml(text) {
-    const div = document.createElement('div');
-    div.textContent = text || '';
-    return div.innerHTML;
+    // Escapes quotes too, so it is safe inside attribute values.
+    return AdminUtils.escapeHtml(text || '');
   }
 
   function showNotification(message, type) {
@@ -182,7 +181,7 @@
                 <div class="attr-card-header">
                     <div class="attr-card-icon"><i class="fas ${icon}"></i></div>
                     <span class="attr-card-name">${escapeHtml(attr.name)}</span>
-                    <span class="attr-card-meta">${enabledCount}/${totalCount} ${TYPE_LABELS[attr.type] || attr.type}</span>
+                    <span class="attr-card-meta">${enabledCount}/${totalCount} ${escapeHtml(TYPE_LABELS[attr.type] || attr.type)}</span>
                     <button type="button" class="attr-card-remove" data-assignment-id="${assignment.id}" title="Remove attribute">
                         <i class="fas fa-trash-alt"></i>
                     </button>
@@ -362,7 +361,7 @@
                         <div class="attr-card-icon"><i class="fas ${icon}"></i></div>
                         <div class="attr-search-result-info">
                             <div class="attr-search-result-name">${escapeHtml(attr.name)}</div>
-                            <div class="attr-search-result-meta">${TYPE_LABELS[attr.type] || attr.type} &middot; ${attr.value_count} values</div>
+                            <div class="attr-search-result-meta">${escapeHtml(TYPE_LABELS[attr.type] || attr.type)} &middot; ${attr.value_count} values</div>
                         </div>
                         <button type="button" class="attr-search-result-add" data-attribute-id="${attr.id}">
                             <i class="fas fa-plus"></i> Add

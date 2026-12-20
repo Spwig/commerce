@@ -63,7 +63,7 @@ Click **+ Add Webhook Endpoint** to open the setup wizard. The wizard guides you
 ### Step 1: Basic information
 
 - **Name** — A friendly label to identify this endpoint (e.g., `Order Fulfilment Service` or `Inventory Sync`).
-- **URL** — The full URL of the server that will receive the webhook POST requests. This must be publicly reachable (not a localhost URL).
+- **URL** — The full URL of the server that will receive the webhook POST requests. This must be an `https://` address on the public internet. Spwig refuses an address that points to your own network or to the machine itself (localhost, `10.x.x.x`, `192.168.x.x`, carrier-grade NAT addresses and similar), and cloud-provider metadata addresses, with the message "Webhook URL must resolve to a public internet address". The same message appears when the host name doesn't exist, so it can't be used to find out which internal names exist. There is no setting to switch the check off on a live store: to test against your own machine, expose it with a tunnelling tool such as ngrok. The check runs when you save the endpoint and again before each delivery, and Spwig connects only to the address it checked. It never follows redirects, so use the final URL
 - **Description** — Optional notes about what this endpoint is used for.
 - **Active** — Whether this endpoint should receive deliveries. Uncheck to temporarily pause without deleting the endpoint.
 
@@ -158,4 +158,5 @@ To re-enable an endpoint that was automatically disabled by failures, select it 
 - Use the **Description** field to record what system or integration this endpoint connects to. This helps when troubleshooting months later.
 - Set a **Timeout** slightly above your server's typical response time. A timeout of 10–15 seconds is sufficient for most integrations.
 - If an endpoint goes **Unhealthy**, check the delivery logs first (see **Webhook Deliveries**) to understand the failure pattern before re-enabling it.
+- The **Send test** button reports only the HTTP status code and how long the server took. It no longer shows what your server replied
 - For testing, point webhooks at a tool like [webhook.site](https://webhook.site) to inspect the raw payloads without needing a live server.

@@ -78,6 +78,7 @@ from .serializers import (
     StockAvailabilitySerializer,
     WarehouseSerializer,
 )
+from .services.product_views import record_product_view, remember_viewed_product
 
 SHIP_ONLY_PARAM = OpenApiParameter(
     name="ship_only",
@@ -515,26 +516,8 @@ class ProductViewSet(BrowsingThrottleMixin, HeadlessAPIMixin, viewsets.ReadOnlyM
         """
         instance = self.get_object()
 
-        # Track view (increment views_count)
-        instance.views_count += 1
-        instance.save(update_fields=["views_count"])
-
-        # Store in recently viewed (session)
-        if "recently_viewed" not in request.session:
-            request.session["recently_viewed"] = []
-
-        recently_viewed = request.session["recently_viewed"]
-        product_id = instance.id
-
-        # Remove if already exists (to move to front)
-        if product_id in recently_viewed:
-            recently_viewed.remove(product_id)
-
-        # Add to front
-        recently_viewed.insert(0, product_id)
-
-        # Keep only last 20
-        request.session["recently_viewed"] = recently_viewed[:20]
+        record_product_view(instance)
+        remember_viewed_product(request, instance)
 
         serializer = self.get_serializer(instance)
         return Response(serializer.data)
@@ -659,8 +642,7 @@ class ProductViewSet(BrowsingThrottleMixin, HeadlessAPIMixin, viewsets.ReadOnlyM
         Explicitly track a product view (alternative to automatic tracking in retrieve)
         """
         product = self.get_object()
-        product.views_count += 1
-        product.save(update_fields=["views_count"])
+        record_product_view(product)
 
         return Response({"success": True, "views_count": product.views_count})
 
@@ -913,7 +895,7 @@ class ProductViewSet(BrowsingThrottleMixin, HeadlessAPIMixin, viewsets.ReadOnlyM
     @extend_schema(
         tags=["Catalog"],
         summary=_("Get products on sale"),
-        description=_("Get products currently on sale (sale_price < regular price)."),
+        description=_("Get products whose sale is active now and lowers the price."),
         parameters=[
             OpenApiParameter(
                 "limit", int, description=_("Number of products (default: 24, max: 100)")
@@ -925,23 +907,17 @@ class ProductViewSet(BrowsingThrottleMixin, HeadlessAPIMixin, viewsets.ReadOnlyM
         """
         Get products currently on sale.
 
-        Returns products where sale_price is set and lower than regular price.
+        Returns products whose sale is active now and lowers the price.
         """
         limit = parse_bounded_int(request.query_params.get("limit"), 24, 100)
 
-        # Filter products that have a sale price
-        products = (
-            self.get_queryset()
-            .filter(sale_price__isnull=False)
-            .exclude(sale_price=0)
-            .order_by("-created_at")[:limit]
-        )
+        products = self.get_queryset().on_sale().order_by("-created_at")[:limit]
 
         serializer = ProductListSerializer(products, many=True, context={"request": request})
         return Response(
             {
                 "success": True,
-                "count": products.count() if hasattr(products, "count") else len(products),
+                "count": len(serializer.data),
                 "data": serializer.data,
             }
         )
@@ -961,20 +937,21 @@ class ProductViewSet(BrowsingThrottleMixin, HeadlessAPIMixin, viewsets.ReadOnlyM
         """
         Get clearance products.
 
-        Returns products marked as clearance or with significant discounts.
+        Returns products that are on sale or tagged as clearance or sale, cheapest first.
         """
         limit = parse_bounded_int(request.query_params.get("limit"), 24, 100)
 
-        # Look for clearance tagged products or deeply discounted items
+        tagged = Product.objects.filter(
+            Q(tags__name__icontains="clearance") | Q(tags__name__icontains="sale")
+        )
         products = (
             self.get_queryset()
             .filter(
-                Q(tags__name__icontains="clearance")
-                | Q(tags__name__icontains="sale")
-                | Q(sale_price__isnull=False)
+                Q(pk__in=tagged.values("pk"))
+                | Q(pk__in=Product.objects.all().on_sale().values("pk"))
             )
-            .distinct()
-            .order_by("sale_price")[:limit]
+            .with_effective_price()
+            .order_by("effective_price_amount", "pk")[:limit]
         )
 
         serializer = ProductListSerializer(products, many=True, context={"request": request})
@@ -1576,7 +1553,15 @@ class CollectionViewSet(BrowsingThrottleMixin, HeadlessAPIMixin, viewsets.ReadOn
     update=extend_schema(tags=["Reviews"], summary=_("Update a review")),
     partial_update=extend_schema(tags=["Reviews"], summary=_("Partially update a review")),
     destroy=extend_schema(tags=["Reviews"], summary=_("Delete a review")),
-    mark_helpful=extend_schema(tags=["Reviews"], summary=_("Mark review as helpful")),
+    mark_helpful=extend_schema(
+        tags=["Reviews"],
+        summary=_("Mark review as helpful"),
+        description=_(
+            "Record that the signed-in customer found the review helpful and return the new "
+            "helpful_count. One vote per customer per review; customers can't vote on their "
+            "own review (400)."
+        ),
+    ),
 )
 class ProductReviewViewSet(BrowsingThrottleMixin, HeadlessAPIMixin, viewsets.ModelViewSet):
     """
@@ -1585,9 +1570,14 @@ class ProductReviewViewSet(BrowsingThrottleMixin, HeadlessAPIMixin, viewsets.Mod
     list: Get all reviews (filtered by product if provided)
     retrieve: Get single review
     create: Create a review (authenticated users only)
-    update/partial_update: Update own review
+    update/partial_update: Update own review. The product cannot be changed.
     destroy: Delete own review
 
+    Customers see approved reviews, and their own reviews that are waiting for
+    approval. A new review, and an edit to an approved review's rating, title,
+    comment or images, waits for the merchant's approval unless the store
+    auto-approves reviews; is_approved in the response shows which. Images are
+    up to five http(s) links to pictures in the store's media.
     Admin can approve/reject reviews via admin interface
     """
 
@@ -1602,9 +1592,15 @@ class ProductReviewViewSet(BrowsingThrottleMixin, HeadlessAPIMixin, viewsets.Mod
         """Get reviews with optimized queries"""
         queryset = ProductReview.objects.select_related("user", "product")
 
-        # Only show approved reviews to non-staff
-        if not staff_has_category(self.request.user, "catalog"):
-            queryset = queryset.filter(is_approved=True)
+        # Non-staff see approved reviews, plus their own that are waiting for
+        # approval, so an edit that goes back to moderation doesn't vanish for
+        # its author.
+        user = self.request.user
+        if not staff_has_category(user, "catalog"):
+            visible = Q(is_approved=True)
+            if user.is_authenticated:
+                visible |= Q(user=user)
+            queryset = queryset.filter(visible)
 
         # Filter by product if provided
         product_id = self.request.query_params.get("product_id")
@@ -1622,12 +1618,30 @@ class ProductReviewViewSet(BrowsingThrottleMixin, HeadlessAPIMixin, viewsets.Mod
         serializer.save(user=self.request.user)
 
     def perform_update(self, serializer):
-        """Only allow users to update their own reviews"""
-        if serializer.instance.user != self.request.user and not staff_has_category(
-            self.request.user, "catalog", level="full"
-        ):
-            raise PermissionDenied(_("You can only edit your own reviews"))
-        serializer.save()
+        """Only allow users to update their own reviews.
+
+        A customer's edit to the rating, title, comment or images goes back for
+        approval unless the store auto-approves reviews. Staff who can moderate
+        reviews keep the approval as it is.
+        """
+        from django.db import transaction
+
+        from .services.review_moderation import approval_after_author_edit
+
+        can_moderate = staff_has_category(self.request.user, "catalog", level="full")
+        with transaction.atomic():
+            # Lock and re-read the review, so a moderator's change made while this
+            # request was running is the one the edit starts from and can't be undone.
+            review = ProductReview.objects.select_for_update().get(pk=serializer.instance.pk)
+            if review.user_id != self.request.user.pk and not can_moderate:
+                raise PermissionDenied(_("You can only edit your own reviews"))
+            serializer.instance = review
+            if can_moderate:
+                serializer.save()
+            else:
+                serializer.save(
+                    is_approved=approval_after_author_edit(review, serializer.validated_data)
+                )
 
     def perform_destroy(self, instance):
         """Only allow users to delete their own reviews"""
@@ -1640,27 +1654,18 @@ class ProductReviewViewSet(BrowsingThrottleMixin, HeadlessAPIMixin, viewsets.Mod
     @action(detail=True, methods=["post"])
     def mark_helpful(self, request, pk=None):
         """
-        Mark a review as helpful (increment helpful_count)
+        Mark a review as helpful (increment helpful_count).
+
+        Signed-in customers only, once per review, and never on their own review.
         """
+        from .services.review_votes import VoteRefused, mark_review_helpful
+
         review = self.get_object()
-
-        # Check if user already marked this review as helpful (session-based)
-        helpful_reviews = request.session.get("helpful_reviews", [])
-
-        if review.id in helpful_reviews:
-            return Response(
-                {"error": "You have already marked this review as helpful"},
-                status=status.HTTP_400_BAD_REQUEST,
-            )
-
-        review.helpful_count += 1
-        review.save(update_fields=["helpful_count"])
-
-        # Store in session
-        helpful_reviews.append(review.id)
-        request.session["helpful_reviews"] = helpful_reviews
-
-        return Response({"success": True, "helpful_count": review.helpful_count})
+        try:
+            helpful_count = mark_review_helpful(review, request.user)
+        except VoteRefused as refused:
+            return Response({"error": str(refused)}, status=status.HTTP_400_BAD_REQUEST)
+        return Response({"success": True, "helpful_count": helpful_count})
 
 
 @extend_schema(

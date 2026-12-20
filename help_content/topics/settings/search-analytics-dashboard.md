@@ -173,6 +173,8 @@ Click **Export** to download query data as CSV for deeper analysis in Excel or d
 - Response times
 - Language and engine data
 
+> **Opening exports safely:** Text in an exported CSV that starts with `=`, `+`, `-` or `@` gets an apostrophe in front of it, so a spreadsheet never runs it as a formula. You may see a leading `'` on such cells. Numbers, prices and dates are not changed.
+
 Use exports for:
 - Trend analysis over time
 - Identifying seasonal search patterns

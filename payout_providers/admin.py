@@ -425,7 +425,21 @@ class PayoutProviderAccountAdmin(GatedAdminViewMixin, admin.ModelAdmin):
                         },
                         status=403,
                     )
-                providers.delete()
+                from django.db.models import ProtectedError
+
+                try:
+                    providers.delete()
+                except ProtectedError:
+                    return JsonResponse(
+                        {
+                            "success": False,
+                            "message": _(
+                                "A provider with payouts or webhook records is kept as a record "
+                                "of money sent. Deactivate it instead."
+                            ),
+                        },
+                        status=409,
+                    )
                 message = _("%(count)d provider(s) deleted.") % {"count": count}
 
             else:

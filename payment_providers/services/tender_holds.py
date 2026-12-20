@@ -84,3 +84,103 @@ def release_holds_of_order(order) -> None:
     holds = live_holds(order=order)
     holds.filter(checkout_session__isnull=True).update(status="voided")
     detach_holds(holds)
+
+
+def lock_what_holds_draw_on(order) -> None:
+    """
+    Lock the gift cards and wallets that ``order``'s holds draw on, in pk order.
+
+    Call it before locking the holds themselves. Placing a hold locks its card or wallet
+    first and its holds after; taking them the other way round can deadlock.
+    """
+    from catalog.models import GiftCard
+    from wallet.models import CustomerWallet
+
+    holds = live_holds(order=order)
+    cards = GiftCard.objects.filter(pk__in=holds.values("gift_card_id"))
+    list(cards.select_for_update().order_by("pk"))
+    wallets = CustomerWallet.objects.filter(pk__in=holds.values("wallet_id"))
+    list(wallets.select_for_update().order_by("pk"))
+
+
+def lock_gift_cards(codes) -> None:
+    """
+    Lock the gift cards with these codes, in pk order.
+
+    Call it before charging several cards in one transaction. Locking them as they come,
+    two sales using the same cards in a different order would deadlock.
+    """
+    from catalog.models import GiftCard
+
+    codes = {code for code in codes if code}
+    if codes:
+        list(GiftCard.objects.select_for_update().filter(code__in=codes).order_by("pk"))
+
+
+class TendersNotCollected(Exception):
+    """The gift cards or store credit held for an order could not be debited."""
+
+
+def failure_reason(error: Exception) -> str:
+    """Say in words why a gift card or store credit could not be debited."""
+    messages = getattr(error, "messages", None)  # A ValidationError: the card's own refusal
+    if messages:
+        return " ".join(str(message) for message in messages)
+    return str(error) or type(error).__name__
+
+
+def collect_tenders(order) -> list:
+    """
+    Debit the gift cards and store credit held for ``order``.
+
+    Gift cards first, store credit second. Each takes at most what the order still owes
+    after every completed payment, so they cannot cover the same part twice. Raises when
+    one of them cannot be debited: run it in a transaction that is rolled back then, so
+    that nothing is taken.
+
+    Returns:
+        The captures made now. Those made before are left out.
+    """
+    from catalog.services.gift_card_tender_service import GiftCardTenderService
+    from wallet.tender_service import WalletTenderService
+
+    earlier = set(
+        PaymentTransaction.objects.filter(
+            order=order,
+            tender_type__in=PaymentTransaction.INTERNAL_TENDERS,
+            transaction_type="capture",
+        ).values_list("pk", flat=True)
+    )
+    captures = list(GiftCardTenderService.capture_for_order(order))
+    captures += list(WalletTenderService.capture_for_order(order))
+    return [capture for capture in captures if capture.pk not in earlier]
+
+
+def collected_amount(captures) -> Decimal:
+    """Add up what ``captures`` took, in the order's currency."""
+    return sum(
+        (c.settlement_amount.amount for c in captures if c.settlement_amount is not None),
+        Decimal("0"),
+    )
+
+
+def flag_not_collected(order, error: Exception) -> None:
+    """Mark ``order`` for staff: its gift cards or store credit could not be charged. Not saved."""
+    order.metadata = {
+        **(order.metadata or {}),
+        "tender_capture_failed": True,
+        "tender_capture_error": failure_reason(error)[:500],
+    }
+
+
+def not_collected_note(order, error: Exception) -> str:
+    """Tell staff that a part-paid order's gift cards or store credit could not be charged."""
+    from django.utils.translation import gettext as _
+    from djmoney.money import Money
+
+    owed = Money(order.total_amount.amount - order.amount_paid.amount, order.total_amount.currency)
+    return _(
+        "The gift card or store credit counted towards this order could not be charged "
+        "(%(reason)s), so nothing was taken from it. The order is only partly paid: "
+        "%(amount)s is still owed. Collect the rest, or refund what was paid."
+    ) % {"reason": failure_reason(error), "amount": owed}

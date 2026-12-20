@@ -172,11 +172,11 @@
     filters.forEach(function (f) {
       html +=
         '<span class="active-filter-tag">' +
-        f.label +
+        AdminUtils.escapeHtml(f.label) +
         ': ' +
-        f.value +
+        AdminUtils.escapeHtml(f.value) +
         ' <i class="fas fa-times" data-clear-field="' +
-        f.field +
+        AdminUtils.escapeHtml(f.field) +
         '"></i></span>';
     });
     container.innerHTML = html;
@@ -257,7 +257,7 @@
     div.innerHTML =
       (success
         ? '<i class="fas fa-check-circle"></i> '
-        : '<i class="fas fa-exclamation-circle"></i> ') + message;
+        : '<i class="fas fa-exclamation-circle"></i> ') + AdminUtils.escapeHtml(message);
     card.appendChild(div);
     setTimeout(function () {
       div.remove();
@@ -331,7 +331,8 @@
           if (card) {
             const syncIcon = card.querySelector('.fa-sync');
             if (syncIcon && syncIcon.parentElement) {
-              syncIcon.parentElement.innerHTML = '<i class="fas fa-sync"></i> ' + data.last_update;
+              syncIcon.parentElement.innerHTML =
+                '<i class="fas fa-sync"></i> ' + AdminUtils.escapeHtml(data.last_update);
             }
           }
         }
@@ -496,7 +497,7 @@
         (msg.success || 'Success!') +
         '</strong>' +
         '<p>IP: ' +
-        testIp +
+        AdminUtils.escapeHtml(testIp) +
         '</p>' +
         '<p>Location: Mountain View, CA, United States</p>' +
         '<p>Coordinates: 37.386, -122.0838</p>' +

@@ -7,6 +7,7 @@ Each Spwig instance exposes these endpoints so remote instances can read/write d
 
 import json
 import logging
+import os
 
 from django.conf import settings
 from django.contrib.admin.views.decorators import staff_member_required
@@ -35,6 +36,16 @@ def sync_auth_required(view_func):
             request.sync_token = api_token
         except SyncTokenAuthError as e:
             return JsonResponse({"error": str(e)}, status=401)
+
+        # A sync token acts for the staff member who created it (created_by), so
+        # a suspended or cancelled hosted store's status binds it like any staff
+        # credential. It stays bound when that link is gone (creator deleted or
+        # no longer staff): the token still carries staff reach.
+        from core.hosted_account_status import api_denial_body, staff_account_status_restriction
+
+        restriction = staff_account_status_restriction(request.path_info, request.method)
+        if restriction is not None:
+            return JsonResponse(api_denial_body(restriction), status=403)
         return view_func(request, *args, **kwargs)
 
     return wrapper
@@ -327,9 +338,11 @@ def sync_media_import(request):
 
     from .media_transfer import import_media_file
 
+    # Only into the folders for synced media, and only types the media library
+    # takes (checked by content): see import_media_file.
     result = import_media_file(
         uploaded_file.read(),
-        target_path or uploaded_file.name,
+        target_path or f"synced_media/{os.path.basename(uploaded_file.name)}",
         expected_checksum=expected_checksum,
     )
 

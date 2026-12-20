@@ -7,12 +7,11 @@ import logging
 
 from django.conf import settings
 from django.contrib.auth import get_user_model, login, logout
-from django.contrib.auth.password_validation import validate_password
 from django.contrib.auth.tokens import default_token_generator
-from django.core.exceptions import ValidationError
 from django.db import transaction
 from django.utils.http import urlsafe_base64_decode
 from django.utils.translation import gettext_lazy as _
+from django_ratelimit.decorators import ratelimit
 from drf_spectacular.utils import OpenApiResponse, extend_schema, extend_schema_view
 from rest_framework import status, viewsets
 from rest_framework.authentication import SessionAuthentication
@@ -37,9 +36,11 @@ from core.services.mfa_session import (
     mfa_code_attempts_exhausted,
     user_has_mfa,
 )
+from core.services.sign_in_limits import record_failed_sign_in, sign_in_blocked, sign_in_name
 
 logger = logging.getLogger(__name__)
 
+from core.client_ip import client_ip
 from orders.models import Address
 from orders.services.address_service import AddressService
 
@@ -111,12 +112,18 @@ def preference_center_required(view_func):
     tags=["Accounts"],
     summary=_("Register new user account"),
     description=_(
-        "Create a new customer account with email and password. Returns user profile and authentication token."
+        "Create a new customer account with email and password. Returns user profile and authentication token. "
+        "The email is stored in lower case and refused if an account already uses it in any letter case. "
+        "Usernames starting with 'guest_' or 'pos_walkin_' are reserved for accounts the store creates and are refused."
     ),
     request=UserRegistrationSerializer,
     responses={
         201: OpenApiResponse(description=_("Registration successful, user created and logged in")),
-        400: OpenApiResponse(description=_("Invalid registration data or email already exists")),
+        400: OpenApiResponse(
+            description=_(
+                "Invalid registration data, email already exists, or username taken or reserved"
+            )
+        ),
     },
 )
 @api_view(["POST"])
@@ -196,6 +203,17 @@ def user_login(request):
     User login
     POST /api/accounts/login/
     """
+    # The serializer signs in with "username" only, so that is the name that is counted
+    name = sign_in_name(request.data, "username")
+    if sign_in_blocked(request, name):
+        return Response(
+            {
+                "success": False,
+                "code": "too_many_attempts",
+                "message": _("Too many attempts. Please wait a few minutes and try again."),
+            },
+            status=status.HTTP_429_TOO_MANY_REQUESTS,
+        )
     serializer = UserLoginSerializer(data=request.data, context={"request": request})
 
     if serializer.is_valid():
@@ -208,6 +226,7 @@ def user_login(request):
 
         return _complete_login(request, user)
 
+    record_failed_sign_in(request, name)
     return Response(
         {"success": False, "message": _("Login failed."), "errors": serializer.errors},
         status=status.HTTP_400_BAD_REQUEST,
@@ -838,7 +857,11 @@ def available_social_providers(request):
     tags=["Accounts"],
     summary=_("Convert guest user to full account"),
     description=_(
-        "Convert an authenticated guest user to a full account by setting a password. Only works for guest users (username starts with 'guest_')."
+        "Refused for every caller. A guest account the store creates at checkout has no "
+        "password and is never signed in, so no caller of this endpoint can own one. Guests "
+        "turn their account into a full one from the link emailed to them after their order, "
+        "which proves the email is theirs. Kept so existing clients get a clear answer: 401 "
+        "when not signed in, 400 otherwise. Nothing is changed."
     ),
     request={
         "application/json": {
@@ -850,12 +873,10 @@ def available_social_providers(request):
         }
     },
     responses={
-        200: OpenApiResponse(
-            description=_("Account created successfully"),
-            response={"success": True, "username": "string", "message": "string"},
+        400: OpenApiResponse(
+            description=_("Always: accounts are created from the link emailed to the guest")
         ),
-        400: OpenApiResponse(description=_("Invalid request or password")),
-        401: OpenApiResponse(description=_("Not authenticated or not a guest user")),
+        401: OpenApiResponse(description=_("Not authenticated")),
     },
 )
 @api_view(["POST"])
@@ -863,62 +884,30 @@ def available_social_providers(request):
 @permission_classes([AllowAny])
 def convert_guest_to_account(request):
     """
-    Convert guest user to full account (post-purchase)
+    Refuse to convert a guest over the API; guests use the emailed link.
 
     POST /api/accounts/convert-guest/
 
-    Payload:
-    {
-        "password": "newpassword123"
-    }
+    A real guest (guest_ username, no password, no social login) is never signed in, so
+    no caller of this endpoint can be one. Converting merges every other guest with the
+    same email, which may only happen after the caller proved the inbox is theirs: the
+    emailed activation and guest-orders links do that. Kept so existing clients get a
+    clear 400 (or 401 when not signed in) rather than a 404. Changes nothing.
     """
-    from accounts.services.account_creation_service import AccountCreationService
-
-    user = request.user
-
-    if not user.is_authenticated:
+    if not request.user.is_authenticated:
         return Response(
             {"success": False, "error": "Not authenticated"}, status=status.HTTP_401_UNAUTHORIZED
         )
 
-    if not user.username.startswith("guest_"):
-        return Response(
-            {"success": False, "error": "User already has a full account"},
-            status=status.HTTP_400_BAD_REQUEST,
-        )
-
-    password = request.data.get("password")
-    if not password:
-        return Response(
-            {"success": False, "error": "Password required"}, status=status.HTTP_400_BAD_REQUEST
-        )
-
-    # Run the configured Django password validators (length, common-password,
-    # numeric-only, etc.) so guest conversion enforces the same policy as
-    # registration and password reset.
-    try:
-        validate_password(password, user=user)
-    except ValidationError as e:
-        return Response(
-            {"success": False, "error": e.messages},
-            status=status.HTTP_400_BAD_REQUEST,
-        )
-
-    # Convert guest to full account
-    success, message = AccountCreationService.convert_guest_to_full_account(
-        user=user, password=password, send_confirmation_email=True
+    return Response(
+        {
+            "success": False,
+            "error": _(
+                "Guest accounts are turned into full accounts from the link emailed after an order."
+            ),
+        },
+        status=status.HTTP_400_BAD_REQUEST,
     )
-
-    if success:
-        # Re-login user with new credentials (update session)
-        login(request, user, backend="django.contrib.auth.backends.ModelBackend")
-
-        return Response(
-            {"success": True, "username": user.username, "email": user.email, "message": message},
-            status=status.HTTP_200_OK,
-        )
-
-    return Response({"success": False, "error": message}, status=status.HTTP_400_BAD_REQUEST)
 
 
 @extend_schema(
@@ -1059,12 +1048,8 @@ def update_communication_preference(request):
             {"success": False, "errors": serializer.errors}, status=status.HTTP_400_BAD_REQUEST
         )
 
-    # Get client IP for audit trail
-    x_forwarded_for = request.META.get("HTTP_X_FORWARDED_FOR")
-    if x_forwarded_for:
-        ip_address = x_forwarded_for.split(",")[0]
-    else:
-        ip_address = request.META.get("REMOTE_ADDR")
+    # The visitor's address for the audit trail; never one a header claims
+    ip_address = client_ip(request)
 
     result = PreferenceService.update_preference(
         user=request.user,
@@ -1279,6 +1264,61 @@ def export_preferences(request):
 # ENHANCEMENT 2: SMS Double Opt-In
 
 
+# Each code is a text the store pays for, and anyone can open an account. So besides the
+# limits per account and per number in SMSVerificationService, codes are limited per visitor
+# address (REMOTE_ADDR) across accounts, per IPv6 site (/48), and requests per account.
+def visitor_site(group, request):
+    """django-ratelimit key: the visitor's IPv6 /48, a whole site's addresses, or their IPv4
+    address. The "ip" key already counts an IPv6 /64 as one visitor."""
+    import ipaddress
+
+    remote = request.META.get("REMOTE_ADDR", "")
+    try:
+        address = ipaddress.ip_address(remote)
+    except ValueError:
+        return remote
+    if address.version == 6 and not address.ipv4_mapped:
+        return str(ipaddress.ip_network(f"{address}/48", strict=False))
+    return str(getattr(address, "ipv4_mapped", None) or address)
+
+
+SMS_CODE_LIMITS = (
+    ratelimit(key="ip", rate="5/h", group="accounts.sms_codes.ip_hour", method="POST", block=False),
+    ratelimit(key="ip", rate="20/d", group="accounts.sms_codes.ip_day", method="POST", block=False),
+    ratelimit(
+        key=visitor_site,
+        rate="20/d",
+        group="accounts.sms_codes.site_day",
+        method="POST",
+        block=False,
+    ),
+    ratelimit(key="user", rate="10/h", group="accounts.sms_codes.user", method="POST", block=False),
+)
+SMS_TOO_MANY_REQUESTS = {"success": False, "error": "Too many requests. Please try again later."}
+SMS_429 = OpenApiResponse(
+    description=_("Too many requests from this IP address or account; see Retry-After")
+)
+
+
+def limit_sms_code_requests(view):
+    """Apply SMS_CODE_LIMITS to a view that sends codes, answering 429 past them."""
+    from functools import wraps
+
+    @wraps(view)
+    def limited(request, *args, **kwargs):
+        if getattr(request, "limited", False):
+            return Response(
+                SMS_TOO_MANY_REQUESTS,
+                status=status.HTTP_429_TOO_MANY_REQUESTS,
+                headers={"Retry-After": "3600"},
+            )
+        return view(request, *args, **kwargs)
+
+    for limit in SMS_CODE_LIMITS:
+        limited = limit(limited)
+    return limited
+
+
 @extend_schema(
     summary=_("Send SMS Verification Code"),
     description=_("Send a 6-digit OTP code via SMS for TCPA-compliant double opt-in verification"),
@@ -1305,11 +1345,13 @@ def export_preferences(request):
             },
         },
         400: {"description": _("Invalid request or rate limited")},
+        429: SMS_429,
     },
 )
 @api_view(["POST"])
 @authentication_classes(HeadlessAPIMixin.authentication_classes)
 @permission_classes([IsAuthenticated])
+@limit_sms_code_requests
 def send_sms_verification(request):
     """Send SMS verification code to user's phone number."""
     from accounts.services.sms_verification_service import SMSVerificationService
@@ -1361,14 +1403,23 @@ def send_sms_verification(request):
                 "attempts_remaining": {"type": "integer"},
             },
         },
+        429: SMS_429,
     },
 )
 @api_view(["POST"])
 @authentication_classes(HeadlessAPIMixin.authentication_classes)
 @permission_classes([IsAuthenticated])
+@ratelimit(key="user", rate="30/h", group="accounts.sms_verify", method="POST", block=False)
 def verify_sms_code(request):
     """Verify SMS verification code."""
     from accounts.services.sms_verification_service import SMSVerificationService
+
+    if getattr(request, "limited", False):
+        return Response(
+            SMS_TOO_MANY_REQUESTS,
+            status=status.HTTP_429_TOO_MANY_REQUESTS,
+            headers={"Retry-After": "3600"},
+        )
 
     code = request.data.get("code")
     phone_number = request.data.get("phone_number")
@@ -1379,9 +1430,8 @@ def verify_sms_code(request):
             status=status.HTTP_400_BAD_REQUEST,
         )
 
-    # Extract IP and user agent for audit trail
-    ip_address = request.META.get("HTTP_X_FORWARDED_FOR")
-    ip_address = ip_address.split(",")[0].strip() if ip_address else request.META.get("REMOTE_ADDR")
+    # The visitor's address and user agent for the audit trail
+    ip_address = client_ip(request)
 
     user_agent = request.META.get("HTTP_USER_AGENT", "")
 
@@ -1422,11 +1472,13 @@ def verify_sms_code(request):
             },
         },
         400: {"description": _("Invalid request or rate limited")},
+        429: SMS_429,
     },
 )
 @api_view(["POST"])
 @authentication_classes(HeadlessAPIMixin.authentication_classes)
 @permission_classes([IsAuthenticated])
+@limit_sms_code_requests
 def resend_sms_verification(request):
     """Resend SMS verification code."""
     from accounts.services.sms_verification_service import SMSVerificationService

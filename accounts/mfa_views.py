@@ -7,7 +7,7 @@ Extends django-allauth MFA views to add trusted device functionality.
 from allauth.account import app_settings as account_settings
 from allauth.account.stages import LoginStageController
 from allauth.mfa import app_settings
-from allauth.mfa.forms import AuthenticateForm
+from allauth.mfa.base.forms import AuthenticateForm
 from allauth.mfa.models import Authenticator
 from allauth.mfa.stages import AuthenticateStage
 from allauth.mfa.utils import is_mfa_enabled

@@ -21,12 +21,11 @@ class SingletonF821Regressions(SimpleTestCase):
         )
 
     def test_license_checkout_services_exposes_license_product(self):
-        import importlib.util
+        from django.apps import apps
 
-        if importlib.util.find_spec("license_checkout") is None:
-            self.skipTest(
-                "license_checkout is a Spwig HQ-only app; not present in Community builds"
-            )
+        # The source is in the tree, but the app is only installed on the HQ instance.
+        if not apps.is_installed("license_checkout"):
+            self.skipTest("license_checkout is a Spwig HQ-only app; not installed here")
 
         from license_checkout import services
 

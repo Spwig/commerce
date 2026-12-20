@@ -169,9 +169,9 @@
                 i +
                 '">' +
                 '<img src="' +
-                img.thumbSrc +
+                window.escapeHtmlAttr(img.thumbSrc) +
                 '" alt="' +
-                img.alt +
+                window.escapeHtmlAttr(img.alt) +
                 '">' +
                 '</button>'
             )
@@ -186,9 +186,9 @@
           : '') +
         '<div class="product-lightbox__image-wrap">' +
         '<img class="product-lightbox__image" src="' +
-        images[0].src +
+        window.escapeHtmlAttr(images[0].src) +
         '" alt="' +
-        images[0].alt +
+        window.escapeHtmlAttr(images[0].alt) +
         '">' +
         '</div>' +
         (images.length > 1
@@ -271,9 +271,9 @@
                 i +
                 '">' +
                 '<img src="' +
-                img.thumbSrc +
+                window.escapeHtmlAttr(img.thumbSrc) +
                 '" alt="' +
-                img.alt +
+                window.escapeHtmlAttr(img.alt) +
                 '">' +
                 '</button>'
             )
@@ -447,7 +447,7 @@
       // Update price
       const priceEl = document.getElementById('product-price');
       if (priceEl) {
-        priceEl.innerHTML = `<span class="price">${variant.price}</span>`;
+        priceEl.innerHTML = `<span class="price">${window.escapeHtmlAttr(variant.price)}</span>`;
       }
 
       // Update SKU

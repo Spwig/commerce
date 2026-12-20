@@ -135,19 +135,19 @@ class RuleBuilderPopup {
 
   renderGroupPreview(group) {
     const canvas = document.getElementById('canvasContent');
-    const logicClass = group.logic_operator.toLowerCase();
+    const logicClass = this.escapeHtml(String(group.logic_operator || '').toLowerCase());
 
     let rulesHtml = '';
     if (group.rules && group.rules.length > 0) {
       group.rules.forEach(rule => {
         rulesHtml += `
-                    <div class="rule-preview-card" data-rule-id="${rule.id}">
+                    <div class="rule-preview-card" data-rule-id="${this.escapeHtml(rule.id)}">
                         <div style="display: flex; align-items: center;">
                             <i class="fas fa-filter" style="margin-right: 8px; color: var(--rb-muted-text);"></i>
                             <strong>${this.escapeHtml(rule.name)}</strong>
                         </div>
                         <div style="margin-top: 4px; font-size: 12px; color: var(--rb-muted-text);">
-                            ${this.escapeHtml(rule.rule_type)} ${rule.operator} ${this.escapeHtml(rule.value || '')}
+                            ${this.escapeHtml(rule.rule_type)} ${this.escapeHtml(rule.operator)} ${this.escapeHtml(rule.value || '')}
                         </div>
                     </div>
                 `;
@@ -164,7 +164,7 @@ class RuleBuilderPopup {
                         font-weight: 600;
                         background: ${logicClass === 'and' ? '#3b82f6' : '#22c55e'};
                         color: white;
-                    ">${group.logic_operator}</span>
+                    ">${this.escapeHtml(group.logic_operator)}</span>
                     <strong style="margin-left: 8px;">${this.escapeHtml(group.name)}</strong>
                 </div>
                 <div class="rules-list">
@@ -273,7 +273,7 @@ class RuleBuilderPopup {
                     </div>
                     <div class="group-info">
                         <div class="group-name">${this.escapeHtml(data.group.name)}</div>
-                        <div class="group-meta">${data.group.logic_operator} - 0 rules</div>
+                        <div class="group-meta">${this.escapeHtml(data.group.logic_operator)} - 0 rules</div>
                     </div>
                 `;
           newItem.addEventListener('click', () => this.selectGroup(data.group.id));
@@ -321,10 +321,15 @@ class RuleBuilderPopup {
     }
   }
 
+  // Safe in text and in quoted attribute values (escapes quotes too).
   escapeHtml(text) {
-    const div = document.createElement('div');
-    div.textContent = text;
-    return div.innerHTML;
+    if (text === null || text === undefined) return '';
+    return String(text)
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;')
+      .replace(/'/g, '&#39;');
   }
 
   getCSRFToken() {

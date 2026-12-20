@@ -251,15 +251,21 @@ def test_a_new_account_does_not_reset_what_the_guest_has_used(site_settings, rul
     """The guest's orders stay with the guest, but it is the same customer."""
     guest = AccountCreationService.create_guest_user("Gwen@example.com", "Gwen", "Guest")
     voucher = VoucherFactory(code="ONCE", currency="USD", **{rule: 1})
-    order = OrderFactory(user=guest, status="delivered")
+    order = OrderFactory(user=guest, status="delivered", payment_status="paid")
     VoucherUsage.objects.create(
         voucher=voucher, user=guest, order=order, discount_amount=4, cart_total=40
     )
 
     account = UserFactory(email="gwen@example.com")
+    # Her uses as a guest count once she has confirmed the address is hers
+    from accounts.services.email_ownership import confirm_email
 
-    assert voucher.can_be_used_by_customer(account)[0] is False
-    assert voucher.can_be_used_by_customer(UserFactory())[0] is True
+    confirm_email(account)
+
+    # As the order is placed, when the guest's email is looked at too
+    placing = {"customer_known": True, "email": account.email}
+    assert voucher.can_be_used_by_customer(account, context=placing)[0] is False
+    assert voucher.can_be_used_by_customer(UserFactory(), context=placing | {"email": ""})[0]
 
 
 def test_a_replaced_order_keeps_the_customers_design(

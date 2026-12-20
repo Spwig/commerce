@@ -14,11 +14,14 @@ Usage:
 
 import logging
 import re
+import threading
+from functools import lru_cache
 from html.parser import HTMLParser
 from urllib.parse import urlparse
 
 import bleach
 from bleach.css_sanitizer import CSSSanitizer
+from bleach.html5lib_shim import BleachHTMLParser, Filter
 from django.conf import settings
 
 logger = logging.getLogger(__name__)
@@ -52,6 +55,77 @@ _SANDBOX_FORBIDDEN_TOKENS = frozenset(
         "allow-modals",
     }
 )
+
+
+# Video hosts whose https pages may be embedded. They are other origins, so
+# letting them run scripts inside a sandbox that keeps their own origin is safe
+# (and players need it); the dangerous case is a frame from our own origin.
+VIDEO_EMBED_HOSTS = frozenset(
+    {
+        "youtube.com",
+        "www.youtube.com",
+        "youtube-nocookie.com",
+        "www.youtube-nocookie.com",
+        "player.vimeo.com",
+        "videopress.com",
+        "video.wordpress.com",
+    }
+)
+VIDEO_EMBED_SANDBOX = "allow-scripts allow-same-origin allow-presentation allow-popups"
+
+# Elements whose contents are not page text. Removing only the tag would leave
+# the CSS, script source or template text showing on the page.
+_DROP_WITH_CONTENT = frozenset(
+    {
+        "script",
+        "style",
+        "template",
+        "noscript",
+        "title",
+        "textarea",
+        "select",
+        "option",
+        "object",
+        "embed",
+        "svg",
+    }
+)
+
+
+def _is_video_embed_src(src: str) -> bool:
+    """True for an https URL on a known video host (no userinfo, backslash or whitespace)."""
+    if not src or any(ch in src for ch in "\\@") or any(ord(ch) <= 0x20 for ch in src):
+        return False
+    try:
+        parsed = urlparse(src)
+    except ValueError:
+        return False
+    return parsed.scheme == "https" and (parsed.hostname or "").lower() in VIDEO_EMBED_HOSTS
+
+
+class _IframeSrcParser(HTMLParser):
+    """Reads the src of the first iframe tag the way a browser does (first attribute wins)."""
+
+    def __init__(self):
+        super().__init__(convert_charrefs=True)
+        self.src = None
+        self._done = False
+
+    def handle_starttag(self, tag, attrs):
+        if tag != "iframe" or self._done:
+            return
+        self._done = True
+        for name, value in attrs:
+            if name == "src":
+                self.src = value or ""
+                break
+
+
+def _parsed_iframe_src(open_tag: str) -> str:
+    """The src attribute value of the iframe's opening tag, taken from the parsed attributes."""
+    parser = _IframeSrcParser()
+    parser.feed(open_tag)
+    return parser.src or ""
 
 
 class ContentSanitizer:
@@ -281,13 +355,12 @@ class ContentSanitizer:
         "transition",
     ]
 
-    # External domains whitelist (configurable via settings)
+    # External domains whitelist (configurable via settings). No public script CDNs
+    # (jsdelivr, cdnjs, unpkg): anyone can publish on them, and the store's CSP does
+    # not allow them.
     DEFAULT_ALLOWED_DOMAINS = [
         "fonts.googleapis.com",
         "fonts.gstatic.com",
-        "cdn.jsdelivr.net",
-        "cdnjs.cloudflare.com",
-        "unpkg.com",
     ]
 
     def __init__(self, tier: str, allowed_domains: list[str] | None = None):
@@ -557,7 +630,8 @@ class ContentSanitizer:
 
         value = sandbox_match.group(1) or sandbox_match.group(2) or sandbox_match.group(3) or ""
         tokens = {token.lower() for token in value.split()}
-        if _SANDBOX_ESCAPE_TOKENS.issubset(tokens):
+        src = _parsed_iframe_src(open_tag)
+        if _SANDBOX_ESCAPE_TOKENS.issubset(tokens) and not _is_video_embed_src(src):
             logger.warning(
                 "iframe sandbox grants both allow-scripts and allow-same-origin "
                 "(sandbox escape); treating as unsandboxed"
@@ -613,3 +687,308 @@ class ContentSanitizer:
             report["warnings"].append(f"Failed to parse HTML: {e}")
 
         return report
+
+
+# ---------------------------------------------------------------------------
+# Rich text written in the admin's editors
+# ---------------------------------------------------------------------------
+#
+# CKEditor fields (product descriptions, blog posts, page text blocks, form
+# paragraphs, announcements) are written by staff with limited rights and shown
+# to everyone, the store owner included. They are cleaned when saved and again
+# when shown, so content stored before the save-time check renders safely too.
+
+# What the announcement editor ("announcement_basic": bold, italic, font colour)
+# makes. Announcements show in the storefront header, so nothing else is kept:
+# no links, images, classes or ids, and a style may only set the text colour.
+BASIC_TEXT_TAGS = frozenset({"p", "br", "strong", "b", "em", "i", "u", "s", "span"})
+_BASIC_TEXT_CSS = CSSSanitizer(allowed_css_properties=["color"])
+
+# What the product, blog and page editors make: headings, lists, links, images,
+# tables, quotes, code and basic text styles. Embedded video/maps are kept only
+# from the https sites the storefront's Content-Security-Policy lets it frame.
+RICH_TEXT_TAGS = frozenset(ContentSanitizer.TIER_C_ALLOWED_TAGS)
+RICH_TEXT_ATTRS = {
+    **ContentSanitizer.TIER_C_ALLOWED_ATTRS,
+    # No "id": an id in a description could take the place of an element the
+    # page's scripts look up by id (product variants data, for example).
+    "*": [a for a in ContentSanitizer.TIER_C_ALLOWED_ATTRS["*"] if a != "id"],
+    "iframe": [
+        "src",
+        "width",
+        "height",
+        "title",
+        "loading",
+        "allow",
+        "allowfullscreen",
+        "frameborder",
+        "referrerpolicy",
+        "sandbox",
+    ],
+}
+_RICH_TEXT_CSS_PROPERTIES = [*ContentSanitizer.ALLOWED_CSS_PROPERTIES, "aspect-ratio"]
+_RICH_TEXT_CSS = CSSSanitizer(allowed_css_properties=_RICH_TEXT_CSS_PROPERTIES)
+
+# Positioning that can lift a box out of the text and over the page (a fake
+# "sign in again" panel over the shop). Only an embedded frame may be placed
+# absolutely inside its wrapper (the editor's responsive video embeds); other
+# elements may only be static or relative, without offsets or transforms.
+_PLACEMENT_PROPERTIES = frozenset({"position", "top", "right", "bottom", "left", "transform"})
+_FRAME_POSITIONS = frozenset({"static", "relative", "absolute"})
+_TEXT_POSITIONS = frozenset({"static", "relative"})
+
+
+def _frame_hosts() -> frozenset:
+    """The https hosts the storefront's Content-Security-Policy allows in frames."""
+    try:
+        sources = settings.CONTENT_SECURITY_POLICY["DIRECTIVES"]["frame-src"]
+    except (AttributeError, KeyError, TypeError):
+        return frozenset()
+    hosts = set()
+    for source in sources:
+        parsed = urlparse(str(source))
+        if parsed.scheme == "https" and parsed.hostname:
+            hosts.add(parsed.hostname.lower())
+    return frozenset(hosts) | VIDEO_EMBED_HOSTS
+
+
+def _is_allowed_embed(attrs: dict) -> bool:
+    """An iframe may stay if it embeds an https page from an allowed host, without escape tokens."""
+    src = attrs.get("src") or ""
+    # Browsers and urlparse disagree about "\\" and userinfo ("https://evil\\@host/");
+    # an embed URL never needs either, nor whitespace or control characters.
+    if not src or any(ch in src for ch in "\\@") or any(ord(ch) <= 0x20 for ch in src):
+        return False
+    try:
+        parsed = urlparse(src)
+    except ValueError:
+        return False
+    if parsed.scheme != "https" or (parsed.hostname or "").lower() not in _frame_hosts():
+        return False
+    if "sandbox" in attrs:
+        tokens = {token.lower() for token in (attrs.get("sandbox") or "").split()}
+        if tokens & _SANDBOX_FORBIDDEN_TOKENS:
+            return False
+    return True
+
+
+def _sandbox_embed(plain: dict, attrs: dict) -> None:
+    """Give an allowed embed the standard sandbox and allow full screen (other origin only)."""
+    attrs[(None, "sandbox")] = VIDEO_EMBED_SANDBOX
+    attrs[(None, "allowfullscreen")] = "allowfullscreen"
+
+
+def _clean_placement(style: str, tag: str) -> str:
+    """Drop positioning from an inline style that could lift the element over the page."""
+    import tinycss2
+
+    allowed_positions = _FRAME_POSITIONS if tag == "iframe" else _TEXT_POSITIONS
+    kept = []
+    changed = False
+    for declaration in tinycss2.parse_declaration_list(
+        style, skip_comments=True, skip_whitespace=True
+    ):
+        if declaration.type != "declaration":
+            changed = True
+            continue
+        name = declaration.lower_name
+        if name in _PLACEMENT_PROPERTIES:
+            values = [
+                token for token in declaration.value if token.type not in ("whitespace", "comment")
+            ]
+            if name == "position":
+                keep = len(values) == 1 and getattr(values[0], "lower_value", "") in (
+                    allowed_positions
+                )
+            else:
+                keep = tag == "iframe" and name != "transform"
+            if not keep:
+                changed = True
+                continue
+        kept.append(declaration)
+    if not changed:
+        return style
+    return "".join(
+        f"{d.name}:{tinycss2.serialize(d.value).strip()}"
+        + (" !important" if d.important else "")
+        + ";"
+        for d in kept
+    )
+
+
+class _RichTextFilter(Filter):
+    """Token-stream checks bleach can't express: allowed embeds only, no lifted boxes.
+
+    Runs on html5lib tokens (attributes already parsed), so quoting tricks in other
+    attributes can't confuse it.
+    """
+
+    def __iter__(self):
+        skipping = False
+        for token in super().__iter__():
+            kind = token.get("type")
+            name = token.get("name")
+            if skipping:
+                if kind == "EndTag" and name == "iframe":
+                    skipping = False
+                continue
+            if kind in ("StartTag", "EmptyTag"):
+                attrs = token.get("data") or {}
+                plain = {key[1]: value for key, value in attrs.items()}
+                if name == "iframe" and not _is_allowed_embed(plain):
+                    logger.warning("Rich text: removed an embedded frame that is not allowed")
+                    skipping = kind == "StartTag"
+                    continue
+                if name == "iframe":
+                    _sandbox_embed(plain, attrs)
+                style_key = (None, "style")
+                if style_key in attrs:
+                    cleaned = _clean_placement(attrs[style_key], name)
+                    if cleaned:
+                        attrs[style_key] = cleaned
+                    else:
+                        del attrs[style_key]
+            yield token
+
+
+class _ContentDroppingFilter(Filter):
+    """Remove script, style, template and similar elements together with what is inside them."""
+
+    def __iter__(self):
+        dropping = None
+        depth = 0
+        for token in super().__iter__():
+            kind = token.get("type")
+            name = token.get("name")
+            if dropping:
+                if name == dropping:
+                    if kind == "StartTag":
+                        depth += 1
+                    elif kind == "EndTag":
+                        depth -= 1
+                        if depth == 0:
+                            dropping = None
+                continue
+            if kind in ("StartTag", "EmptyTag") and name in _DROP_WITH_CONTENT:
+                if kind == "StartTag":
+                    dropping, depth = name, 1
+                continue
+            yield token
+
+
+class _Cleaner(bleach.Cleaner):
+    """A bleach cleaner that first removes elements whose contents are not page text."""
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        # bleach's own parser discards disallowed tags while reading, which would leave
+        # their contents behind as text. Read every tag; the sanitizer filter does the
+        # filtering on the finished tree.
+        self.parser = BleachHTMLParser(
+            tags=None, strip=self.strip, consume_entities=False, namespaceHTMLElements=False
+        )
+
+    def clean(self, text):
+        from bleach.sanitizer import BleachSanitizerFilter
+
+        if not isinstance(text, str):
+            raise TypeError("argument must be of text type")
+        if not text:
+            return ""
+        dom = self.parser.parseFragment(text)
+        filtered = BleachSanitizerFilter(
+            source=_ContentDroppingFilter(self.walker(dom)),
+            allowed_tags=self.tags,
+            attributes=self.attributes,
+            strip_disallowed_tags=self.strip,
+            strip_html_comments=self.strip_comments,
+            css_sanitizer=self.css_sanitizer,
+            allowed_protocols=self.protocols,
+        )
+        for filter_class in self.filters:
+            filtered = filter_class(source=filtered)
+        return self.serializer.render(filtered)
+
+
+_CLEANER_LOCAL = threading.local()
+
+
+def _rich_text_cleaner():
+    """One cleaner per thread: a bleach cleaner holds a parser that is not thread-safe."""
+    cleaner = getattr(_CLEANER_LOCAL, "rich_text", None)
+    if cleaner is None:
+        cleaner = _CLEANER_LOCAL.rich_text = _Cleaner(
+            tags=RICH_TEXT_TAGS,
+            attributes=RICH_TEXT_ATTRS,
+            protocols=ContentSanitizer.ALLOWED_PROTOCOLS,
+            css_sanitizer=_RICH_TEXT_CSS,
+            strip=True,
+            strip_comments=True,
+            filters=[_RichTextFilter],
+        )
+    return cleaner
+
+
+_EMPTY_STYLE_RE = re.compile(r'\sstyle=""')
+
+
+def sanitize_basic_text(html) -> str:
+    """Keep only bold, italic, underline, strike-through and text colour from announcement text."""
+    if not html:
+        return ""
+    html = str(html)
+    if "<" not in html:
+        # No markup at all: plain text is shown as it is (entities included).
+        return html
+    # A bleach cleaner holds a parser and is not safe to share between threads.
+    cleaner = _Cleaner(
+        tags=BASIC_TEXT_TAGS,
+        attributes={"*": ["style"]},
+        protocols=[],
+        css_sanitizer=_BASIC_TEXT_CSS,
+        strip=True,
+        strip_comments=True,
+    )
+    cleaned = cleaner.clean(html)
+    return _EMPTY_STYLE_RE.sub("", cleaned)
+
+
+def sanitize_rich_text(html) -> str:
+    """Keep the formatting the rich text editor makes and remove scripts, handlers and frames."""
+    if not html:
+        return ""
+    html = str(html)
+    if "<" not in html:
+        # No markup at all: plain text is shown as it is ("Salt & Pepper" stays).
+        return html
+    return _EMPTY_STYLE_RE.sub("", _rich_text_cleaner().clean(html))
+
+
+@lru_cache(maxsize=512)
+def cached_basic_text(html: str) -> str:
+    """sanitize_basic_text, remembered per text: the header shows the same few announcements."""
+    return sanitize_basic_text(html)
+
+
+@lru_cache(maxsize=256)
+def cached_rich_text(html: str) -> str:
+    """sanitize_rich_text, remembered per text, for rendering the same description repeatedly."""
+    return sanitize_rich_text(html)
+
+
+def sanitize_translated_fields(translations, field_names, clean) -> dict:
+    """Run ``clean`` over the named fields in every language of a translations JSONField.
+
+    Merchant-content translations are stored as {"es": {"title": "...", ...}, ...};
+    a translation of a rich text field is shown the same way as the field itself.
+    """
+    if not isinstance(translations, dict):
+        return translations
+    for values in translations.values():
+        if not isinstance(values, dict):
+            continue
+        for name in field_names:
+            value = values.get(name)
+            if isinstance(value, str) and value:
+                values[name] = clean(value)
+    return translations

@@ -1,10 +1,14 @@
+import dataclasses
+
 from django.contrib.auth import get_user_model
-from django.db import models
+from django.db import models, transaction
 from django.utils.text import slugify
 from django.utils.translation import gettext_lazy as _
 
 from design.models import DesignMixin
 from design.theme_models import Theme
+
+from .custom_code import guard_page_layout
 
 User = get_user_model()
 
@@ -275,6 +279,13 @@ class Page(DesignMixin):
         if is_new and not kwargs.get("skip_versioning"):
             self.create_draft_version(description="Initial version")
 
+    @property
+    def custom_script_url(self):
+        """URL of the page's custom script file ("" if it has none); only the owner can set it."""
+        from .custom_code import page_script_url
+
+        return page_script_url(self)
+
     def get_sections_ordered(self):
         """Get page sections in display order"""
         return self.sections.filter(is_active=True).order_by("order")
@@ -343,19 +354,38 @@ class Page(DesignMixin):
         return self.versions.filter(is_current_draft=True).first()
 
     def revert_to_version(self, version_id, user=None):
-        """Revert page to a specific version"""
+        """Revert page to a specific version.
+
+        Returns the new draft. Its ``restore_report`` says what the revert
+        changed about who can see the page (see ``RestoreReport``), and
+        ``hidden_on_restore`` lists every element that came back hidden.
+        """
         version = self.versions.get(id=version_id)
 
-        # Restore the snapshot
-        version.restore_snapshot()
+        with transaction.atomic():
+            # Restore the snapshot
+            report = version.restore_snapshot(user=user)
 
-        # Create a new draft from this state
-        new_draft = self.create_draft_version(user, f"Reverted to version {version.version_number}")
+            # Create a new draft from this state
+            new_draft = self.create_draft_version(
+                user, f"Reverted to version {version.version_number}"
+            )
 
+        new_draft.restore_report = report
+        new_draft.hidden_on_restore = report.hidden
         return new_draft
 
-    def duplicate(self, new_title=None):
-        """Create a copy of this page with all its sections and elements"""
+    def duplicate(self, new_title=None, user=None):
+        """Create a copy of this page with all its sections and elements.
+
+        The owner's custom script is copied only when the owner makes the copy.
+        """
+        from core.custom_code import can_edit_custom_code
+        from page_builder.custom_code import PAGE_SCRIPT_KEY
+
+        layout_config = self.layout_config.copy()
+        if not can_edit_custom_code(user):
+            layout_config.pop(PAGE_SCRIPT_KEY, None)
         new_title = new_title or _("Copy of {}").format(self.title)
         new_page = Page.objects.create(
             title=new_title,
@@ -365,7 +395,7 @@ class Page(DesignMixin):
             meta_description=self.meta_description,
             template_variant=self.template_variant,
             css_classes=self.css_classes.copy(),
-            layout_config=self.layout_config.copy(),
+            layout_config=layout_config,
             style_overrides=self.style_overrides.copy(),
             responsive_config=self.responsive_config.copy(),
             theme=self.theme,
@@ -378,7 +408,9 @@ class Page(DesignMixin):
         )
 
         # Copy all sections
-        for section in self.sections.all():
+        # Sections no longer exist on pages; an older install may still have them
+        sections = getattr(self, "sections", None)
+        for section in sections.all() if sections is not None else []:
             section.duplicate(new_page)
 
         return new_page
@@ -515,6 +547,42 @@ class Element(DesignMixin):
             models.Index(fields=["parent_element", "order"]),
             models.Index(fields=["element_type"]),
         ]
+
+    def clean(self):
+        super().clean()
+        from django.core.exceptions import ValidationError
+
+        from .element_registry import is_known_element_type
+
+        # A new element, or a change of type, must be a type that can be rendered
+        # (e.g. "custom_html" has no renderer and is refused).
+        stored_type = None
+        if self.pk:
+            stored_type = (
+                Element.objects.filter(pk=self.pk).values_list("element_type", flat=True).first()
+            )
+        if self.element_type != stored_type and not is_known_element_type(self.element_type):
+            raise ValidationError({"element_type": _("This element type can't be added.")})
+
+    def save(self, *args, **kwargs):
+        content = self.content if isinstance(self.content, dict) else {}
+        if self.element_type == "text" and content.get("allow_html"):
+            # A text block that allows HTML shows its text (and translations) as
+            # HTML; without it the text is shown escaped, as written.
+            self.sanitize_rich_text()
+        super().save(*args, **kwargs)
+
+    def sanitize_rich_text(self):
+        """Clean a text block's HTML, in every language, to the editor's formatting."""
+        from design.content_sanitizer import sanitize_rich_text, sanitize_translated_fields
+
+        content = self.content if isinstance(self.content, dict) else {}
+        if isinstance(content.get("text"), str):
+            content["text"] = sanitize_rich_text(content["text"])
+        sanitize_translated_fields(content.get("_translations"), ("text",), sanitize_rich_text)
+        self.translations = sanitize_translated_fields(
+            self.translations, ("text",), sanitize_rich_text
+        )
 
     def get_translated_content(self, language_code=None):
         """
@@ -790,7 +858,8 @@ class PageTemplate(models.Model):
             meta_description=data.get("meta_description", ""),
             template_variant=data.get("template_variant", "default"),
             css_classes=data.get("css_classes", {}),
-            layout_config=data.get("layout_config", {}),
+            # A template can't carry a page script unless the owner creates the page.
+            layout_config=guard_page_layout(None, data.get("layout_config", {}), user),
             style_overrides=data.get("style_overrides", {}),
             responsive_config=data.get("responsive_config", {}),
             created_by=user,
@@ -942,6 +1011,8 @@ class PageVersion(models.Model):
                 "layout_config": element.layout_config,
                 "style_overrides": element.style_overrides,
                 "responsive_config": element.responsive_config,
+                # The rule groups that limit who sees the element; restore puts them back.
+                "visibility_rules": sorted(element.visibility_rules.values_list("id", flat=True)),
                 "children": [],
             }
 
@@ -983,13 +1054,27 @@ class PageVersion(models.Model):
         }
         self.save(update_fields=["content_snapshot"])
 
-    def restore_snapshot(self):
-        """Restore the page to this version's state"""
+    def restore_snapshot(self, user=None):
+        """Restore the page to this version's state.
+
+        Elements get their visibility rule groups back. An element whose rules
+        cannot be recovered comes back hidden (``is_active=False``), never shown
+        to everyone: one of its rule groups has been deleted since, or the
+        snapshot predates recorded rules and the element is no longer on the page
+        to take them from. An element whose type the builder no longer knows
+        also comes back hidden. Returns a ``RestoreReport`` of all of this.
+        """
+        import copy
+
+        from .element_registry import is_known_element_type
+
         if not self.content_snapshot:
             raise ValueError("No snapshot available for this version")
 
-        snapshot = self.content_snapshot
+        snapshot = copy.deepcopy(self.content_snapshot)
         page_data = snapshot.get("page", {})
+        report = RestoreReport()
+        required_sign_in = bool(self.page.requires_auth)
 
         # Update page fields
         for field in [
@@ -1014,8 +1099,15 @@ class PageVersion(models.Model):
         ]:
             if field in page_data:
                 setattr(self.page, field, page_data[field])
+        if "layout_config" in page_data:
+            # Restoring a version never changes the page's script unless the owner does it.
+            self.page.layout_config = guard_page_layout(self.page, page_data["layout_config"], user)
 
         self.page.save()
+        report.sign_in_no_longer_required = required_sign_in and not self.page.requires_auth
+
+        # Work out every element's rule groups before the current elements go.
+        recovered_rules = _visibility_rule_recovery(snapshot.get("elements", []))
 
         # Clear existing elements
         self.page.elements.all().delete()
@@ -1023,12 +1115,28 @@ class PageVersion(models.Model):
         # Recreate elements from snapshot
         def create_element(element_data, parent=None):
             """Recursively create elements"""
+            group_ids, recovered, from_current_page = recovered_rules(element_data)
             children = element_data.pop("children", [])
             element_data.pop("id", None)  # Don't reuse old IDs
+            element_data.pop("visibility_rules", None)
+            name = element_data.get("name") or str(element_data.get("element_type", ""))
+            active = element_data.get("is_active", True)
+            if not is_known_element_type(element_data.get("element_type")):
+                if active:
+                    report.hidden_unknown_type.append(name)
+                element_data["is_active"] = False
+            elif not recovered:
+                if active:
+                    report.hidden_rules_unrecovered.append(name)
+                element_data["is_active"] = False
+            if from_current_page and group_ids:
+                report.rules_from_current_page.append(name)
 
             element = Element.objects.create(
                 page=self.page if not parent else None, parent_element=parent, **element_data
             )
+            if group_ids:
+                element.visibility_rules.set(group_ids)
 
             for child_data in children:
                 create_element(child_data, parent=element)
@@ -1036,7 +1144,71 @@ class PageVersion(models.Model):
             return element
 
         for element_data in snapshot.get("elements", []):
-            create_element(element_data.copy())
+            create_element(element_data)
+
+        return report
+
+
+@dataclasses.dataclass
+class RestoreReport:
+    """What restoring a page version changed about who can see the page."""
+
+    # Restored hidden: a recorded rule group is gone, or the snapshot predates
+    # recorded rules and the element isn't on the page to take them from.
+    hidden_rules_unrecovered: list = dataclasses.field(default_factory=list)
+    # Restored hidden: the builder no longer knows the element type.
+    hidden_unknown_type: list = dataclasses.field(default_factory=list)
+    # The snapshot predates recorded rules; these took the rules they have now.
+    rules_from_current_page: list = dataclasses.field(default_factory=list)
+    # The page required sign-in, and the restored version doesn't.
+    sign_in_no_longer_required: bool = False
+
+    @property
+    def hidden(self):
+        """Every element that came back hidden, for whatever reason."""
+        return self.hidden_rules_unrecovered + self.hidden_unknown_type
+
+
+def _visibility_rule_recovery(snapshot_elements):
+    """Return ``recovered_rules(element_data) -> (ids, recovered?, from the page now?)``.
+
+    A snapshot element that lists its rule groups gets those that still exist;
+    it counts as recovered only if all of them do. An element from a snapshot
+    taken before rules were recorded takes the rules of the same element on the
+    page now; if that element is gone, its rules are unknown.
+    """
+    from visibility.models import RuleGroup
+
+    listed, unlisted = set(), set()
+
+    def walk(elements):
+        for element_data in elements:
+            if "visibility_rules" in element_data:
+                listed.update(element_data["visibility_rules"] or [])
+            elif element_data.get("id") is not None:
+                unlisted.add(element_data["id"])
+            walk(element_data.get("children", []))
+
+    walk(snapshot_elements)
+
+    existing_groups = set(RuleGroup.objects.filter(id__in=listed).values_list("id", flat=True))
+    on_page_now = set(Element.objects.filter(id__in=unlisted).values_list("id", flat=True))
+    current_rules = {}
+    links = Element.visibility_rules.through.objects.filter(element_id__in=on_page_now)
+    for element_id, group_id in links.values_list("element_id", "rulegroup_id"):
+        current_rules.setdefault(element_id, []).append(group_id)
+
+    def recovered_rules(element_data):
+        if "visibility_rules" in element_data:
+            wanted = set(element_data["visibility_rules"] or [])
+            kept = wanted & existing_groups
+            return sorted(kept), kept == wanted, False
+        element_id = element_data.get("id")
+        if element_id in on_page_now:
+            return sorted(current_rules.get(element_id, [])), True, True
+        return [], False, False
+
+    return recovered_rules
 
 
 class PagePublishHistory(models.Model):

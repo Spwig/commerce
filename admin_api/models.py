@@ -104,6 +104,17 @@ class MobileAuthToken(models.Model):
         self.save(update_fields=["last_used_at", "last_used_ip"])
 
     @classmethod
+    def is_pos_device_id(cls, device_id):
+        """Whether ``device_id`` is one only the POS sign-in may give a token (``pos-...``).
+
+        A till's tokens are tied to its terminal through this id, so a Merchant app
+        sign-in must not choose one.
+        """
+        return isinstance(device_id, str) and device_id.strip().lower().startswith(
+            cls.POS_DEVICE_PREFIX
+        )
+
+    @classmethod
     def generate_token(cls):
         """Generate a cryptographically secure token."""
         return secrets.token_urlsafe(48)
@@ -183,8 +194,8 @@ class MobileAuthToken(models.Model):
 
     @classmethod
     def revoke_all_for_user(cls, user, reason="Logout from all devices"):
-        """Revoke all tokens for a user."""
-        cls.objects.filter(user=user, is_revoked=False).update(
+        """Revoke all tokens for a user (Merchant app and till alike). Returns how many."""
+        return cls.objects.filter(user=user, is_revoked=False).update(
             is_revoked=True, revoked_at=timezone.now(), revoked_reason=reason
         )
 

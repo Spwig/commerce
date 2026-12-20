@@ -5,7 +5,6 @@ Provides methods for aggregating and analyzing search data,
 trending queries, zero-result tracking, and dashboard statistics.
 """
 
-import csv
 import io
 from datetime import date, timedelta
 from typing import Any
@@ -13,6 +12,8 @@ from typing import Any
 from django.db.models import Avg, Count, Q
 from django.db.models.functions import ExtractHour, TruncDate
 from django.utils import timezone
+
+from core.spreadsheet_safety import safe_csv_writer
 
 
 class AnalyticsService:
@@ -359,7 +360,8 @@ class AnalyticsService:
         )
 
         output = io.StringIO()
-        writer = csv.writer(output)
+        # Search terms are typed by anonymous visitors: keep them from running as formulas.
+        writer = safe_csv_writer(output)
 
         # Header
         writer.writerow(

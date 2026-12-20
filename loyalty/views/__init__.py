@@ -352,19 +352,11 @@ def customer_dashboard(request):
         .order_by("-created_at")[:5]
     )
 
-    # Points expiring soon (within 30 days)
-    expiry_cutoff = timezone.now() + timedelta(days=30)
-    expiring_points_total = (
-        LoyaltyTransaction.objects.filter(
-            member=member,
-            transaction_type=LoyaltyTransaction.TYPE_EARN,
-            status=LoyaltyTransaction.STATUS_AVAILABLE,
-            expires_at__isnull=False,
-            expires_at__lte=expiry_cutoff,
-            expires_at__gt=timezone.now(),
-        ).aggregate(total=Sum("points"))["total"]
-        or 0
-    )
+    # Points expiring soon (within 30 days). Only the unspent part of a lot
+    # expires, so points already spent are not shown as expiring.
+    from loyalty.services.points_expiry import expiring_points_for_member
+
+    expiring_points_total = expiring_points_for_member(member, within_days=30)
 
     context = {
         "member": member,

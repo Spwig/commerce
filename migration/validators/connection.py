@@ -8,6 +8,8 @@ import psutil
 import requests
 from django.conf import settings
 
+from migration.utils.outbound import MIGRATION_MAX_RESPONSE_BYTES, fetch_migration_url
+
 logger = logging.getLogger(__name__)
 
 
@@ -74,7 +76,14 @@ class PreFlightChecker:
             url = f"{self.config['store_url'].rstrip('/')}/wp-json/wc/v3/system_status"
             auth = (self.config["consumer_key"], self.config["consumer_secret"])
 
-            response = requests.get(url, auth=auth, timeout=10)
+            response = fetch_migration_url(
+                "GET",
+                url,
+                auth=auth,
+                timeout=10,
+                max_bytes=MIGRATION_MAX_RESPONSE_BYTES,
+                same_host_redirects=True,
+            )
 
             if response.status_code == 200:
                 data = response.json()
@@ -154,8 +163,13 @@ class PreFlightChecker:
 
             for endpoint, name in endpoints:
                 try:
-                    response = requests.get(
-                        f"{base_url}/{endpoint}", auth=auth, params={"per_page": 1}, timeout=5
+                    response = fetch_migration_url(
+                        "GET",
+                        f"{base_url}/{endpoint}",
+                        auth=auth,
+                        params={"per_page": 1},
+                        timeout=5,
+                        same_host_redirects=True,
                     )
 
                     if response.status_code == 200:
@@ -201,7 +215,14 @@ class PreFlightChecker:
             url = f"{self.config['store_url'].rstrip('/')}/wp-json/wc/v3"
             auth = (self.config["consumer_key"], self.config["consumer_secret"])
 
-            response = requests.get(url, auth=auth, timeout=10)
+            response = fetch_migration_url(
+                "GET",
+                url,
+                auth=auth,
+                timeout=10,
+                max_bytes=MIGRATION_MAX_RESPONSE_BYTES,
+                same_host_redirects=True,
+            )
 
             if response.status_code == 200:
                 data = response.json()
@@ -343,7 +364,9 @@ class PreFlightChecker:
                 url = f"{self.config['store_url'].rstrip('/')}/wp-json/wc/v3/products"
                 auth = (self.config["consumer_key"], self.config["consumer_secret"])
 
-                response = requests.head(url, auth=auth, timeout=5)
+                response = fetch_migration_url(
+                    "HEAD", url, auth=auth, timeout=5, same_host_redirects=True
+                )
 
                 # WooCommerce includes X-WP-Total header with total count
                 total_products = int(response.headers.get("X-WP-Total", 1000))

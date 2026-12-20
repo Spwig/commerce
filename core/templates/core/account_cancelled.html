@@ -1,0 +1,38 @@
+{% load i18n static %}{% get_current_language as LANGUAGE_CODE %}{% get_current_language_bidi as LANGUAGE_BIDI %}<!DOCTYPE html>
+<html lang="{{ LANGUAGE_CODE|default:'en' }}"{% if LANGUAGE_BIDI %} dir="rtl"{% endif %}>
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="robots" content="noindex, nofollow">
+    <title>{% trans "Subscription cancelled" %} | Spwig</title>
+    <link rel="stylesheet" href="{% static 'core/vendor/fontawesome/css/all.min.css' %}">
+    <link rel="stylesheet" href="{% static 'core/css/license_required.css' %}">
+</head>
+<body>
+    <div class="container">
+        <div class="icon">
+            <i class="fas fa-times-circle"></i>
+        </div>
+
+        <h1>{% trans "Your subscription has been cancelled" %}</h1>
+
+        <p class="message">
+            {% trans "While the subscription is cancelled, staff accounts can't use the admin or the store, and the store will be archived soon. Reactivate the subscription from your Spwig account to restore access." %}
+        </p>
+
+        <div class="actions">
+            <a href="{{ reactivate_url }}" class="btn btn-primary" target="_blank" rel="noopener">
+                <i class="fas fa-external-link-alt"></i>
+                {% trans "Reactivate" %}
+            </a>
+            <form method="post" action="{% url 'admin:logout' %}">
+                {% csrf_token %}
+                <button type="submit" class="btn btn-secondary">
+                    <i class="fas fa-sign-out-alt"></i>
+                    {% trans "Sign out" %}
+                </button>
+            </form>
+        </div>
+    </div>
+</body>
+</html>

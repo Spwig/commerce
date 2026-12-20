@@ -98,25 +98,25 @@
           resultDiv.style.color = 'white';
           resultDiv.innerHTML =
             '<strong>\u2713 ' +
-            data.message +
+            AdminUtils.escapeHtml(data.message) +
             '</strong><br>' +
             (config.i18n.owner || 'Owner') +
             ': ' +
-            data.owner_name +
+            AdminUtils.escapeHtml(data.owner_name) +
             '<br>' +
             (config.i18n.type || 'Type') +
             ': ' +
-            data.license_type +
+            AdminUtils.escapeHtml(data.license_type) +
             '<br>' +
             (config.i18n.environment || 'Environment') +
             ': ' +
-            data.environment_type +
+            AdminUtils.escapeHtml(data.environment_type) +
             '<br>' +
             (config.i18n.installations || 'Installations') +
             ': ' +
-            data.active_installations +
+            AdminUtils.escapeHtml(data.active_installations) +
             '/' +
-            data.max_installations +
+            AdminUtils.escapeHtml(data.max_installations) +
             '<br><br>' +
             '<em>' +
             (config.i18n.pageWillReload || 'Page will reload automatically...') +
@@ -135,7 +135,7 @@
             '<strong>\u2717 ' +
             (config.i18n.activationFailed || 'Activation Failed') +
             '</strong><br>' +
-            errorMsg;
+            AdminUtils.escapeHtml(errorMsg);
         }
       })
       .catch(function (error) {
@@ -145,7 +145,7 @@
           '<strong>\u2717 ' +
           (config.i18n.connectionError || 'Connection Error') +
           '</strong><br>' +
-          error.message;
+          AdminUtils.escapeHtml(error.message);
       });
   }
 
@@ -177,15 +177,15 @@
           resultDiv.style.color = 'white';
           resultDiv.innerHTML =
             '<strong>\u2713 ' +
-            data.message +
+            AdminUtils.escapeHtml(data.message) +
             '</strong><br>' +
             (config.i18n.licenseKey || 'License Key') +
             ': ' +
-            data.license_key +
+            AdminUtils.escapeHtml(data.license_key) +
             '<br>' +
             (config.i18n.type || 'Type') +
             ': ' +
-            data.license_type;
+            AdminUtils.escapeHtml(data.license_type);
           setTimeout(function () {
             window.location.reload();
           }, 2000);
@@ -196,7 +196,7 @@
             '<strong>\u2717 ' +
             (config.i18n.uploadFailed || 'Upload Failed') +
             '</strong><br>' +
-            data.error;
+            AdminUtils.escapeHtml(data.error);
         }
       })
       .catch(function (error) {
@@ -206,7 +206,7 @@
           '<strong>\u2717 ' +
           (config.i18n.uploadFailed || 'Upload Failed') +
           '</strong><br>' +
-          error.message;
+          AdminUtils.escapeHtml(error.message);
       });
   }
 

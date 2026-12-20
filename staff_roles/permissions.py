@@ -5,6 +5,7 @@ DRF permission classes for role-based access control.
 from rest_framework import permissions
 
 from staff_roles.services import get_pos_permission, has_category_access
+from staff_roles.storefront_tokens import acts_as_staff, is_storefront_token_sign_in
 
 
 class HasPOSPermission(permissions.BasePermission):
@@ -23,6 +24,8 @@ class HasPOSPermission(permissions.BasePermission):
 
     def has_permission(self, request, view):
         if not request.user or not request.user.is_authenticated:
+            return False
+        if is_storefront_token_sign_in(request.user):
             return False
         if request.user.is_superuser:
             return True
@@ -50,9 +53,11 @@ def staff_has_category(user, *categories, level="view"):
     """True if ``user`` is active staff with ``level`` access to any of ``categories``.
 
     For code that widens a customer-facing endpoint for staff ("staff see every
-    record"). ``is_staff`` alone says nothing about which records.
+    record"). ``is_staff`` alone says nothing about which records. A request signed
+    in with a storefront API token is never staff here, so the endpoint serves the
+    caller's own records only (``staff_roles.storefront_tokens``).
     """
-    if not (user and user.is_authenticated and user.is_active and user.is_staff):
+    if not acts_as_staff(user):
         return False
     # The owner's API tokens have superuser removed, and an owner normally has no
     # role, so there is nothing to check a category against. The token's scope has
@@ -82,3 +87,16 @@ def category_access_permission(*categories):
     CategoryAccessPermission.__name__ = f"CategoryAccess_{'_'.join(categories)}"
     CategoryAccessPermission.__qualname__ = CategoryAccessPermission.__name__
     return CategoryAccessPermission
+
+
+class IsStaffMember(permissions.BasePermission):
+    """
+    Active staff, signed in any way but a storefront API token.
+
+    Proves "is a staff user" and nothing more, like DRF's ``IsAdminUser``, which it
+    replaces where a view is meant for every staff member. Anything that touches
+    store data needs ``category_access_permission`` instead.
+    """
+
+    def has_permission(self, request, view):
+        return acts_as_staff(request.user)

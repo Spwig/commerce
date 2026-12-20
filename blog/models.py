@@ -12,6 +12,7 @@ Provides blog functionality with:
 
 import secrets
 import uuid
+from datetime import timedelta
 
 from django.contrib.auth import get_user_model
 from django.contrib.sites.models import Site
@@ -22,6 +23,11 @@ from django.utils.text import slugify
 from django.utils.translation import gettext_lazy as _
 from django_ckeditor_5.fields import CKEditor5Field
 
+from core.confirmation_tokens import (
+    confirmation_token_issued_at,
+    is_token_to_subscribe_again,
+    new_confirmation_token,
+)
 from design.models import DesignMixin
 
 User = get_user_model()
@@ -361,6 +367,9 @@ class BlogPost(DesignMixin):
         if not self.slug:
             self.slug = slugify(self.title)
 
+        # The post body is written by staff and shown to everyone as HTML.
+        self.sanitize_rich_text()
+
         # Set published_at when publishing
         if self.status == "published" and not self.published_at:
             self.published_at = timezone.now()
@@ -369,6 +378,15 @@ class BlogPost(DesignMixin):
         self.reading_time_minutes = self.calculate_reading_time()
 
         super().save(*args, **kwargs)
+
+    def sanitize_rich_text(self):
+        """Clean the post body HTML (and its translations) to the editor's formatting."""
+        from design.content_sanitizer import sanitize_rich_text, sanitize_translated_fields
+
+        self.simple_content = sanitize_rich_text(self.simple_content)
+        self.translations = sanitize_translated_fields(
+            self.translations, ("simple_content",), sanitize_rich_text
+        )
 
     def calculate_reading_time(self):
         """Calculate estimated reading time (200 words per minute)."""
@@ -491,6 +509,11 @@ class BlogSubscriber(models.Model):
 
     id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
     email = models.EmailField(unique=True)
+    # The mailbox the address reaches (blog.subscription_limits.canonical_address). For
+    # throttling verification emails only; a subscriber is the exact address
+    canonical_email = models.CharField(
+        max_length=254, blank=True, default="", db_index=True, editable=False
+    )
     name = models.CharField(max_length=255, blank=True)
 
     # Optional link to registered user
@@ -547,12 +570,140 @@ class BlogSubscriber(models.Model):
     def __str__(self):
         return f"{self.email} ({self.get_notification_frequency_display()})"
 
+    # How long a verification link works
+    VERIFICATION_LINK_MAX_AGE = timedelta(days=30)
+
+    @classmethod
+    def for_address(cls, email):
+        """The subscriber of exactly this address (case aside); other spellings are other people."""
+        return cls.objects.filter(email__iexact=email.strip()).first()
+
     def save(self, *args, **kwargs):
+        from blog.subscription_limits import canonical_address
+
+        self.canonical_email = canonical_address(self.email)
+        update_fields = kwargs.get("update_fields")
+        if update_fields is not None and "canonical_email" not in update_fields:
+            kwargs["update_fields"] = [*update_fields, "canonical_email"]
         if not self.unsubscribe_token:
             self.unsubscribe_token = secrets.token_urlsafe(32)
         if not self.verification_token and self.verification_status == "pending":
-            self.verification_token = secrets.token_urlsafe(32)
+            self.verification_token = new_confirmation_token()
         super().save(*args, **kwargs)
+
+    def verification_link_expired(self):
+        """Whether the verification link is too old to use.
+
+        A token says when it was issued; an older one is dated by the email that sent it.
+        """
+        issued = (
+            confirmation_token_issued_at(self.verification_token)
+            or self.verification_sent_at
+            or self.created_at
+        )
+        return issued is None or issued < timezone.now() - self.VERIFICATION_LINK_MAX_AGE
+
+    def has_left(self):
+        """Whether the subscriber unsubscribed, or their address bounced."""
+        return not self.is_active or self.verification_status == "bounced"
+
+    def is_waiting_for_verification(self):
+        """Whether the subscriber has a verification link out to confirm.
+
+        Someone who left has one only from asking to subscribe again since, marked as
+        such; a link from before they left is not one of those.
+        """
+        if not self.verification_token:
+            return False
+        if self.has_left():
+            return is_token_to_subscribe_again(self.verification_token)
+        return self.verification_status == "pending"
+
+    def renew_verification_link(self):
+        """Give the subscriber a working verification link, keeping one that still works."""
+        if self.is_waiting_for_verification() and not self.verification_link_expired():
+            return
+        self.verification_token = new_confirmation_token(to_subscribe_again=self.has_left())
+        # Not sent yet
+        self.verification_sent_at = None
+        self.save(update_fields=["verification_token", "verification_sent_at"])
+
+    def verification_email_blocked(self):
+        """Whether no verification email may go to this subscriber.
+
+        Their address bounced, or is on the store's do-not-mail list.
+        """
+        if self.verification_status == "bounced":
+            return True
+        from email_marketing.services.suppression import is_suppressed
+
+        return is_suppressed(Site.objects.get(pk=1), self.email)
+
+    def queue_verification_email(self):
+        """Send the subscriber a verification link, unless it went out already or is blocked.
+
+        A link that was sent and still works is not sent again, however often the address is
+        submitted, and a blocked address gets nothing; the visitor sees the usual answer.
+        """
+        if self.verification_email_blocked():
+            return False
+        if (
+            self.verification_sent_at is not None
+            and self.is_waiting_for_verification()
+            and not self.verification_link_expired()
+        ):
+            return False
+        from blog.tasks import send_blog_verification_email
+
+        # Recorded now, not when the email goes out, so submits in between don't send again
+        self.verification_sent_at = timezone.now()
+        self.save(update_fields=["verification_sent_at"])
+        try:
+            send_blog_verification_email.delay(self.pk)
+        except Exception:
+            # Not queued (the task broker is down, say): the next submit must send it
+            self.verification_sent_at = None
+            self.save(update_fields=["verification_sent_at"])
+            raise
+        return True
+
+    def confirm_verification_link(self, request=None):
+        """Verify the subscriber from their link; one who had left subscribes again.
+
+        For them the request of the confirmation is recorded, not that of the form.
+        """
+        if self.has_left():
+            self.resubscribe()
+            if request is not None:
+                self.ip_address = request.META.get("REMOTE_ADDR")
+                self.user_agent = request.META.get("HTTP_USER_AGENT", "")[:500]
+                self.save(update_fields=["ip_address", "user_agent"])
+        self.verify()
+
+    def cancel_verification_link(self):
+        """Make an unused verification link stop working."""
+        if self.verification_token:
+            self.verification_token = ""
+            self.save(update_fields=["verification_token"])
+
+    @classmethod
+    def awaiting_verification(cls, token):
+        """The subscriber a verification link would verify, or None for an unusable link.
+
+        Also None once the address bounced or was put on the do-not-mail list after the
+        link was sent: the link must not lift that.
+        """
+        if not token:
+            return None
+        subscriber = cls.objects.filter(verification_token=token).first()
+        if (
+            subscriber is None
+            or not subscriber.is_waiting_for_verification()
+            or subscriber.verification_link_expired()
+            or subscriber.verification_email_blocked()
+        ):
+            return None
+        return subscriber
 
     def verify(self):
         """Mark subscriber as verified."""
@@ -562,11 +713,22 @@ class BlogSubscriber(models.Model):
         self.save(update_fields=["verification_status", "verified_at", "verification_token"])
 
     def unsubscribe(self, reason=""):
-        """Unsubscribe from blog notifications."""
+        """Unsubscribe from blog notifications.
+
+        An unused verification link stops working, so it can't subscribe them again.
+        """
         self.is_active = False
         self.unsubscribed_at = timezone.now()
         self.unsubscribe_reason = reason
-        self.save(update_fields=["is_active", "unsubscribed_at", "unsubscribe_reason"])
+        self.verification_token = ""
+        self.save(
+            update_fields=[
+                "is_active",
+                "unsubscribed_at",
+                "unsubscribe_reason",
+                "verification_token",
+            ]
+        )
 
     def resubscribe(self):
         """Re-activate subscription."""

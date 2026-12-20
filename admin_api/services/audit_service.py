@@ -8,6 +8,8 @@ import logging
 
 from django.http import HttpRequest
 
+from core.client_ip import client_ip
+
 logger = logging.getLogger(__name__)
 
 
@@ -22,18 +24,13 @@ def _truncate(value: str | None, max_length: int) -> str:
 
 
 def get_client_ip(request: HttpRequest | None) -> str | None:
-    """Extract client IP address from request.
+    """The caller's IP address for the audit trail (core.client_ip), or None.
 
-    Uses REMOTE_ADDR directly. The X-Forwarded-For header is not trusted
-    because this installation may be reached without a trusted WAF/CDN in
-    front of it: a direct client can forge that header, which would poison
-    the admin audit trail with a spoofed IP address (or, if malformed, make
-    the GenericIPAddressField insert fail and drop the audit entry).
+    Never X-Forwarded-For: a client could forge it, which would poison the admin
+    audit trail with a spoofed IP address (or, if malformed, make the
+    GenericIPAddressField insert fail and drop the audit entry).
     """
-    if not request:
-        return None
-
-    return request.META.get("REMOTE_ADDR")
+    return client_ip(request)
 
 
 class AuditService:

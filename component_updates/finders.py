@@ -51,6 +51,37 @@ def _is_version_dir(name):
     return bool(_VERSION_RE.match(name))
 
 
+def _components_root():
+    """The real path of components_data, which every collected file must stay inside."""
+    return os.path.realpath(os.path.join(settings.BASE_DIR, "components_data"))
+
+
+def _inside(path, root):
+    """True if ``path`` resolves (links followed) to somewhere inside ``root`` (a real path)."""
+    real = os.path.realpath(path)
+    return real == root or real.startswith(root + os.sep)
+
+
+def _walk_inside(top):
+    """os.walk(top, followlinks=True), skipping any link that leads outside components_data.
+
+    A link inside components_data that points elsewhere (an earlier version let a
+    theme's "current" link be pointed at any folder) must never turn that folder
+    into public static files. Yields (root, dirs, safe file names).
+    """
+    root_real = _components_root()
+    for root, dirs, files in os.walk(top, followlinks=True):
+        dirs[:] = [d for d in dirs if _inside(os.path.join(root, d), root_real)]
+        yield root, dirs, [f for f in files if _inside(os.path.join(root, f), root_real)]
+
+
+def _found_inside(full_path):
+    """True if a requested static file exists and resolves inside components_data."""
+    if ".." in full_path.parts:
+        return False
+    return full_path.is_file() and _inside(full_path, _components_root())
+
+
 class IntegrationStaticFinder(BaseFinder):
     """
     Finds static files in components_data/integrations/, filtering to
@@ -76,7 +107,7 @@ class IntegrationStaticFinder(BaseFinder):
         # this works across the deprecation window.
         find_all = find_all or kwargs.get("all", False)
         full_path = self.integrations_root / path
-        if full_path.exists() and full_path.is_file() and self._is_static_asset(path):
+        if _found_inside(full_path) and self._is_static_asset(path):
             if find_all:
                 return [str(full_path)]
             return str(full_path)
@@ -89,7 +120,7 @@ class IntegrationStaticFinder(BaseFinder):
         if not self.integrations_root.exists():
             return
 
-        for root, dirs, files in os.walk(str(self.integrations_root), followlinks=True):
+        for root, dirs, files in _walk_inside(str(self.integrations_root)):
             # Skip __pycache__ and versioned directories (v1.0.0, v2.1.3, etc.)
             # Only the 'current' symlink is used for static URL resolution.
             dirs[:] = [d for d in dirs if d != "__pycache__" and not _is_version_dir(d)]
@@ -132,7 +163,7 @@ class ComponentStaticFinder(BaseFinder):
         # this works across the deprecation window.
         find_all = find_all or kwargs.get("all", False)
         full_path = self.static_root / path
-        if full_path.exists() and full_path.is_file():
+        if _found_inside(full_path):
             if find_all:
                 return [str(full_path)]
             return str(full_path)
@@ -145,7 +176,7 @@ class ComponentStaticFinder(BaseFinder):
         if not self.static_root.exists():
             return
 
-        for root, dirs, files in os.walk(str(self.static_root), followlinks=True):
+        for root, dirs, files in _walk_inside(str(self.static_root)):
             # Skip __pycache__ and versioned directories.
             # Only the 'current' symlink is used for static URL resolution.
             dirs[:] = [d for d in dirs if d != "__pycache__" and not _is_version_dir(d)]

@@ -15,6 +15,7 @@ import logging
 from django import template
 from django.conf import settings
 from django.core.cache import cache
+from django.template.base import render_value_in_context
 from django.utils.translation import get_language, gettext
 
 logger = logging.getLogger(__name__)
@@ -52,7 +53,11 @@ def _get_ui_overrides(language_code):
             # Build lookup: English source -> translated text
             overrides_by_english = {}
             for string_key, translated_text in override_obj.overrides.items():
-                if string_key in UI_STRING_REGISTRY and translated_text:
+                if (
+                    string_key in UI_STRING_REGISTRY
+                    and translated_text
+                    and isinstance(translated_text, str)
+                ):
                     english_source = UI_STRING_REGISTRY[string_key]
                     overrides_by_english[english_source] = translated_text
 
@@ -94,7 +99,9 @@ class MerchantTransNode(template.Node):
         if self.asvar:
             context[self.asvar] = result
             return ""
-        return result
+        # A custom node's output is not autoescaped. A merchant's translation is
+        # plain text, so escape it as {{ value }} is, like Django's {% translate %}.
+        return render_value_in_context(result, context)
 
 
 @register.tag("mtrans")

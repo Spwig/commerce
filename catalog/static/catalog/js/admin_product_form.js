@@ -356,7 +356,7 @@
           samplesList.innerHTML = '';
           data.samples.forEach(sample => {
             const li = document.createElement('li');
-            li.innerHTML = `<code class="license-preview-code">${sample}</code>`;
+            li.innerHTML = `<code class="license-preview-code">${AdminUtils.escapeHtml(sample)}</code>`;
             li.style.marginBottom = '5px';
             samplesList.appendChild(li);
           });
@@ -549,7 +549,7 @@
       imageItem.dataset.imageId = image.id;
 
       imageItem.innerHTML = `
-                <img src="${image.thumbnail_url}" alt="${image.alt_text || ''}">
+                <img src="${AdminUtils.escapeHtml(image.thumbnail_url)}" alt="${AdminUtils.escapeHtml(image.alt_text || '')}">
                 ${image.is_primary ? '<span class="primary-badge">Primary</span>' : ''}
                 <div class="image-actions">
                     <button type="button" data-action="set-primary" data-image-id="${image.id}" title="Set as primary">
@@ -832,15 +832,13 @@
    * Utility Functions
    */
   function stripHTML(html) {
-    const tmp = document.createElement('div');
-    tmp.innerHTML = html;
-    return tmp.textContent || tmp.innerText || '';
+    // Parse in an inert document so markup in the text (e.g. <img onerror>) never runs.
+    const doc = new DOMParser().parseFromString(html, 'text/html');
+    return doc.body.textContent || '';
   }
 
   function escapeHTML(text) {
-    const div = document.createElement('div');
-    div.textContent = text;
-    return div.innerHTML;
+    return AdminUtils.escapeHtml(text);
   }
 
   // Delegated event handlers for image actions (CSP-compliant)

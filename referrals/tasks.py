@@ -29,6 +29,7 @@ def send_reward_expiry_reminders():
     """
     from .models import ReferralProgram, ReferralReward
     from .services.email_notifications import send_reward_expiring_email
+    from .services.rewards import unspent_reward_to_remind
 
     logger.info("Starting reward expiry reminder task")
 
@@ -53,7 +54,10 @@ def send_reward_expiry_reminders():
 
     for reward in rewards:
         try:
-            success = send_reward_expiring_email(reward, days_until_expiration=7)
+            amount = unspent_reward_to_remind(reward)
+            if amount is None:
+                continue
+            success = send_reward_expiring_email(reward, days_until_expiration=7, amount=amount)
             if success:
                 sent += 1
                 logger.info(
@@ -75,34 +79,24 @@ def send_reward_expiry_reminders():
 @shared_task(name="referrals.expire_old_rewards", base=BackgroundDBTask, ignore_result=True)
 def expire_old_rewards():
     """
-    Mark expired rewards as expired and update stats.
+    Expire rewards past their expiry date and take back the store credit still unspent.
 
-    Runs daily at 1 AM via Celery Beat.
+    Runs daily at 1 AM via Celery Beat. Store credit that expired on or before
+    the upgrade is left for the merchant (``manage.py expiry_backlog``).
 
     Returns:
         dict: Summary of rewards expired
     """
-    from .models import ReferralReward
+    from .services.rewards import expire_due_referral_rewards
 
-    logger.info("Starting reward expiry cleanup task")
-
-    now = timezone.now()
-
-    # Find expired rewards that are still marked as issued
-    expired_rewards = ReferralReward.objects.filter(
-        status="issued", expires_at__lt=now, expires_at__isnull=False
+    logger.info("Starting reward expiry task")
+    summary = expire_due_referral_rewards()
+    summary["taken_back"] = {k: str(v) for k, v in summary["taken_back"].items()}
+    logger.info(
+        f"Reward expiry complete: {summary['expired']} expired, {summary['failed']} failed, "
+        f"taken back {summary['taken_back'] or 'nothing'}"
     )
-
-    count = expired_rewards.count()
-
-    if count == 0:
-        return {"expired": 0, "message": "No rewards to expire"}
-
-    # Mark as expired
-    expired_rewards.update(status="expired")
-
-    logger.info(f"Marked {count} rewards as expired")
-    return {"expired": count, "message": f"Marked {count} rewards as expired"}
+    return summary
 
 
 @shared_task(name="referrals.expire_old_attributions", base=BackgroundDBTask, ignore_result=True)

@@ -5,13 +5,16 @@ Views for address autocomplete functionality
 import json
 import logging
 import re
+from datetime import timedelta
 
 from django.contrib.auth.decorators import login_required
 from django.http import JsonResponse
+from django.utils import timezone
 from django.utils.decorators import method_decorator
 from django.views import View
 from django.views.decorators.csrf import csrf_exempt
 from django_countries import countries
+from django_ratelimit.decorators import ratelimit
 
 from .services import AddressEnhancer, AutocompleteClient
 
@@ -29,7 +32,72 @@ def get_autocomplete_client():
     return _autocomplete_client
 
 
-class AutocompleteView(View):
+def limit_per_visitor(rate, group):
+    """Count a view's requests per visitor address (REMOTE_ADDR) in its own group.
+
+    Each view needs its own group: they share ``dispatch`` from ``VisitorLimitMixin``, and the
+    group django-ratelimit would derive from it is the same for all of them.
+    """
+    return method_decorator(ratelimit(key="ip", rate=rate, block=False, group=group), "dispatch")
+
+
+def wait_response(payload, retry_after):
+    """429 with ``Retry-After``, so the page stops asking for a while."""
+    response = JsonResponse(payload, status=429)
+    response["Retry-After"] = str(retry_after)
+    return response
+
+
+def service_response(result):
+    """The service's answer, or a 429 when the store has to wait before asking again."""
+    result = dict(result)
+    retry_after = result.pop("retry_after", None)
+    if retry_after:
+        return wait_response(result, retry_after)
+    return JsonResponse(result)
+
+
+def counted_tier(request, user_tier):
+    """The tier a request's calls to the address service count under.
+
+    An account less than a day old counts as a visitor who isn't signed in: anyone can open
+    accounts, so new ones mustn't buy a larger share of the store's quota.
+    """
+    user = request.user
+    if (
+        user.is_authenticated
+        and not user.is_staff
+        and user.date_joined
+        and timezone.now() - user.date_joined < timedelta(days=1)
+    ):
+        return "anonymous"
+    return user_tier
+
+
+def caller(request):
+    """Who asks, for the service's budgets: the visitor's address and the signed-in customer."""
+    return {
+        "ip": request.META.get("REMOTE_ADDR"),
+        "user_id": request.user.pk if request.user.is_authenticated else None,
+    }
+
+
+class VisitorLimitMixin:
+    """Refuse a visitor who has asked more often than the view allows (see limit_per_visitor).
+
+    Every call costs the store's quota at the address service, which all its customers share.
+    """
+
+    def dispatch(self, request, *args, **kwargs):
+        if getattr(request, "limited", False):
+            return wait_response({"suggestions": [], "error": "rate_limited"}, 60)
+        return super().dispatch(request, *args, **kwargs)
+
+
+# Typing an address asks once per pause, so 60 a minute leaves room for several people
+# behind one address (an office, a mobile network)
+@limit_per_visitor("60/m", "address_autocomplete:autocomplete")
+class AutocompleteView(VisitorLimitMixin, View):
     """Handle autocomplete requests"""
 
     def __init__(self, **kwargs):
@@ -135,7 +203,7 @@ class AutocompleteView(View):
         country_bias = self.get_country_bias(request)
         lat, lon = self.get_geo_bias(request)
         limit = min(int(request.GET.get("limit", 10)), 10)
-        user_tier = self.get_user_tier(request)
+        user_tier = counted_tier(request, self.get_user_tier(request))
 
         # Detect if query is likely a postcode
         is_postcode = self._is_postcode_query(query, country_bias)
@@ -152,6 +220,7 @@ class AutocompleteView(View):
             limit=request_limit,
             user_tier=user_tier,
             is_postcode=is_postcode,
+            **caller(request),
         )
 
         # Apply country-based sorting if we have suggestions and country bias
@@ -175,11 +244,12 @@ class AutocompleteView(View):
                     if country_name:
                         components["country"] = country_name
 
-        return JsonResponse(result)
+        return service_response(result)
 
 
+@limit_per_visitor("20/m", "address_autocomplete:normalize")
 @method_decorator(csrf_exempt, name="dispatch")
-class NormalizeView(View):
+class NormalizeView(VisitorLimitMixin, View):
     """Handle address normalization requests"""
 
     def __init__(self, **kwargs):
@@ -199,15 +269,18 @@ class NormalizeView(View):
             return JsonResponse({"error": "No address provided"}, status=400)
 
         # Get user tier
-        user_tier = "authenticated" if request.user.is_authenticated else "anonymous"
+        user_tier = counted_tier(
+            request, "authenticated" if request.user.is_authenticated else "anonymous"
+        )
 
         # Normalize address
-        result = self.client.normalize_address(address, user_tier)
+        result = self.client.normalize_address(address, user_tier, **caller(request))
 
-        return JsonResponse(result)
+        return service_response(result)
 
 
-class ValidateView(View):
+@limit_per_visitor("20/m", "address_autocomplete:validate")
+class ValidateView(VisitorLimitMixin, View):
     """Handle address validation requests"""
 
     def __init__(self, **kwargs):
@@ -232,11 +305,13 @@ class ValidateView(View):
             return JsonResponse({"error": "No address data provided"}, status=400)
 
         # Get user tier
-        user_tier = "authenticated" if request.user.is_authenticated else "anonymous"
+        user_tier = counted_tier(
+            request, "authenticated" if request.user.is_authenticated else "anonymous"
+        )
 
         # Validate and enhance
         is_valid, enhanced_data, errors = self.enhancer.validate_and_enhance(
-            address_data, user_tier
+            address_data, user_tier, **caller(request)
         )
 
         return JsonResponse(
@@ -244,8 +319,9 @@ class ValidateView(View):
         )
 
 
+@limit_per_visitor("20/m", "address_autocomplete:enhance")
 @method_decorator(login_required, name="dispatch")
-class EnhanceAddressView(View):
+class EnhanceAddressView(VisitorLimitMixin, View):
     """Enhance existing address with geocoding and normalization"""
 
     def __init__(self, **kwargs):
@@ -265,15 +341,18 @@ class EnhanceAddressView(View):
             return JsonResponse({"error": "No address data provided"}, status=400)
 
         # Get user tier
-        user_tier = "merchant" if hasattr(request.user, "is_merchant") else "authenticated"
+        user_tier = counted_tier(
+            request, "merchant" if hasattr(request.user, "is_merchant") else "authenticated"
+        )
 
         # Enhance address
-        enhanced = self.enhancer.enhance_address_data(address_data, user_tier)
+        enhanced = self.enhancer.enhance_address_data(address_data, user_tier, **caller(request))
 
         return JsonResponse({"enhanced": enhanced})
 
 
-class ReverseGeocodeView(View):
+@limit_per_visitor("20/m", "address_autocomplete:reverse")
+class ReverseGeocodeView(VisitorLimitMixin, View):
     """Handle reverse geocoding requests"""
 
     def __init__(self, **kwargs):
@@ -289,29 +368,23 @@ class ReverseGeocodeView(View):
             return JsonResponse({"error": "Invalid coordinates"}, status=400)
 
         # Get user tier
-        user_tier = "authenticated" if request.user.is_authenticated else "anonymous"
+        user_tier = counted_tier(
+            request, "authenticated" if request.user.is_authenticated else "anonymous"
+        )
 
         # Reverse geocode
-        result = self.client.reverse_geocode(lat, lon, user_tier)
+        result = self.client.reverse_geocode(lat, lon, user_tier, **caller(request))
 
-        return JsonResponse(result)
+        return service_response(result)
 
 
 class ServiceHealthView(View):
-    """Check health of autocomplete service"""
+    """Say that the store's address endpoints answer.
 
-    def __init__(self, **kwargs):
-        super().__init__(**kwargs)
-        self.client = get_autocomplete_client()
+    Anyone may call this, so it doesn't ask the address service: each call would cost the
+    store's quota, and the service's error text isn't for visitors.
+    """
 
     def get(self, request):
-        """Get service health status"""
-        health = self.client.get_service_health()
-
-        # Add Django app health
-        health["django_integration"] = {
-            "status": "healthy",
-            "cache_backend": "redis" if hasattr(request, "session") else "none",
-        }
-
-        return JsonResponse(health)
+        """Get the store's side of the health status"""
+        return JsonResponse({"status": "healthy", "django_integration": {"status": "healthy"}})

@@ -167,7 +167,7 @@ class DebugPanel {
       const actionContainer = document.getElementById('debug-last-action');
       if (actionContainer) {
         actionContainer.innerHTML = `
-                    <div class="debug-action-title">Last Action: ${change.type}</div>
+                    <div class="debug-action-title">Last Action: ${this.escapeHtml(change.type)}</div>
                     <div class="debug-action-details">
                         ${this.formatChangeDetails(change)}
                     </div>
@@ -214,8 +214,8 @@ class DebugPanel {
     let html = `
             <div class="debug-element" style="margin-left: ${depth * 20}px;">
                 ${containerSymbol} <span class="debug-element-index">[${index}]</span>
-                <span class="debug-element-id">#${element.id}</span>
-                <span class="debug-element-type">(${element.type})</span>
+                <span class="debug-element-id">#${this.escapeHtml(element.id)}</span>
+                <span class="debug-element-type">(${this.escapeHtml(element.type)})</span>
                 ${hasChildren ? `<span style="color: #666; font-size: 11px;"> [${element.children.length} children]</span>` : ''}
             </div>
         `;
@@ -230,7 +230,7 @@ class DebugPanel {
           html += `
                         <div class="debug-element" style="color: red;">
                             ${indent}  <span class="debug-element-index">[${actualChildIndex}]</span>
-                            <span>⚠️ Missing child: ${childId}</span>
+                            <span>⚠️ Missing child: ${this.escapeHtml(childId)}</span>
                         </div>
                     `;
         }
@@ -244,25 +244,36 @@ class DebugPanel {
     switch (change.type) {
       case 'ELEMENT_MOVED':
         return `
-                    Element: ${change.elementId}<br>
-                    From: ${change.oldParentId || 'root'}<br>
-                    To: ${change.newParentId || 'root'}<br>
-                    Index: ${change.newIndex}
+                    Element: ${this.escapeHtml(change.elementId)}<br>
+                    From: ${this.escapeHtml(change.oldParentId || 'root')}<br>
+                    To: ${this.escapeHtml(change.newParentId || 'root')}<br>
+                    Index: ${this.escapeHtml(change.newIndex)}
                 `;
       case 'ELEMENT_ADDED':
         return `
-                    Element: ${change.elementId}<br>
-                    Parent: ${change.parentId || 'root'}<br>
-                    Index: ${change.index}
+                    Element: ${this.escapeHtml(change.elementId)}<br>
+                    Parent: ${this.escapeHtml(change.parentId || 'root')}<br>
+                    Index: ${this.escapeHtml(change.index)}
                 `;
       case 'ELEMENT_REMOVED':
         return `
-                    Element: ${change.elementId}<br>
-                    Parent: ${change.parentId || 'root'}
+                    Element: ${this.escapeHtml(change.elementId)}<br>
+                    Parent: ${this.escapeHtml(change.parentId || 'root')}
                 `;
       default:
-        return JSON.stringify(change, null, 2);
+        return this.escapeHtml(JSON.stringify(change, null, 2));
     }
+  }
+
+  // Escape text for HTML markup or a quoted attribute value.
+  escapeHtml(value) {
+    if (value === null || value === undefined) return '';
+    return String(value)
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;')
+      .replace(/'/g, '&#39;');
   }
 }
 

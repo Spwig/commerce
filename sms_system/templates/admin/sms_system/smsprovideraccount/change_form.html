@@ -119,7 +119,12 @@
                     <h2><i class="fas fa-info-circle"></i> {% trans "Basic Information" %}</h2>
                     {% for line in fieldset %}
                         {% for field in line %}
-                            {% if field.field.name == 'is_active' %}
+                            {% if field.is_readonly %}
+                            <div class="form-row field-{{ field.field.name }}">
+                                {{ field.label_tag }}
+                                <div class="readonly">{{ field.contents }}</div>
+                            </div>
+                            {% elif field.field.name == 'is_active' %}
                             <div class="form-row field-{{ field.field.name }}">
                                 <label class="checkbox-label">
                                     {{ field.field }} {{ field.field.label }}
@@ -160,10 +165,12 @@
                             </div>
                         {% endfor %}
                     {% empty %}
+                        {% if not transport_locked %}
                         <p class="form-card-description form-card-description-compact">
                             <i class="fas fa-info-circle"></i>
                             {% trans "Select a provider in the Basic tab to see credential fields." %}
                         </p>
+                        {% endif %}
                     {% endfor %}
                 </div>
                 {% endif %}
@@ -179,12 +186,19 @@
                     <p class="form-card-description">{% trans "Configure which messaging channels use this provider by default." %}</p>
                     {% for line in fieldset %}
                         {% for field in line %}
+                            {% if field.is_readonly %}
+                            <div class="form-row field-{{ field.field.name }}">
+                                {{ field.label_tag }}
+                                <div class="readonly">{{ field.contents }}</div>
+                            </div>
+                            {% else %}
                             <div class="form-row field-{{ field.field.name }}">
                                 <label class="checkbox-label">
                                     {{ field.field }} {{ field.field.label }}
                                 </label>
                                 {% if field.field.help_text %}<p class="help">{{ field.field.help_text|safe }}</p>{% endif %}
                             </div>
+                            {% endif %}
                         {% endfor %}
                     {% endfor %}
                 </div>

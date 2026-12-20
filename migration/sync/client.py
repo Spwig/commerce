@@ -11,8 +11,13 @@ from urllib.parse import urljoin
 import requests
 
 from migration.models import SyncConnection
+from migration.utils.outbound import migration_http_session
 
 logger = logging.getLogger(__name__)
+
+
+# The largest single response (a page of data or one media file) accepted.
+MAX_SYNC_RESPONSE_BYTES = 1024 * 1024 * 1024
 
 
 class SyncClientError(Exception):
@@ -45,7 +50,11 @@ class SpwigSyncClient:
         self.connection = connection
         self.base_url = connection.remote_url.rstrip("/")
         self.token = connection.auth_token
-        self.session = requests.Session()
+        # Public addresses only (unless the store allows private hosts), pinned
+        # to the checked address, redirects re-checked. Media files are read
+        # whole into memory by the transfer task, so the cap is generous.
+        # It carries the sync token: redirects stay on the same host.
+        self.session = migration_http_session(max_bytes=MAX_SYNC_RESPONSE_BYTES, credentialed=True)
         self.session.headers.update(
             {
                 "Authorization": f"SyncToken {self.token}",

@@ -11,6 +11,9 @@ from django.contrib.auth import get_user_model
 from django.db import transaction
 from django.utils.translation import gettext_lazy as _
 
+from .email_matching import same_email
+from .guest_accounts import available_username, can_sign_in, guest_accounts, is_guest_account
+
 User = get_user_model()
 logger = logging.getLogger(__name__)
 
@@ -32,6 +35,10 @@ class AccountCreationService:
         (updating name fields if provided). This ensures all guest orders for
         the same email accumulate on one User record.
 
+        Only a real guest is reused: a guest_ username and no password. An
+        account someone can sign in to never receives a guest's orders, even
+        if its username starts with guest_.
+
         Args:
             email: Customer email
             first_name: Customer first name (optional)
@@ -43,10 +50,17 @@ class AccountCreationService:
         normalized_email = AccountCreationService._normalize_email(email)
 
         # Look for existing guest user with this email
-        existing_guest = (
-            User.objects.filter(email__iexact=normalized_email, username__startswith="guest_")
-            .order_by("-date_joined")
-            .first()
+        # The database's case-insensitive match also pairs look-alikes ("ı"/"i",
+        # "ſ"/"s"), so each candidate is checked again before its orders are shared.
+        existing_guest = next(
+            (
+                guest
+                for guest in guest_accounts(
+                    User.objects.filter(email__iexact=normalized_email)
+                ).order_by("-date_joined")
+                if same_email(guest.email, normalized_email)
+            ),
+            None,
         )
 
         if existing_guest:
@@ -84,12 +98,48 @@ class AccountCreationService:
         return user
 
     @staticmethod
+    def account_for_purchase(email: str, name: str = "", signed_in_user=None) -> User:
+        """
+        Pick the account a purchase made with this email belongs to.
+
+        The signed-in customer's own account first. Otherwise an account someone can
+        sign in to that has confirmed this email, and failing that the email's checkout
+        guest, made if needed. An account that never confirmed the address is never
+        used: anyone can register any email, and a purchase must not go to a stranger.
+
+        Args:
+            email: Email the buyer gave
+            name: Buyer's full name, used for a new guest
+            signed_in_user: request.user, if any
+        """
+        from .email_ownership import owns_email
+
+        if signed_in_user is not None and signed_in_user.is_authenticated:
+            return signed_in_user
+
+        normalized_email = AccountCreationService._normalize_email(email)
+        for user in User.objects.filter(email__iexact=normalized_email).order_by("pk"):
+            if can_sign_in(user) and owns_email(user):
+                return user
+
+        name_parts = (name or "").split(" ", 1)
+        return AccountCreationService.create_guest_user(
+            email=normalized_email,
+            first_name=name_parts[0],
+            last_name=name_parts[1] if len(name_parts) > 1 else "",
+        )
+
+    @staticmethod
     @transaction.atomic
     def convert_guest_to_full_account(
         user: User, password: str, send_confirmation_email: bool = True
     ) -> tuple[bool, str]:
         """
         Convert guest user to full account with password
+
+        Only for a real guest (guest_ username, no password), and only from a page
+        reached through a link sent to the guest's email: the other guests with the
+        same email are merged in, so the caller must have proved the inbox is theirs.
 
         Args:
             user: Guest User instance
@@ -99,7 +149,8 @@ class AccountCreationService:
         Returns:
             Tuple of (success: bool, message: str)
         """
-        if not user.username.startswith("guest_"):
+        # An account with a password is not a guest, whatever its username says.
+        if not is_guest_account(user):
             return False, _("User is not a guest account")
 
         try:
@@ -107,16 +158,17 @@ class AccountCreationService:
             # This ensures all historical orders end up on this account
             if user.email:
                 other_guests = list(
-                    User.objects.filter(
-                        email__iexact=user.email, username__startswith="guest_"
-                    ).exclude(pk=user.pk)
+                    guest_accounts(User.objects.filter(email__iexact=user.email)).exclude(
+                        pk=user.pk
+                    )
                 )
                 if other_guests:
                     merge_stats = AccountCreationService.merge_guest_users(user, other_guests)
                     logger.info(f"Pre-conversion merge for {user.email}: {merge_stats}")
 
-            # Use full email as username to avoid collisions
-            user.username = user.email.lower()
+            # Use full email as username, never a guest_ one, numbered if another
+            # account already has it
+            user.username = available_username(user.email.lower(), exclude_pk=user.pk)
             user.set_password(password)
             user.save()
 
@@ -124,7 +176,6 @@ class AccountCreationService:
             if send_confirmation_email:
                 try:
                     from allauth.account.models import EmailAddress
-                    from allauth.account.utils import send_email_confirmation
 
                     # Create/update email address record
                     email_address, created = EmailAddress.objects.get_or_create(
@@ -132,11 +183,9 @@ class AccountCreationService:
                     )
 
                     if not email_address.verified:
-                        from django.http import HttpRequest
-
-                        # Create a minimal request object for send_email_confirmation
-                        request = HttpRequest()
-                        send_email_confirmation(request, user, email=user.email)
+                        # No browser request here: allauth builds the link from
+                        # Site 1 and ACCOUNT_DEFAULT_HTTP_PROTOCOL.
+                        email_address.send_confirmation(request=None)
                 except Exception as e:
                     logger.warning(f"Failed to send confirmation email: {e}")
                     # Don't fail the whole operation if email fails
@@ -170,11 +219,12 @@ class AccountCreationService:
         Returns:
             Tuple of (success: bool, message: str, user: User or None)
         """
-        # Check if a registered (non-guest) account already exists with this email
+        # Check if a registered (non-guest) account already exists with this email.
+        # Only a real guest is left out: a guest_ account someone can sign in to counts.
         normalized_email = AccountCreationService._normalize_email(email)
         if (
             User.objects.filter(email__iexact=normalized_email)
-            .exclude(username__startswith="guest_")
+            .exclude(pk__in=guest_accounts().values("pk"))
             .exists()
         ):
             return False, _("An account with this email already exists"), None
@@ -184,14 +234,9 @@ class AccountCreationService:
             # earlier guest's orders and addresses must not come with the account. A
             # link sent to that email turns the guest itself into an account.
             #
-            # Generate username from email
-            base_username = email.split("@")[0] if email else "user"
-            username = base_username
-            counter = 1
-
-            while User.objects.filter(username=username).exists():
-                username = f"{base_username}{counter}"
-                counter += 1
+            # Generate username from email, never one the store keeps for guests,
+            # numbered if another account already has it
+            username = available_username(email.split("@")[0] if email else "user")
 
             # Create user
             user = User.objects.create_user(
@@ -206,16 +251,14 @@ class AccountCreationService:
             if send_confirmation:
                 try:
                     from allauth.account.models import EmailAddress
-                    from allauth.account.utils import send_email_confirmation
-                    from django.http import HttpRequest
 
-                    EmailAddress.objects.create(
-                        user=user, email=email, primary=True, verified=False
+                    email_address = EmailAddress.objects.create(
+                        user=user, email=user.email, primary=True, verified=False
                     )
 
-                    # Create minimal request for email sending
-                    request = HttpRequest()
-                    send_email_confirmation(request, user, email=email)
+                    # No browser request here: allauth builds the link from
+                    # Site 1 and ACCOUNT_DEFAULT_HTTP_PROTOCOL.
+                    email_address.send_confirmation(request=None)
                 except Exception as e:
                     logger.warning(f"Failed to send confirmation email: {e}")
                     # Don't fail account creation if email fails
@@ -234,7 +277,8 @@ class AccountCreationService:
         Merge duplicate guest users into a single canonical user.
 
         Reassigns all orders, addresses, and related records from duplicate
-        users to the canonical user, then deletes the duplicates.
+        users to the canonical user, then deletes the duplicates. A duplicate
+        that has a password is not a guest and is left alone.
 
         Args:
             canonical_user: The guest User to keep (all records merge into this)
@@ -249,6 +293,12 @@ class AccountCreationService:
 
         for dup_user in duplicate_users:
             if dup_user.pk == canonical_user.pk:
+                continue
+            if not is_guest_account(dup_user):
+                logger.warning(
+                    f"Not merging {dup_user.username} (pk={dup_user.pk}): "
+                    "it is not a guest account (guest_ username, no password)"
+                )
                 continue
 
             # Reassign orders
@@ -315,9 +365,9 @@ class AccountCreationService:
         """
         normalized_email = AccountCreationService._normalize_email(email)
         guest_users = list(
-            User.objects.filter(
-                email__iexact=normalized_email, username__startswith="guest_"
-            ).order_by("-date_joined")
+            guest_accounts(User.objects.filter(email__iexact=normalized_email)).order_by(
+                "-date_joined"
+            )
         )
 
         if len(guest_users) <= 1:

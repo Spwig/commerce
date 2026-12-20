@@ -783,37 +783,28 @@ def settle_tenders_on_payment_confirmed(sender, instance, created, **kwargs):
         return
 
     def _capture():
-        from catalog.services.gift_card_tender_service import GiftCardTenderService
-        from payment_providers.models import PaymentTransaction
-        from wallet.tender_service import WalletTenderService
+        from payment_providers.services.tender_holds import collect_tenders
 
         try:
-            # Which capture rows already existed. capture_for_order is
-            # idempotent and returns pre-existing rows alongside new ones, so
-            # crediting its whole return value would re-add settled value every
-            # time an order is re-saved as paid. Covers BOTH internal tenders.
-            already = set(
-                PaymentTransaction.objects.filter(
-                    order=instance,
-                    tender_type__in=PaymentTransaction.INTERNAL_TENDERS,
-                    transaction_type="capture",
-                ).values_list("pk", flat=True)
-            )
-
-            # Fixed, documented order: gift cards first, wallet second. Both
-            # cap the debit at what the order still owes counting EVERY
-            # completed capture and charge, so whichever runs second sees the
-            # first's captures and cannot jointly over-capture a cart that
-            # shrank between hold and payment.
-            captures = list(GiftCardTenderService.capture_for_order(instance))
-            captures += list(WalletTenderService.capture_for_order(instance))
-
-            newly_settled = [c for c in captures if c.pk not in already]
+            # Checkout and online payments collect the holds before they mark an
+            # order paid, so this finds nothing left for them. It collects for
+            # orders marked paid another way: by staff, or by older webhooks.
+            #
+            # Gift cards first, wallet second. Both cap the debit at what the
+            # order still owes counting EVERY completed capture and charge, so
+            # whichever runs second sees the first's captures and cannot jointly
+            # over-capture a cart that shrank between hold and payment. Only the
+            # captures made now are credited: crediting earlier ones again would
+            # re-add settled value every time an order is re-saved as paid. One
+            # transaction, so that a card is never debited without being credited.
+            with transaction.atomic():
+                newly_settled = collect_tenders(instance)
+                if newly_settled:
+                    _credit_captures_to_amount_paid(instance, newly_settled)
             if newly_settled:
-                _credit_captures_to_amount_paid(instance, newly_settled)
-            if captures:
                 logger.info(
-                    f"Settled {len(captures)} internal tender(s) for order {instance.order_number}"
+                    f"Settled {len(newly_settled)} internal tender(s) for order "
+                    f"{instance.order_number}"
                 )
         except Exception as e:
             # Deliberately swallowed at this boundary: the payment has already
@@ -823,22 +814,63 @@ def settle_tenders_on_payment_confirmed(sender, instance, created, **kwargs):
             # paid for, which needs a human.
             logger.exception(
                 f"FAILED to settle gift card tenders for order "
-                f"{instance.order_number}: {e}. The order is paid but one or "
-                f"more gift cards were not debited — reconcile manually."
+                f"{instance.order_number}: {e}. One or more gift cards were not "
+                f"debited — the order is left partly paid."
             )
             try:
-                from orders.models import OrderNote
-
-                OrderNote.objects.create(
-                    order=instance,
-                    note=(
-                        f"Gift card tender settlement failed: {e}. "
-                        f"Card(s) not debited — needs manual reconciliation."
-                    ),
-                    # Staff-facing, not shown to the customer.
-                    is_customer_note=False,
-                )
-            except Exception:  # pragma: no cover - note is best-effort
-                logger.exception("Could not record settlement failure as an OrderNote")
+                _leave_part_paid(instance, e)
+            except Exception:  # pragma: no cover - best-effort
+                logger.exception("Could not record settlement failure on the order")
 
     transaction.on_commit(_capture)
+
+
+def _leave_part_paid(order, error):
+    """
+    Record that the gift cards or store credit of a paid order could not be debited.
+
+    Every path that marks an order paid leaves the held tenders out of ``amount_paid``
+    and lets the capture add them, so ``amount_paid`` is what was collected. When that
+    is short of the total, the order is part paid, not paid. Its holds are released:
+    the customer keeps that value, and staff collect the rest. Unless the error was the
+    database's (a lock timeout, a deadlock): the card did not refuse, so its hold is kept,
+    and marking the order paid again tries once more.
+    """
+    from django.db import DatabaseError
+    from django.utils.translation import gettext as _
+
+    from orders.models import Order as OrderModel
+    from orders.models import OrderNote
+    from payment_providers.models import PaymentTransaction
+    from payment_providers.services.tender_holds import (
+        failure_reason,
+        flag_not_collected,
+        live_holds,
+        not_collected_note,
+    )
+
+    with transaction.atomic():
+        order = OrderModel.objects.select_for_update().get(pk=order.pk)
+        owed = order.total_amount.amount - order.amount_paid.amount
+        if order.payment_status == "paid" and owed > 0:
+            order.payment_status = "partially_paid"
+            order.paid_at = None
+            flag_not_collected(order, error)
+            order.save(update_fields=["payment_status", "paid_at", "metadata", "updated_at"])
+            note = not_collected_note(order, error)
+        else:
+            note = _(
+                "The gift card or store credit of this order could not be charged "
+                "(%(reason)s). Check what was paid, and collect what is missing."
+            ) % {"reason": failure_reason(error)}
+        if isinstance(error, DatabaseError):
+            note += " " + _(
+                "It failed on a temporary error, so the gift card or store credit is still "
+                "held for the order: mark the order as paid again to try once more."
+            )
+        else:
+            live_holds(order=order, tender_type__in=PaymentTransaction.INTERNAL_TENDERS).update(
+                status="voided"
+            )
+        # Staff-facing, not shown to the customer.
+        OrderNote.objects.create(order=order, note=note, is_customer_note=False)

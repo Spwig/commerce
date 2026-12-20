@@ -14,6 +14,28 @@ from typing import Any
 
 logger = logging.getLogger(__name__)
 
+# What staff see when a connection test fails for a reason not listed: the
+# underlying error can carry what an internal service answered, so it goes to
+# the log only.
+GENERIC_CONNECTION_FAILURE = (
+    "Connection failed. Check the address, port and credentials, then try again."
+)
+
+
+# What staff see when a destination's host is refused by the outbound rules
+# (the same whether it does not resolve or resolves to an address not allowed).
+ADDRESS_NOT_ALLOWED = (
+    "This destination's address is not allowed for backups. A server on this "
+    "store's own network needs the SPWIG_BACKUP_ALLOW_PRIVATE_HOSTS setting."
+)
+
+
+def backup_allows_private_hosts() -> bool:
+    """Whether this store may send backups to a host on its own private network (a LAN NAS)."""
+    from django.conf import settings
+
+    return bool(getattr(settings, "SPWIG_BACKUP_ALLOW_PRIVATE_HOSTS", False))
+
 
 @dataclass
 class UploadResult:

@@ -1,5 +1,5 @@
 {% extends "admin/base_site.html" %}
-{% load i18n static %}
+{% load i18n static script_json %}
 
 {% block title %}{% trans "Preference Analytics" %} | {{ site_title|default:_('Site Admin') }} | Spwig{% endblock %}
 
@@ -188,7 +188,7 @@
 <script type="application/json" id="preference-analytics-data">
 {
     "chartData": {
-        "optInTrend": {{ opt_in_trend|safe }},
+        "optInTrend": {{ opt_in_trend|script_json }},
         "appBreakdown": {
             "blog": {{ app_breakdown.blog }},
             "loyalty": {{ app_breakdown.loyalty }},

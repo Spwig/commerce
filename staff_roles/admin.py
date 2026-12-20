@@ -393,6 +393,9 @@ class StaffRoleAdmin(GatedAdminViewMixin, admin.ModelAdmin):
             user = User.objects.get(pk=user_id, is_staff=True)
         except User.DoesNotExist:
             return JsonResponse({"error": "User not found"}, status=404)
+        if user.is_superuser and not request.user.is_superuser:
+            # Only a superuser changes a superuser's account, roles included.
+            return JsonResponse({"error": "Permission denied"}, status=403)
 
         role.group.user_set.add(user)
 
@@ -430,6 +433,9 @@ class StaffRoleAdmin(GatedAdminViewMixin, admin.ModelAdmin):
             user = User.objects.get(pk=user_id)
         except User.DoesNotExist:
             return JsonResponse({"error": "User not found"}, status=404)
+        if user.is_superuser and not request.user.is_superuser:
+            # Only a superuser changes a superuser's account, roles included.
+            return JsonResponse({"error": "Permission denied"}, status=403)
 
         role.group.user_set.remove(user)
 

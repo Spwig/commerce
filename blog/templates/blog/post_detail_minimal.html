@@ -1,5 +1,5 @@
 {% extends "blog/blog_base.html" %}
-{% load i18n static merchant_trans %}
+{% load i18n static merchant_trans rich_text_tags %}
 
 {% block blog_title %}{{ post.meta_title|default:post.title }}{% endblock %}
 
@@ -143,7 +143,7 @@
 
     <!-- Article Body -->
     <div class="blog-article__body">
-        {{ post.simple_content|safe }}
+        {{ post.simple_content|rich_text }}
     </div>
 
     <!-- Tags -->

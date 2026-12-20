@@ -180,6 +180,13 @@ class CampaignActionExecutor:
         if not template_type:
             return {"success": False, "error": "Missing email template"}
 
+        from loyalty.campaign_emails import may_send_from_campaign
+
+        if not may_send_from_campaign(template_type):
+            # Also for a campaign saved before the rule, or written to the database directly
+            logger.warning("Campaign email refused: %s is not a campaign email", template_type)
+            return {"success": False, "error": "This email can't be sent by a campaign"}
+
         # Build email context
         email_context = {
             **context,

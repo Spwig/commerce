@@ -2,7 +2,7 @@
     "openapi": "3.0.3",
     "info": {
         "title": "Spwig eCommerce API Documentation",
-        "version": "1.9.1",
+        "version": "1.9.2",
         "description": "## Spwig API Documentation\n\nWelcome to the Spwig eCommerce Platform API documentation. This API enables you to build custom headless storefronts, mobile apps, and integrations.\n\n### Authentication\n\nMost endpoints require authentication using one of these methods:\n\n- **Token Authentication**: Include `Authorization: Token <your-token>` header\n- **Session Authentication**: Use Spwig session cookies (for browser-based apps)\n\nPublic endpoints (like product catalog) allow anonymous access.\n\n### API Standards\n\n- **Pagination**: List endpoints return 20 items per page by default. Use `?page=N` to navigate.\n- **Filtering**: Most list endpoints support query parameter filtering\n- **Multi-language**: Set `Accept-Language` header for localized responses\n- **Multi-currency**: Currency information included in price responses\n\n### Response Format\n\nAll endpoints return JSON with a consistent format:\n```json\n{\n  \"success\": true,\n  \"data\": { ... },\n  \"message\": \"Optional status message\"\n}\n```\n\n### Rate Limiting\n\nPublic endpoints may be rate-limited. Authenticated requests have higher limits."
     },
     "paths": {
@@ -562,7 +562,7 @@
         "/api/accounts/convert-guest/": {
             "post": {
                 "operationId": "api_accounts_convert_guest_create",
-                "description": "Convert an authenticated guest user to a full account by setting a password. Only works for guest users (username starts with 'guest_').",
+                "description": "Refused for every caller. A guest account the store creates at checkout has no password and is never signed in, so no caller of this endpoint can own one. Guests turn their account into a full one from the link emailed to them after their order, which proves the email is theirs. Kept so existing clients get a clear answer: 401 when not signed in, 400 otherwise. Nothing is changed.",
                 "summary": "Convert guest user to full account",
                 "tags": [
                     "Accounts"
@@ -595,23 +595,11 @@
                     {}
                 ],
                 "responses": {
-                    "200": {
-                        "content": {
-                            "application/json": {
-                                "schema": {
-                                    "success": true,
-                                    "username": "string",
-                                    "message": "string"
-                                }
-                            }
-                        },
-                        "description": "Account created successfully"
-                    },
                     "400": {
-                        "description": "Invalid request or password"
+                        "description": "Always: accounts are created from the link emailed to the guest"
                     },
                     "401": {
-                        "description": "Not authenticated or not a guest user"
+                        "description": "Not authenticated"
                     }
                 }
             }
@@ -1226,7 +1214,7 @@
         "/api/accounts/register/": {
             "post": {
                 "operationId": "api_accounts_register_create",
-                "description": "Create a new customer account with email and password. Returns user profile and authentication token.",
+                "description": "Create a new customer account with email and password. Returns user profile and authentication token. The email is stored in lower case and refused if an account already uses it in any letter case. Usernames starting with 'guest_' or 'pos_walkin_' are reserved for accounts the store creates and are refused.",
                 "summary": "Register new user account",
                 "tags": [
                     "Accounts"
@@ -1262,7 +1250,7 @@
                         "description": "Registration successful, user created and logged in"
                     },
                     "400": {
-                        "description": "Invalid registration data or email already exists"
+                        "description": "Invalid registration data, email already exists, or username taken or reserved"
                     }
                 }
             }
@@ -1333,6 +1321,9 @@
                             }
                         },
                         "description": ""
+                    },
+                    "429": {
+                        "description": "Too many requests from this IP address or account; see Retry-After"
                     }
                 }
             }
@@ -1403,6 +1394,9 @@
                             }
                         },
                         "description": ""
+                    },
+                    "429": {
+                        "description": "Too many requests from this IP address or account; see Retry-After"
                     }
                 }
             }
@@ -1485,6 +1479,9 @@
                             }
                         },
                         "description": ""
+                    },
+                    "429": {
+                        "description": "Too many requests from this IP address or account; see Retry-After"
                     }
                 }
             }
@@ -3168,7 +3165,7 @@
         "/api/admin/auth/login/": {
             "post": {
                 "operationId": "api_admin_auth_login_create",
-                "description": "\n    Authenticate a staff member and return access/refresh token pair.\n\n    **Rate Limit:** 5 requests per minute\n\n    **Request:**\n    - email: Staff user email address\n    - password: Account password\n    - device_id: Unique device identifier\n    - device_name: Optional human-readable device name\n\n    **Response (no 2FA):**\n    - access_token: Short-lived token for API calls (30 min)\n    - refresh_token: Long-lived token for refreshing access (14 days)\n    - expires_in: Access token expiry in seconds\n\n    **Response (2FA required):**\n    - requires_2fa: true\n    - pending_token: Token to use for 2FA verification\n    - expires_in: Seconds until pending token expires (5 min)\n\n    If the user has 2FA enabled, the response will include `requires_2fa: true`\n    and a `pending_token`. Use the pending_token with POST /auth/verify-2fa/\n    to complete authentication.\n    ",
+                "description": "\n    Authenticate a staff member and return access/refresh token pair.\n\n    **Rate Limit:** 5 requests per minute\n\n    **Request:**\n    - email: Staff user email address\n    - password: Account password\n    - device_id: Unique device identifier\n    - device_name: Optional human-readable device name\n\n    **Response (no 2FA):**\n    - access_token: Short-lived token for API calls (30 min)\n    - refresh_token: Long-lived token for refreshing access (14 days)\n    - expires_in: Access token expiry in seconds\n\n    **Response (2FA required):**\n    - requires_2fa: true\n    - pending_token: Token to use for 2FA verification\n    - expires_in: Seconds until pending token expires (5 min)\n\n    If the user has 2FA enabled, the response will include `requires_2fa: true`\n    and a `pending_token`. Use the pending_token with POST /auth/verify-2fa/\n    to complete authentication. A device remembered at 2FA verification skips\n    2FA only while the store allows trusted devices.\n    ",
                 "summary": "Staff login",
                 "tags": [
                     "Admin"
@@ -3536,9 +3533,25 @@
         "/api/admin/auth/sso/mobile/authorize/": {
             "get": {
                 "operationId": "api_admin_auth_sso_mobile_authorize_retrieve",
-                "description": "\n    Start the OIDC authorization flow for mobile SSO.\n\n    **Public** — no authentication required.\n    The iOS app opens this URL in ASWebAuthenticationSession. Returns a 302 redirect\n    to the identity provider's authorization endpoint.\n    ",
+                "description": "\n    Start the OIDC authorization flow for mobile SSO.\n\n    **Public** — no authentication required.\n    The iOS app opens this URL in ASWebAuthenticationSession. Returns a 302 redirect\n    to the identity provider's authorization endpoint. The store uses PKCE (S256)\n    with the identity provider. The app may send its own code_challenge too; the\n    token exchange then needs the matching code_verifier.\n    ",
                 "summary": "Initiate SSO login",
                 "parameters": [
+                    {
+                        "in": "query",
+                        "name": "code_challenge",
+                        "schema": {
+                            "type": "string"
+                        },
+                        "description": "Optional PKCE code challenge (S256) from the app. When given, the token exchange must send the matching code_verifier. Will become required."
+                    },
+                    {
+                        "in": "query",
+                        "name": "code_challenge_method",
+                        "schema": {
+                            "type": "string"
+                        },
+                        "description": "Must be S256 when code_challenge is given"
+                    },
                     {
                         "in": "query",
                         "name": "device_id",
@@ -3603,6 +3616,10 @@
                                     "device_name": {
                                         "type": "string",
                                         "description": "Human-readable device name"
+                                    },
+                                    "code_verifier": {
+                                        "type": "string",
+                                        "description": "PKCE code verifier. Required when the app sent a code_challenge to the authorize endpoint; will become required for every app."
                                     }
                                 },
                                 "required": [
@@ -3659,7 +3676,7 @@
         "/api/admin/auth/verify-2fa/": {
             "post": {
                 "operationId": "api_admin_auth_verify_2fa_create",
-                "description": "\n    Complete two-factor authentication by verifying a TOTP or recovery code.\n\n    **Rate Limit:** 5 requests per minute\n\n    **Request:**\n    - pending_token: The token received from /auth/login/ when 2FA is required\n    - code: 6-digit TOTP code from authenticator app, or recovery code\n    - device_id: Same device_id used in the login request\n\n    **Response (success):**\n    - access_token: Short-lived token for API calls (30 min)\n    - refresh_token: Long-lived token for refreshing access (14 days)\n    - expires_in: Access token expiry in seconds\n\n    **Response (failure):**\n    - error with code 401: Invalid or expired pending token\n    - error with code 400: Invalid 2FA code\n    ",
+                "description": "\n    Complete two-factor authentication by verifying a TOTP or recovery code.\n\n    **Rate Limit:** 5 requests per minute\n\n    **Request:**\n    - pending_token: The token received from /auth/login/ when 2FA is required\n    - code: 6-digit TOTP code from authenticator app, or recovery code\n    - device_id: Same device_id used in the login request\n    - trust_device: Optional. Remember this device so later logins skip 2FA, for\n      the store's trusted-device period. Ignored when the store has trusted\n      devices turned off.\n\n    **Response (success):**\n    - access_token: Short-lived token for API calls (30 min)\n    - refresh_token: Long-lived token for refreshing access (14 days)\n    - expires_in: Access token expiry in seconds\n\n    **Response (failure):**\n    - error with code 401: Invalid or expired pending token\n    - error with code 400: Invalid 2FA code\n    ",
                 "summary": "Verify 2FA code",
                 "tags": [
                     "Admin"
@@ -10325,7 +10342,7 @@
             },
             "delete": {
                 "operationId": "api_affiliate_affiliates_destroy",
-                "description": "API ViewSet for Affiliates",
+                "description": "Staff with full marketing access may delete an affiliate who has no payouts. One with payouts is refused with 409: payouts are kept as a record of money sent.",
                 "parameters": [
                     {
                         "in": "path",
@@ -10350,7 +10367,16 @@
                 ],
                 "responses": {
                     "204": {
-                        "description": "No response body"
+                        "description": "Deleted"
+                    },
+                    "403": {
+                        "description": "Not allowed"
+                    },
+                    "404": {
+                        "description": "No such affiliate"
+                    },
+                    "409": {
+                        "description": "The affiliate has payouts"
                     }
                 }
             }
@@ -10893,7 +10919,8 @@
             },
             "post": {
                 "operationId": "api_affiliate_payouts_create",
-                "description": "API ViewSet for Payouts",
+                "description": "Creates a pending payout for an affiliate's approved commissions that no other payout covers. A payout pays for whole commissions, oldest first: `amount` is the most to pay out, and the payout is for the commissions that fit within it, so the `amount` returned can be lower than the one sent. Leave `amount` out to pay out every approved commission. Refused when no commission fits or the total is below the program's minimum payout. Affiliates request for themselves; staff with full marketing access may name an `affiliate_id`.",
+                "summary": "Request a payout of approved commissions",
                 "tags": [
                     "Affiliate"
                 ],
@@ -10914,8 +10941,7 @@
                                 "$ref": "#/components/schemas/PayoutRequestRequest"
                             }
                         }
-                    },
-                    "required": true
+                    }
                 },
                 "security": [
                     {
@@ -10935,6 +10961,12 @@
                             }
                         },
                         "description": ""
+                    },
+                    "400": {
+                        "description": "Nothing to pay out, or below the minimum payout"
+                    },
+                    "401": {
+                        "description": "Not signed in"
                     }
                 }
             }
@@ -10980,7 +11012,7 @@
             },
             "put": {
                 "operationId": "api_affiliate_payouts_update",
-                "description": "API ViewSet for Payouts",
+                "description": "Staff with full marketing access may change a payout's method, reference and notes. Its affiliate, amount and status cannot be changed here.",
                 "parameters": [
                     {
                         "in": "path",
@@ -11038,7 +11070,7 @@
             },
             "patch": {
                 "operationId": "api_affiliate_payouts_partial_update",
-                "description": "API ViewSet for Payouts",
+                "description": "Staff with full marketing access may change a payout's method, reference and notes. Its affiliate, amount and status cannot be changed here.",
                 "parameters": [
                     {
                         "in": "path",
@@ -11095,7 +11127,7 @@
             },
             "delete": {
                 "operationId": "api_affiliate_payouts_destroy",
-                "description": "API ViewSet for Payouts",
+                "description": "Staff with full marketing access may delete a payout that is cancelled or failed and not held for review. Any other payout is refused with 409: cancel it first, which gives its commissions back to the affiliate's balance, or resolve its review.",
                 "parameters": [
                     {
                         "in": "path",
@@ -11120,7 +11152,16 @@
                 ],
                 "responses": {
                     "204": {
-                        "description": "No response body"
+                        "description": "Deleted"
+                    },
+                    "403": {
+                        "description": "Not allowed"
+                    },
+                    "404": {
+                        "description": "No such payout"
+                    },
+                    "409": {
+                        "description": "The payout is not cancelled or failed, or is held for review"
                     }
                 }
             }
@@ -11388,7 +11429,7 @@
             },
             "delete": {
                 "operationId": "api_affiliate_programs_destroy",
-                "description": "API ViewSet for Programs",
+                "description": "Delete a program, unless a commission of it is paid or linked to a payout.",
                 "parameters": [
                     {
                         "in": "path",
@@ -12158,7 +12199,7 @@
         "/api/announcements/{id}/detail/": {
             "get": {
                 "operationId": "api_announcements_detail_retrieve",
-                "description": "Public endpoint. Returns full announcement data including body HTML, image URL, and display mode for the storefront modal. Returns 404 if the announcement is inactive, expired, or does not exist.",
+                "description": "Public endpoint. Returns full announcement data including body HTML, image URL, and display mode for the storefront modal. Returns 404 if the announcement is inactive, expired, does not exist, or its visibility rules do not show it to the caller.",
                 "summary": "Get announcement detail",
                 "parameters": [
                     {
@@ -12183,6 +12224,9 @@
                     "Announcements"
                 ],
                 "security": [
+                    {
+                        "cookieAuth": []
+                    },
                     {}
                 ],
                 "responses": {
@@ -12190,7 +12234,7 @@
                         "description": "Announcement detail"
                     },
                     "404": {
-                        "description": "Not found, inactive, or expired"
+                        "description": "Not found, inactive, expired, or not visible to the caller"
                     }
                 }
             }
@@ -12198,12 +12242,15 @@
         "/api/announcements/active/": {
             "get": {
                 "operationId": "api_announcements_active_retrieve",
-                "description": "Public endpoint. Returns all enabled, non-expired announcements ordered by priority ascending, then created_at descending. Used by the storefront announcement widget.",
+                "description": "Public endpoint. Returns the enabled, non-expired announcements whose visibility rules show them to the caller, ordered by priority ascending, then created_at descending. Rules are evaluated against the caller's session, so an announcement targeted at signed-in customers or a customer group is only listed for them. Used by the storefront announcement widget.",
                 "summary": "List active announcements",
                 "tags": [
                     "Announcements"
                 ],
                 "security": [
+                    {
+                        "cookieAuth": []
+                    },
                     {}
                 ],
                 "responses": {
@@ -13197,7 +13244,7 @@
         "/api/blog/subscribe/": {
             "post": {
                 "operationId": "api_blog_subscribe_create",
-                "description": "Subscribe an email address to blog notifications. Handles new subscriptions, resending verification emails, and resubscribes. If double opt-in is enabled a verification email will be sent. Rate limited to 20 requests per hour per IP.",
+                "description": "Subscribe an email address to blog notifications. Handles new subscriptions, resending verification emails, and resubscribes. If double opt-in is enabled a verification email will be sent.\n\nLimits: each visitor IP address may make 5 requests a minute, 20 an hour and 50 a day, counted together with the storefront subscribe form, signed in or not. Over a limit the answer is 429 with a Retry-After header. A verification email goes to one address at most once in 10 minutes and 3 times a day, counting its other spellings (+tags, dots in Gmail addresses) as the same address; a request in between gets the same answer, without a new email.",
                 "summary": "Subscribe to blog notifications",
                 "tags": [
                     "Blog"
@@ -13233,10 +13280,21 @@
                 ],
                 "responses": {
                     "200": {
-                        "description": "Success — verification sent or already handled"
+                        "description": "Handled. The answer is the same whether the address was new, subscribed, pending or unsubscribed"
                     },
                     "400": {
                         "description": "Validation error or subscriptions disabled"
+                    },
+                    "429": {
+                        "headers": {
+                            "Retry-After": {
+                                "schema": {
+                                    "type": "integer"
+                                },
+                                "description": "Seconds to wait before trying again"
+                            }
+                        },
+                        "description": "Too many requests from this IP address; see Retry-After"
                     }
                 }
             }
@@ -13588,9 +13646,9 @@
             }
         },
         "/api/blog/verify/{token}/": {
-            "get": {
-                "operationId": "api_blog_verify_retrieve",
-                "description": "Verify an email subscription using the token sent in the verification email. The token is single-use and is cleared on successful verification.",
+            "post": {
+                "operationId": "api_blog_verify_create",
+                "description": "Verify an email subscription using the token sent in the verification email, with a POST request, for example from a button on the page the link opens. Opening the link (GET) is refused with 405, so a mail scanner that fetches it verifies no one. The token is single-use, works for 30 days, and is cleared on successful verification.",
                 "summary": "Verify blog subscription",
                 "parameters": [
                     {
@@ -13619,7 +13677,10 @@
                         "description": "Subscription verified"
                     },
                     "404": {
-                        "description": "Invalid or already-used token"
+                        "description": "Invalid, expired or already-used token"
+                    },
+                    "405": {
+                        "description": "Not a POST request"
                     }
                 }
             }
@@ -13627,7 +13688,7 @@
         "/api/cart/": {
             "get": {
                 "operationId": "api_cart_list",
-                "description": "Get the current cart for authenticated user or session. Returns cart items, subtotal, discounts, taxes, and total. Automatically creates cart if it doesn't exist.",
+                "description": "Get the current cart for authenticated user or session. Returns cart items, subtotal, discounts, taxes, and total. Automatically creates cart if it doesn't exist. voucher_notices says why vouchers were taken off the cart since it was last shown (it no longer qualified for them), each notice once.",
                 "summary": "Get current cart",
                 "parameters": [
                     {
@@ -13687,7 +13748,7 @@
         "/api/cart/add/": {
             "post": {
                 "operationId": "api_cart_add_create",
-                "description": "Add a product to cart with specified quantity. Optionally include variant ID, customizations, and notes. Validates stock availability and merges with existing cart item if same product/variant. For subscription products, include is_subscription=true with subscription_plan_id and optionally pricing_tier_id (the shopper must be authenticated). No payment token is required here — the reusable payment method is captured at the checkout payment step and bound via the attach-subscription-token endpoint.",
+                "description": "Add a product to cart with specified quantity. Optionally include variant ID, customizations, and notes. Validates stock availability and merges with existing cart item if same product/variant. voucher_notices says why any voucher the cart no longer qualifies for was taken off. For subscription products, include is_subscription=true with subscription_plan_id and optionally pricing_tier_id (the shopper must be authenticated). No payment token is required here — the reusable payment method is captured at the checkout payment step and bound via the attach-subscription-token endpoint.",
                 "summary": "Add item to cart",
                 "tags": [
                     "Cart"
@@ -14016,7 +14077,7 @@
         "/api/cart/items/{item_id}/": {
             "patch": {
                 "operationId": "api_cart_items_partial_update",
-                "description": "Update cart item quantity, customizations, or notes. Validates new quantity against stock availability. Returns updated cart with recalculated totals.",
+                "description": "Update cart item quantity, customizations, or notes. Validates new quantity against stock availability. Returns updated cart with recalculated totals, and in voucher_notices why any voucher the cart no longer qualifies for was taken off.",
                 "summary": "Update cart item",
                 "parameters": [
                     {
@@ -14074,7 +14135,7 @@
             },
             "delete": {
                 "operationId": "api_cart_items_destroy",
-                "description": "Remove a specific item from cart. Recalculates cart totals and revalidates any applied vouchers against new cart total.",
+                "description": "Remove a specific item from cart. Recalculates cart totals and revalidates any applied vouchers against new cart total. voucher_notices says why any voucher the cart no longer qualifies for was taken off.",
                 "summary": "Remove cart item",
                 "parameters": [
                     {
@@ -15383,7 +15444,7 @@
         "/api/catalog/licenses/activate/": {
             "post": {
                 "operationId": "api_catalog_licenses_activate_create",
-                "description": "\n    Activate a license key on a specific device.\n\n    This endpoint:\n    - Validates the license key\n    - Checks activation limits\n    - Registers the device with a unique fingerprint\n    - Tracks IP address and device information\n    - Dispatches webhook events\n    - Syncs to external providers (if configured)\n\n    **Public endpoint** - no authentication required.\n\n    **Device Fingerprint:** Should be a unique, stable identifier for the device.\n    Recommended format: hash of (CPU ID + MAC address + motherboard serial) or similar.\n    ",
+                "description": "\n    Activate a license key on a specific device.\n\n    This endpoint:\n    - Validates the license key\n    - Checks activation limits\n    - Registers the device with a unique fingerprint\n    - Tracks IP address and device information\n    - Dispatches webhook events\n    - Syncs to external providers (if configured)\n\n    Safe to call every time the software starts: a device that already holds the\n    key gets a success response (\"Device already activated\") without using another\n    slot, and a device that was deactivated can activate again while a slot is free.\n\n    Send product_id to make sure the key is for your product: a key for another\n    product, or tied to no product, is refused.\n\n    **Public endpoint** - no authentication required.\n\n    **Device Fingerprint:** Should be a unique, stable identifier for the device.\n    Recommended format: hash of (CPU ID + MAC address + motherboard serial) or similar.\n    ",
                 "summary": "Activate a license on a device",
                 "tags": [
                     "Licenses"
@@ -15496,7 +15557,7 @@
         "/api/catalog/licenses/deactivate/": {
             "post": {
                 "operationId": "api_catalog_licenses_deactivate_create",
-                "description": "\n    Deactivate a license key from a specific device.\n\n    This frees up an activation slot for use on another device.\n    Requires the device fingerprint that was used during activation.\n\n    **Public endpoint** - no authentication required.\n    ",
+                "description": "\n    Deactivate a license key from a specific device.\n\n    This frees up an activation slot for use on another device.\n    Requires the device fingerprint that was used during activation.\n\n    A key can be deactivated at most twice its device limit times a day (UTC)\n    through this endpoint; the key's owner can always manage devices from their\n    account.\n\n    **Public endpoint** - no authentication required.\n    ",
                 "summary": "Deactivate a license from a device",
                 "tags": [
                     "Licenses"
@@ -15546,6 +15607,9 @@
                     },
                     "404": {
                         "description": "License or activation not found"
+                    },
+                    "429": {
+                        "description": "Too many deactivations of this key today"
                     }
                 }
             }
@@ -15553,7 +15617,7 @@
         "/api/catalog/licenses/info/": {
             "post": {
                 "operationId": "api_catalog_licenses_info_create",
-                "description": "\n    Retrieve detailed information about a license key.\n\n    Returns license status, activation details, expiration info, and activation history.\n\n    **Public endpoint** - no authentication required.\n    ",
+                "description": "\n    Retrieve detailed information about a license key.\n\n    Returns license status, product, activation counts and expiration info. The\n    devices holding the key are not listed.\n\n    **Public endpoint** - no authentication required.\n    ",
                 "summary": "Get license information",
                 "tags": [
                     "Licenses"
@@ -15610,7 +15674,7 @@
         "/api/catalog/licenses/validate/": {
             "post": {
                 "operationId": "api_catalog_licenses_validate_create",
-                "description": "\n    Validate a license key without activating it.\n\n    This endpoint checks:\n    - License key exists and is valid format\n    - License is active (not suspended, expired, or revoked)\n    - License has not exceeded expiration date\n    - Optionally validates key is for a specific product\n\n    **Public endpoint** - no authentication required.\n    Use this for quick validation checks before activation.\n    ",
+                "description": "\n    Validate a license key without activating it.\n\n    This endpoint checks:\n    - License key exists and is valid format\n    - License is active (not suspended, expired, or revoked)\n    - License has not exceeded expiration date\n    - Optionally validates key is for a specific product (a key tied to no\n      product is not valid for any product_id)\n\n    **Public endpoint** - no authentication required.\n    Use this for quick validation checks before activation.\n    ",
                 "summary": "Validate a license key",
                 "tags": [
                     "Licenses"
@@ -18010,7 +18074,7 @@
         "/api/catalog/products/on-sale/": {
             "get": {
                 "operationId": "api_catalog_products_on_sale_retrieve",
-                "description": "Get products currently on sale (sale_price < regular price).",
+                "description": "Get products whose sale is active now and lowers the price.",
                 "summary": "Get products on sale",
                 "parameters": [
                     {
@@ -18202,7 +18266,7 @@
         "/api/catalog/reviews/": {
             "get": {
                 "operationId": "api_catalog_reviews_list",
-                "description": "API endpoint for product reviews\n\nlist: Get all reviews (filtered by product if provided)\nretrieve: Get single review\ncreate: Create a review (authenticated users only)\nupdate/partial_update: Update own review\ndestroy: Delete own review\n\nAdmin can approve/reject reviews via admin interface",
+                "description": "API endpoint for product reviews\n\nlist: Get all reviews (filtered by product if provided)\nretrieve: Get single review\ncreate: Create a review (authenticated users only)\nupdate/partial_update: Update own review. The product cannot be changed.\ndestroy: Delete own review\n\nCustomers see approved reviews, and their own reviews that are waiting for\napproval. A new review, and an edit to an approved review's rating, title,\ncomment or images, waits for the merchant's approval unless the store\nauto-approves reviews; is_approved in the response shows which. Images are\nup to five http(s) links to pictures in the store's media.\nAdmin can approve/reject reviews via admin interface",
                 "summary": "List all reviews",
                 "parameters": [
                     {
@@ -18272,7 +18336,7 @@
             },
             "post": {
                 "operationId": "api_catalog_reviews_create",
-                "description": "API endpoint for product reviews\n\nlist: Get all reviews (filtered by product if provided)\nretrieve: Get single review\ncreate: Create a review (authenticated users only)\nupdate/partial_update: Update own review\ndestroy: Delete own review\n\nAdmin can approve/reject reviews via admin interface",
+                "description": "API endpoint for product reviews\n\nlist: Get all reviews (filtered by product if provided)\nretrieve: Get single review\ncreate: Create a review (authenticated users only)\nupdate/partial_update: Update own review. The product cannot be changed.\ndestroy: Delete own review\n\nCustomers see approved reviews, and their own reviews that are waiting for\napproval. A new review, and an edit to an approved review's rating, title,\ncomment or images, waits for the merchant's approval unless the store\nauto-approves reviews; is_approved in the response shows which. Images are\nup to five http(s) links to pictures in the store's media.\nAdmin can approve/reject reviews via admin interface",
                 "summary": "Create a review",
                 "tags": [
                     "Reviews"
@@ -18322,7 +18386,7 @@
         "/api/catalog/reviews/{id}/": {
             "get": {
                 "operationId": "api_catalog_reviews_retrieve",
-                "description": "API endpoint for product reviews\n\nlist: Get all reviews (filtered by product if provided)\nretrieve: Get single review\ncreate: Create a review (authenticated users only)\nupdate/partial_update: Update own review\ndestroy: Delete own review\n\nAdmin can approve/reject reviews via admin interface",
+                "description": "API endpoint for product reviews\n\nlist: Get all reviews (filtered by product if provided)\nretrieve: Get single review\ncreate: Create a review (authenticated users only)\nupdate/partial_update: Update own review. The product cannot be changed.\ndestroy: Delete own review\n\nCustomers see approved reviews, and their own reviews that are waiting for\napproval. A new review, and an edit to an approved review's rating, title,\ncomment or images, waits for the merchant's approval unless the store\nauto-approves reviews; is_approved in the response shows which. Images are\nup to five http(s) links to pictures in the store's media.\nAdmin can approve/reject reviews via admin interface",
                 "summary": "Get review details",
                 "parameters": [
                     {
@@ -18362,7 +18426,7 @@
             },
             "put": {
                 "operationId": "api_catalog_reviews_update",
-                "description": "API endpoint for product reviews\n\nlist: Get all reviews (filtered by product if provided)\nretrieve: Get single review\ncreate: Create a review (authenticated users only)\nupdate/partial_update: Update own review\ndestroy: Delete own review\n\nAdmin can approve/reject reviews via admin interface",
+                "description": "API endpoint for product reviews\n\nlist: Get all reviews (filtered by product if provided)\nretrieve: Get single review\ncreate: Create a review (authenticated users only)\nupdate/partial_update: Update own review. The product cannot be changed.\ndestroy: Delete own review\n\nCustomers see approved reviews, and their own reviews that are waiting for\napproval. A new review, and an edit to an approved review's rating, title,\ncomment or images, waits for the merchant's approval unless the store\nauto-approves reviews; is_approved in the response shows which. Images are\nup to five http(s) links to pictures in the store's media.\nAdmin can approve/reject reviews via admin interface",
                 "summary": "Update a review",
                 "parameters": [
                     {
@@ -18421,7 +18485,7 @@
             },
             "patch": {
                 "operationId": "api_catalog_reviews_partial_update",
-                "description": "API endpoint for product reviews\n\nlist: Get all reviews (filtered by product if provided)\nretrieve: Get single review\ncreate: Create a review (authenticated users only)\nupdate/partial_update: Update own review\ndestroy: Delete own review\n\nAdmin can approve/reject reviews via admin interface",
+                "description": "API endpoint for product reviews\n\nlist: Get all reviews (filtered by product if provided)\nretrieve: Get single review\ncreate: Create a review (authenticated users only)\nupdate/partial_update: Update own review. The product cannot be changed.\ndestroy: Delete own review\n\nCustomers see approved reviews, and their own reviews that are waiting for\napproval. A new review, and an edit to an approved review's rating, title,\ncomment or images, waits for the merchant's approval unless the store\nauto-approves reviews; is_approved in the response shows which. Images are\nup to five http(s) links to pictures in the store's media.\nAdmin can approve/reject reviews via admin interface",
                 "summary": "Partially update a review",
                 "parameters": [
                     {
@@ -18479,7 +18543,7 @@
             },
             "delete": {
                 "operationId": "api_catalog_reviews_destroy",
-                "description": "API endpoint for product reviews\n\nlist: Get all reviews (filtered by product if provided)\nretrieve: Get single review\ncreate: Create a review (authenticated users only)\nupdate/partial_update: Update own review\ndestroy: Delete own review\n\nAdmin can approve/reject reviews via admin interface",
+                "description": "API endpoint for product reviews\n\nlist: Get all reviews (filtered by product if provided)\nretrieve: Get single review\ncreate: Create a review (authenticated users only)\nupdate/partial_update: Update own review. The product cannot be changed.\ndestroy: Delete own review\n\nCustomers see approved reviews, and their own reviews that are waiting for\napproval. A new review, and an edit to an approved review's rating, title,\ncomment or images, waits for the merchant's approval unless the store\nauto-approves reviews; is_approved in the response shows which. Images are\nup to five http(s) links to pictures in the store's media.\nAdmin can approve/reject reviews via admin interface",
                 "summary": "Delete a review",
                 "parameters": [
                     {
@@ -18513,7 +18577,7 @@
         "/api/catalog/reviews/{id}/mark_helpful/": {
             "post": {
                 "operationId": "api_catalog_reviews_mark_helpful_create",
-                "description": "Mark a review as helpful (increment helpful_count)",
+                "description": "Record that the signed-in customer found the review helpful and return the new helpful_count. One vote per customer per review; customers can't vote on their own review (400).",
                 "summary": "Mark review as helpful",
                 "parameters": [
                     {
@@ -19913,7 +19977,7 @@
         "/api/custom-fields/definitions/": {
             "get": {
                 "operationId": "api_custom_fields_definitions_list",
-                "description": "List all active custom field definitions, optionally filtered by model. Use this to discover what custom fields are configured for a given model type (e.g., product, order, category). Requires authentication.",
+                "description": "List active custom field definitions, optionally filtered by model. Use this to discover what custom fields are configured for a given model type (e.g., product, order, category). Requires authentication. Staff with access to custom fields see every active definition; everyone else sees only the fields shown on the storefront.",
                 "summary": "List custom field definitions",
                 "parameters": [
                     {
@@ -19988,7 +20052,7 @@
         "/api/custom-fields/definitions/{id}/": {
             "get": {
                 "operationId": "api_custom_fields_definitions_retrieve",
-                "description": "Get detailed information about a specific custom field definition including its type, validation config, choices, and group. Requires authentication.",
+                "description": "Get detailed information about a specific custom field definition including its type, validation config, choices, and group. Requires authentication. Customers can only read fields shown on the storefront.",
                 "summary": "Get custom field definition",
                 "parameters": [
                     {
@@ -20023,7 +20087,7 @@
                         "description": ""
                     },
                     "404": {
-                        "description": "Field definition not found or inactive"
+                        "description": "Field definition not found, inactive, or not shown on the storefront (for callers without access to custom fields)"
                     }
                 }
             }
@@ -24398,6 +24462,7 @@
                                 "image/png",
                                 "image/svg+xml",
                                 "image/webp",
+                                "image/x-icon",
                                 "model/gltf+json",
                                 "model/gltf-binary",
                                 "video/mp4",
@@ -24407,7 +24472,7 @@
                                 "video/x-msvideo"
                             ]
                         },
-                        "description": "* `image/jpeg` - JPEG\n* `image/png` - PNG\n* `image/gif` - GIF\n* `image/webp` - WebP\n* `image/avif` - AVIF\n* `image/svg+xml` - SVG\n* `video/mp4` - MP4\n* `video/webm` - WebM\n* `video/quicktime` - MOV\n* `video/x-matroska` - MKV\n* `video/x-msvideo` - AVI\n* `model/gltf-binary` - GLB\n* `model/gltf+json` - glTF\n* `image/hdr` - HDR"
+                        "description": "* `image/jpeg` - JPEG\n* `image/png` - PNG\n* `image/gif` - GIF\n* `image/webp` - WebP\n* `image/avif` - AVIF\n* `image/x-icon` - ICO\n* `image/svg+xml` - SVG\n* `video/mp4` - MP4\n* `video/webm` - WebM\n* `video/quicktime` - MOV\n* `video/x-matroska` - MKV\n* `video/x-msvideo` - AVI\n* `model/gltf-binary` - GLB\n* `model/gltf+json` - glTF\n* `image/hdr` - HDR"
                     },
                     {
                         "name": "ordering",
@@ -24843,7 +24908,7 @@
         "/api/media/assets/{id}/set_poster/": {
             "post": {
                 "operationId": "api_media_assets_set_poster_create",
-                "description": "Set a poster/thumbnail image for a media asset (videos and 3D models). Upload a poster file via multipart form data. Requires authentication.",
+                "description": "Set a poster/thumbnail image for a video or 3D model asset. Upload a JPEG, PNG, GIF or WebP image as `poster` via multipart form data; the type is checked from the file's content and the stored file is named by that type. Requires authentication.",
                 "summary": "Set poster image for asset",
                 "parameters": [
                     {
@@ -24893,7 +24958,10 @@
                         "description": "Poster image set successfully"
                     },
                     "400": {
-                        "description": "No poster file provided"
+                        "description": "No poster file provided, the file is not a valid JPEG/PNG/GIF/WebP image, or the asset is not a video or 3D model"
+                    },
+                    "403": {
+                        "description": "The asset was uploaded by someone else and the caller lacks full access to the media library"
                     }
                 }
             }
@@ -28208,6 +28276,10 @@
                                         "type": "string",
                                         "format": "uuid",
                                         "description": "UUID of the POS terminal (optional)"
+                                    },
+                                    "code": {
+                                        "type": "string",
+                                        "description": "Code from the authenticator app, or a recovery code. Required for accounts with two-factor sign-in."
                                     }
                                 },
                                 "required": [
@@ -28226,10 +28298,13 @@
                         "description": "Login successful, returns tokens and terminal config"
                     },
                     "401": {
-                        "description": "Invalid credentials"
+                        "description": "Invalid credentials, or an incorrect code"
                     },
                     "403": {
-                        "description": "User is not a staff member"
+                        "description": "User is not a staff member, has no POS access, or uses two-factor sign-in and sent no code (error code MFA_REQUIRED)"
+                    },
+                    "429": {
+                        "description": "Too many code attempts for this account"
                     }
                 }
             }
@@ -28417,6 +28492,9 @@
                     },
                     "404": {
                         "description": "Cart item not found"
+                    },
+                    "429": {
+                        "description": "Too many wrong PINs; try again later"
                     }
                 }
             }
@@ -28464,6 +28542,9 @@
                     },
                     "403": {
                         "description": "POS license required"
+                    },
+                    "429": {
+                        "description": "Too many wrong PINs; try again later"
                     }
                 }
             }
@@ -29361,7 +29442,7 @@
         "/api/pos/customers/": {
             "post": {
                 "operationId": "api_pos_customers_create",
-                "description": "Create a new customer for a walk-in sale. If a customer with the given email already exists, returns the existing customer instead of creating a duplicate. Email is optional for truly anonymous walk-in customers. Requires staff authentication and valid POS license.",
+                "description": "Create a new customer for a walk-in sale. If a customer with the given email already exists (in any letter case), returns the existing customer instead of creating a duplicate: a registered account that has confirmed the address first, then the customer's checkout guest or an earlier walk-in. A registered account that has not confirmed the address is never used; the sale gets a new walk-in customer instead. Email is optional for truly anonymous walk-in customers. Requires staff authentication and valid POS license.",
                 "summary": "Create walk-in customer",
                 "tags": [
                     "POS - Customers"
@@ -29456,7 +29537,7 @@
         "/api/pos/customers/search/": {
             "get": {
                 "operationId": "api_pos_customers_search_list",
-                "description": "Search for customers by email, phone, first name, or last name. Returns up to 20 matching results. Minimum 2 characters required. Requires staff authentication and valid POS license.",
+                "description": "Search for customers by email, phone, first name, or last name. Returns up to 20 matching results. Minimum 2 characters required. Accounts that can sign in but have not confirmed their email are not listed: anyone can register any address, so a sale must not go to them. Requires staff authentication and valid POS license.",
                 "summary": "Search customers",
                 "parameters": [
                     {
@@ -30779,6 +30860,9 @@
                     },
                     "409": {
                         "description": "Card already registered to another user"
+                    },
+                    "429": {
+                        "description": "Too many wrong PINs; try again later"
                     }
                 }
             }
@@ -30842,7 +30926,7 @@
         "/api/pos/sync/customers/": {
             "get": {
                 "operationId": "api_pos_sync_customers_retrieve",
-                "description": "Returns customers that have been created or have placed orders since the given timestamp. Used for offline customer lookup. Requires staff authentication and valid POS license.",
+                "description": "Returns customers that have been created, or whose profile changed (including confirming their email), since the given timestamp. Used for offline customer lookup. Accounts that can sign in but have not confirmed their email are left out, as in the online search. Requires staff authentication and valid POS license.",
                 "summary": "Sync customers since timestamp",
                 "parameters": [
                     {
@@ -30890,7 +30974,7 @@
         "/api/pos/sync/offline-transactions/": {
             "post": {
                 "operationId": "api_pos_sync_offline_transactions_create",
-                "description": "Batch upload transactions that were processed while the terminal was offline. Each transaction creates an Order with items and payments. Uses local_id for idempotency -- duplicate uploads are detected and skipped. Requires staff authentication and valid POS license.",
+                "description": "Batch upload transactions that were processed while the terminal was offline. Each transaction creates an Order with items and payments. Uses local_id for idempotency -- duplicate uploads are detected and skipped. A customer_id naming an account that can sign in but has not confirmed its email does not get the sale: it goes to the store's own record for that email (its checkout guest or a walk-in), since the payment has already been taken. Requires staff authentication and valid POS license.",
                 "summary": "Upload offline transactions",
                 "tags": [
                     "POS - Sync"
@@ -31896,6 +31980,9 @@
                     },
                     "404": {
                         "description": "Terminal not found"
+                    },
+                    "429": {
+                        "description": "Too many wrong PINs; try again later"
                     }
                 }
             }
@@ -31950,6 +32037,9 @@
                     },
                     "404": {
                         "description": "Terminal not found"
+                    },
+                    "429": {
+                        "description": "Too many wrong PINs; try again later"
                     }
                 }
             }
@@ -33599,7 +33689,8 @@
                         "in": "path",
                         "name": "id",
                         "schema": {
-                            "type": "string"
+                            "type": "string",
+                            "pattern": "^\\d+$"
                         },
                         "required": true
                     }
@@ -33627,16 +33718,20 @@
                         "description": ""
                     }
                 }
-            },
-            "put": {
-                "operationId": "api_return_requests_update",
-                "description": "ViewSet for return request operations\n\nEndpoints:\n- GET /return-requests/ - List user's return requests\n- GET /return-requests/{id}/ - Get return request details\n- POST /return-requests/create-for-order/{order_number}/ - Create return request for an order\n- GET /return-requests/{id}/return-label/ - Get return shipping label",
+            }
+        },
+        "/api/return-requests/{id}/cancel/": {
+            "post": {
+                "operationId": "api_return_requests_cancel_create",
+                "description": "Withdraw the customer's own return request while it is still pending approval. Once the merchant has approved or rejected it, it can no longer be cancelled here.",
+                "summary": "Cancel a pending return request",
                 "parameters": [
                     {
                         "in": "path",
                         "name": "id",
                         "schema": {
-                            "type": "string"
+                            "type": "string",
+                            "pattern": "^\\d+$"
                         },
                         "required": true
                     }
@@ -33644,26 +33739,6 @@
                 "tags": [
                     "Returns"
                 ],
-                "requestBody": {
-                    "content": {
-                        "application/json": {
-                            "schema": {
-                                "$ref": "#/components/schemas/ReturnRequestRequest"
-                            }
-                        },
-                        "application/x-www-form-urlencoded": {
-                            "schema": {
-                                "$ref": "#/components/schemas/ReturnRequestRequest"
-                            }
-                        },
-                        "multipart/form-data": {
-                            "schema": {
-                                "$ref": "#/components/schemas/ReturnRequestRequest"
-                            }
-                        }
-                    },
-                    "required": true
-                },
                 "security": [
                     {
                         "tokenAuth": []
@@ -33674,100 +33749,16 @@
                 ],
                 "responses": {
                     "200": {
-                        "content": {
-                            "application/json": {
-                                "schema": {
-                                    "$ref": "#/components/schemas/ReturnRequest"
-                                }
-                            }
-                        },
-                        "description": ""
-                    }
-                }
-            },
-            "patch": {
-                "operationId": "api_return_requests_partial_update",
-                "description": "ViewSet for return request operations\n\nEndpoints:\n- GET /return-requests/ - List user's return requests\n- GET /return-requests/{id}/ - Get return request details\n- POST /return-requests/create-for-order/{order_number}/ - Create return request for an order\n- GET /return-requests/{id}/return-label/ - Get return shipping label",
-                "parameters": [
-                    {
-                        "in": "path",
-                        "name": "id",
-                        "schema": {
-                            "type": "string"
-                        },
-                        "required": true
-                    }
-                ],
-                "tags": [
-                    "Returns"
-                ],
-                "requestBody": {
-                    "content": {
-                        "application/json": {
-                            "schema": {
-                                "$ref": "#/components/schemas/PatchedReturnRequestRequest"
-                            }
-                        },
-                        "application/x-www-form-urlencoded": {
-                            "schema": {
-                                "$ref": "#/components/schemas/PatchedReturnRequestRequest"
-                            }
-                        },
-                        "multipart/form-data": {
-                            "schema": {
-                                "$ref": "#/components/schemas/PatchedReturnRequestRequest"
-                            }
-                        }
-                    }
-                },
-                "security": [
-                    {
-                        "tokenAuth": []
+                        "description": "Return request cancelled"
                     },
-                    {
-                        "cookieAuth": []
-                    }
-                ],
-                "responses": {
-                    "200": {
-                        "content": {
-                            "application/json": {
-                                "schema": {
-                                    "$ref": "#/components/schemas/ReturnRequest"
-                                }
-                            }
-                        },
-                        "description": ""
-                    }
-                }
-            },
-            "delete": {
-                "operationId": "api_return_requests_destroy",
-                "description": "ViewSet for return request operations\n\nEndpoints:\n- GET /return-requests/ - List user's return requests\n- GET /return-requests/{id}/ - Get return request details\n- POST /return-requests/create-for-order/{order_number}/ - Create return request for an order\n- GET /return-requests/{id}/return-label/ - Get return shipping label",
-                "parameters": [
-                    {
-                        "in": "path",
-                        "name": "id",
-                        "schema": {
-                            "type": "string"
-                        },
-                        "required": true
-                    }
-                ],
-                "tags": [
-                    "Returns"
-                ],
-                "security": [
-                    {
-                        "tokenAuth": []
+                    "400": {
+                        "description": "The return request is no longer pending"
                     },
-                    {
-                        "cookieAuth": []
-                    }
-                ],
-                "responses": {
-                    "204": {
-                        "description": "No response body"
+                    "401": {
+                        "description": "Authentication required"
+                    },
+                    "404": {
+                        "description": "Return request not found"
                     }
                 }
             }
@@ -33781,7 +33772,8 @@
                         "in": "path",
                         "name": "id",
                         "schema": {
-                            "type": "string"
+                            "type": "string",
+                            "pattern": "^\\d+$"
                         },
                         "required": true
                     }
@@ -35930,7 +35922,7 @@
         "/api/subscriptions/plans/": {
             "get": {
                 "operationId": "api_subscriptions_plans_list",
-                "description": "Get all available subscription plans.\n\n        **Filtering**: Only returns active and public plans unless user is staff.\n\n        **Use Case**: Display available subscription options to customers during checkout or on pricing pages.\n\n        **Security**: Public endpoint - no authentication required.",
+                "description": "Get all available subscription plans.\n\n        **Filtering**: Only returns active and public plans, with their active pricing\n        tiers, unless user is staff.\n\n        **Use Case**: Display available subscription options to customers during checkout or on pricing pages.\n\n        **Security**: Public endpoint - no authentication required.",
                 "summary": "List subscription plans",
                 "parameters": [
                     {
@@ -36098,31 +36090,11 @@
             },
             "post": {
                 "operationId": "api_subscriptions_subscriptions_create",
-                "description": "Create a new subscription.\n\n        **Required Fields**:\n        - `plan_id`: UUID of subscription plan\n        - `payment_token_id`: UUID of saved payment token\n\n        **Optional Fields**:\n        - `product_id`: Link subscription to specific product\n        - `variant_id`: Link subscription to specific product variant\n\n        **Use Case**: Subscribe user to a plan during checkout or from pricing page.\n\n        **Security**: Requires authentication. Creates subscription for authenticated user.",
-                "summary": "Create subscription",
+                "description": "Always refused with 403 and the code `subscription_requires_checkout`.\n\n        A subscription starts through checkout: add the product to the cart as a\n        subscription line (`is_subscription`, `subscription_plan_id`, `pricing_tier_id`),\n        attach a saved payment token to the line, and pay for the order. The subscription\n        starts when the order is paid, and then appears in this list.\n\n        Up to 1.9.1 this endpoint started a subscription without taking any payment.\n\n        **Security**: Requires authentication.",
+                "summary": "Create subscription (not available)",
                 "tags": [
                     "Subscriptions"
                 ],
-                "requestBody": {
-                    "content": {
-                        "application/json": {
-                            "schema": {
-                                "$ref": "#/components/schemas/CreateSubscriptionRequest"
-                            }
-                        },
-                        "application/x-www-form-urlencoded": {
-                            "schema": {
-                                "$ref": "#/components/schemas/CreateSubscriptionRequest"
-                            }
-                        },
-                        "multipart/form-data": {
-                            "schema": {
-                                "$ref": "#/components/schemas/CreateSubscriptionRequest"
-                            }
-                        }
-                    },
-                    "required": true
-                },
                 "security": [
                     {
                         "tokenAuth": []
@@ -36131,22 +36103,13 @@
                         "cookieAuth": []
                     }
                 ],
+                "deprecated": true,
                 "responses": {
-                    "201": {
-                        "content": {
-                            "application/json": {
-                                "schema": {
-                                    "$ref": "#/components/schemas/CustomerSubscription"
-                                }
-                            }
-                        },
-                        "description": "Subscription created successfully"
-                    },
-                    "400": {
-                        "description": "Invalid subscription data"
-                    },
                     "401": {
                         "description": "Authentication required"
+                    },
+                    "403": {
+                        "description": "Always: subscriptions start through checkout. Body: {success: false, code: 'subscription_requires_checkout', message, error}"
                     }
                 }
             }
@@ -36302,7 +36265,7 @@
         "/api/subscriptions/subscriptions/{subscription_id}/cancel_scheduled_change/": {
             "post": {
                 "operationId": "api_subscriptions_subscriptions_cancel_scheduled_change_create",
-                "description": "Cancel a pending scheduled plan change.\n\n        If a plan change is scheduled for the next billing cycle, this action\n        cancels it and keeps the current plan.\n\n        **Use Case**: User changed their mind about a deferred plan change.\n\n        **Security**: Requires authentication. Users can only modify their own subscriptions.",
+                "description": "Cancel a pending scheduled plan change.\n\n        If a plan change is scheduled for the next billing cycle, this action\n        cancels it and keeps the current plan. Refused (400) while a payment priced for\n        the change is still being confirmed (no outcome yet); after a refused payment it\n        can be cancelled, and the retry is charged at the current plan.\n\n        **Use Case**: User changed their mind about a deferred plan change.\n\n        **Security**: Requires authentication. Users can only modify their own subscriptions.",
                 "summary": "Cancel scheduled plan change",
                 "parameters": [
                     {
@@ -36337,7 +36300,7 @@
                         "description": "Scheduled change canceled"
                     },
                     "400": {
-                        "description": "No scheduled change to cancel"
+                        "description": "No scheduled change to cancel, or a payment for it is still being confirmed"
                     },
                     "404": {
                         "description": "Subscription not found"
@@ -36348,7 +36311,7 @@
         "/api/subscriptions/subscriptions/{subscription_id}/change_plan/": {
             "post": {
                 "operationId": "api_subscriptions_subscriptions_change_plan_create",
-                "description": "Change the subscription to a different plan.\n\n        **Required Fields**:\n        - `new_plan_id`: UUID of the new subscription plan\n        - `new_tier_id`: UUID of the new pricing tier\n\n        **Optional Fields**:\n        - `mode`: 'auto' (default, uses plan-configured behavior), 'immediate', or 'at_renewal'\n\n        **Behavior**:\n        - **Upgrades**: By default applied immediately with prorated charge\n        - **Downgrades**: By default deferred to next renewal with prorated credit\n        - The `mode` parameter overrides plan-configured behavior\n\n        **Security**: Requires authentication. Users can only change their own subscriptions.",
+                "description": "Change the subscription to a different plan.\n\n        **Required Fields**:\n        - `new_plan_id`: UUID of the new subscription plan\n        - `new_tier_id`: UUID of the new pricing tier\n\n        **Optional Fields**:\n        - `mode`: 'auto' (default, uses plan-configured behavior), 'immediate', or 'at_renewal'\n\n        **Behavior**:\n        - **Upgrades**: By default applied immediately with prorated charge\n        - **Downgrades**: By default deferred to next renewal with prorated credit\n        - The `mode` parameter overrides plan-configured behavior\n        - **Trials**: an upgrade during a trial is always scheduled for the next renewal,\n          where it is charged (platform-billed subscriptions)\n        - **Another billing period** (e.g. monthly to yearly): starts at the next renewal;\n          `mode=immediate` is refused (400)\n        - **Provider-billed (native) subscriptions**: changes apply right away;\n          `mode=at_renewal` is refused (400)\n        - Proration covers every seat (quantity)\n\n        **Restrictions**: the new plan must be active, public, and offered with the\n        subscription's product; otherwise 400.\n\n        **Security**: Requires authentication. Users can only change their own subscriptions.",
                 "summary": "Change subscription plan",
                 "parameters": [
                     {
@@ -36479,7 +36442,7 @@
         "/api/subscriptions/subscriptions/{subscription_id}/reactivate/": {
             "post": {
                 "operationId": "api_subscriptions_subscriptions_reactivate_create",
-                "description": "Reactivate a previously canceled subscription within the reactivation window.\n\n        **Optional Fields**:\n        - `payment_token_id`: UUID of payment token (uses existing if not provided)\n\n        **Behavior**:\n        - Starts a new billing period from today\n        - For native providers: creates a new provider subscription\n        - Requires the reactivation deadline to not have passed\n\n        **Use Case**: Allow customers to resubscribe after canceling, using the same plan and settings.\n\n        **Security**: Requires authentication. Users can only reactivate their own subscriptions.",
+                "description": "Reactivate a previously canceled subscription within the reactivation window.\n\n        **Optional Fields**:\n        - `payment_token_id`: UUID of payment token (uses existing if not provided)\n\n        **Behavior**:\n        - While its next charge is not due yet and no charge is unpaid: carries on where it\n          was (period or trial). Nothing is charged and no new period starts; billing\n          resumes when it was due.\n        - Otherwise (a charge is due, as at the end of a period or a trial): the next\n          period is charged right away, and the subscription reactivates only if that\n          payment succeeds (otherwise 400, and it stays canceled). A billing period whose\n          payment already failed cannot be reactivated (400).\n        - For native providers: creates a new provider subscription, billed by the provider\n        - Requires the reactivation deadline to not have passed\n        - `payment_token_id` must be one of the customer's tokens for the subscription's\n          payment provider\n\n        **Use Case**: Allow customers to resubscribe after canceling, using the same plan and settings.\n\n        **Security**: Requires authentication. Users can only reactivate their own subscriptions.",
                 "summary": "Reactivate canceled subscription",
                 "parameters": [
                     {
@@ -39307,7 +39270,7 @@
         "/api/vouchers/vouchers/{id}/usage-stats/": {
             "get": {
                 "operationId": "api_vouchers_vouchers_usage_stats_retrieve",
-                "description": "Get detailed usage statistics for a voucher including total uses, unique customers, total discount given, average discount per use, and recent usage history.",
+                "description": "Get detailed usage statistics for a voucher including total uses, unique customers, total discount given, average discount per use, and recent usage history. Amounts are decimal strings (two decimal places) in the voucher's currency, given as `currency`; a voucher with no uses gives \"0.00\".",
                 "summary": "Get voucher usage statistics",
                 "parameters": [
                     {
@@ -48939,42 +48902,6 @@
                     "provider_id"
                 ]
             },
-            "CreateSubscriptionRequest": {
-                "type": "object",
-                "description": "Serializer for creating a subscription",
-                "properties": {
-                    "plan_id": {
-                        "type": "string",
-                        "format": "uuid"
-                    },
-                    "pricing_tier_id": {
-                        "type": "string",
-                        "format": "uuid"
-                    },
-                    "payment_token_id": {
-                        "type": "string",
-                        "format": "uuid"
-                    },
-                    "product_id": {
-                        "type": "integer"
-                    },
-                    "variant_id": {
-                        "type": "integer",
-                        "nullable": true
-                    },
-                    "quantity": {
-                        "type": "integer",
-                        "minimum": 1,
-                        "default": 1
-                    }
-                },
-                "required": [
-                    "payment_token_id",
-                    "plan_id",
-                    "pricing_tier_id",
-                    "product_id"
-                ]
-            },
             "CriteriaTypeEnum": {
                 "enum": [
                     "program_join",
@@ -51990,6 +51917,13 @@
                         "type": "string",
                         "maxLength": 3
                     },
+                    "tenders": {
+                        "type": "array",
+                        "items": {
+                            "$ref": "#/components/schemas/TendersEnum"
+                        },
+                        "description": "Every tender the sale will be paid with, the reader included, when it is a split payment. Voucher payment-method rules are checked against them."
+                    },
                     "reader_id": {
                         "type": "string",
                         "minLength": 1,
@@ -52229,7 +52163,7 @@
             },
             "LicenseActivation": {
                 "type": "object",
-                "description": "Serializer for license activation records",
+                "description": "A device's own activation, as the public licence API returns it to that device.\n\nOnly the activation just made is returned, never the key's other devices:\ntheir identifiers are what deactivation takes. The IP address and device\ndetails stay with the merchant (admin) and the key's owner (customer account).",
                 "properties": {
                     "id": {
                         "type": "integer",
@@ -52237,22 +52171,13 @@
                     },
                     "device_name": {
                         "type": "string",
-                        "description": "Human-readable device name (e.g., \"John's MacBook Pro\")",
-                        "maxLength": 255
+                        "readOnly": true,
+                        "description": "Human-readable device name (e.g., \"John's MacBook Pro\")"
                     },
                     "device_identifier": {
                         "type": "string",
-                        "description": "Unique device ID (hardware ID, MAC address, UUID, etc.)",
-                        "maxLength": 255
-                    },
-                    "ip_address": {
-                        "type": "string",
-                        "nullable": true,
-                        "description": "IP address at time of activation"
-                    },
-                    "device_info": {
-                        "title": "Device Information",
-                        "description": "Additional device details (OS, version, hardware specs, etc.)"
+                        "readOnly": true,
+                        "description": "Unique device ID (hardware ID, MAC address, UUID, etc.)"
                     },
                     "activated_at": {
                         "type": "string",
@@ -52269,6 +52194,7 @@
                     },
                     "is_active": {
                         "type": "boolean",
+                        "readOnly": true,
                         "title": "Active",
                         "description": "Whether this activation is currently active"
                     }
@@ -52277,7 +52203,9 @@
                     "activated_at",
                     "deactivated_at",
                     "device_identifier",
-                    "id"
+                    "device_name",
+                    "id",
+                    "is_active"
                 ]
             },
             "LicenseActivationRequestRequest": {
@@ -52296,6 +52224,10 @@
                         "description": "Unique device identifier",
                         "maxLength": 255
                     },
+                    "product_id": {
+                        "type": "integer",
+                        "description": "Optional product ID: the key is refused unless it is for this product"
+                    },
                     "device_name": {
                         "type": "string",
                         "description": "Human-readable device name (e.g., 'John's MacBook Pro')",
@@ -52306,7 +52238,7 @@
                         "additionalProperties": {
                             "nullable": true
                         },
-                        "description": "Additional device information (OS, version, etc.)"
+                        "description": "Additional device information (OS, version, etc.): up to 20 entries of text (255 characters at most), numbers, true/false or null; 4 KB at most"
                     }
                 },
                 "required": [
@@ -52415,7 +52347,7 @@
             },
             "LicenseKey": {
                 "type": "object",
-                "description": "Serializer for license key information",
+                "description": "A licence key as the public licence API shows it to anyone holding the key.\n\nCounts only: the devices themselves are not listed.",
                 "properties": {
                     "id": {
                         "type": "integer",
@@ -52435,6 +52367,12 @@
                         ],
                         "readOnly": true,
                         "description": "Type of license (standard, professional, enterprise, etc.)\n\n* `perpetual` - Perpetual\n* `subscription` - Subscription\n* `trial` - Trial\n* `nfr` - Not For Resale\n* `educational` - Educational\n* `standard` - Standard"
+                    },
+                    "product_id": {
+                        "type": "integer",
+                        "nullable": true,
+                        "description": "The product the key is for (None when it is tied to none)",
+                        "readOnly": true
                     },
                     "status": {
                         "allOf": [
@@ -52495,17 +52433,9 @@
                         "readOnly": true,
                         "nullable": true,
                         "description": "Most recent activation timestamp"
-                    },
-                    "activations": {
-                        "type": "array",
-                        "items": {
-                            "$ref": "#/components/schemas/LicenseActivation"
-                        },
-                        "readOnly": true
                     }
                 },
                 "required": [
-                    "activations",
                     "current_activations",
                     "expires_at",
                     "first_activated_at",
@@ -52517,6 +52447,7 @@
                     "key_type",
                     "last_activated_at",
                     "max_activations",
+                    "product_id",
                     "remaining_activations",
                     "status"
                 ]
@@ -52763,7 +52694,7 @@
             },
             "LinkCreate": {
                 "type": "object",
-                "description": "Serializer for creating tracking links.\n\nThe affiliate field is read-only and auto-assigned from the\nauthenticated user in LinkViewSet.perform_create().",
+                "description": "Serializer for creating tracking links.\n\nThe affiliate field is read-only and auto-assigned from the\nauthenticated user in LinkViewSet.perform_create(). The destination must be\none of the store's own pages, or a partner site the program allows.",
                 "properties": {
                     "affiliate": {
                         "type": "integer",
@@ -52795,7 +52726,7 @@
             },
             "LinkCreateRequest": {
                 "type": "object",
-                "description": "Serializer for creating tracking links.\n\nThe affiliate field is read-only and auto-assigned from the\nauthenticated user in LinkViewSet.perform_create().",
+                "description": "Serializer for creating tracking links.\n\nThe affiliate field is read-only and auto-assigned from the\nauthenticated user in LinkViewSet.perform_create(). The destination must be\none of the store's own pages, or a partner site the program allows.",
                 "properties": {
                     "program": {
                         "type": "integer"
@@ -56032,6 +55963,16 @@
                 "type": "string",
                 "description": "* `general` - General Inquiry\n* `support` - Support Request\n* `order` - Order Related\n* `product` - Product Question\n* `other` - Other"
             },
+            "MethodA6cEnum": {
+                "enum": [
+                    "cash",
+                    "card",
+                    "terminal_card",
+                    "gift_card"
+                ],
+                "type": "string",
+                "description": "* `cash` - cash\n* `card` - card\n* `terminal_card` - terminal_card\n* `gift_card` - gift_card"
+            },
             "MethodTypeEnum": {
                 "enum": [
                     "flat_rate",
@@ -56049,6 +55990,7 @@
                     "image/gif",
                     "image/webp",
                     "image/avif",
+                    "image/x-icon",
                     "image/svg+xml",
                     "video/mp4",
                     "video/webm",
@@ -56060,7 +56002,7 @@
                     "image/hdr"
                 ],
                 "type": "string",
-                "description": "* `image/jpeg` - JPEG\n* `image/png` - PNG\n* `image/gif` - GIF\n* `image/webp` - WebP\n* `image/avif` - AVIF\n* `image/svg+xml` - SVG\n* `video/mp4` - MP4\n* `video/webm` - WebM\n* `video/quicktime` - MOV\n* `video/x-matroska` - MKV\n* `video/x-msvideo` - AVI\n* `model/gltf-binary` - GLB\n* `model/gltf+json` - glTF\n* `image/hdr` - HDR"
+                "description": "* `image/jpeg` - JPEG\n* `image/png` - PNG\n* `image/gif` - GIF\n* `image/webp` - WebP\n* `image/avif` - AVIF\n* `image/x-icon` - ICO\n* `image/svg+xml` - SVG\n* `video/mp4` - MP4\n* `video/webm` - WebM\n* `video/quicktime` - MOV\n* `video/x-matroska` - MKV\n* `video/x-msvideo` - AVI\n* `model/gltf-binary` - GLB\n* `model/gltf+json` - glTF\n* `image/hdr` - HDR"
             },
             "MiniCartResponse": {
                 "type": "object",
@@ -56092,6 +56034,13 @@
                     "subtotal_formatted": {
                         "type": "string",
                         "description": "Formatted subtotal (e.g., '$99.99')"
+                    },
+                    "voucher_notices": {
+                        "type": "array",
+                        "items": {
+                            "type": "string"
+                        },
+                        "description": "After an update or removal: why any voucher the cart no longer qualifies for was taken off, each said once"
                     }
                 },
                 "required": [
@@ -57766,6 +57715,30 @@
                     "gift_card_code"
                 ]
             },
+            "POSOfflineManualDiscountRequest": {
+                "type": "object",
+                "description": "A manual discount the till gave offline, on a line or on the whole sale.",
+                "properties": {
+                    "amount": {
+                        "type": "string",
+                        "format": "decimal",
+                        "pattern": "^-?\\d{0,8}(?:\\.\\d{0,2})?$"
+                    },
+                    "percent": {
+                        "type": "string",
+                        "format": "decimal",
+                        "pattern": "^-?\\d{0,3}(?:\\.\\d{0,2})?$",
+                        "nullable": true
+                    },
+                    "approved_by_id": {
+                        "type": "integer",
+                        "nullable": true
+                    }
+                },
+                "required": [
+                    "amount"
+                ]
+            },
             "POSOfflinePaymentMethodEnum": {
                 "enum": [
                     "cash",
@@ -57883,6 +57856,18 @@
                         "type": "string",
                         "format": "decimal",
                         "pattern": "^-?\\d{0,8}(?:\\.\\d{0,2})?$"
+                    },
+                    "manual_discount": {
+                        "allOf": [
+                            {
+                                "$ref": "#/components/schemas/POSOfflineManualDiscountRequest"
+                            }
+                        ],
+                        "nullable": true
+                    },
+                    "price_overridden": {
+                        "type": "boolean",
+                        "default": false
                     }
                 },
                 "required": [
@@ -57918,6 +57903,28 @@
                         "items": {
                             "$ref": "#/components/schemas/POSOfflinePaymentRequest"
                         }
+                    },
+                    "voucher_codes": {
+                        "type": "array",
+                        "items": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 50
+                        },
+                        "maxItems": 10
+                    },
+                    "format": {
+                        "type": "integer",
+                        "maximum": 2,
+                        "minimum": 1
+                    },
+                    "manual_discount": {
+                        "allOf": [
+                            {
+                                "$ref": "#/components/schemas/POSOfflineManualDiscountRequest"
+                            }
+                        ],
+                        "nullable": true
                     },
                     "customer_id": {
                         "type": "integer",
@@ -58769,22 +58776,12 @@
                     }
                 }
             },
-            "POSSplitTenderItemMethodEnum": {
-                "enum": [
-                    "cash",
-                    "card",
-                    "terminal_card",
-                    "gift_card"
-                ],
-                "type": "string",
-                "description": "* `cash` - cash\n* `card` - card\n* `terminal_card` - terminal_card\n* `gift_card` - gift_card"
-            },
             "POSSplitTenderItemRequest": {
                 "type": "object",
                 "description": "A single payment in a split tender.",
                 "properties": {
                     "method": {
-                        "$ref": "#/components/schemas/POSSplitTenderItemMethodEnum"
+                        "$ref": "#/components/schemas/MethodA6cEnum"
                     },
                     "amount": {
                         "type": "string",
@@ -62074,22 +62071,11 @@
                 "type": "object",
                 "description": "Serializer for payout detail view",
                 "properties": {
-                    "affiliate": {
-                        "type": "integer"
-                    },
-                    "amount": {
-                        "type": "string",
-                        "format": "decimal",
-                        "pattern": "^-?\\d{0,8}(?:\\.\\d{0,2})?$"
-                    },
                     "method": {
                         "type": "string",
                         "minLength": 1,
                         "title": "Payment method",
                         "maxLength": 50
-                    },
-                    "status": {
-                        "$ref": "#/components/schemas/Status9c6Enum"
                     },
                     "reference": {
                         "type": "string",
@@ -62135,10 +62121,6 @@
                     },
                     "images": {
                         "description": "URLs to review images"
-                    },
-                    "created_at": {
-                        "type": "string",
-                        "format": "date-time"
                     }
                 }
             },
@@ -62507,24 +62489,6 @@
                     },
                     "revocation_reason": {
                         "type": "string"
-                    }
-                }
-            },
-            "PatchedReturnRequestRequest": {
-                "type": "object",
-                "description": "Serializer for return request details",
-                "properties": {
-                    "reason": {
-                        "allOf": [
-                            {
-                                "$ref": "#/components/schemas/ReasonEnum"
-                            }
-                        ],
-                        "description": "Primary reason for return\n\n* `defective` - Defective Product\n* `wrong_item` - Wrong Item Received\n* `not_as_described` - Not as Described\n* `changed_mind` - Changed Mind\n* `sizing` - Wrong Size/Fit\n* `damaged_shipping` - Damaged in Shipping\n* `other` - Other"
-                    },
-                    "customer_notes": {
-                        "type": "string",
-                        "description": "Customer explanation for the return"
                     }
                 }
             },
@@ -63360,7 +63324,8 @@
                         "readOnly": true
                     },
                     "affiliate": {
-                        "type": "integer"
+                        "type": "integer",
+                        "readOnly": true
                     },
                     "affiliate_code": {
                         "type": "string",
@@ -63379,7 +63344,8 @@
                     "amount": {
                         "type": "string",
                         "format": "decimal",
-                        "pattern": "^-?\\d{0,8}(?:\\.\\d{0,2})?$"
+                        "pattern": "^-?\\d{0,8}(?:\\.\\d{0,2})?$",
+                        "readOnly": true
                     },
                     "method": {
                         "type": "string",
@@ -63387,7 +63353,12 @@
                         "maxLength": 50
                     },
                     "status": {
-                        "$ref": "#/components/schemas/Status9c6Enum"
+                        "allOf": [
+                            {
+                                "$ref": "#/components/schemas/Status9c6Enum"
+                            }
+                        ],
+                        "readOnly": true
                     },
                     "reference": {
                         "type": "string",
@@ -63425,29 +63396,19 @@
                     "created_at",
                     "id",
                     "method",
-                    "processed_at"
+                    "processed_at",
+                    "status"
                 ]
             },
             "PayoutDetailRequest": {
                 "type": "object",
                 "description": "Serializer for payout detail view",
                 "properties": {
-                    "affiliate": {
-                        "type": "integer"
-                    },
-                    "amount": {
-                        "type": "string",
-                        "format": "decimal",
-                        "pattern": "^-?\\d{0,8}(?:\\.\\d{0,2})?$"
-                    },
                     "method": {
                         "type": "string",
                         "minLength": 1,
                         "title": "Payment method",
                         "maxLength": 50
-                    },
-                    "status": {
-                        "$ref": "#/components/schemas/Status9c6Enum"
                     },
                     "reference": {
                         "type": "string",
@@ -63459,8 +63420,6 @@
                     }
                 },
                 "required": [
-                    "affiliate",
-                    "amount",
                     "method"
                 ]
             },
@@ -63534,29 +63493,58 @@
             },
             "PayoutRequest": {
                 "type": "object",
-                "description": "Serializer for requesting a payout",
+                "description": "Serializer for requesting a payout.\n\nA payout pays for whole commissions, oldest first. ``amount`` is the most to\npay out; the payout is for the commissions that fit within it, so the amount\nin the response can be lower than the one asked for.",
                 "properties": {
+                    "id": {
+                        "type": "integer",
+                        "readOnly": true
+                    },
                     "affiliate_id": {
                         "type": "integer"
                     },
                     "amount": {
                         "type": "string",
                         "format": "decimal",
-                        "pattern": "^-?\\d{0,8}(?:\\.\\d{0,2})?$"
+                        "pattern": "^-?\\d{0,8}(?:\\.\\d{0,2})?$",
+                        "description": "The most to pay out. Leave it out to pay out every approved commission. The response gives the amount of the payout: the whole commissions that fit."
+                    },
+                    "requested_amount": {
+                        "type": "string",
+                        "format": "decimal",
+                        "pattern": "^-?\\d{0,8}(?:\\.\\d{0,2})?$",
+                        "readOnly": true,
+                        "nullable": true,
+                        "description": "The amount asked for, or null when every approved commission was asked for"
+                    },
+                    "currency": {
+                        "type": "string",
+                        "readOnly": true
+                    },
+                    "commission_count": {
+                        "type": "integer",
+                        "readOnly": true
                     },
                     "method": {
                         "type": "string",
                         "default": "paypal",
                         "maxLength": 50
+                    },
+                    "status": {
+                        "type": "string",
+                        "readOnly": true
                     }
                 },
                 "required": [
-                    "amount"
+                    "commission_count",
+                    "currency",
+                    "id",
+                    "requested_amount",
+                    "status"
                 ]
             },
             "PayoutRequestRequest": {
                 "type": "object",
-                "description": "Serializer for requesting a payout",
+                "description": "Serializer for requesting a payout.\n\nA payout pays for whole commissions, oldest first. ``amount`` is the most to\npay out; the payout is for the commissions that fit within it, so the amount\nin the response can be lower than the one asked for.",
                 "properties": {
                     "affiliate_id": {
                         "type": "integer"
@@ -63564,7 +63552,8 @@
                     "amount": {
                         "type": "string",
                         "format": "decimal",
-                        "pattern": "^-?\\d{0,8}(?:\\.\\d{0,2})?$"
+                        "pattern": "^-?\\d{0,8}(?:\\.\\d{0,2})?$",
+                        "description": "The most to pay out. Leave it out to pay out every approved commission. The response gives the amount of the payout: the whole commissions that fit."
                     },
                     "method": {
                         "type": "string",
@@ -63572,10 +63561,7 @@
                         "default": "paypal",
                         "maxLength": 50
                     }
-                },
-                "required": [
-                    "amount"
-                ]
+                }
             },
             "PictureSources": {
                 "type": "object",
@@ -64864,7 +64850,8 @@
                     },
                     "created_at": {
                         "type": "string",
-                        "format": "date-time"
+                        "format": "date-time",
+                        "readOnly": true
                     },
                     "updated_at": {
                         "type": "string",
@@ -64874,6 +64861,7 @@
                 },
                 "required": [
                     "comment",
+                    "created_at",
                     "helpful_count",
                     "id",
                     "is_approved",
@@ -64910,10 +64898,6 @@
                     },
                     "images": {
                         "description": "URLs to review images"
-                    },
-                    "created_at": {
-                        "type": "string",
-                        "format": "date-time"
                     }
                 },
                 "required": [
@@ -67099,7 +67083,7 @@
             },
             "ReturnRequest": {
                 "type": "object",
-                "description": "Serializer for return request details",
+                "description": "Serializer for return request details, as the customer sees them.\n\nmerchant_notes are the merchant's internal notes and are never included.",
                 "properties": {
                     "id": {
                         "type": "integer",
@@ -67156,11 +67140,6 @@
                     "customer_notes": {
                         "type": "string",
                         "description": "Customer explanation for the return"
-                    },
-                    "merchant_notes": {
-                        "type": "string",
-                        "readOnly": true,
-                        "description": "Internal merchant notes about the return"
                     },
                     "return_label_generated": {
                         "type": "boolean",
@@ -67246,17 +67225,24 @@
                         "readOnly": true,
                         "nullable": true,
                         "description": "When return process was completed"
+                    },
+                    "cancelled_at": {
+                        "type": "string",
+                        "format": "date-time",
+                        "readOnly": true,
+                        "nullable": true,
+                        "description": "When the return was cancelled or withdrawn"
                     }
                 },
                 "required": [
                     "approved_at",
+                    "cancelled_at",
                     "completed_at",
                     "id",
                     "inspected_at",
                     "items_condition",
                     "items_condition_display",
                     "items_json",
-                    "merchant_notes",
                     "order",
                     "order_number",
                     "reason",
@@ -67277,7 +67263,7 @@
             },
             "ReturnRequestRequest": {
                 "type": "object",
-                "description": "Serializer for return request details",
+                "description": "Serializer for return request details, as the customer sees them.\n\nmerchant_notes are the merchant's internal notes and are never included.",
                 "properties": {
                     "reason": {
                         "allOf": [
@@ -69781,6 +69767,16 @@
                 "type": "string",
                 "description": "* `sales_tax` - Sales Tax\n* `vat` - VAT\n* `gst` - GST\n* `custom` - Custom Tax"
             },
+            "TendersEnum": {
+                "enum": [
+                    "cash",
+                    "card",
+                    "terminal_card",
+                    "gift_card"
+                ],
+                "type": "string",
+                "description": "* `cash` - cash\n* `card` - card\n* `terminal_card` - terminal_card\n* `gift_card` - gift_card"
+            },
             "ThreadReply": {
                 "type": "object",
                 "description": "Serializer for individual replies in a message thread.",
@@ -71044,7 +71040,7 @@
                     "trust_device": {
                         "type": "boolean",
                         "default": false,
-                        "description": "Remember this device for 30 days (skip 2FA on future logins)"
+                        "description": "Remember this device (skip 2FA on future logins) for the store's trusted-device period. Ignored when the store has trusted devices turned off."
                     }
                 },
                 "required": [

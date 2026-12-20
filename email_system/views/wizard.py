@@ -1757,8 +1757,29 @@ class ProviderWizardStep6View(WizardSessionMixin, View):
                         ),
                     )
 
+                # Only the owner sets up an account that sends transactional email (password
+                # resets among it): other staff add marketing-only accounts
+                if not request.user.is_superuser:
+                    if not EmailAccount.objects.filter(
+                        site=site,
+                        is_active=True,
+                        purpose__in=[EmailAccount.PURPOSE_TRANSACTIONAL, EmailAccount.PURPOSE_BOTH],
+                    ).exists():
+                        messages.error(request, EmailAccount.OWNER_ONLY_TRANSPORT_ERROR)
+                        return self.get(request)
+                    if purpose != EmailAccount.PURPOSE_MARKETING:
+                        purpose = EmailAccount.PURPOSE_MARKETING
+                        messages.info(
+                            request,
+                            _(
+                                "This account sends marketing email only: only the store "
+                                "owner sets up accounts that send order confirmations and "
+                                "password resets."
+                            ),
+                        )
+
                 # Create email account
-                account = EmailAccount.objects.create(
+                account = EmailAccount(
                     site=site,
                     component=component,
                     provider_key=provider_key,
@@ -1774,6 +1795,8 @@ class ProviderWizardStep6View(WizardSessionMixin, View):
                     purpose=purpose,
                     created_by=request.user,
                 )
+                account.changed_by = request.user
+                account.save()
 
                 # For built-in SMTP provider: automatically start SMTP server
                 if component_id == "builtin_smtp":

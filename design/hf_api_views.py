@@ -52,6 +52,7 @@ from .hf_serializers import (
     WidgetPlacementUpdateSerializer,
     WidgetSchemasResponseSerializer,
 )
+from .services.custom_widgets import guard_builder_draft, guard_placement_config
 
 logger = logging.getLogger(__name__)
 
@@ -169,8 +170,8 @@ class HeaderBuilderAPIView(APIView):
         """Save header template as draft"""
         header = get_object_or_404(HeaderTemplate, pk=header_id)
 
-        # Save entire request data as draft
-        draft_data = request.data
+        # Save entire request data as draft (only the owner may change scripts)
+        draft_data = guard_builder_draft(request.data, header, request.user)
 
         # Also update the model fields for backwards compatibility
         for field in [
@@ -393,8 +394,8 @@ class FooterBuilderAPIView(APIView):
         """Save footer template as draft"""
         footer = get_object_or_404(FooterTemplate, pk=footer_id)
 
-        # Save entire request data as draft
-        draft_data = request.data
+        # Save entire request data as draft (only the owner may change scripts)
+        draft_data = guard_builder_draft(request.data, footer, request.user)
 
         # Also update the model fields for backwards compatibility
         for field in [
@@ -578,7 +579,10 @@ class WidgetPlacementAPIView(APIView):
             zone=data["zone"],
             order=data.get("order", 0),
             is_active=data.get("is_active", True),
-            override_config=data.get("override_config", {}),
+            # A new placement starts without a script of its own unless the owner adds one.
+            override_config=guard_placement_config(
+                data.get("override_config", {}), {}, request.user
+            ),
         )
 
         # Set header or footer
@@ -616,9 +620,14 @@ class WidgetPlacementAPIView(APIView):
 
         data = serializer.validated_data
 
-        for field in ["zone", "order", "is_active", "override_config"]:
+        for field in ["zone", "order", "is_active"]:
             if field in data:
                 setattr(placement, field, data[field])
+        if "override_config" in data:
+            # Only the owner may add, change or remove a placement's script.
+            placement.override_config = guard_placement_config(
+                data["override_config"], placement.override_config, request.user
+            )
 
         placement.save()
 

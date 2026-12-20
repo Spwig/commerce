@@ -262,8 +262,19 @@ def oauth_callback(request: HttpRequest, provider_key: str) -> HttpResponse:
             messages.error(request, _("Email provider component not found in registry"))
             return redirect("admin:email_system_emailaccount_changelist")
 
-        # Create EmailAccount
-        account = EmailAccount.objects.create(
+        # Create EmailAccount. Only the owner sets up an account that sends transactional
+        # email (password resets among it): other staff add marketing-only accounts.
+        purpose = EmailAccount.PURPOSE_BOTH
+        if not request.user.is_superuser:
+            if not EmailAccount.objects.filter(
+                site=site,
+                is_active=True,
+                purpose__in=[EmailAccount.PURPOSE_TRANSACTIONAL, EmailAccount.PURPOSE_BOTH],
+            ).exists():
+                messages.error(request, EmailAccount.OWNER_ONLY_TRANSPORT_ERROR)
+                return redirect("admin:email_system_emailaccount_changelist")
+            purpose = EmailAccount.PURPOSE_MARKETING
+        account = EmailAccount(
             site=site,
             component=component,
             from_email=email_address or f"noreply@{site.domain}",
@@ -271,8 +282,11 @@ def oauth_callback(request: HttpRequest, provider_key: str) -> HttpResponse:
             credentials=encrypt_credentials(credentials),
             connection_status="connected",
             is_active=True,
+            purpose=purpose,
             created_by=request.user,
         )
+        account.changed_by = request.user
+        account.save()
 
         # Clear OAuth session data
         for key in [

@@ -200,6 +200,8 @@ View all submissions at **Settings > Pages > Forms > [Form Name] > Responses**:
 - One response per row
 - Open in Excel, Google Sheets, or data analysis tools
 
+> **Opening exports safely:** Text in an exported CSV that starts with `=`, `+`, `-` or `@` gets an apostrophe in front of it, so a spreadsheet never runs it as a formula. You may see a leading `'` on such cells. Numbers, prices and dates are not changed.
+
 ## Using Forms in Pages
 
 **Embedding Forms**:

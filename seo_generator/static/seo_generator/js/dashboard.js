@@ -126,7 +126,7 @@
       .then(function (data) {
         if (!data.success) {
           container.innerHTML =
-            '<div class="seo-ct-empty">' + (data.error || 'Failed to load') + '</div>';
+            '<div class="seo-ct-empty">' + escapeHtml(data.error || 'Failed to load') + '</div>';
           return;
         }
 
@@ -165,7 +165,7 @@
       '<button type="button" class="seo-items-filter-btn' +
       (filter === 'all' ? ' active' : '') +
       '" data-filter="all" data-ct="' +
-      ctKey +
+      escapeHtml(ctKey) +
       '">All (' +
       items.length +
       ')</button>';
@@ -173,7 +173,7 @@
       '<button type="button" class="seo-items-filter-btn' +
       (filter === 'missing' ? ' active' : '') +
       '" data-filter="missing" data-ct="' +
-      ctKey +
+      escapeHtml(ctKey) +
       '">Missing (' +
       missingCount +
       ')</button>';
@@ -181,7 +181,7 @@
       '<button type="button" class="seo-items-filter-btn' +
       (filter === 'complete' ? ' active' : '') +
       '" data-filter="complete" data-ct="' +
-      ctKey +
+      escapeHtml(ctKey) +
       '">Complete (' +
       completeCount +
       ')</button>';
@@ -213,7 +213,8 @@
           statusLabel = 'Missing';
         }
 
-        html += '<tr data-item-id="' + item.id + '" data-ct="' + ctKey + '">';
+        html +=
+          '<tr data-item-id="' + escapeHtml(item.id) + '" data-ct="' + escapeHtml(ctKey) + '">';
 
         // Name with link
         html += '<td class="seo-item-name">';
@@ -251,9 +252,9 @@
         if (!item.has_both) {
           html +=
             '<button type="button" class="seo-item-generate-btn" data-ct="' +
-            ctKey +
+            escapeHtml(ctKey) +
             '" data-id="' +
-            item.id +
+            escapeHtml(item.id) +
             '">';
           html += '<i class="fas fa-magic"></i> Generate';
           html += '</button>';
@@ -682,9 +683,8 @@
     if (modal) modal.style.display = 'none';
   }
 
+  // Escapes quotes too, so the result is safe inside attribute values.
   function escapeHtml(str) {
-    const div = document.createElement('div');
-    div.textContent = str;
-    return div.innerHTML;
+    return AdminUtils.escapeHtml(str);
   }
 })();

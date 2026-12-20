@@ -939,9 +939,6 @@ class TestValidateDualEnvironmentCredentials:
 
         creds, errors = validate_dual_environment_credentials(dual_schema, post)
 
-        # No dual-env errors for test_ fields (they are provided)
-        # basic_errors will have required errors for live_api_key and live_secret
-        # but dual env only checks active prefix fields
         test_mode_errors = [e for e in errors if "test mode" in e.lower()]
         assert test_mode_errors == []
         assert creds["test_mode"] is True
@@ -1001,22 +998,31 @@ class TestValidateDualEnvironmentCredentials:
         assert "Live API Key" in field_labels
         assert "Live Secret" in field_labels
 
-    def test_includes_basic_validation_errors(self, dual_schema):
-        """Basic validation errors (from validate_credential_fields) are included."""
-        post = _make_querydict(
-            {
-                "test_mode": "on",
-                "test_api_key": "pk_test_123",
-                "test_secret": "sk_test_456",
-                # live fields missing -> basic required errors for them
-            }
-        )
+    def test_keys_of_the_other_environment_are_not_needed(self, dual_schema):
+        """Test keys alone are enough in test mode, live keys alone for live payments."""
+        test_only = _make_querydict({"test_mode": "on", "test_api_key": "a", "test_secret": "b"})
+        live_only = _make_querydict({"live_api_key": "a", "live_secret": "b"})
+        assert validate_dual_environment_credentials(dual_schema, test_only)[1] == []
+        assert validate_dual_environment_credentials(dual_schema, live_only)[1] == []
 
-        creds, errors = validate_dual_environment_credentials(dual_schema, post)
+    def test_live_keys_are_needed_like_the_test_keys_they_belong_to(self):
+        """Manifests mark only the test keys as required. Live payments need the live ones."""
+        schema = {
+            "test_mode": {"type": "boolean", "label": "Test Mode", "required": True},
+            "test_secret_key": {"type": "password", "label": "Test Key", "required": True},
+            "test_webhook_secret": {"type": "password", "label": "Test Webhook Secret"},
+            "live_secret_key": {"type": "password", "label": "Live Key", "required": False},
+            "live_webhook_secret": {"type": "password", "label": "Live Webhook Secret"},
+        }
+        _creds, errors = validate_dual_environment_credentials(schema, _make_querydict({}))
+        assert [str(error) for error in errors] == ["Live Key is required when in production mode."]
 
-        # Basic errors come from validate_credential_fields for missing required live_ fields
-        basic_required_errors = [e for e in errors if "is required." in e and "mode" not in e]
-        assert len(basic_required_errors) == 2
+    def test_other_required_fields_are_needed_in_both_modes(self, dual_schema):
+        """Fields that belong to neither environment keep their own rules."""
+        dual_schema["webhook_url"]["required"] = True
+        post = _make_querydict({"test_mode": "on", "test_api_key": "a", "test_secret": "b"})
+        _creds, errors = validate_dual_environment_credentials(dual_schema, post)
+        assert [str(error) for error in errors] == ["Webhook URL is required."]
 
     def test_non_prefixed_fields_not_checked_as_env_fields(self, dual_schema):
         """Fields without test_ or live_ prefix are not subject to environment checks."""

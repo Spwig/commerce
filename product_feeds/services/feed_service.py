@@ -87,9 +87,7 @@ class FeedService:
         feed_items = self._convert_products_to_feed_items(products)
 
         # Get formatter
-        formatter_class = self.FORMATTERS[format]
-        formatter_config = self._get_formatter_config(format)
-        formatter = formatter_class(config=formatter_config)
+        formatter = self.get_formatter(format)
 
         # Build metadata
         feed_metadata = self._build_feed_metadata(metadata)
@@ -130,9 +128,7 @@ class FeedService:
         feed_items = self._convert_products_to_feed_items_iterator(products)
 
         # Get formatter
-        formatter_class = self.FORMATTERS[format]
-        formatter_config = self._get_formatter_config(format)
-        formatter = formatter_class(config=formatter_config)
+        formatter = self.get_formatter(format)
 
         # Build metadata
         feed_metadata = self._build_feed_metadata(metadata)
@@ -523,6 +519,12 @@ class FeedService:
                 return tier.get("label", "")
 
         return ""
+
+    def get_formatter(self, format: str) -> BaseFeedFormatter:
+        """Return the formatter for ``format``, set up with this account's feed settings."""
+        if format not in self.FORMATTERS:
+            raise ValueError(f"Unsupported feed format: {format}")
+        return self.FORMATTERS[format](config=self._get_formatter_config(format))
 
     def _get_formatter_config(self, format: str) -> dict[str, Any]:
         """Get formatter-specific configuration."""

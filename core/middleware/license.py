@@ -13,7 +13,6 @@ Progressive enforcement based on license status and grace period:
 import logging
 from datetime import datetime
 
-from django.conf import settings
 from django.contrib import messages
 from django.core.cache import cache
 from django.http import JsonResponse
@@ -24,6 +23,7 @@ from django.utils.translation import gettext as _
 
 from core.license import get_license_manager
 from core.license_grace import get_grace_period_status
+from core.middleware.admin_paths import strip_language_prefix
 
 logger = logging.getLogger(__name__)
 
@@ -70,7 +70,11 @@ class LicenseEnforcementMiddleware(MiddlewareMixin):
 
     def process_request(self, request):
         """Check license and enforce restrictions."""
-        path = request.path
+        # Decide on path_info, the path the URL resolver routes: request.path
+        # also carries a market segment or deployment subpath (/shop/en/admin/),
+        # which the allowlists below would miss — a subpath lockout then sent the
+        # licence page itself back to the licence page.
+        path = request.path_info
         stripped = self._strip_language_prefix(path)
 
         # Always allow certain paths
@@ -194,12 +198,7 @@ class LicenseEnforcementMiddleware(MiddlewareMixin):
         so non-i18n paths such as /api/... or /admin/... are left untouched
         (matching an arbitrary short/alpha segment would misroute them).
         """
-        if not path.startswith("/"):
-            return path
-        parts = path.split("/", 2)
-        if len(parts) >= 3 and parts[1] in dict(settings.LANGUAGES):
-            return "/" + parts[2] if parts[2] else "/"
-        return path
+        return strip_language_prefix(path)
 
     def _is_always_allowed(self, path, stripped):
         """Check if path is always allowed regardless of license state."""

@@ -127,6 +127,14 @@ def anonymise_customer(user, performed_by=None, forfeit_balance=False):
         user.set_unusable_password()
         user.save()
 
+        # Reviews keep the name they were written under (author_name_snapshot);
+        # the erased person's name must go from them too. "" shows "Customer".
+        from catalog.models import ProductReview
+
+        ProductReview.objects.filter(user=user).update(
+            author_name_snapshot="", author_handle_snapshot=""
+        )
+
     # The erasure event is itself a compliance record — logged with row ids
     # only, no erased PII.
     logger.info(

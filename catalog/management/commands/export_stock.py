@@ -7,12 +7,12 @@ Usage:
     ./manage.py export_stock --region DEFAULT --output regional_stock.csv
 """
 
-import csv
 import re
 
 from django.core.management.base import BaseCommand, CommandError
 
 from catalog.models import SalesRegion, StockItem, Warehouse
+from core.spreadsheet_safety import safe_csv_writer
 
 
 class Command(BaseCommand):
@@ -67,7 +67,7 @@ class Command(BaseCommand):
         # Export to CSV
         try:
             with open(output_file, "w", newline="", encoding="utf-8") as csvfile:
-                writer = csv.writer(csvfile)
+                writer = safe_csv_writer(csvfile)
 
                 # Write header
                 writer.writerow(

@@ -16,6 +16,7 @@ from django.utils import timezone, translation
 from django.utils.translation import gettext as _
 from django_countries import countries
 
+from accounts.services.guest_accounts import is_guest_account
 from accounts.services.guest_links import guest_path
 from email_system.utils.language import get_order_email_language
 from orders.services.placement import order_placed
@@ -141,7 +142,7 @@ def get_site_url():
 
 def _guest_activation_url(order, site_url, language):
     """Return the link with which a guest turns their order into an account, or None."""
-    if not order.user or not order.user.username.startswith("guest_"):
+    if not order.user or not is_guest_account(order.user):
         return None
     return f"{site_url}{guest_path(order.user, 'activate_guest_account', language)}"
 

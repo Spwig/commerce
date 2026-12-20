@@ -117,7 +117,24 @@ No login is required — the display page is publicly accessible. This is intent
 
 On the customer device, enter the 6-digit code from the main terminal. The display will pair to that terminal and begin showing live cart data.
 
-Once the code is used, it is immediately invalidated and cannot be reused.
+Once the code is used, it is immediately invalidated and cannot be reused. A code pairs one display only.
+
+**Wrong codes.** After five wrong codes for a terminal, pairing pauses for a minute: no code is accepted during that time, the right one included. Then the count starts again. The code showing on the till stays valid, and showing a new code also starts the count again. A display that sends three wrong codes in a row is disconnected and has to reconnect. This stops anyone from guessing the code.
+
+## Who can pair and drive a display
+
+A till pairs and drives only the display of the terminal it signed in on, and only when its account is assigned to that terminal, or the terminal has no assigned staff. A sign-in from the Spwig Merchant app, or a till sign-in made without choosing a terminal, can't pair or drive any display. Customer displays also accept connections only from your store's own pages.
+
+## When a display disconnects
+
+A paired display disconnects, and has to be paired again with a new code, when:
+
+- the till signs out, or the account loses its POS access or assignment to that terminal. The display stops within about 5 seconds
+- you disable or delete the terminal in the admin
+- another display is paired to the same terminal. A terminal has **one** customer display, and the most recently paired display stays connected
+- a day has passed since it was paired
+
+A display turned away because its terminal is unknown or out of use is told why, instead of just showing a dropped connection.
 
 ## Regenerating a pairing code
 
@@ -159,6 +176,14 @@ Each display is paired to a specific terminal. If you have multiple terminals, m
 **The pairing code expired before I could enter it**
 
 Codes are valid for 5 minutes. Generate a new code from the POS app and enter it on the display device promptly. Keep the two devices near each other during the pairing process.
+
+**Pairing paused after several wrong codes**
+
+Five wrong codes pause pairing for that terminal for one minute. Wait a minute, then enter the code shown on the till (or show a new one).
+
+**The display went blank after a while, or when I signed out**
+
+The display disconnects when the till signs out, when its terminal is disabled, when another display is paired, and after a day. Pair it again with a new code.
 
 **The pairing code was entered but the display did not connect**
 

@@ -8,7 +8,7 @@ from django.utils.translation import gettext as _
 from django.views.decorators.http import require_GET, require_POST
 
 from catalog.models import Product
-from staff_roles.decorators import requires_category_access
+from staff_roles.decorators import requires_category, requires_category_access
 
 from .models import (
     ClipartCategory,
@@ -397,6 +397,60 @@ def delete_template(request, product_id, template_id):
 
 
 @staff_member_required
+@requires_category("catalog", "full", ajax=True)
+@require_POST
+def upload_template_image(request, product_id):
+    """Add the merchant's own artwork to a design template.
+
+    Staff authoring templates use this, not the customers' upload: the store's
+    "Allow Image Upload" setting is about customers. The image is checked by
+    content (JPEG, PNG, GIF or WebP, decoded in full) and stored under its
+    detected type.
+    """
+    from PIL import Image
+
+    from media_library.models import MediaAsset
+    from media_library.upload_validation import (
+        RASTER_IMAGE_EXTENSIONS,
+        InvalidImage,
+        verify_raster_image,
+    )
+
+    product = get_object_or_404(Product, pk=product_id, product_type="customizable")
+    image_file = request.FILES.get("image")
+    if not image_file:
+        return JsonResponse({"error": _("No image file provided")}, status=400)
+    try:
+        mime_type = verify_raster_image(image_file)
+    except InvalidImage as exc:
+        return JsonResponse({"error": str(exc.message)}, status=400)
+    with Image.open(image_file) as img:
+        width, height = img.size
+    image_file.seek(0)
+
+    asset = MediaAsset(
+        title=f"Template artwork - {product.name}",
+        alt_text=f"Design template artwork for {product.name}",
+        file_size=image_file.size,
+        mime_type=mime_type,
+        width=width,
+        height=height,
+        uploaded_by=request.user,
+    )
+    asset.original_file.save(
+        f"template_artwork.{RASTER_IMAGE_EXTENSIONS[mime_type]}", image_file, save=True
+    )
+    return JsonResponse(
+        {
+            "success": True,
+            "asset_id": asset.id,
+            "url": asset.original_file.url,
+            "filename": image_file.name,
+        }
+    )
+
+
+@staff_member_required
 @requires_category_access("catalog")
 @require_POST
 def capture_thumbnail(request, product_id):
@@ -430,13 +484,31 @@ def capture_thumbnail(request, product_id):
     except Exception:
         return JsonResponse({"error": _("Invalid image data")}, status=400)
 
+    # Stored on the store's domain: it must really be an image, and is named by
+    # its detected type.
+    from io import BytesIO
+
+    from media_library.upload_validation import (
+        RASTER_IMAGE_EXTENSIONS,
+        InvalidImage,
+        verify_raster_image,
+    )
+
+    try:
+        mime_type = verify_raster_image(BytesIO(image_bytes))
+    except InvalidImage as exc:
+        return JsonResponse({"error": exc.message}, status=400)
+
     # Create MediaAsset
-    filename = f"design_thumbnail_{product.slug}_{target_type}_{target_id}.png"
+    filename = (
+        f"design_thumbnail_{product.slug}_{target_type}_{target_id}"
+        f".{RASTER_IMAGE_EXTENSIONS[mime_type]}"
+    )
     asset = MediaAsset(
         title=f"Design Thumbnail - {product.name}",
         alt_text=f"Design thumbnail for {product.name}",
         file_size=len(image_bytes),
-        mime_type="image/png",
+        mime_type=mime_type,
         uploaded_by=request.user,
     )
     asset.original_file.save(filename, ContentFile(image_bytes), save=True)
@@ -597,7 +669,8 @@ def template_editor(request, product_id):
                 "customizable_product:capture_thumbnail", args=[product_id]
             ),
             "clipartApi": "/api/customizable-product/clipart/",
-            "uploadImage": "/api/customizable-product/upload-image/",
+            # The merchant's own artwork, whatever customers may upload.
+            "uploadImage": reverse("customizable_product:upload_template_image", args=[product_id]),
             "designSetup": reverse("customizable_product:design_setup", args=[product_id]),
         },
         "csrfToken": request.META.get("CSRF_COOKIE", ""),

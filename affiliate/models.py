@@ -12,6 +12,8 @@ from django.utils import timezone
 from django.utils.text import slugify
 from django.utils.translation import gettext_lazy as _
 
+from .services.destinations import validate_destination_hosts
+
 User = get_user_model()
 
 
@@ -89,6 +91,17 @@ class Program(models.Model):
         validators=[MinValueValidator(0)],
         verbose_name=_("minimum payout"),
         help_text=_("Minimum balance required for payout"),
+    )
+    allowed_destination_hosts = models.TextField(
+        blank=True,
+        default="",
+        validators=[validate_destination_hosts],
+        verbose_name=_("partner sites links may lead to"),
+        help_text=_(
+            "Tracking links lead to this store's own pages. To let affiliates send "
+            "visitors to a partner site as well, enter its host name here, one per "
+            "line, such as partner.example.com."
+        ),
     )
 
     # Timestamps
@@ -249,9 +262,14 @@ class Affiliate(models.Model):
         return f"{self.user.get_full_name() or self.user.username} ({self.affiliate_code})"
 
     def save(self, *args, **kwargs):
+        from .services.payment_details import changed_payment_fields, notify_after_save
+
         if not self.affiliate_code:
             self.affiliate_code = self.generate_unique_code()
+        changed = changed_payment_fields(self, kwargs.get("update_fields"))
         super().save(*args, **kwargs)
+        # The affiliate hears of it at their sign-in address
+        notify_after_save(self, changed)
 
     @staticmethod
     def generate_unique_code():
@@ -291,12 +309,16 @@ class Affiliate(models.Model):
             self.payouts.filter(status="completed").aggregate(Sum("amount"))["amount__sum"] or 0
         )
 
+        from .services.payouts import available_for_payout
+
         return {
             "total_earned": total_earned,
             "pending_approval": pending_approval,
             "outstanding_balance": outstanding,
             "total_paid": paid,
             "total_payouts": total_payouts,
+            # What can be requested now: approved commissions no payout claims yet
+            "available_for_payout": available_for_payout(self),
             "pending_payouts": self.payouts.filter(status__in=["pending", "processing"]).aggregate(
                 Sum("amount")
             )["amount__sum"]
@@ -613,8 +635,10 @@ class Payout(models.Model):
         ("cancelled", _("Cancelled")),
     ]
 
+    # PROTECT: payouts record money sent or on its way, so an affiliate who has
+    # any cannot be deleted (anonymise the person instead; the money stays).
     affiliate = models.ForeignKey(
-        Affiliate, on_delete=models.CASCADE, related_name="payouts", verbose_name=_("affiliate")
+        Affiliate, on_delete=models.PROTECT, related_name="payouts", verbose_name=_("affiliate")
     )
     commissions = models.ManyToManyField(
         "Commission",
@@ -636,11 +660,79 @@ class Payout(models.Model):
         help_text=_("Payment reference/transaction ID"),
     )
     notes = models.TextField(blank=True, verbose_name=_("notes"))
+    last_status_checked_at = models.DateTimeField(
+        null=True,
+        blank=True,
+        editable=False,
+        verbose_name=_("status last checked"),
+        help_text=_("When the hourly status check last asked the payout provider about it"),
+    )
+    held_for_review = models.BooleanField(
+        default=False,
+        verbose_name=_("held for review"),
+        help_text=_(
+            "Kept from being sent, completed by the provider or changed automatically "
+            "until staff have checked it with the payout provider."
+        ),
+    )
+    remainder_settled = models.BooleanField(
+        default=False,
+        verbose_name=_("unmatched part settled"),
+        help_text=_(
+            "Staff confirmed the part of this payout that no commission accounts for. Until "
+            "then that part is held back from what the affiliate can request."
+        ),
+    )
+    reported_taken_back = models.CharField(
+        max_length=20,
+        blank=True,
+        editable=False,
+        verbose_name=_("reported taken back"),
+        help_text=_(
+            "What the payout provider last reported when it said this payout's money was "
+            "refunded, reversed or returned, while it awaits staff"
+        ),
+    )
+    resolved_report = models.CharField(
+        max_length=20,
+        blank=True,
+        editable=False,
+        verbose_name=_("report staff resolved"),
+        help_text=_(
+            "The provider's report staff already resolved. The same report again does not "
+            "hold the payout a second time."
+        ),
+    )
+    unlinked_commission_ids = models.JSONField(
+        default=list,
+        blank=True,
+        editable=False,
+        verbose_name=_("commissions taken out by staff"),
+        help_text=_(
+            "Commissions staff took out of this payout, linked to it by mistake. It is never "
+            "matched to commissions automatically again; its unmatched part is for staff to settle."
+        ),
+    )
+    released_commission_ids = models.JSONField(
+        default=list,
+        blank=True,
+        editable=False,
+        verbose_name=_("released commissions"),
+        help_text=_("The commissions this payout gave back when it failed or was cancelled"),
+    )
+    internal_notes = models.TextField(
+        blank=True,
+        verbose_name=_("internal notes"),
+        help_text=_(
+            "What happened to this payout and its commissions, for staff. Never shown to "
+            "the affiliate."
+        ),
+    )
 
     # Provider integration fields
     provider_account = models.ForeignKey(
         "payout_providers.PayoutProviderAccount",
-        on_delete=models.SET_NULL,
+        on_delete=models.PROTECT,
         null=True,
         blank=True,
         related_name="payouts",
@@ -652,6 +744,39 @@ class Payout(models.Model):
         blank=True,
         verbose_name=_("provider reference"),
         help_text=_("External reference ID from the payout provider"),
+    )
+    legacy_batch_id = models.BooleanField(
+        default=False,
+        editable=False,
+        verbose_name=_("batch id is its reference"),
+        help_text=_(
+            "First sent to PayPal by an earlier version, with its reference itself as the "
+            "batch id. Retries keep that id, so PayPal still recognises the payout."
+        ),
+    )
+    destination = models.CharField(
+        max_length=200,
+        blank=True,
+        editable=False,
+        verbose_name=_("sent to"),
+        help_text=_("Where the payout was first sent, partly hidden"),
+    )
+    destination_fingerprint = models.CharField(
+        max_length=64,
+        blank=True,
+        editable=False,
+        verbose_name=_("destination fingerprint"),
+        help_text=_("Tells a retry whether the affiliate's payout details changed since"),
+    )
+    provider_request_id = models.CharField(
+        max_length=64,
+        blank=True,
+        editable=False,
+        verbose_name=_("provider request ID"),
+        help_text=_(
+            "The reference this payout is sent to the payout provider under. Sending it "
+            "again uses the same one, so the provider does not pay it twice."
+        ),
     )
     provider_response = models.JSONField(
         default=dict,
@@ -711,62 +836,78 @@ class Payout(models.Model):
         """
         self.status = "processing"
         self.processed_at = timezone.now()
+        fields = ["status", "processed_at"]
         if reference:
             self.reference = reference
+            fields.append("reference")
         if provider_account:
             self.provider_account = provider_account
+            fields.append("provider_account")
         if provider_reference:
             self.provider_reference = provider_reference
+            fields.append("provider_reference")
         if provider_response:
             self.provider_response = provider_response
-        self.save()
+            fields.append("provider_response")
+        # Only these fields: a whole-row save could write back stale values
+        self.save(update_fields=fields)
 
-    def mark_as_completed(self, reference="", provider_reference="", provider_response=None):
+    def mark_as_completed(
+        self, reference="", provider_reference="", provider_response=None, by_staff=False
+    ):
         """
-        Mark payout as completed and update commission statuses.
+        Mark payout as completed and its commissions as paid, in one transaction.
 
         Args:
             reference: Internal reference/transaction ID
             provider_reference: External reference from the provider
             provider_response: Full API response from the provider
-        """
-        self.status = "completed"
-        self.completed_at = timezone.now()
-        if reference:
-            self.reference = reference
-        if provider_reference:
-            self.provider_reference = provider_reference
-        if provider_response:
-            self.provider_response = provider_response
-        self.save()
+            by_staff: Staff deciding; only they complete a payout held for review
 
-        # Update all associated commissions to 'paid'
-        self.commissions.filter(status="approved").update(status="paid", paid_at=timezone.now())
-
-    def mark_as_failed(self, notes="", provider_response=None):
+        Returns:
+            bool: Whether the payout was completed.
         """
-        Mark payout as failed.
+        from .services.payouts import complete_payout
+
+        return complete_payout(
+            self,
+            reference=reference,
+            provider_reference=provider_reference,
+            provider_response=provider_response,
+            by_staff=by_staff,
+        )
+
+    def mark_as_failed(self, notes="", provider_response=None, by_staff=False, detail=""):
+        """
+        Mark payout as failed and give its commissions back to the affiliate's balance.
 
         Args:
-            notes: Failure notes/reason
+            notes: The reason the affiliate sees
             provider_response: Full API response from the provider
+            by_staff: Staff deciding; only they fail a payout held for review
+            detail: What the provider or the error said, for staff only
+
+        Returns:
+            bool: False if the payout was left alone (completed, or held for review).
         """
-        self.status = "failed"
-        if notes:
-            self.notes = notes
-        if provider_response:
-            self.provider_response = provider_response
-        self.save()
+        from .services.payouts import fail_payout
 
-    def cancel(self, notes=""):
-        """Cancel payout and revert commissions to approved"""
-        self.status = "cancelled"
-        if notes:
-            self.notes = notes
-        self.save()
+        return fail_payout(
+            self,
+            notes=notes,
+            provider_response=provider_response,
+            by_staff=by_staff,
+            detail=detail,
+        )
 
-        # Revert commissions back to 'approved' status
-        self.commissions.filter(status="paid").update(status="approved", paid_at=None)
+    def cancel(self, notes="", by_staff=False, detail=""):
+        """Cancel payout and give its commissions back to the affiliate's balance.
+
+        Only staff (``by_staff``) cancel a payout held for review.
+        """
+        from .services.payouts import cancel_payout
+
+        return cancel_payout(self, notes=notes, by_staff=by_staff, detail=detail)
 
     @property
     def commission_count(self):

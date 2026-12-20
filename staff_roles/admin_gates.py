@@ -118,6 +118,9 @@ SECRET_FIELDS = frozenset(
     {
         "password",
         "token",
+        "verification_token",
+        "unsubscribe_token",
+        "sms_verification_code",
         "jwt_token",
         "access_token",
         "refresh_token",
@@ -132,6 +135,12 @@ SECRET_FIELDS = frozenset(
         "manager_pin_hash",
         "html_body",
         "text_body",
+        "headers",
+        "attachments",
+        # A clicked link, which may carry a token
+        "event_data",
+        # SMS text, with its verification code
+        "message",
     }
 )
 
@@ -175,3 +184,46 @@ class SuperuserOnlyAdminMixin:
 
     def has_delete_permission(self, request, obj=None):
         return request.user.is_superuser and super().has_delete_permission(request, obj)
+
+
+class OwnerOnlyFieldsAdminMixin:
+    """Shows the fields in ``owner_only_fields`` to the store owner only.
+
+    For a value that works like a key, such as the token in a confirmation or an
+    unsubscribe link: whoever holds it can act as the person it was sent to. Only the
+    owner may search by it either. Pair it with an entry in ``SECRET_FIELDS``, so the
+    list cannot be filtered by the value.
+    """
+
+    owner_only_fields = ()
+
+    def get_fieldsets(self, request, obj=None):
+        fieldsets = super().get_fieldsets(request, obj)
+        if request.user.is_superuser or not self.owner_only_fields:
+            return fieldsets
+        hidden = set(self.owner_only_fields)
+
+        def keep(fields):
+            kept = []
+            for field in fields:
+                if isinstance(field, (list, tuple)):
+                    line = [f for f in field if f not in hidden]
+                    if line:
+                        kept.append(tuple(line))
+                elif field not in hidden:
+                    kept.append(field)
+            return kept
+
+        kept = [
+            (name, {**options, "fields": keep(options["fields"])}) for name, options in fieldsets
+        ]
+        # A section that showed only such a field is left out, not shown empty
+        return [(name, options) for name, options in kept if options["fields"]]
+
+    def get_search_fields(self, request):
+        # Searching by the value would let staff confirm it one character at a time
+        fields = super().get_search_fields(request)
+        if request.user.is_superuser:
+            return fields
+        hidden = set(self.owner_only_fields)
+        return [f for f in fields if f.lstrip("^=@") not in hidden]

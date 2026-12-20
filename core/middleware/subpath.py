@@ -5,17 +5,21 @@ Handles URL subpath configurations when Spwig runs under a path prefix
 like /shop/ on an existing domain.
 
 This middleware:
-1. Reads X-Script-Name header from reverse proxy
-2. Sets SCRIPT_NAME on the request for Django URL routing
-3. Adjusts request.path_info for proper URL matching
+1. Sets SCRIPT_NAME on the request from the SUBPATH setting
+2. Adds the prefix to redirect Locations that lack it
 
 Configuration:
-    Set SUBPATH in environment (e.g., SUBPATH=/shop)
-    Or let the reverse proxy set X-Script-Name header
+    Set SUBPATH in environment (e.g., SUBPATH=/shop). The installer writes it
+    for subpath installs, and Django's FORCE_SCRIPT_NAME follows it.
+
+The X-Script-Name request header is not read. Any client can send it, the
+bundled nginx passes it on, and the prefix it set reached reverse() (through
+MarketMiddleware) and every redirect Location — so one request could put
+attacker-chosen paths into links and redirects that a cache then served to
+everyone. The bundled subpath nginx configs still send it; it is harmless.
 
 Example nginx config:
     location /shop/ {
-        proxy_set_header X-Script-Name /shop;
         proxy_pass http://spwig:8080/;
     }
 """
@@ -51,18 +55,11 @@ class SubpathMiddleware(MiddlewareMixin):
 
     def process_request(self, request):
         """
-        Process incoming request to set SCRIPT_NAME from header or settings.
+        Process incoming request to set SCRIPT_NAME from the SUBPATH setting.
         """
-        # Check for X-Script-Name header from reverse proxy
-        script_name = request.META.get("HTTP_X_SCRIPT_NAME", "")
-
-        # Fall back to settings if no header
-        if not script_name:
-            script_name = getattr(settings, "FORCE_SCRIPT_NAME", "") or ""
-
-        # Normalize: ensure starts with / but doesn't end with /
-        if script_name:
-            script_name = "/" + script_name.strip("/")
+        # Only the configured subpath counts; the X-Script-Name header is ignored
+        # (see the module docstring).
+        script_name = get_subpath()
 
         if script_name:
             # Set SCRIPT_NAME for Django's URL generation
@@ -109,12 +106,12 @@ def get_subpath():
     Utility function to get the current subpath setting.
 
     Returns:
-        str: The subpath prefix (e.g., '/shop') or empty string if none.
+        str: The subpath prefix (e.g., '/shop') or empty string if none
+        (also for SUBPATH="/", which would otherwise prefix redirects with "/"
+        and turn them into protocol-relative //host URLs).
     """
-    subpath = getattr(settings, "FORCE_SCRIPT_NAME", "") or ""
-    if subpath:
-        return "/" + subpath.strip("/")
-    return ""
+    subpath = (getattr(settings, "FORCE_SCRIPT_NAME", "") or "").strip("/")
+    return "/" + subpath if subpath else ""
 
 
 def build_absolute_uri(request, path):

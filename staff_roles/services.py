@@ -9,6 +9,7 @@ from django.core.cache import cache
 
 from staff_roles.categories import PERMISSION_CATEGORIES
 from staff_roles.pos_permissions import POS_PERMISSION_FLAGS
+from staff_roles.storefront_tokens import is_storefront_token_sign_in
 
 logger = logging.getLogger(__name__)
 
@@ -342,6 +343,10 @@ def has_category_access(user, category_key, level="view"):
     Returns:
         bool
     """
+    # A storefront API token never acts as staff, the owner's included.
+    if is_storefront_token_sign_in(user):
+        return False
+
     if user.is_superuser:
         return True
 

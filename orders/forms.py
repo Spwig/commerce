@@ -338,9 +338,11 @@ class OrderVoucherApplicationForm(forms.Form):
         if self.order and voucher.currency != str(self.order.subtotal.currency):
             raise ValidationError(_("This voucher cannot be used in this currency"))
 
-        # Check minimum order value
+        from .utils import voucher_goods_total
+
+        # Check minimum order value: of the goods, not gift cards
         if voucher.min_order_value:
-            if self.order and self.order.subtotal < voucher.min_order_value:
+            if self.order and voucher_goods_total(self.order, voucher) < voucher.min_order_value:
                 raise ValidationError(
                     _("Minimum order value of %(amount)s required for this voucher")
                     % {"amount": voucher.min_order_value}
@@ -358,13 +360,14 @@ class OrderVoucherApplicationForm(forms.Form):
         # payment method, time, user group, email domain) are evaluated here;
         # without it can_be_used_by_customer silently skips those restrictions.
         if self.order:
-            context = {
-                "shipping_country": self.order.shipping_country,
-                "payment_method": self.order.payment_method_type,
-                "user": self.order.user,
-            }
+            from .utils import voucher_context_for_order, vouchers_on_order
+
             can_use, message = voucher.can_be_used_by_customer(
-                self.order.user, order_total=self.order.subtotal, context=context
+                self.order.user,
+                order_total=voucher_goods_total(self.order, voucher),
+                context=voucher_context_for_order(self.order),
+                others=vouchers_on_order(self.order),
+                currency=str(self.order.subtotal.currency),
             )
             if not can_use:
                 raise ValidationError(message)

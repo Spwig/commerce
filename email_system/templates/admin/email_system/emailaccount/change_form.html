@@ -151,12 +151,19 @@
                     <p class="form-card-description">{% trans "Configure the default sender identity for outgoing emails." %}</p>
                     {% for line in fieldset %}
                         {% for field in line %}
+                            {% if field.is_readonly %}
+                            <div class="form-row field-{{ field.field.name }}">
+                                {{ field.label_tag }}
+                                <div class="readonly">{{ field.contents }}</div>
+                            </div>
+                            {% else %}
                             <div class="form-row field-{{ field.field.name }}{% if field.field.errors %} errors{% endif %}">
                                 {{ field.errors }}
                                 {{ field.label_tag }}
                                 {{ field.field }}
                                 {% if field.field.help_text %}<p class="help">{{ field.field.help_text|safe }}</p>{% endif %}
                             </div>
+                            {% endif %}
                         {% endfor %}
                     {% endfor %}
                 </div>
@@ -172,7 +179,12 @@
                     <h2><i class="fas fa-cog"></i> {% trans "Configuration" %}</h2>
                     {% for line in fieldset %}
                         {% for field in line %}
-                            {% if field.field.name == 'is_active' or field.field.name == 'is_default' %}
+                            {% if field.is_readonly %}
+                            <div class="form-row field-{{ field.field.name }}">
+                                {{ field.label_tag }}
+                                <div class="readonly">{{ field.contents }}</div>
+                            </div>
+                            {% elif field.field.name == 'is_active' or field.field.name == 'is_default' %}
                             <div class="form-row field-{{ field.field.name }}">
                                 <label class="checkbox-label">
                                     {{ field.field }} {{ field.field.label }}

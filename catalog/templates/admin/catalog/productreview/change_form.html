@@ -127,6 +127,7 @@
         <div class="admin-tab-content active" id="tab-review" role="tabpanel">
             <div class="form-card">
                 <h2><i class="fas fa-images"></i> {% trans "Review Images" %}</h2>
+                {% if review_images or review_other_image_items %}
                 {% if review_images %}
                 <div class="review-image-grid">
                     {% for img in review_images %}
@@ -136,9 +137,23 @@
                         </a>
                         <button type="button" class="review-image-delete" data-index="{{ img.i }}" title="{% trans 'Remove image' %}"><i class="fas fa-times"></i></button>
                         <input type="checkbox" name="delete_image" value="{{ img.i }}" class="review-image-delete-input d-none">
+                        {% if not img.shown %}<span class="list-row-card-badge list-row-card-badge-warning review-image-flag">{% trans "Not shown on the storefront" %}</span>{% endif %}
                     </div>
                     {% endfor %}
                 </div>
+                {% endif %}
+                {% if review_other_image_items %}
+                <ul class="review-image-other-list">
+                    {% for item in review_other_image_items %}
+                    <li class="review-image-thumb review-image-item" data-index="{{ item.i }}">
+                        <code>{{ item.text }}</code>
+                        <span class="list-row-card-badge list-row-card-badge-warning">{% trans "Not an image link — not shown on the storefront" %}</span>
+                        <button type="button" class="review-image-delete" data-index="{{ item.i }}" title="{% trans 'Remove item' %}"><i class="fas fa-times"></i></button>
+                        <input type="checkbox" name="delete_image" value="{{ item.i }}" class="review-image-delete-input d-none">
+                    </li>
+                    {% endfor %}
+                </ul>
+                {% endif %}
                 <p class="review-image-hint">{% trans "Click × to mark an image for removal — it's deleted when you save." %}</p>
                 {% else %}
                 <p class="empty-message">{% trans "No images attached to this review." %}</p>

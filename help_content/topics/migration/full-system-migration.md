@@ -42,7 +42,7 @@ Full Migration can transfer all settings categories plus these data categories:
 
 | Category | Description |
 |----------|-------------|
-| **Installed Components** | Themes, provider integrations, and utility components with their package files |
+| **Installed Components** | Themes and utility components with their package files (provider integrations are installed from the Marketplace, see below) |
 | **Products, Categories & Brands** | Products, variants, images, categories, brands, and attributes |
 | **Media Library** | All uploaded media files and assets |
 | **Customers & Addresses** | Customer accounts, profiles, and addresses |
@@ -123,11 +123,12 @@ After the migration completes, the results page shows:
 After a successful migration, complete these steps on your new store:
 
 1. **Activate your license** on the new installation
-2. **Re-enter payment provider credentials** that were skipped during migration (sandbox/test keys are not transferred to production)
-3. **Configure DNS** to point your domain to the new server
-4. **Test the checkout flow** with a test order
-5. **Verify email sending** works correctly
-6. **Check media files** and images are loading properly
+2. **Install your provider integrations from the Marketplace** (payment, shipping, email, SMS and other providers). A migration copies their settings but never their program code, because code from another store cannot be verified; the results list each provider it left out
+3. **Re-enter payment provider credentials** that were skipped during migration (sandbox/test keys are not transferred to production)
+4. **Configure DNS** to point your domain to the new server
+5. **Test the checkout flow** with a test order
+6. **Verify email sending** works correctly
+7. **Check media files** and images are loading properly
 
 ## Rollback
 

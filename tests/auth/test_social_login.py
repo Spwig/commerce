@@ -4,8 +4,7 @@ Layer C: social sign-in (Google, Microsoft) through django-allauth.
 HTTP is mocked at requests.Session.request with a URL router, so each
 provider's own token exchange and claim parsing (email_verified, uid, profile
 fields) runs for real; that parsing is exactly what allauth 65 rewrote.
-Apple needs signed ES256 client secrets and JWKS; it is covered by the live
-checklist (plan I1) rather than here.
+Apple is in test_apple_sign_in.py, because it needs signed tokens.
 """
 
 import json

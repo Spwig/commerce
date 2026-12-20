@@ -22,6 +22,7 @@ from django.utils.translation import gettext as _
 from django.views import View
 
 from management.models import RemoteStorageDestination
+from management.storage_providers.base import GENERIC_CONNECTION_FAILURE
 from management.storage_providers.registry import StorageProviderRegistry
 from payment_providers.utils.encryption import encrypt_credentials
 from staff_roles.decorators import requires_permission
@@ -419,8 +420,11 @@ def retest_destination_view(request, destination_id):
             }
         )
     except Exception as e:
+        # The error can carry what an internal service answered: log it, and
+        # show staff a generic message.
+        logger.warning("Storage destination %s connection test failed: %s", destination_id, e)
         destination.connection_status = "error"
-        destination.connection_error = str(e)
+        destination.connection_error = GENERIC_CONNECTION_FAILURE
         destination.last_tested_at = timezone.now()
         destination.save(update_fields=["connection_status", "connection_error", "last_tested_at"])
-        return JsonResponse({"success": False, "message": str(e)})
+        return JsonResponse({"success": False, "message": GENERIC_CONNECTION_FAILURE})

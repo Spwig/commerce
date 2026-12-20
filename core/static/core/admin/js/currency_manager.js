@@ -85,7 +85,7 @@ class CurrencyManager {
                 <div class="empty-state">
                     <i class="fas fa-exclamation-triangle" style="color: var(--error-fg);"></i>
                     <p style="color: var(--error-fg);">Failed to load currencies</p>
-                    <p style="font-size: 12px;">${error.message}</p>
+                    <p style="font-size: 12px;">${AdminUtils.escapeHtml(error.message)}</p>
                 </div>
             `;
       throw error;
@@ -198,11 +198,11 @@ class CurrencyManager {
 
     html += `
             <span class="currency-icon">
-                ${currency.flag ? `<img src="${currency.flag}" alt="${currency.code}" class="currency-flag">` : '<span class="currency-placeholder">' + currency.code.substring(0, 2) + '</span>'}
+                ${currency.flag ? `<img src="${AdminUtils.escapeHtml(currency.flag)}" alt="${AdminUtils.escapeHtml(currency.code)}" class="currency-flag">` : '<span class="currency-placeholder">' + AdminUtils.escapeHtml(currency.code.substring(0, 2)) + '</span>'}
             </span>
             <div class="currency-info">
-                <div class="currency-code">${currency.code}</div>
-                <div class="currency-name">${currency.name}</div>
+                <div class="currency-code">${AdminUtils.escapeHtml(currency.code)}</div>
+                <div class="currency-name">${AdminUtils.escapeHtml(currency.name)}</div>
             </div>
         `;
 

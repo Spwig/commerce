@@ -229,6 +229,10 @@ class StripeTerminalProvider(TerminalProviderBase):
                 "card_brand": card_brand,
                 "last4": last4,
                 "amount": amount,
+                # What the till checks the payment against: its currency, and the till
+                # the intent was raised for (metadata set by create_payment_intent)
+                "currency": (intent.currency or "").upper(),
+                "metadata": dict(intent.get("metadata") or {}),
             }
         except Exception as e:
             logger.error(f"Stripe Terminal capture error: {e}")

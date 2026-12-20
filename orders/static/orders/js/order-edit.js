@@ -1010,7 +1010,7 @@
 
     card.innerHTML = `
             <span class="address-type-badge ${badgeClass}">
-                ${address.address_type}
+                ${escapeHtml(address.address_type)}
             </span>
 
             <div class="address-content">

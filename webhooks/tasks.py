@@ -10,17 +10,32 @@ import hmac
 import json
 import logging
 import time
+from dataclasses import dataclass
 from datetime import timedelta
 
 import requests
 from celery import shared_task
 from django.utils import timezone
 
+from core.outbound_http import (
+    DEFAULT_SCHEMES,
+    OutboundHostUnresolvable,
+    OutboundURLRefused,
+    fetch_public_url,
+    is_public_address,
+    read_response_prefix,
+)
+
 logger = logging.getLogger(__name__)
 
 # HTTP response codes that warrant a retry (transient server / rate-limit errors).
 # All other non-2xx responses are permanent client errors and must not be retried.
 RETRYABLE_STATUS_CODES = frozenset({429, 500, 502, 503, 504})
+
+# How much of a receiver's reply is kept on the delivery record.
+RESPONSE_BODY_BYTES = 10000
+# The most of a receiver's reply ever read, whatever a caller asks for.
+RESPONSE_MAX_BYTES = 1024 * 1024
 
 
 def generate_signature(secret: str, timestamp: int, payload: str) -> str:
@@ -62,8 +77,19 @@ def calculate_retry_delay(attempt: int, base_delay: int = 60, max_delay: int = 3
     return min(delay, max_delay)
 
 
-def _unsafe_target_reason(url: str) -> str | None:
-    """Return why ``url`` is an unsafe delivery target, or ``None`` if allowed.
+@dataclass(frozen=True)
+class TargetProblem:
+    """Why a delivery target cannot be sent to right now."""
+
+    reason: str
+    # True when the host could not be resolved (DNS can fail for a moment):
+    # retry later without sending. False when it resolves to an address that
+    # is never allowed: drop the delivery.
+    retryable: bool
+
+
+def _target_problem(url: str) -> TargetProblem | None:
+    """Return why ``url`` cannot be delivered to now, or ``None`` if it can.
 
     Re-runs the SSRF guard at delivery time as a DNS-rebinding defence: a
     hostname that resolved to a public address when the endpoint was configured
@@ -73,16 +99,62 @@ def _unsafe_target_reason(url: str) -> str | None:
     """
     from core.license import is_sandbox_mode
 
-    from .serializers import check_webhook_target_url
+    from .serializers import WebhookTargetUnresolvable, check_webhook_target_url
     from .services import _is_localhost_url
 
     if is_sandbox_mode() and _is_localhost_url(url):
         return None
     try:
         check_webhook_target_url(url)
+    except WebhookTargetUnresolvable as exc:
+        return TargetProblem(str(exc), retryable=True)
     except ValueError as exc:
-        return str(exc)
+        return TargetProblem(str(exc), retryable=False)
     return None
+
+
+def send_webhook_request(url: str, *, body: bytes, headers: dict, timeout) -> requests.Response:
+    """POST a webhook body to ``url``, connecting only to the address the SSRF guard checked.
+
+    The response is streamed and its body unread; the caller reads what it
+    keeps and closes it. Redirects are never followed. In development (DEBUG)
+    and for sandbox deliveries to localhost, which the configuration-time
+    guard also allows, the target may be on this machine or network.
+    """
+    from django.conf import settings
+
+    from core.license import is_sandbox_mode
+
+    from .services import _is_localhost_url
+
+    relaxed = settings.DEBUG or (is_sandbox_mode() and _is_localhost_url(url))
+    return fetch_public_url(
+        "POST",
+        url,
+        timeout=timeout,
+        max_bytes=RESPONSE_MAX_BYTES,
+        allow_private=relaxed,
+        schemes=DEFAULT_SCHEMES if relaxed else ("https",),
+        stream=True,
+        data=body,
+        headers=headers,
+    )
+
+
+def reply_may_be_kept(response: requests.Response) -> bool:
+    """Whether a webhook reply's body and headers may be stored where staff can read them.
+
+    Only a reply from a public address may. Development (DEBUG) and sandbox
+    deliveries can reach this machine or its network; storing what those
+    answer would let staff read internal services through the delivery log.
+    """
+    return is_public_address(getattr(response, "pinned_address", None))
+
+
+def _unsafe_target_reason(url: str) -> str | None:
+    """Return why ``url`` is not a deliverable target now, or ``None`` if it is."""
+    problem = _target_problem(url)
+    return problem.reason if problem else None
 
 
 @shared_task(
@@ -140,12 +212,21 @@ def deliver_webhook(self, delivery_id: str):
     # Re-validate the target immediately before sending. DNS answers can change
     # between configuration and delivery (DNS rebinding), and some endpoints may
     # predate the SSRF guard or have been created through a path that skipped it.
-    blocked_reason = _unsafe_target_reason(endpoint.url)
-    if blocked_reason:
-        logger.warning(f"Webhook {delivery_id} blocked unsafe target: {blocked_reason}")
+    problem = _target_problem(endpoint.url)
+    if problem and not problem.retryable:
+        logger.warning(f"Webhook {delivery_id} blocked unsafe target: {problem.reason}")
         delivery.status = WebhookDelivery.Status.FAILED
-        delivery.error_message = f"Blocked unsafe webhook target: {blocked_reason}"
+        delivery.error_message = f"Blocked unsafe webhook target: {problem.reason}"
         delivery.save(update_fields=["status", "error_message"])
+        return
+    if problem:
+        # The host did not resolve just now: nothing is sent, and the attempt is
+        # retried on the endpoint's schedule like any connection failure.
+        logger.warning(f"Webhook {delivery_id} target not resolved: {problem.reason}")
+        delivery.attempt_count += 1
+        delivery.status = WebhookDelivery.Status.RETRYING
+        delivery.save(update_fields=["attempt_count", "status"])
+        _handle_delivery_failure(self, delivery, problem.reason, retryable=True)
         return
 
     # Prepare payload
@@ -189,18 +270,28 @@ def deliver_webhook(self, delivery_id: str):
             f"Delivering webhook {delivery_id} to {endpoint.url} (attempt {delivery.attempt_count})"
         )
 
-        response = requests.post(
+        # Connects only to the address the guard checked; never follows a redirect.
+        response = send_webhook_request(
             endpoint.url,
-            data=payload_json.encode("utf-8"),
+            body=payload_json.encode("utf-8"),
             headers=headers,
             timeout=endpoint.timeout_seconds,
-            allow_redirects=False,  # Don't follow redirects for security
         )
 
-        response_time_ms = int((time.time() - start_time) * 1000)
         response_code = response.status_code
-        response_body = response.text[:10000] if response.text else ""  # Truncate large responses
-        response_headers = dict(response.headers)
+        if reply_may_be_kept(response):
+            response_headers = dict(response.headers)
+            # Keep only the start of the reply; a large one is not read in full.
+            response_body = read_response_prefix(response, RESPONSE_BODY_BYTES).decode(
+                "utf-8", errors="replace"
+            )
+        else:
+            # A non-public target (development or sandbox): the status code and
+            # timing are kept, the reply itself is neither read nor stored.
+            response.close()
+            response_headers = {}
+            response_body = ""
+        response_time_ms = int((time.time() - start_time) * 1000)
 
         # Check for success (2xx status codes)
         if 200 <= response.status_code < 300:
@@ -220,6 +311,27 @@ def deliver_webhook(self, delivery_id: str):
         error_msg = f"Received non-2xx response: {response.status_code}"
         logger.warning(f"Webhook {delivery_id} failed: {error_msg}")
         raise requests.exceptions.HTTPError(error_msg, response=response)
+
+    except OutboundHostUnresolvable as e:
+        # DNS failed between the check above and the send: retry like any
+        # connection failure.
+        response_time_ms = int((time.time() - start_time) * 1000)
+        logger.warning(f"Webhook {delivery_id} target not resolved: {e}")
+        _handle_delivery_failure(
+            self,
+            delivery,
+            f"Webhook target could not be resolved: {e}",
+            response_time_ms=response_time_ms,
+            retryable=True,
+        )
+
+    except OutboundURLRefused as e:
+        # The name now resolves to an address that is never allowed (DNS
+        # rebinding after the check above): nothing was sent, and it is not retried.
+        logger.warning(f"Webhook {delivery_id} blocked unsafe target at send: {e}")
+        delivery.status = WebhookDelivery.Status.FAILED
+        delivery.error_message = f"Blocked unsafe webhook target: {e}"
+        delivery.save(update_fields=["status", "error_message"])
 
     except requests.exceptions.Timeout:
         response_time_ms = int((time.time() - start_time) * 1000)
@@ -412,13 +524,15 @@ def send_test_webhook(endpoint_id: str):
     start_time = time.time()
 
     try:
-        response = requests.post(
+        response = send_webhook_request(
             endpoint.url,
-            data=payload_json.encode("utf-8"),
+            body=payload_json.encode("utf-8"),
             headers=headers,
             timeout=endpoint.timeout_seconds,
-            allow_redirects=False,
         )
+        # Staff see the status code and timing only. The reply's body is never
+        # read or echoed back, so this test cannot be used to read a page.
+        response.close()
 
         response_time_ms = int((time.time() - start_time) * 1000)
 
@@ -426,8 +540,11 @@ def send_test_webhook(endpoint_id: str):
             "success": 200 <= response.status_code < 300,
             "status_code": response.status_code,
             "response_time_ms": response_time_ms,
-            "response_body": response.text[:1000] if response.text else "",
+            "response_body": "",
         }
+
+    except OutboundURLRefused as e:
+        return {"success": False, "error": f"Blocked unsafe webhook target: {e}"}
 
     except requests.exceptions.Timeout:
         return {
@@ -437,15 +554,17 @@ def send_test_webhook(endpoint_id: str):
         }
 
     except requests.exceptions.ConnectionError as e:
+        logger.info(f"Test webhook to endpoint {endpoint.id} could not connect: {e}")
         return {
             "success": False,
-            "error": f"Connection error: {str(e)}",
+            "error": "Could not connect to the webhook endpoint.",
         }
 
     except requests.exceptions.RequestException as e:
+        logger.info(f"Test webhook to endpoint {endpoint.id} failed: {e}")
         return {
             "success": False,
-            "error": f"Request error: {str(e)}",
+            "error": "The request to the webhook endpoint failed.",
         }
 
 

@@ -1,5 +1,5 @@
 {% extends "page_builder/base.html" %}
-{% load i18n static merchant_trans media_picture %}
+{% load i18n static merchant_trans media_picture rich_text_tags script_json %}
 
 {% block title %}{{ product.name }} - {{ site_settings.site_name|default:'Shop' }}{% endblock %}
 
@@ -131,7 +131,7 @@
                 </div>
 
                 {% if product.short_description %}
-                <div class="product-info__description">{{ product.short_description|safe }}</div>
+                <div class="product-info__description">{{ product.short_description|rich_text }}</div>
                 {% endif %}
 
                 {% if product.features %}
@@ -203,7 +203,7 @@
                         {% endfor %}
                     </div>
                 </div>
-                <script id="bundle-items-data" type="application/json">{{ bundle_items_json|safe }}</script>
+                <script id="bundle-items-data" type="application/json">{{ bundle_items_json|script_json }}</script>
                 {% endif %}
 
                 <!-- Variant Selection -->
@@ -469,7 +469,7 @@
                      id="tab-description"
                      role="tabpanel">
                     <div class="product-description">
-                        {{ product.full_description|safe }}
+                        {{ product.full_description|rich_text }}
                     </div>
                 </div>
 
@@ -619,7 +619,7 @@
 {% endif %}
 
 <!-- Hidden variant data for JavaScript -->
-<script id="variants-data" type="application/json">{{ variants_json|safe }}</script>
+<script id="variants-data" type="application/json">{{ variants_json|script_json }}</script>
 
 {% endblock %}
 

@@ -80,9 +80,11 @@ Automatic backups run in the background without any action from you, so your dat
 
 The **Next Run** timestamp updates immediately and shows when the next automatic backup will occur.
 
+Backups made from 1.9.2 on also include your **private uploads**, such as files customers sent that aren't public, so restoring one brings those back too.
+
 ## Encrypting backups
 
-An encrypted backup can only be opened with your backup passphrase. We recommend it, and more so if you download backups or send them to remote storage. Only encrypted backups contain the server's settings and keys, which a new server needs to read your saved payment and email passwords.
+An encrypted backup can only be opened with your backup passphrase. We recommend it, and more so if you download backups or send them to remote storage. Only encrypted backups contain the server's settings and keys, which a new server needs to read your saved payment and email passwords. The same goes for the keys that sign your components: an unencrypted backup never contains any keys.
 
 1. Add a line to the `.env` file on your server: `BACKUP_PASSPHRASE=` followed by a long passphrase
 2. Apply the change. In the folder that has the `.env` file, usually `/opt/spwig`, run `docker compose up -d && docker compose restart nginx`. Only restarting the store is not enough, because it doesn't read the `.env` file again. The store is unavailable for a minute or two
@@ -120,7 +122,7 @@ Good to know:
 ### Restoring on a new server
 
 1. Install the same version of Spwig, or a newer one
-2. If the backup is encrypted, open it and find `config/keys.env`. Use its lines to replace the same ones in the new server's `.env`, then run `docker compose up -d && docker compose restart nginx`. Without them, saved payment and email passwords can't be read
+2. If the backup is encrypted, open it and find `config/keys.env`. Use its lines to replace the same ones in the new server's `.env`, then run `docker compose up -d && docker compose restart nginx`. Without them, saved payment and email passwords can't be read. **Exception for backups made before Spwig 1.9.2:** a store installed from source that never set its own `SPWIG_SECRET_KEY` ran on a key that was published with Spwig. Its backups hold that key in `keys.env`. Don't copy the `SPWIG_SECRET_KEY` line from such a backup: Spwig refuses to start with a published key. Keep the new server's own key, and after the restore in step 4 run `docker compose exec web ./manage.py rotate_secret_key --from-published --resign`, which moves the saved passwords to the current key. Run it only for that case. Stores installed with the Spwig installer, and hosted stores, have their own keys and copy them as described
 3. Copy the backup file into the `celery` container, for example `docker cp backup.tar.gz spwig_celery:/tmp/`
 4. Run `docker exec -it spwig_celery python manage.py restore_backup /tmp/backup.tar.gz`. Subscriptions that were deleted after the backup was made are active again: cancel them before you resume automatic jobs
 5. Restart the store with `docker compose restart`
@@ -152,6 +154,8 @@ You will need:
 
 S3-compatible services (Backblaze B2, Wasabi, MinIO, etc.) work the same way — enter the custom endpoint URL when prompted.
 
+The endpoint must be a public internet address. To back up to a MinIO or other S3-compatible server on your own private network, your server administrator has to add `SPWIG_BACKUP_ALLOW_PRIVATE_HOSTS=1` to the `.env` file and apply it as described under [Encrypting backups](#encrypting-backups). Addresses used by cloud providers to describe the machine itself (link-local and metadata addresses) are always refused.
+
 ### Google Drive
 
 Click **Connect with Google** on the credentials step. Spwig opens a Google OAuth window — sign in and grant permission to upload files. No credentials to copy manually.
@@ -167,6 +171,8 @@ You will need:
 - **Port** (default: 22)
 - **Username** and **Password** (or SSH private key)
 - **Remote Path** — the directory on the server to upload backups to
+
+Like S3, the SFTP host must be a public internet address unless `SPWIG_BACKUP_ALLOW_PRIVATE_HOSTS=1` is set in the store's `.env` file, which a NAS or other server on your own network needs. If the connection test is refused, the message names this setting. For any other failure the test shows a general message, and the details are in the server log.
 
 ### Setting a destination as default
 

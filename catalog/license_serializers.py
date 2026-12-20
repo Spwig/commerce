@@ -4,6 +4,8 @@ DRF Serializers for License Key API
 Provides serializers for license validation, activation, and management operations.
 """
 
+import json
+
 from django.utils.translation import gettext_lazy as _
 from rest_framework import serializers
 
@@ -13,9 +15,57 @@ from .models import (
     LicensePool,
 )
 
+DEVICE_INFO_MAX_BYTES = 4096
+DEVICE_INFO_MAX_KEYS = 20
+DEVICE_INFO_MAX_STRING = 255
+
+
+def validate_device_info(value):
+    """Device details a buyer's software may send: a small, flat object of plain values.
+
+    At most 20 keys and 4 KB as JSON; values are text, numbers, true/false or
+    null; keys and text at most 255 characters and without NUL characters (the
+    database cannot store them).
+    """
+    if not isinstance(value, dict):
+        raise serializers.ValidationError(_("Device details must be a JSON object."))
+    if len(value) > DEVICE_INFO_MAX_KEYS:
+        raise serializers.ValidationError(
+            _("Device details can have at most %(count)d entries.")
+            % {"count": DEVICE_INFO_MAX_KEYS}
+        )
+    for name, item in value.items():
+        texts = [name]
+        if isinstance(item, str):
+            texts.append(item)
+        elif item is not None and not isinstance(item, (bool, int, float)):
+            raise serializers.ValidationError(
+                _("Device details can only hold text, numbers, true/false or null.")
+            )
+        for text in texts:
+            if len(text) > DEVICE_INFO_MAX_STRING:
+                raise serializers.ValidationError(
+                    _("Device details: names and text can be at most %(count)d characters.")
+                    % {"count": DEVICE_INFO_MAX_STRING}
+                )
+            if "\x00" in text:
+                raise serializers.ValidationError(
+                    _("Device details cannot contain NUL characters.")
+                )
+    if len(json.dumps(value, ensure_ascii=False).encode("utf-8")) > DEVICE_INFO_MAX_BYTES:
+        raise serializers.ValidationError(
+            _("Device details can be at most %(size)d bytes.") % {"size": DEVICE_INFO_MAX_BYTES}
+        )
+    return value
+
 
 class LicenseActivationSerializer(serializers.ModelSerializer):
-    """Serializer for license activation records"""
+    """A device's own activation, as the public licence API returns it to that device.
+
+    Only the activation just made is returned, never the key's other devices:
+    their identifiers are what deactivation takes. The IP address and device
+    details stay with the merchant (admin) and the key's owner (customer account).
+    """
 
     class Meta:
         model = LicenseActivation
@@ -23,19 +73,20 @@ class LicenseActivationSerializer(serializers.ModelSerializer):
             "id",
             "device_name",
             "device_identifier",
-            "ip_address",
-            "device_info",
             "activated_at",
             "deactivated_at",
             "is_active",
         ]
-        read_only_fields = ["id", "activated_at", "deactivated_at"]
+        read_only_fields = fields
 
 
 class LicenseKeySerializer(serializers.ModelSerializer):
-    """Serializer for license key information"""
+    """A licence key as the public licence API shows it to anyone holding the key.
 
-    activations = LicenseActivationSerializer(many=True, read_only=True)
+    Counts only: the devices themselves are not listed.
+    """
+
+    product_id = serializers.SerializerMethodField()
     remaining_activations = serializers.SerializerMethodField()
     is_expired = serializers.SerializerMethodField()
 
@@ -45,6 +96,7 @@ class LicenseKeySerializer(serializers.ModelSerializer):
             "id",
             "key",
             "key_type",
+            "product_id",
             "status",
             "max_activations",
             "current_activations",
@@ -55,9 +107,12 @@ class LicenseKeySerializer(serializers.ModelSerializer):
             "issued_at",
             "first_activated_at",
             "last_activated_at",
-            "activations",
         ]
         read_only_fields = fields  # All fields are read-only for security
+
+    def get_product_id(self, obj) -> int | None:
+        """The product the key is for (None when it is tied to none)"""
+        return obj.licensed_product_id
 
     def get_remaining_activations(self, obj):
         """Calculate remaining activation slots"""
@@ -101,6 +156,10 @@ class LicenseActivationRequestSerializer(serializers.Serializer):
     device_fingerprint = serializers.CharField(
         max_length=255, required=True, help_text=_("Unique device identifier")
     )
+    product_id = serializers.IntegerField(
+        required=False,
+        help_text=_("Optional product ID: the key is refused unless it is for this product"),
+    )
     device_name = serializers.CharField(
         max_length=255,
         required=False,
@@ -110,7 +169,11 @@ class LicenseActivationRequestSerializer(serializers.Serializer):
     device_info = serializers.DictField(
         required=False,
         child=serializers.JSONField(allow_null=True),
-        help_text=_("Additional device information (OS, version, etc.)"),
+        validators=[validate_device_info],
+        help_text=_(
+            "Additional device information (OS, version, etc.): up to 20 entries of text "
+            "(255 characters at most), numbers, true/false or null; 4 KB at most"
+        ),
     )
 
 

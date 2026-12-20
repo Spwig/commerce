@@ -5,21 +5,25 @@ Usage:
     ./manage.py generate_payouts [--min-amount 50.00] [--dry-run]
 
 This command:
-1. Finds all affiliates with approved commissions
+1. Finds all affiliates with approved commissions no payout covers yet
 2. Calculates total payout amount per affiliate
 3. Creates Payout records for affiliates meeting minimum threshold
-4. Marks commissions as 'paid'
+4. Links the commissions to the payout and marks them 'paid'
+   (a payout that fails or is cancelled gives them back)
 """
 
 import logging
 from decimal import Decimal
 
 from django.core.management.base import BaseCommand
-from django.db import transaction
-from django.db.models import Count, Sum
-from django.utils import timezone
 
-from affiliate.models import Affiliate, Commission, Payout
+from affiliate.models import Affiliate, Payout
+from affiliate.services.payouts import (
+    PayoutRequestError,
+    available_for_payout,
+    create_payout,
+    unclaimed_commissions,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -50,29 +54,28 @@ class Command(BaseCommand):
         self.stdout.write(f"Dry run: {dry_run}")
         self.stdout.write("")
 
-        # Get approved commissions that haven't been paid
-        approved_commissions = Commission.objects.filter(status="approved")
-
-        if affiliate_id:
-            approved_commissions = approved_commissions.filter(affiliate_id=affiliate_id)
-            self.stdout.write(f"Filtering for affiliate ID: {affiliate_id}\n")
-
-        # Group by affiliate and calculate totals (use amount_base for consistent currency)
-        from django.db.models.functions import Coalesce
-
-        affiliate_totals = (
-            approved_commissions.values(
-                "affiliate", "affiliate__user__username", "affiliate__affiliate_code"
-            )
-            .annotate(
-                total_amount=Sum(Coalesce("amount_base", "amount")),
-                commission_count=Count("id"),
-            )
-            .filter(total_amount__gte=min_amount)
-            .order_by("-total_amount")
+        # Affiliates with approved commissions. Only commissions that no pending,
+        # processing or completed payout covers yet can go into a new payout, and
+        # money that older payouts pay beyond their linked commissions is held back.
+        affiliates = (
+            Affiliate.objects.filter(commissions__status="approved")
+            .distinct()
+            .select_related("user")
         )
 
-        if not affiliate_totals:
+        if affiliate_id:
+            affiliates = affiliates.filter(id=affiliate_id)
+            self.stdout.write(f"Filtering for affiliate ID: {affiliate_id}\n")
+
+        eligible = []
+        for affiliate in affiliates:
+            available = available_for_payout(affiliate)
+            if available > 0 and available >= min_amount:
+                count = unclaimed_commissions(affiliate).count()
+                eligible.append((affiliate, available, count))
+        eligible.sort(key=lambda item: item[1], reverse=True)
+
+        if not eligible:
             self.stdout.write(
                 self.style.WARNING(
                     f"No affiliates found with approved commissions >= ${min_amount}"
@@ -81,22 +84,22 @@ class Command(BaseCommand):
             return
 
         self.stdout.write(
-            self.style.SUCCESS(f"Found {len(affiliate_totals)} affiliate(s) eligible for payout:\n")
+            self.style.SUCCESS(f"Found {len(eligible)} affiliate(s) eligible for payout:\n")
         )
 
         # Display summary
         total_payout_amount = Decimal("0.00")
         total_commissions = 0
 
-        for item in affiliate_totals:
+        for affiliate, available, count in eligible:
             self.stdout.write(
-                f"  • {item['affiliate__user__username']} "
-                f"({item['affiliate__affiliate_code']}): "
-                f"${item['total_amount']:.2f} "
-                f"({item['commission_count']} commissions)"
+                f"  • {affiliate.user.username} "
+                f"({affiliate.affiliate_code}): "
+                f"${available:.2f} "
+                f"({count} commissions)"
             )
-            total_payout_amount += item["total_amount"]
-            total_commissions += item["commission_count"]
+            total_payout_amount += available
+            total_commissions += count
 
         self.stdout.write("")
         self.stdout.write(self.style.SUCCESS(f"Total payout amount: ${total_payout_amount:.2f}"))
@@ -113,75 +116,41 @@ class Command(BaseCommand):
         created_count = 0
         failed_count = 0
 
-        for item in affiliate_totals:
+        for affiliate, _available, _count in eligible:
             try:
-                with transaction.atomic():
-                    affiliate = Affiliate.objects.get(id=item["affiliate"])
-
-                    # Lock the approved commissions for this affiliate so
-                    # concurrent runs can't generate duplicate payouts for the
-                    # same balance.
-                    commissions = Commission.objects.select_for_update().filter(
-                        affiliate=affiliate, status="approved"
+                # Locks the affiliate, takes their unclaimed approved commissions
+                # (whole ones, oldest first), links them to the payout and marks
+                # them paid. A failed or cancelled payout gives them back.
+                payout = create_payout(
+                    affiliate,
+                    method="bank_transfer",  # Default method
+                    minimum=min_amount,
+                    mark_paid=True,
+                )
+                Payout.objects.filter(pk=payout.pk).update(
+                    notes=f"Auto-generated payout for {payout.commission_count} commissions"
+                )
+                self.stdout.write(
+                    self.style.SUCCESS(
+                        f"  ✓ Created payout #{payout.id} for {affiliate.user.username}: "
+                        f"${payout.amount:.2f} ({payout.commission_count} commissions)"
                     )
+                )
+                created_count += 1
 
-                    # Recompute the total from the locked rows, applying the
-                    # per-row base-currency fallback so mixed rows (some with a
-                    # null amount_base) total correctly.
-                    locked_total = sum(
-                        (base if base is not None else amount)
-                        for base, amount in commissions.values_list("amount_base", "amount")
-                    ) or Decimal("0.00")
-
-                    # Check if affiliate still has sufficient balance
-                    if locked_total < min_amount:
-                        self.stdout.write(
-                            self.style.WARNING(
-                                f"  ✗ Skipping {affiliate.user.username}: Insufficient balance"
-                            )
-                        )
-                        continue
-
-                    # Create payout in store's base currency
-                    from core.models import SiteSettings
-
-                    settings = SiteSettings.get_settings()
-                    payout = Payout.objects.create(
-                        affiliate=affiliate,
-                        amount=locked_total,
-                        currency=settings.default_currency,
-                        amount_base=locked_total,
-                        base_currency=settings.default_currency,
-                        status="pending",
-                        method="bank_transfer",  # Default method
-                        notes=f"Auto-generated payout for {item['commission_count']} commissions",
-                    )
-
-                    # Associate the paid commissions with the payout before
-                    # marking them paid.
-                    payout.commissions.set(commissions)
-
-                    # Update commissions to 'paid' status
-                    updated_count = commissions.update(status="paid", paid_at=timezone.now())
-
-                    self.stdout.write(
-                        self.style.SUCCESS(
-                            f"  ✓ Created payout #{payout.id} for {affiliate.user.username}: "
-                            f"${payout.amount:.2f} ({updated_count} commissions)"
-                        )
-                    )
-
-                    created_count += 1
-
+            except PayoutRequestError as e:
+                self.stdout.write(
+                    self.style.WARNING(f"  ✗ Skipping {affiliate.user.username}: {e}")
+                )
             except Exception as e:
                 failed_count += 1
                 self.stdout.write(
                     self.style.ERROR(
-                        f"  ✗ Failed to create payout for affiliate {item['affiliate']}: {str(e)}"
+                        f"  ✗ Failed to create payout for affiliate {affiliate.pk}: {str(e)}"
                     )
                 )
                 logger.error(
-                    f"Error creating payout for affiliate {item['affiliate']}: {str(e)}",
+                    f"Error creating payout for affiliate {affiliate.pk}: {str(e)}",
                     exc_info=True,
                 )
 

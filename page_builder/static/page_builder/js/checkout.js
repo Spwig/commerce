@@ -1210,8 +1210,11 @@
       const providers = document.getElementById('payment-providers-list');
       const zeroDue = document.getElementById('checkout-zero-due');
       const fullyTendered = tenders.length > 0 && due <= 0;
-      if (providers) providers.hidden = fullyTendered;
-      if (zeroDue) zeroDue.hidden = !fullyTendered;
+      // A subscription still needs a provider to save a payment method with
+      // for its later charges, so the list stays (see placeSubscriptionOrderFree).
+      const freePanel = fullyTendered && !this.hasSubscriptionItems();
+      if (providers) providers.hidden = freePanel;
+      if (zeroDue) zeroDue.hidden = !freePanel;
 
       // Express fast-paths know nothing about tenders; hide them the moment
       // one exists rather than let them charge the gross total.
@@ -1278,6 +1281,40 @@
       }
     },
 
+    // Nothing is due now, but the cart holds a subscription: a trial, or one
+    // covered by a gift card. Its later charges need a saved payment method, so
+    // the chosen provider saves one (nothing is charged) before the order is
+    // placed like any free order. The server refuses a subscription without it.
+    async placeSubscriptionOrderFree() {
+      const selected = document.querySelector('input[name="payment_provider"]:checked');
+      if (!selected) {
+        this.showAlert('Please select a payment method.', 'error');
+        return;
+      }
+      this.showLoading(true);
+      try {
+        const resp = await this.api(this.endpoints.paymentMethod, 'POST', {
+          payment_provider_id: selected.value,
+        });
+        if (!resp.success) {
+          this.showAlert(resp.message || 'Failed to set payment method.', 'error');
+          return;
+        }
+        this.sessionData = resp.session;
+        this.selectedProvider = selected.closest('.payment-provider-card');
+        this.collapseProviderList();
+        const saved = await this.captureSubscriptionPaymentMethod(selected.value);
+        if (!saved) return; // message already shown
+      } catch (err) {
+        console.error('Subscription payment method error:', err);
+        this.showAlert('Failed to save payment method. Please try again.', 'error');
+        return;
+      } finally {
+        this.showLoading(false);
+      }
+      await this.placeOrderFree();
+    },
+
     async submitPaymentMethod() {
       // Subscriptions require a signed-in shopper and explicit recurring-billing
       // consent before any order/intent is created.
@@ -1289,6 +1326,9 @@
       // createPaymentIntent: gateways reject zero-amount intents.
       const dueNow = this.tendersData ? parseFloat(this.tendersData.amount_due || '0') : null;
       if (dueNow !== null && dueNow <= 0) {
+        // A subscription (a trial, say) still needs a saved payment method for
+        // its later charges: save one first, then place the order uncharged.
+        if (this.hasSubscriptionItems()) return this.placeSubscriptionOrderFree();
         return this.placeOrderFree();
       }
 
@@ -2858,9 +2898,13 @@
       const retryBtn = document.createElement('button');
       retryBtn.type = 'button';
       retryBtn.className = 'checkout-payment-error__retry-btn';
-      retryBtn.innerHTML =
-        '<i class="fas fa-redo"></i> ' +
-        (window.UI_STRINGS?.['js.payment_form_try_again'] || 'Try Again');
+      // The label is a merchant-translatable string: add it as text, never as HTML.
+      const retryIcon = document.createElement('i');
+      retryIcon.className = 'fas fa-redo';
+      retryBtn.append(
+        retryIcon,
+        ' ' + (window.UI_STRINGS?.['js.payment_form_try_again'] || 'Try Again')
+      );
       retryBtn.addEventListener('click', () => {
         // Remove previously loaded SDK scripts to force fresh reload
         if (intentData.sdk_dependencies) {

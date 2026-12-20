@@ -7,7 +7,7 @@ field validation, whitelist storage, honeypot/reCAPTCHA, file-upload lockdown,
 partial-save IDOR, webhook SSRF, and CSV formula injection.
 """
 
-from unittest.mock import patch
+from unittest.mock import MagicMock, patch
 
 import pytest
 from django.core.files.uploadedfile import SimpleUploadedFile
@@ -252,14 +252,20 @@ class TestConditionalEnforcement:
     def test_pinned_adapter_preserves_non_default_port_in_host(self):
         import requests
 
-        from form_builder.actions.webhook import _PinnedIPAdapter
+        from core.outbound_http import PinnedAddressAdapter
 
         req = requests.PreparedRequest()
         req.prepare(method="POST", url="https://hooks.example:8443/p", data=b"{}")
-        adapter = _PinnedIPAdapter("hooks.example", "93.184.216.34")
-        with patch("requests.adapters.HTTPAdapter.send", return_value="ok") as sup:
+        adapter = PinnedAddressAdapter("hooks.example", "93.184.216.34")
+        sent = {}
+
+        def capture(request, **kwargs):
+            sent["host"] = request.headers["Host"]
+            return MagicMock(headers={})
+
+        with patch("requests.adapters.HTTPAdapter.send", side_effect=capture):
             adapter.send(req)
-        assert sup.call_args[0][0].headers["Host"] == "hooks.example:8443"
+        assert sent["host"] == "hooks.example:8443"
 
 
 # ============================================================
@@ -439,32 +445,30 @@ class TestWebhookSSRF:
 
     def test_blocks_carrier_grade_nat_range(self):
         """100.64.0.0/10 is shared/non-global and reaches internal infra."""
-        from form_builder.actions import webhook
+        from core.outbound_http import is_public_address
 
-        assert webhook._addr_is_public("100.64.1.1") is False
+        assert is_public_address("100.64.1.1") is False
 
     def test_allows_public_host(self):
         from form_builder.actions import webhook
 
-        with patch.object(
-            webhook.socket, "getaddrinfo", return_value=[(2, 1, 6, "", ("93.184.216.34", 0))]
-        ):
+        with patch("socket.getaddrinfo", return_value=[(2, 1, 6, "", ("93.184.216.34", 0))]):
             ok, _ = webhook.validate_webhook_url("https://example.com/hook")
         assert ok is True
 
     def test_mixed_public_private_resolution_is_rejected(self):
         """A host resolving to both a public and a private IP is an SSRF dodge."""
-        from form_builder.actions import webhook
+        from core.outbound_http import OutboundURLRefused, resolve_public_address
 
-        with patch.object(
-            webhook.socket,
-            "getaddrinfo",
+        with patch(
+            "socket.getaddrinfo",
             return_value=[
                 (2, 1, 6, "", ("93.184.216.34", 0)),
                 (2, 1, 6, "", ("169.254.169.254", 0)),
             ],
         ):
-            assert webhook.resolve_public_ip("rebind.example") is None
+            with pytest.raises(OutboundURLRefused):
+                resolve_public_address("rebind.example")
 
     def test_pinned_adapter_connects_to_ip_keeps_host(self):
         """The pinning adapter rewrites the connection to the validated IP while
@@ -472,41 +476,62 @@ class TestWebhookSSRF:
         DNS-rebinding TOCTOU."""
         import requests
 
-        from form_builder.actions.webhook import _PinnedIPAdapter
+        from core.outbound_http import PinnedAddressAdapter
 
         req = requests.PreparedRequest()
         req.prepare(method="POST", url="https://example.com/hook", data=b"{}")
-        adapter = _PinnedIPAdapter("example.com", "93.184.216.34")
-        with patch("requests.adapters.HTTPAdapter.send", return_value="ok") as sup:
+        adapter = PinnedAddressAdapter("example.com", "93.184.216.34")
+        sent = {}
+
+        def capture(request, **kwargs):
+            sent["url"] = request.url
+            sent["host"] = request.headers["Host"]
+            return MagicMock(headers={})
+
+        with patch("requests.adapters.HTTPAdapter.send", side_effect=capture):
             adapter.send(req)
-        sent = sup.call_args[0][0]
-        assert "93.184.216.34" in sent.url
-        assert sent.headers["Host"] == "example.com"
+        assert "93.184.216.34" in sent["url"]
+        assert sent["host"] == "example.com"
 
     def test_http_adapter_omits_tls_pool_kwargs(self):
         """Plain-HTTP webhooks must not receive HTTPS-only pool kwargs
         (server_hostname/assert_hostname) — urllib3 would raise TypeError."""
-        from form_builder.actions.webhook import _PinnedIPAdapter
+        from core.outbound_http import PinnedAddressAdapter
 
-        http = _PinnedIPAdapter("example.com", "93.184.216.34", is_https=False)
+        http = PinnedAddressAdapter("example.com", "93.184.216.34", is_https=False)
         http.init_poolmanager(1, 1)  # must not raise
         assert "server_hostname" not in http.poolmanager.connection_pool_kw
-        https = _PinnedIPAdapter("example.com", "93.184.216.34", is_https=True)
+        https = PinnedAddressAdapter("example.com", "93.184.216.34", is_https=True)
         https.init_poolmanager(1, 1)
         assert "server_hostname" in https.poolmanager.connection_pool_kw
 
 
 class TestCsvInjection:
-    @pytest.mark.parametrize("payload", ["=cmd|calc", "+1", "-1+1", "@SUM(A1)", "\n=IMPORTXML(1)"])
-    def test_formula_cells_are_neutralised(self, payload):
-        from form_builder.views import csv_safe_cell
+    def test_submitted_formulas_are_exported_as_text(self):
+        import csv
+        import io
 
-        assert csv_safe_cell(payload) == "'" + payload
+        from django.test import Client
+        from django.utils import timezone
 
-    def test_plain_values_unchanged(self):
-        from form_builder.views import csv_safe_cell
+        from tests.factories import UserFactory
 
-        assert csv_safe_cell("hello") == "hello"
+        form = _form()
+        _field(form, field_name="name", label="Name")
+        _field(form, field_name="phone", label="Phone", order=1)
+        FormResponse.objects.create(
+            form=form,
+            data={"name": "=cmd|calc", "phone": "\n=IMPORTXML(1)"},
+            status="completed",
+            submitted_at=timezone.now(),
+        )
+        client = Client()
+        client.force_login(UserFactory(staff=True))
+
+        response = client.get(f"/en/admin/form_builder/responses/{form.pk}/export/")
+
+        row = list(csv.reader(io.StringIO(response.content.decode("utf-8"))))[1]
+        assert row[-2:] == ["'=cmd|calc", "'\n=IMPORTXML(1)"]
 
 
 class TestReCaptchaSecretEncryption:

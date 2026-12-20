@@ -11,6 +11,7 @@ from decimal import Decimal
 from django.db import transaction
 from django.utils import timezone
 from django.utils.translation import gettext_lazy as _
+from djmoney.money import Money
 from drf_spectacular.utils import OpenApiResponse, extend_schema
 from rest_framework import status
 from rest_framework.decorators import api_view, authentication_classes, permission_classes
@@ -18,7 +19,7 @@ from rest_framework.response import Response
 
 from admin_api.authentication import MobileTokenAuthentication
 from core.api.api_descriptions import AUTH_REQUIRED, NO_OPEN_SHIFT, POS_LICENSE_REQUIRED
-from pos_api.permissions import IsStaffUser
+from pos_api.permissions import IsStaffUser, check_pos_permission
 from pos_api.serializers.order import POSOrderSerializer
 from pos_api.serializers.payment import (
     POSCardPaymentSerializer,
@@ -41,8 +42,14 @@ def _get_pos_order_language():
 
 
 def _resolve_customer(request):
-    """Resolve optional customer_id from request data to a User object."""
+    """Resolve optional customer_id from request data to the User the sale goes to.
+
+    An account that can sign in but never confirmed its email gets no sale: the sale
+    goes to the store's own record for that email instead (see customer_for_sale).
+    """
     from django.contrib.auth import get_user_model
+
+    from pos_api.views.customer import customer_for_sale
 
     User = get_user_model()
 
@@ -50,7 +57,7 @@ def _resolve_customer(request):
     if not customer_id:
         return None
     try:
-        return User.objects.get(pk=customer_id)
+        return customer_for_sale(User.objects.get(pk=customer_id))
     except User.DoesNotExist:
         return None
 
@@ -90,8 +97,16 @@ def _get_loyalty_points_awarded(order):
         return 0
 
 
-def _get_cart_for_checkout(user):
-    """Get the user's cart and validate it has items."""
+def _get_cart_for_checkout(user, paid_on_reader=False):
+    """
+    Get the user's cart and validate it has items the till may still sell.
+
+    Args:
+        user: The cashier
+        paid_on_reader: The card reader has taken the money already. The sale then goes
+            through whatever is in the cart, and the caller tells staff: refusing it
+            would leave the customer charged for nothing.
+    """
     from cart.services.cart_service import CartService
 
     cart = CartService.get_or_create_cart(user=user)
@@ -108,7 +123,342 @@ def _get_cart_for_checkout(user):
                 status=status.HTTP_400_BAD_REQUEST,
             ),
         )
+    if not paid_on_reader:
+        refusal = _refuse_unavailable(items)
+        if refusal:
+            return None, None, refusal
     return cart, items, None
+
+
+def _unavailable_at_till(items):
+    """
+    Return the cart lines the till may no longer sell, each with the product's name.
+
+    A product unpublished, deleted or made online-only after it went into the till's
+    cart, or a variant switched off, would otherwise still be sold: the till does not run
+    the web checkout's checks. Bundle and configurator parts are not checked: they sell
+    as part of their line.
+    """
+    unavailable = []
+    for item in items.select_related("product", "variant"):
+        if not item.product.sellable_on("pos"):
+            unavailable.append((item, str(item.product.name)))
+        elif item.variant_id and not item.variant.is_active:
+            unavailable.append((item, f"{item.product.name} - {item.variant.name}"))
+    return unavailable
+
+
+def _refuse_unavailable(items):
+    """
+    Refuse a sale with a line the till may no longer sell, naming the products.
+
+    Before any payment is taken: on every tender at checkout, and before a card reader is
+    asked for the money.
+
+    Returns:
+        A 400 response, or None when everything may be sold.
+    """
+    unavailable = _unavailable_at_till(items)
+    if not unavailable:
+        return None
+    message = " ".join(
+        str(
+            _('"%(product)s" is no longer sold in store. Remove it from the sale.')
+            % {"product": name}
+        )
+        for _item, name in unavailable
+    )
+    return Response(
+        {
+            "success": False,
+            "error": {
+                "code": "PRODUCT_UNAVAILABLE",
+                "message": message,
+                "cart_item_ids": [item.pk for item, _name in unavailable],
+            },
+        },
+        status=status.HTTP_400_BAD_REQUEST,
+    )
+
+
+def _note_sold_unavailable(order, unavailable):
+    """
+    Tell staff a card-reader sale included products no longer sold in store.
+
+    The reader had taken the money, so the sale went through. Returns the till's warning.
+    """
+    from orders.models import OrderNote
+
+    note = str(
+        _(
+            "The card reader had already taken the payment when the till found that these "
+            "products are no longer sold in store (unpublished, deleted, online only or a "
+            "variant switched off): %(products)s. The sale went through. Check it."
+        )
+        % {"products": ", ".join(name for _item, name in unavailable)}
+    )
+    OrderNote.objects.create(order=order, note=note, is_customer_note=False)
+    return {"code": "PRODUCT_UNAVAILABLE", "message": note}
+
+
+def _refuses_vouchers(view):
+    """
+    Answer a voucher that can't be used on the sale with a 400, naming it.
+
+    record_till_voucher_use raises inside the sale's transaction, so nothing of the sale
+    is kept: no order, stock or gift card debit.
+    """
+    import functools
+
+    from cart.services.checkout_service import VoucherNoLongerValid
+
+    @functools.wraps(view)
+    def wrapper(request, *args, **kwargs):
+        try:
+            return view(request, *args, **kwargs)
+        except VoucherNoLongerValid as refused:
+            message = _("%(reason)s Remove it from the sale.") % {"reason": refused}
+            return Response(
+                {"success": False, "error": {"code": "VOUCHER_INVALID", "message": str(message)}},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+
+    return wrapper
+
+
+def _note_voucher_problems(order, problems):
+    """
+    Tell staff a card-reader sale used a voucher it should not have.
+
+    The reader had taken the money, so the sale and the voucher's use stand. Returns the
+    till's warning.
+    """
+    from orders.models import OrderNote
+
+    note = str(
+        _(
+            "The card reader had already taken the payment when the till found that a "
+            "voucher on this sale could not be used: %(problems)s Its use is recorded. "
+            "Check the sale."
+        )
+        % {"problems": " ".join(problems)}
+    )
+    OrderNote.objects.create(order=order, note=note, is_customer_note=False)
+    return {"code": "VOUCHER_INVALID", "message": note}
+
+
+def _confirm_reader_payment(provider_instance, provider_payment_id, terminal=None, currency=None):
+    """
+    Ask the provider whether a card reader payment succeeded, and what it took.
+
+    An SDK reader (Stripe Terminal) is asked through capture_payment_intent. A cloud
+    reader (Adyen, Square, SumUp, Zettle, Revolut) implements check_payment_status
+    instead, and its payment counts only once its status is "succeeded".
+
+    Returns:
+        (refusal, taken, result): a response refusing the sale, or None; the amount the
+        provider says was taken, or None when it does not say; and its whole answer.
+    """
+    import logging
+
+    cloud = getattr(provider_instance, "integration_mode", "sdk") == "cloud"
+    try:
+        if cloud:
+            result = provider_instance.check_payment_status(provider_payment_id)
+        else:
+            result = provider_instance.capture_payment_intent(provider_payment_id)
+    except Exception:
+        # The provider's own words stay in the log: they can carry its internals
+        logging.getLogger(__name__).exception("Terminal card verification error")
+        return (
+            Response(
+                {
+                    "success": False,
+                    "error": {
+                        "code": "VERIFICATION_ERROR",
+                        "message": "Could not verify the card reader payment.",
+                    },
+                },
+                status=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            ),
+            None,
+            {},
+        )
+    if not result.get("success") or (cloud and result.get("status") != "succeeded"):
+        return (
+            Response(
+                {
+                    "success": False,
+                    "error": {
+                        "code": "PAYMENT_NOT_CONFIRMED",
+                        "message": f"Terminal payment not confirmed: {result.get('status', 'unknown')}",
+                    },
+                },
+                status=status.HTTP_400_BAD_REQUEST,
+            ),
+            None,
+            {},
+        )
+    # A payment raised for another till, or in another currency, does not pay this sale.
+    # Checked as far as the provider says: one that reports neither is not checked.
+    paid_in = str(result.get("currency") or "").upper()
+    made_on = (result.get("metadata") or {}).get("terminal_uuid")
+    if (currency and paid_in and paid_in != str(currency).upper()) or (
+        terminal is not None and made_on and str(made_on) != str(terminal.uuid)
+    ):
+        return (
+            Response(
+                {
+                    "success": False,
+                    "error": {
+                        "code": "PAYMENT_MISMATCH",
+                        "message": "This card reader payment was made for another till or in another currency.",
+                    },
+                },
+                status=status.HTTP_400_BAD_REQUEST,
+            ),
+            None,
+            {},
+        )
+    # A provider that does not say what it took leaves the amount unchecked
+    taken = Decimal(str(result["amount"])) if result.get("amount") is not None else None
+    return None, taken, result
+
+
+def _reader_payment_used(payment_ids):
+    """The till payment that already used one of these reader payment ids, or None."""
+    from pos_app.models import POSPayment
+
+    ids = [pid for pid in payment_ids if pid]
+    if not ids:
+        return None
+    return POSPayment.objects.filter(provider_payment_id__in=ids).select_related("order").first()
+
+
+def _payment_already_used():
+    return Response(
+        {
+            "success": False,
+            "error": {
+                "code": "PAYMENT_ALREADY_USED",
+                "message": "This card reader payment has already paid for another sale.",
+            },
+        },
+        status=status.HTTP_409_CONFLICT,
+    )
+
+
+def _answer_used_reader_payment(request, terminal, used):
+    """
+    Answer a sale that brings a card reader payment some sale already used.
+
+    The till sending the same sale again, after losing the first answer (same till and
+    cashier, and its cart cleared by the first), gets that sale back. Anything else is
+    another sale trying to be paid with the same money, and is refused.
+    """
+    from cart.services.cart_service import CartService
+
+    order = used.order
+    retry = (
+        order.pos_terminal_id == terminal.pk
+        and order.cashier_id == request.user.pk
+        and not CartService.get_or_create_cart(user=request.user).items.exists()
+    )
+    if retry:
+        return Response(
+            {"success": True, "order": _serialize_order(order), "already_recorded": True}
+        )
+    return _payment_already_used()
+
+
+def _lock_reader_payments(payment_ids):
+    """
+    Lock these reader payment ids until the sale's transaction ends, and refuse used ones.
+
+    Two requests bringing the same new id would both find it unused; the lock makes the
+    second wait for the first and then see it. The unique index on
+    POSPayment.provider_payment_id stands behind it.
+    """
+    from pos_api.views.sync import _advisory_xact_lock
+
+    for pid in sorted({pid for pid in payment_ids if pid}):
+        _advisory_xact_lock(f"pos_reader_payment:{pid}")
+    if _reader_payment_used(payment_ids) is not None:
+        raise _ReaderNotConfirmed(_payment_already_used())
+
+
+class _ReaderNotConfirmed(Exception):
+    """A card reader payment did not go through: the sale is rolled back and refused."""
+
+    def __init__(self, response):
+        super().__init__("card reader payment not confirmed")
+        self.response = response
+
+
+def _note_card_not_charged(order, gc_pmt, problem, currency):
+    """
+    Tell staff a split's gift card could not pay, after the card reader took its money.
+
+    Returns the till's warning.
+    """
+    from orders.models import OrderNote
+
+    note = str(
+        _(
+            "Gift card %(card)s could not pay its %(amount)s of this split payment "
+            "(%(problem)s). The card reader had already taken its payment, so the sale went "
+            "through, partly paid. Collect the %(amount)s from the customer."
+        )
+        % {
+            "card": "\u2022\u2022\u2022\u2022" + gc_pmt["code"][-4:],
+            "amount": Money(gc_pmt["amount"], currency),
+            "problem": problem,
+        }
+    )
+    OrderNote.objects.create(order=order, note=note, is_customer_note=False)
+    return {"code": "GIFT_CARD_SHORTFALL", "message": note}
+
+
+def _note_reader_amount(order, taken, total, currency, leg=False):
+    """
+    Tell staff the card reader took another amount than it was asked for.
+
+    Less leaves the order partly paid, to collect the rest; more is to be refunded.
+    ``total`` is the sale's total, or with ``leg`` what a split put on the card.
+    Returns the till's warning.
+    """
+    from orders.models import OrderNote
+
+    if taken < total and leg:
+        text = _(
+            "The card reader took %(taken)s, less than the %(total)s put on the card in this "
+            "split payment, so the order is only partly paid. Collect the %(rest)s still owed."
+        )
+    elif taken < total:
+        text = _(
+            "The card reader took %(taken)s, less than the total of %(total)s, so the order "
+            "is only partly paid. Collect the %(rest)s still owed."
+        )
+    elif leg:
+        text = _(
+            "The card reader took %(taken)s, more than the %(total)s put on the card in this "
+            "split payment. Refund the %(rest)s the customer paid too much."
+        )
+    else:
+        text = _(
+            "The card reader took %(taken)s, more than the total of %(total)s. Refund the "
+            "%(rest)s the customer paid too much."
+        )
+    note = str(
+        text
+        % {
+            "taken": Money(taken, currency),
+            "total": Money(total, currency),
+            "rest": Money(abs(total - taken), currency),
+        }
+    )
+    OrderNote.objects.create(order=order, note=note, is_customer_note=False)
+    return {"code": "READER_AMOUNT_MISMATCH", "message": note}
 
 
 def _to_decimal(value):
@@ -138,67 +488,19 @@ def _to_decimal(value):
     return Decimal(str(value))
 
 
-def _calculate_order_total(cart):
-    """Calculate the order total from cart fields."""
-    subtotal = _to_decimal(cart.subtotal)
-    total = _to_decimal(cart.grand_total)
-
-    discount = Decimal("0")
-    if hasattr(cart, "voucher_discount_amount") and cart.voucher_discount_amount:
-        discount = _to_decimal(cart.voucher_discount_amount)
-
-    return subtotal, discount, total
-
-
-def _calculate_pos_tax(cart_items, terminal):
-    """Calculate POS sales tax for the cart using the terminal's warehouse address.
-
-    Returns the tax amount as a Decimal (zero when no taxable jurisdiction applies
-    or the calculation fails).
-    """
-    tax_amount = Decimal("0")
-    try:
-        from cart.services.tax_service import TaxService
-
-        warehouse = terminal.warehouse
-        if warehouse and warehouse.country:
-            items = []
-            for item in cart_items:
-                unit_price = (
-                    item.unit_price.amount
-                    if hasattr(item.unit_price, "amount")
-                    else Decimal(str(item.unit_price))
-                )
-                line_total = unit_price * item.quantity
-                items.append((item.product, item.quantity, line_total))
-
-            tax_amount, _breakdown = TaxService.calculate_tax(
-                items=items,
-                shipping_cost=Decimal("0"),
-                country=warehouse.country,
-                state=warehouse.state_province or "",
-                city=warehouse.city or "",
-                postal_code=warehouse.postal_code or "",
-            )
-    except Exception:
-        import logging
-
-        logging.getLogger(__name__).warning("POS tax calculation failed", exc_info=True)
-    return tax_amount
-
-
 def _calculate_payable_total(cart, cart_items, terminal):
-    """Return the tax-inclusive total the customer must pay at POS.
+    """Return the total the customer must pay at POS, from the one till price.
 
-    Returns ``(subtotal, discount, tax_amount, payable_total)``. ``payable_total``
-    is the single source of truth every payment path validates and collects
-    against — it matches the ``Order.total_amount`` recorded by
-    :func:`_create_pos_order`, so tendered checks, change, POSPayment amounts and
-    shift totals all agree with what the order records.
+    Returns ``(subtotal, discount, tax_amount, payable_total)``: the lines, everything
+    taken off them (manual discounts and vouchers), tax, and what is charged. See
+    pos_app.services.till_pricing: every payment path validates and collects against
+    it, and _create_pos_order records it, so tendered checks, change, POSPayment
+    amounts and shift totals all agree with the order.
     """
-    subtotal, discount, pre_tax_total = _calculate_order_total(cart)
-    tax_amount = _calculate_pos_tax(cart_items, terminal)
-    return subtotal, discount, tax_amount, pre_tax_total + tax_amount
+    from pos_app.services.till_pricing import price_till_cart
+
+    price = price_till_cart(cart, cart_items, terminal)
+    return price.subtotal, price.discount, price.tax, price.total
 
 
 def _record_shift_sale(shift, amount):
@@ -226,9 +528,14 @@ def _create_pos_order(
     tax_amount=None,
     customer_user=None,
     currency=None,
+    amount_paid=None,
 ):
     """
     Create an Order from the POS cart.
+
+    Args:
+        amount_paid: What was really taken, when it is not the total. Less makes the
+            order partly paid.
 
     Returns the created Order instance.
     """
@@ -240,15 +547,10 @@ def _create_pos_order(
         currency = terminal.effective_currency
     order_user = customer_user or request.user
 
-    subtotal, discount, total = _calculate_order_total(cart)
-
-    # Tax is added to the payable total. Callers compute it once via
-    # _calculate_payable_total and pass it in so the amount validated and
-    # collected matches Order.total_amount exactly; fall back to computing it
-    # here for any caller that does not.
-    if tax_amount is None:
-        tax_amount = _calculate_pos_tax(cart_items, terminal)
-    total += tax_amount
+    # The same price the caller validated and collected against (see
+    # _calculate_payable_total), manual discounts included.
+    subtotal, discount, tax_amount, total = _calculate_payable_total(cart, cart_items, terminal)
+    paid = total if amount_paid is None else amount_paid
 
     from core.license import is_sandbox_mode
 
@@ -264,9 +566,9 @@ def _create_pos_order(
         shipping_cost=Money(0, currency),
         discount_amount=Money(discount, currency),
         total_amount=Money(total, currency),
-        payment_status="paid",
-        paid_at=timezone.now(),
-        amount_paid=Money(total, currency),
+        payment_status="paid" if paid >= total else "partially_paid",
+        paid_at=timezone.now() if paid >= total else None,
+        amount_paid=Money(paid, currency),
         shipping_name=order_user.get_full_name() or "Walk-in Customer",
         shipping_address1="In-store purchase",
         shipping_city="",
@@ -569,10 +871,12 @@ def _serialize_order(order):
 @api_view(["POST"])
 @authentication_classes([MobileTokenAuthentication])
 @permission_classes([IsStaffUser])
+@_refuses_vouchers
 def checkout_cash(request):
     """Process a cash payment for the current cart."""
     from cart.services.cart_service import CartService
     from pos_app.models import POSPayment
+    from pos_app.services.voucher_usage import record_till_voucher_use
 
     terminal, err = get_terminal(request)
     if err:
@@ -619,6 +923,7 @@ def checkout_cash(request):
             customer_user=customer_user,
             currency=currency,
         )
+        record_till_voucher_use(cart, order, customer_user, ["cash"])
 
         POSPayment.objects.create(
             order=order,
@@ -668,10 +973,12 @@ def checkout_cash(request):
 @api_view(["POST"])
 @authentication_classes([MobileTokenAuthentication])
 @permission_classes([IsStaffUser])
+@_refuses_vouchers
 def checkout_card(request):
     """Process a card payment for the current cart."""
     from cart.services.cart_service import CartService
     from pos_app.models import POSPayment
+    from pos_app.services.voucher_usage import record_till_voucher_use
 
     terminal, err = get_terminal(request)
     if err:
@@ -704,6 +1011,7 @@ def checkout_card(request):
             customer_user=customer_user,
             currency=currency,
         )
+        record_till_voucher_use(cart, order, customer_user, ["card"])
 
         POSPayment.objects.create(
             order=order,
@@ -756,6 +1064,10 @@ def check_gift_card_balance(request):
     from catalog.services.gift_card_service import GiftCardService
     from pos_api.views.utils import get_terminal_currency
 
+    err = check_pos_permission(request, "pos_gift_card_balance")
+    if err:
+        return err
+
     code = (request.data.get("code") or "").strip().upper()
     if not code:
         return Response(
@@ -764,14 +1076,13 @@ def check_gift_card_balance(request):
         )
 
     try:
-        is_valid, balance_or_error = GiftCardService.validate_card(code)
+        currency = get_terminal_currency(request)
+        is_valid, balance_or_error = GiftCardService.validate_card(code, currency)
         if not is_valid:
             return Response(
                 {"success": False, "error": balance_or_error},
                 status=status.HTTP_400_BAD_REQUEST,
             )
-
-        currency = get_terminal_currency(request)
 
         return Response(
             {
@@ -812,11 +1123,14 @@ def check_gift_card_balance(request):
 @api_view(["POST"])
 @authentication_classes([MobileTokenAuthentication])
 @permission_classes([IsStaffUser])
+@_refuses_vouchers
 def checkout_gift_card(request):
     """Process a gift card payment for the current cart."""
     from cart.services.cart_service import CartService
+    from catalog.models import GiftCardTransaction
     from catalog.services.gift_card_service import GiftCardService
     from pos_app.models import POSPayment
+    from pos_app.services.voucher_usage import record_till_voucher_use
 
     terminal, err = get_terminal(request)
     if err:
@@ -858,7 +1172,7 @@ def checkout_gift_card(request):
 
     # Validate gift card
     try:
-        gc_valid, gc_balance = GiftCardService.validate_card(gift_card_code)
+        gc_valid, gc_balance = GiftCardService.validate_card(gift_card_code, currency)
     except Exception:
         return Response(
             {
@@ -874,7 +1188,8 @@ def checkout_gift_card(request):
                 "success": False,
                 "error": {
                     "code": "GIFT_CARD_INVALID",
-                    "message": "Gift card is expired or invalid.",
+                    # Why: expired, used up, or in another currency than the till's
+                    "message": str(gc_balance),
                 },
             },
             status=status.HTTP_400_BAD_REQUEST,
@@ -911,6 +1226,14 @@ def checkout_gift_card(request):
 
     try:
         with transaction.atomic():
+            # The card first, then the order and its stock: the same order as a split
+            # payment, so that two till sales can't lock them the other way round. A
+            # failure later in this block gives the card its money back.
+            # As Money in the till's currency, so that a card in another is refused
+            ledger, problem = GiftCardService.charge(gift_card_code, Money(charge_amount, currency))
+            if ledger is None:
+                raise ValueError(problem)
+
             order = _create_pos_order(
                 request,
                 cart,
@@ -921,13 +1244,8 @@ def checkout_gift_card(request):
                 customer_user=customer_user,
                 currency=currency,
             )
-
-            # Deduct from gift card (check return value — rolls back order on failure)
-            gc_success, gc_msg = GiftCardService.deduct_balance(
-                gift_card_code, charge_amount, order=order
-            )
-            if not gc_success:
-                raise ValueError(gc_msg)
+            GiftCardTransaction.objects.filter(pk=ledger.pk).update(order=order)
+            record_till_voucher_use(cart, order, customer_user, ["gift_card"])
 
             POSPayment.objects.create(
                 order=order,
@@ -979,11 +1297,15 @@ def checkout_gift_card(request):
 @api_view(["POST"])
 @authentication_classes([MobileTokenAuthentication])
 @permission_classes([IsStaffUser])
+@_refuses_vouchers
 def checkout_split(request):
     """Process a split tender payment for the current cart."""
     from cart.services.cart_service import CartService
+    from catalog.models import GiftCardTransaction
     from catalog.services.gift_card_service import GiftCardService
+    from payment_providers.services.tender_holds import lock_gift_cards
     from pos_app.models import POSPayment
+    from pos_app.services.voucher_usage import record_till_voucher_use
 
     terminal, err = get_terminal(request)
     if err:
@@ -996,9 +1318,42 @@ def checkout_split(request):
     serializer.is_valid(raise_exception=True)
     payments_data = serializer.validated_data["payments"]
 
-    cart, cart_items, err = _get_cart_for_checkout(request.user)
+    # One reader payment pays for one leg of one sale
+    reader_ids = [
+        p.get("provider_payment_id", "") for p in payments_data if p["method"] == "terminal_card"
+    ]
+    if len({pid for pid in reader_ids if pid}) < len([pid for pid in reader_ids if pid]):
+        return Response(
+            {
+                "success": False,
+                "error": {
+                    "code": "DUPLICATE_PAYMENT_ID",
+                    "message": "The same card reader payment is given for two legs of this sale.",
+                },
+            },
+            status=status.HTTP_400_BAD_REQUEST,
+        )
+    used = _reader_payment_used(reader_ids)
+    if used is not None:
+        return _answer_used_reader_payment(request, terminal, used)
+
+    # A card reader leg has taken its money already (see _get_cart_for_checkout), but only
+    # a reader whose provider confirms it counts. With no reader provider, or the manual
+    # one, the leg is the till's word, and the sale is checked like a manual card's.
+    reader = None
+    if reader_ids:
+        from pos_api.views.terminal_provider import _get_provider_instance
+
+        provider_instance, provider_account, provider_err = _get_provider_instance(terminal)
+        if provider_err:
+            return provider_err
+        if provider_instance and provider_account and provider_account.provider_key != "manual":
+            reader = provider_instance
+    paid_on_reader = reader is not None
+    cart, cart_items, err = _get_cart_for_checkout(request.user, paid_on_reader=paid_on_reader)
     if err:
         return err
+    unavailable = _unavailable_at_till(cart_items) if paid_on_reader else []
 
     _, _, tax_amount, order_total = _calculate_payable_total(cart, cart_items, terminal)
     currency = terminal.effective_currency
@@ -1073,10 +1428,15 @@ def checkout_split(request):
 
     # Pre-validate all gift card payments before creating order
     gift_card_payments = []
-    for pmt in payments_data:
+    for pmt_index, pmt in enumerate(payments_data):
         if pmt["method"] == "gift_card":
             gc_code = (pmt.get("gift_card_code") or "").strip().upper()
             gc_amount = Decimal(str(pmt["amount"]))
+            if paid_on_reader:
+                # The reader may have the customer's money already: a card that can't
+                # pay is not refused here but left owing when it is charged below.
+                gift_card_payments.append({"leg": pmt_index, "code": gc_code, "amount": gc_amount})
+                continue
             if not gc_code:
                 return Response(
                     {
@@ -1089,7 +1449,7 @@ def checkout_split(request):
                     status=status.HTTP_400_BAD_REQUEST,
                 )
             try:
-                gc_valid, gc_balance = GiftCardService.validate_card(gc_code)
+                gc_valid, gc_balance = GiftCardService.validate_card(gc_code, currency)
             except Exception:
                 gc_valid = False
                 gc_balance = "Invalid gift card code."
@@ -1099,7 +1459,7 @@ def checkout_split(request):
                         "success": False,
                         "error": {
                             "code": "GIFT_CARD_INVALID",
-                            "message": f"Gift card {gc_code} is invalid or expired.",
+                            "message": f"Gift card {gc_code}: {gc_balance}",
                         },
                     },
                     status=status.HTTP_400_BAD_REQUEST,
@@ -1115,12 +1475,57 @@ def checkout_split(request):
                     },
                     status=status.HTTP_400_BAD_REQUEST,
                 )
-            gift_card_payments.append({"code": gc_code, "amount": gc_amount})
+            gift_card_payments.append({"leg": pmt_index, "code": gc_code, "amount": gc_amount})
 
     customer_user = _resolve_customer(request)
 
     try:
         with transaction.atomic():
+            # Gift cards first, all locked in one order so that two tills cannot
+            # deadlock on them. Then the card reader. A reader payment that did not go
+            # through rolls the gift cards back, so nothing is taken. Once the reader is
+            # known to hold the money, the sale is never refused: a gift card that could
+            # not be charged (a web checkout's hold landed after the check above) leaves
+            # it part paid instead. Without a reader leg, that refuses the sale.
+            _lock_reader_payments(reader_ids)
+            lock_gift_cards(gc_pmt["code"] for gc_pmt in gift_card_payments)
+            card_ledgers, cards_short = {}, []
+            for gc_pmt in gift_card_payments:
+                # As Money in the till's currency, so that a card in another is refused
+                ledger, problem = GiftCardService.charge(
+                    gc_pmt["code"], Money(gc_pmt["amount"], currency)
+                )
+                if ledger is not None:
+                    card_ledgers[gc_pmt["leg"]] = ledger
+                elif paid_on_reader:
+                    cards_short.append((gc_pmt, problem))
+                else:
+                    raise ValueError(f"Gift card deduction failed for {gc_pmt['code']}: {problem}")
+
+            # Card reader legs are confirmed with their provider, as on the terminal card
+            # checkout. One that took another amount is recorded at what it took.
+            reader_taken = {}
+            if reader is not None:
+                for i, pmt in enumerate(payments_data):
+                    if pmt["method"] != "terminal_card":
+                        continue
+                    refusal, taken, _result = _confirm_reader_payment(
+                        reader, pmt.get("provider_payment_id", ""), terminal, currency
+                    )
+                    if refusal:
+                        raise _ReaderNotConfirmed(refusal)
+                    if taken is not None:
+                        reader_taken[i] = taken
+            reader_difference = sum(
+                (
+                    taken - Decimal(str(payments_data[i]["amount"]))
+                    for i, taken in reader_taken.items()
+                ),
+                Decimal("0"),
+            )
+            cards_not_paid = sum((gc_pmt["amount"] for gc_pmt, _p in cards_short), Decimal("0"))
+            paid_difference = reader_difference - cards_not_paid
+
             order = _create_pos_order(
                 request,
                 cart,
@@ -1130,15 +1535,21 @@ def checkout_split(request):
                 tax_amount=tax_amount,
                 customer_user=customer_user,
                 currency=currency,
+                # Less than the total is a part payment, never a paid order
+                amount_paid=order_total + paid_difference if paid_difference else None,
             )
-
-            # Deduct gift card balances inside the atomic block
-            for gc_pmt in gift_card_payments:
-                gc_success, gc_msg = GiftCardService.deduct_balance(
-                    gc_pmt["code"], gc_pmt["amount"], order=order
-                )
-                if not gc_success:
-                    raise ValueError(f"Gift card deduction failed for {gc_pmt['code']}: {gc_msg}")
+            if card_ledgers:
+                GiftCardTransaction.objects.filter(
+                    pk__in=[ledger.pk for ledger in card_ledgers.values()]
+                ).update(order=order)
+            # Refused unless a card reader has taken its money already
+            voucher_problems = record_till_voucher_use(
+                cart,
+                order,
+                customer_user,
+                [p["method"] for p in payments_data],
+                refuse=not paid_on_reader,
+            )
 
             # Change is returned on the last cash payment (validated above to
             # cover the overage).
@@ -1173,14 +1584,29 @@ def checkout_split(request):
                     payment_kwargs["provider_payment_id"] = pmt.get("provider_payment_id", "")
                     payment_kwargs["card_last_four"] = pmt.get("card_last_four", "")
                     payment_kwargs["card_brand"] = pmt.get("card_brand", "")
+                    if i in reader_taken:
+                        payment_kwargs["amount"] = reader_taken[i]  # what the reader took
                 elif method == "gift_card":
                     payment_kwargs["gift_card_code"] = pmt.get("gift_card_code", "")
+                    if i not in card_ledgers:
+                        payment_kwargs["amount"] = Decimal("0")  # the card could not pay
 
                 POSPayment.objects.create(**payment_kwargs)
 
             _record_shift_sale(shift, order_total)
+            warnings = [_note_sold_unavailable(order, unavailable)] if unavailable else []
+            if voucher_problems:
+                warnings.append(_note_voucher_problems(order, voucher_problems))
+            for i, taken in reader_taken.items():
+                asked = Decimal(str(payments_data[i]["amount"]))
+                if taken != asked:
+                    warnings.append(_note_reader_amount(order, taken, asked, currency, leg=True))
+            for gc_pmt, problem in cards_short:
+                warnings.append(_note_card_not_charged(order, gc_pmt, problem, currency))
 
             CartService.clear_cart(cart)
+    except _ReaderNotConfirmed as refused:
+        return refused.response
     except ValueError as e:
         return Response(
             {
@@ -1193,6 +1619,8 @@ def checkout_split(request):
     loyalty_pts = _award_loyalty_points(order, customer_user)
 
     response_data = {"success": True, "order": _serialize_order(order)}
+    if warnings:
+        response_data["warnings"] = warnings
     if change_given > 0:
         response_data["change_given"] = str(change_given)
     if loyalty_pts:
@@ -1223,15 +1651,13 @@ def checkout_split(request):
 @api_view(["POST"])
 @authentication_classes([MobileTokenAuthentication])
 @permission_classes([IsStaffUser])
+@_refuses_vouchers
 def checkout_terminal_card(request):
     """Process a terminal card payment for the current cart."""
-    import logging
-
     from cart.services.cart_service import CartService
     from pos_api.views.terminal_provider import _get_provider_instance
     from pos_app.models import POSPayment
-
-    logger = logging.getLogger(__name__)
+    from pos_app.services.voucher_usage import record_till_voucher_use
 
     terminal, err = get_terminal(request)
     if err:
@@ -1246,83 +1672,93 @@ def checkout_terminal_card(request):
 
     provider_payment_id = data["provider_payment_id"]
 
-    cart, cart_items, err = _get_cart_for_checkout(request.user)
-    if err:
-        return err
-
-    _, _, tax_amount, order_total = _calculate_payable_total(cart, cart_items, terminal)
-    currency = terminal.effective_currency
+    # One reader payment pays for one sale
+    used = _reader_payment_used([provider_payment_id])
+    if used is not None:
+        return _answer_used_reader_payment(request, terminal, used)
 
     # Verify the payment actually succeeded via the provider
     provider_instance, provider_account, provider_err = _get_provider_instance(terminal)
     if provider_err:
         return provider_err
+    # A reader whose provider confirms it has taken the money: the sale goes through, and
+    # staff are told what is wrong with it. With no reader provider, or the manual one,
+    # the payment is the till's word, and the sale is checked like a manual card's.
+    paid_on_reader = bool(
+        provider_instance and provider_account and provider_account.provider_key != "manual"
+    )
+    cart, cart_items, err = _get_cart_for_checkout(request.user, paid_on_reader=paid_on_reader)
+    if err:
+        return err
+    unavailable = _unavailable_at_till(cart_items) if paid_on_reader else []
+
+    _, _, tax_amount, order_total = _calculate_payable_total(cart, cart_items, terminal)
+    currency = terminal.effective_currency
     card_last_four = data.get("card_last_four", "")
     card_brand = data.get("card_brand", "")
+    taken = None
 
     if provider_instance and provider_account and provider_account.provider_key != "manual":
-        try:
-            capture_result = provider_instance.capture_payment_intent(provider_payment_id)
-            if not capture_result.get("success"):
-                return Response(
-                    {
-                        "success": False,
-                        "error": {
-                            "code": "PAYMENT_NOT_CONFIRMED",
-                            "message": f"Terminal payment not confirmed: {capture_result.get('status', 'unknown')}",
-                        },
-                    },
-                    status=status.HTTP_400_BAD_REQUEST,
-                )
-            # Use card details from provider if not supplied by frontend
-            if not card_last_four and capture_result.get("last4"):
-                card_last_four = capture_result["last4"]
-            if not card_brand and capture_result.get("card_brand"):
-                card_brand = capture_result["card_brand"]
-        except Exception as e:
-            logger.error(f"Terminal card verification error: {e}")
-            return Response(
-                {
-                    "success": False,
-                    "error": {
-                        "code": "VERIFICATION_ERROR",
-                        "message": f"Could not verify terminal payment: {e}",
-                    },
-                },
-                status=status.HTTP_500_INTERNAL_SERVER_ERROR,
-            )
+        refusal, taken, capture_result = _confirm_reader_payment(
+            provider_instance, provider_payment_id, terminal, currency
+        )
+        if refusal:
+            return refusal
+        # Use card details from provider if not supplied by frontend
+        if not card_last_four and capture_result.get("last4"):
+            card_last_four = capture_result["last4"]
+        if not card_brand and capture_result.get("card_brand"):
+            card_brand = capture_result["card_brand"]
 
     customer_user = _resolve_customer(request)
 
-    with transaction.atomic():
-        order = _create_pos_order(
-            request,
-            cart,
-            cart_items,
-            terminal,
-            shift,
-            tax_amount=tax_amount,
-            customer_user=customer_user,
-            currency=currency,
-        )
+    try:
+        with transaction.atomic():
+            _lock_reader_payments([provider_payment_id])
+            order = _create_pos_order(
+                request,
+                cart,
+                cart_items,
+                terminal,
+                shift,
+                tax_amount=tax_amount,
+                customer_user=customer_user,
+                currency=currency,
+                # Less than the total is a part payment, never a paid order
+                amount_paid=taken,
+            )
+            # A confirmed reader has the money: the use is recorded, and staff told what
+            # failed. Otherwise a voucher that fails refuses the sale, as for a manual card.
+            voucher_problems = record_till_voucher_use(
+                cart, order, customer_user, ["terminal_card"], refuse=not paid_on_reader
+            )
 
-        POSPayment.objects.create(
-            order=order,
-            shift=shift,
-            method="terminal_card",
-            amount=order_total,
-            provider_payment_id=provider_payment_id,
-            card_last_four=card_last_four,
-            card_brand=card_brand,
-        )
+            POSPayment.objects.create(
+                order=order,
+                shift=shift,
+                method="terminal_card",
+                amount=order_total if taken is None else taken,
+                provider_payment_id=provider_payment_id,
+                card_last_four=card_last_four,
+                card_brand=card_brand,
+            )
 
-        _record_shift_sale(shift, order_total)
+            _record_shift_sale(shift, order_total)
+            warnings = [_note_sold_unavailable(order, unavailable)] if unavailable else []
+            if voucher_problems:
+                warnings.append(_note_voucher_problems(order, voucher_problems))
+            if taken is not None and taken != order_total:
+                warnings.append(_note_reader_amount(order, taken, order_total, currency))
 
-        CartService.clear_cart(cart)
+            CartService.clear_cart(cart)
+    except _ReaderNotConfirmed as refused:
+        return refused.response
 
     loyalty_pts = _award_loyalty_points(order, customer_user)
 
     resp = {"success": True, "order": _serialize_order(order)}
+    if warnings:
+        resp["warnings"] = warnings
     if loyalty_pts:
         resp["loyalty_points_earned"] = loyalty_pts
     return Response(resp)

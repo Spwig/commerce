@@ -145,7 +145,7 @@
 
     if (submitBtn) {
       submitBtn.disabled = true;
-      submitBtn.innerHTML = '<i class="fas fa-spinner fa-spin"></i> ' + submittingLabel;
+      setIconText(submitBtn, 'fas fa-spinner fa-spin', submittingLabel);
     }
     if (errorDiv) errorDiv.classList.add('hidden');
     if (successDiv) successDiv.classList.add('hidden');
@@ -207,8 +207,7 @@
           'Your affiliate application has been submitted successfully!';
         const redirectingMsg = i18n.redirecting || 'Redirecting to your dashboard...';
         if (successDiv) {
-          successDiv.innerHTML =
-            '<i class="fas fa-check-circle"></i> ' + message + ' ' + redirectingMsg;
+          setIconText(successDiv, 'fas fa-check-circle', message + ' ' + redirectingMsg);
           successDiv.classList.remove('hidden');
         }
         setTimeout(function () {
@@ -218,9 +217,9 @@
       .catch(function (error) {
         let errorMessage = i18n.generalError || 'An error occurred. Please try again.';
         if (error && error.error) {
-          errorMessage = error.error;
+          errorMessage = String(error.error);
         } else if (error && error.detail) {
-          errorMessage = error.detail;
+          errorMessage = String(error.detail);
         } else if (error && typeof error === 'object') {
           const messages = [];
           for (const field in error) {
@@ -233,7 +232,7 @@
               }
             }
           }
-          if (messages.length > 0) errorMessage = messages.join('<br>');
+          if (messages.length > 0) errorMessage = messages; // one line each
         }
         showError(errorDiv, errorMessage);
         resetBtn(submitBtn, submitLabel);
@@ -251,7 +250,8 @@
       const confirmMsg =
         (i18n.confirmApply || 'Would you like to apply to join') + ' "' + programName + '"?';
 
-      if (!(await AdminModal.confirm(confirmMsg))) return;
+      // Native dialogs: the portal loads no admin styles, so AdminModal isn't available.
+      if (!window.confirm(confirmMsg)) return;
 
       fetch('/api/affiliate/programs/' + programId + '/apply/', {
         method: 'POST',
@@ -265,20 +265,17 @@
           throw new Error('Application failed');
         })
         .then(function () {
-          AdminModal.toast(
+          window.alert(
             i18n.applicationSuccess ||
-              'Application submitted successfully! You will be notified once it is reviewed.',
-            'success'
+              'Application submitted successfully! You will be notified once it is reviewed.'
           );
           location.reload();
         })
         .catch(function (err) {
           console.error('Error:', err);
-          AdminModal.alert({
-            message:
-              i18n.applicationError || 'Unable to submit application. Please try again later.',
-            type: 'error',
-          });
+          window.alert(
+            i18n.applicationError || 'Unable to submit application. Please try again later.'
+          );
         });
     });
   }
@@ -411,7 +408,7 @@
           '  <div class="stats-grid-item"><div class="stats-grid-label">' +
           (i18n.conversionRate || 'Conversion Rate') +
           '</div><div class="stats-grid-value">' +
-          stats.conversions.rate +
+          escapeHtml(stats.conversions.rate) +
           '%</div></div>' +
           '  <div class="stats-grid-item highlight"><div class="stats-grid-label">' +
           (i18n.totalRevenue || 'Total Revenue') +
@@ -513,9 +510,11 @@
         })
         .then(function () {
           if (successDiv) {
-            successDiv.innerHTML =
-              '<i class="fas fa-check-circle"></i> ' +
-              (i18n.linkUpdated || 'Link updated successfully!');
+            setIconText(
+              successDiv,
+              'fas fa-check-circle',
+              i18n.linkUpdated || 'Link updated successfully!'
+            );
             successDiv.classList.remove('hidden');
           }
           setTimeout(function () {
@@ -561,6 +560,12 @@
     if (form) form.reset();
   }
 
+  function formatPayoutAmount(value, currency) {
+    const number = parseFloat(value);
+    if (isNaN(number)) return '';
+    return number.toFixed(2) + (currency ? ' ' + currency : '');
+  }
+
   function initPayoutRequestForm() {
     const form = document.getElementById('payoutRequestForm');
     if (!form) return;
@@ -587,8 +592,7 @@
 
       if (submitBtn) {
         submitBtn.disabled = true;
-        submitBtn.innerHTML =
-          '<i class="fas fa-spinner fa-spin"></i> ' + (i18n.submitting || 'Submitting...');
+        setIconText(submitBtn, 'fas fa-spinner fa-spin', i18n.submitting || 'Submitting...');
       }
 
       fetch('/api/affiliate/payouts/', {
@@ -605,17 +609,38 @@
             throw err;
           });
         })
-        .then(function () {
+        .then(function (payout) {
+          // A payout is for whole commissions, so it can be for less than asked.
+          const currency = payout ? payout.currency : '';
+          const isLess =
+            payout &&
+            payout.requested_amount !== null &&
+            payout.requested_amount !== undefined &&
+            parseFloat(payout.amount) < parseFloat(payout.requested_amount);
           if (successDiv) {
-            successDiv.innerHTML =
-              '<i class="fas fa-check-circle"></i> ' +
-              (i18n.payoutSuccess || 'Payout request submitted successfully!');
+            const template = isLess
+              ? i18n.payoutRequestedLess ||
+                'Payout of %(amount)s requested: the whole commissions that fit within %(requested)s.'
+              : i18n.payoutRequested || 'Payout of %(amount)s requested.';
+            setIconText(
+              successDiv,
+              'fas fa-check-circle',
+              template
+                .replace('%(amount)s', formatPayoutAmount(payout && payout.amount, currency))
+                .replace(
+                  '%(requested)s',
+                  formatPayoutAmount(payout && payout.requested_amount, currency)
+                )
+            );
             successDiv.classList.remove('hidden');
           }
-          setTimeout(function () {
-            hidePayoutModal();
-            location.reload();
-          }, 1500);
+          setTimeout(
+            function () {
+              hidePayoutModal();
+              location.reload();
+            },
+            isLess ? 4000 : 1500
+          );
         })
         .catch(function (err) {
           let msg = '';
@@ -636,8 +661,7 @@
           }
           if (submitBtn) {
             submitBtn.disabled = false;
-            submitBtn.innerHTML =
-              '<i class="fas fa-paper-plane"></i> ' + (i18n.submitRequest || 'Submit Request');
+            setIconText(submitBtn, 'fas fa-paper-plane', i18n.submitRequest || 'Submit Request');
           }
         });
     });
@@ -681,7 +705,7 @@
     if (!button) return;
     const originalHtml = button.innerHTML;
     const msg = i18n.copied || 'Copied!';
-    button.innerHTML = '<i class="fas fa-check"></i> ' + msg;
+    setIconText(button, 'fas fa-check', msg);
     button.classList.add('btn-affiliate-success');
     setTimeout(function () {
       button.innerHTML = originalHtml;
@@ -838,9 +862,13 @@
 
   // ─── Utilities ──────────────────────────────────────────────────────────
   function escapeHtml(str) {
-    const div = document.createElement('div');
-    div.appendChild(document.createTextNode(str));
-    return div.innerHTML;
+    if (str === null || str === undefined) return '';
+    return String(str)
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;')
+      .replace(/'/g, '&#39;');
   }
 
   function getVal(id) {
@@ -853,9 +881,23 @@
     return el ? el.checked : false;
   }
 
+  // An icon followed by text (a string, or an array shown one line each), built as
+  // nodes so no translation or server message is ever read as markup.
+  function setIconText(el, iconClass, lines) {
+    if (!el) return;
+    const icon = document.createElement('i');
+    icon.className = iconClass;
+    const nodes = [icon, document.createTextNode(' ')];
+    [].concat(lines).forEach(function (line, index) {
+      if (index > 0) nodes.push(document.createElement('br'));
+      nodes.push(document.createTextNode(String(line)));
+    });
+    el.replaceChildren.apply(el, nodes);
+  }
+
   function showError(errorDiv, msg) {
     if (errorDiv) {
-      errorDiv.innerHTML = '<i class="fas fa-exclamation-circle"></i> ' + msg;
+      setIconText(errorDiv, 'fas fa-exclamation-circle', msg);
       errorDiv.classList.remove('hidden');
     }
   }
@@ -863,7 +905,7 @@
   function resetBtn(btn, label) {
     if (btn) {
       btn.disabled = false;
-      btn.innerHTML = '<i class="fas fa-paper-plane"></i> ' + label;
+      setIconText(btn, 'fas fa-paper-plane', label);
     }
   }
 

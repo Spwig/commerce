@@ -576,7 +576,20 @@ def capture_thumbnail(request, product_id):
 
         image_bytes = base64.b64decode(image_data)
         file_obj = BytesIO(image_bytes)
-        file_obj.name = f"3d_thumbnail_{product_id}.png"
+
+        # Stored on the store's domain: it must really be an image, and is
+        # named by its detected type.
+        from media_library.upload_validation import (
+            RASTER_IMAGE_EXTENSIONS,
+            InvalidImage,
+            verify_raster_image,
+        )
+
+        try:
+            mime_type = verify_raster_image(file_obj)
+        except InvalidImage as exc:
+            return JsonResponse({"error": exc.message}, status=400)
+        file_obj.name = f"3d_thumbnail_{product_id}.{RASTER_IMAGE_EXTENSIONS[mime_type]}"
 
         from django.core.files.uploadedfile import InMemoryUploadedFile
 
@@ -584,7 +597,7 @@ def capture_thumbnail(request, product_id):
             file=file_obj,
             field_name="file",
             name=file_obj.name,
-            content_type="image/png",
+            content_type=mime_type,
             size=len(image_bytes),
             charset=None,
         )
@@ -600,7 +613,7 @@ def capture_thumbnail(request, product_id):
             file_size=len(image_bytes),
             width=img.width,
             height=img.height,
-            mime_type="image/png",
+            mime_type=mime_type,
             uploaded_by=request.user,
         )
 

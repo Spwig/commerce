@@ -8,6 +8,17 @@
 (function () {
   'use strict';
 
+  // Escape text for HTML markup or a quoted attribute value (& < > " ').
+  function escapeHtml(value) {
+    if (value === null || value === undefined) return '';
+    return String(value)
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;')
+      .replace(/'/g, '&#39;');
+  }
+
   /**
    * FormRenderer Class
    * Main controller for form functionality
@@ -367,22 +378,41 @@
       });
     }
 
+    /**
+     * A storefront message the page rendered with {% mtrans %} into a data-msg-*
+     * attribute on the form, with its {placeholders} filled in. A native dialog
+     * shows it: this page loads no admin styles, so AdminModal isn't available.
+     */
+    message(key, fallback, values) {
+      let text = this.form.dataset[key] || fallback;
+      Object.keys(values).forEach(name => {
+        text = text.split('{' + name + '}').join(String(values[name]));
+      });
+      return text;
+    }
+
     handleFiles(files, wrapper, maxSize, maxFiles, allowedTypes) {
       const fileList = wrapper.querySelector('.file-list');
       const existingFiles = fileList.querySelectorAll('.file-item').length;
 
       Array.from(files).forEach((file, index) => {
         if (existingFiles + index >= maxFiles) {
-          AdminModal.alert({ message: `Maximum ${maxFiles} file(s) allowed`, type: 'warning' });
+          window.alert(
+            this.message('msgTooManyFiles', 'You can attach up to {count} files.', {
+              count: maxFiles,
+            })
+          );
           return;
         }
 
         // Validate size
         if (file.size > maxSize * 1024 * 1024) {
-          AdminModal.alert({
-            message: `File "${file.name}" exceeds ${maxSize}MB limit`,
-            type: 'warning',
-          });
+          window.alert(
+            this.message('msgFileTooLarge', '{name} is larger than {size} MB.', {
+              name: file.name,
+              size: maxSize,
+            })
+          );
           return;
         }
 
@@ -390,7 +420,11 @@
         if (allowedTypes.length > 0) {
           const ext = file.name.split('.').pop().toLowerCase();
           if (!allowedTypes.includes(ext)) {
-            AdminModal.alert({ message: `File type .${ext} is not allowed`, type: 'warning' });
+            window.alert(
+              this.message('msgFileTypeNotAllowed', "Files of type .{ext} can't be attached.", {
+                ext: ext,
+              })
+            );
             return;
           }
         }
@@ -401,7 +435,7 @@
         fileItem.innerHTML = `
                     <i class="fas fa-file file-item-icon"></i>
                     <div class="file-item-info">
-                        <div class="file-item-name">${file.name}</div>
+                        <div class="file-item-name">${escapeHtml(file.name)}</div>
                         <div class="file-item-size">${this.formatFileSize(file.size)}</div>
                     </div>
                     <button type="button" class="file-item-remove">
@@ -501,10 +535,10 @@
           const item = document.createElement('div');
           item.className = 'product-result-item';
           item.innerHTML = `
-                        <img src="${product.image || '/static/placeholder.png'}" alt="${product.name}" class="product-result-image">
+                        <img src="${escapeHtml(product.image || '/static/placeholder.png')}" alt="${escapeHtml(product.name)}" class="product-result-image">
                         <div>
-                            <div class="product-result-name">${product.name}</div>
-                            ${showPrice ? `<div class="product-result-price">${product.price}</div>` : ''}
+                            <div class="product-result-name">${escapeHtml(product.name)}</div>
+                            ${showPrice ? `<div class="product-result-price">${escapeHtml(product.price)}</div>` : ''}
                         </div>
                     `;
 
@@ -536,7 +570,7 @@
       selectedEl.className = 'selected-product';
       selectedEl.dataset.productId = product.id;
       selectedEl.innerHTML = `
-                <span>${product.name}</span>
+                <span>${escapeHtml(product.name)}</span>
                 <button type="button" class="selected-product-remove">
                     <i class="fas fa-times"></i>
                 </button>

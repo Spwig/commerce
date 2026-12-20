@@ -79,7 +79,13 @@ Cloudflare is the most popular CDN and offers a free tier that works well for mo
 - Set the encryption mode to **Full (strict)**
 - This ensures all traffic between Cloudflare and your server stays encrypted
 
-**Step 5: Verify It Is Working**
+**Step 5: Tell Spwig it is behind Cloudflare (1.9.2 and later)**
+- Spwig now ignores visitor-address headers it can't trust. Without a setting, every visitor looks like they come from one address, so they share one set of sign-in and checkout rate limits
+- Add `SPWIG_BEHIND_CLOUDFLARE=true` to the `.env` file on your server, then in the folder that holds it (usually `/opt/spwig`) run `docker compose up -d`
+- Behind a different proxy or load balancer, set `SPWIG_TRUSTED_PROXY_NETWORKS` to its addresses instead
+- A store with no proxy or CDN needs no change, and stores set up with the Spwig installer already get the matching web server rules
+
+**Step 6: Verify It Is Working**
 - Once DNS propagates, visit your store and check for the `cf-cache-status` header in your browser (see Verifying Your CDN below)
 
 ## Setting Up AWS CloudFront

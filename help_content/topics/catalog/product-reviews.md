@@ -81,7 +81,9 @@ Filtering runs instantly without reloading the page.
 
 ## Approving and rejecting reviews
 
-Reviews are not visible on your storefront until you approve them. You can approve or reject reviews individually or in bulk.
+Reviews are not visible on your storefront until you approve them, unless you turn on **Auto-approve reviews** in **Site Settings > E-Commerce**. With that switch on, new reviews are published straight away, and the storefront thanks the customer instead of saying the review awaits approval. (Before Spwig 1.9.2 this switch did nothing.) You can approve or reject reviews individually or in bulk.
+
+When a customer changes an approved review's rating, title, comment or photos, it goes back to **pending** and needs your approval again, unless auto-approve is on. An edit never approves a review by itself, and a customer can't move a review to another product. Customers still see their own pending reviews, and can edit or delete them. Other shoppers see approved reviews only. Review photos must be links to media served by your own store or its media storage (up to five links); other addresses are refused.
 
 ### Bulk actions
 

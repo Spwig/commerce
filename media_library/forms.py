@@ -1,7 +1,56 @@
+import os
+
 from django import forms
+from django.core.files.base import ContentFile
+from django.core.files.uploadedfile import UploadedFile
 from django.utils.translation import gettext_lazy as _
 
 from .models import MediaAsset
+
+
+class CheckedUploadField(forms.FileField):
+    """A file upload checked by content, for files served from the store's domain.
+
+    Runs the media library's check (``check_media_upload``): the extension must
+    match the content, an SVG is replaced by its sanitised copy, and only the MIME
+    types in ``allowed_types`` are taken. The file is stored under the detected
+    type's extension.
+    """
+
+    def __init__(self, *args, allowed_types, **kwargs):
+        self.allowed_types = frozenset(allowed_types)
+        super().__init__(*args, **kwargs)
+
+    def clean(self, data, initial=None):
+        value = super().clean(data, initial)
+        if not isinstance(value, UploadedFile):
+            return value  # unchanged, or cleared
+
+        from .upload_validation import MEDIA_LIBRARY_TYPES, InvalidMedia, check_media_upload
+
+        try:
+            media_type = check_media_upload(value)
+        except InvalidMedia as exc:
+            raise forms.ValidationError(exc.message) from exc
+        if media_type.mime_type not in self.allowed_types:
+            labels = sorted(
+                {
+                    ext.upper()
+                    for ext, entry in MEDIA_LIBRARY_TYPES.items()
+                    if entry[1] in self.allowed_types
+                }
+                - {"JPE", "JFIF"}
+            )
+            raise forms.ValidationError(
+                _("This file type isn't accepted here. Allowed: %(types)s.")
+                % {"types": ", ".join(labels)}
+            )
+        stem = os.path.splitext(os.path.basename(value.name))[0] or "upload"
+        name = f"{stem}.{media_type.extension}"
+        if media_type.content is not None:
+            return ContentFile(media_type.content, name=name)
+        value.name = name
+        return value
 
 
 class TranslatableCharField(forms.CharField):

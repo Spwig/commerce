@@ -9,7 +9,7 @@ from django.contrib.auth.models import AnonymousUser
 from django.core.cache import cache
 from django.template import Context
 from django.test import RequestFactory, TestCase
-from django.urls import reverse
+from django.urls import resolve, reverse
 
 from catalog.models import SalesRegion
 from page_builder.models import Element, Page
@@ -190,8 +190,15 @@ class RenderElementHookTests(TestCase):
 
     def test_builder_never_hides_element(self):
         el = self._hidden_element()
-        # Builder path bypasses visibility so the merchant can edit hidden blocks
-        result = render_element(Context({"request": self._request("/visual-builder/1/")}), el)
+        # The builder's own screen, opened by staff who may edit pages, bypasses
+        # visibility so the merchant can edit hidden blocks
+        url = reverse("page_builder_admin:visual_builder", kwargs={"page_id": self.page.pk})
+        req = self._request(url)
+        req.resolver_match = resolve(url)
+        req.user = get_user_model().objects.create_superuser(
+            "builder", "builder@example.com", "pw-builder-123"
+        )
+        result = render_element(Context({"request": req}), el)
         self.assertNotEqual(result.get("hidden"), True)
 
     def test_storefront_defers_per_visitor_element(self):

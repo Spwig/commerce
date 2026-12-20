@@ -133,11 +133,11 @@ window.ZoneEditForm = (function () {
                 <i class="fas fa-grip-vertical"></i>
             </span>
             <span class="country-flag-img">
-                <img src="/static/flags/${country.code.toLowerCase()}.gif" alt="${country.code}" class="country-flag" onerror="this.style.display='none'">
+                <img src="/static/flags/${AdminUtils.escapeHtml(country.code.toLowerCase())}.gif" alt="${AdminUtils.escapeHtml(country.code)}" class="country-flag" onerror="this.style.display='none'">
             </span>
             <span class="item-info">
-                <span class="item-name">${country.name}</span>
-                <span class="item-code">(${country.code})</span>
+                <span class="item-name">${AdminUtils.escapeHtml(country.name)}</span>
+                <span class="item-code">(${AdminUtils.escapeHtml(country.code)})</span>
             </span>
         `;
     return item;
@@ -346,8 +346,8 @@ window.ZoneEditForm = (function () {
                 <i class="fas fa-grip-vertical"></i>
             </span>
             <span class="item-info">
-                <span class="item-name">${state.name}</span>
-                <span class="item-code">(${countryCode}:${state.code})</span>
+                <span class="item-name">${AdminUtils.escapeHtml(state.name)}</span>
+                <span class="item-code">(${AdminUtils.escapeHtml(countryCode)}:${AdminUtils.escapeHtml(state.code)})</span>
             </span>
         `;
     return item;

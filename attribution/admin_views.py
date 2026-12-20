@@ -5,7 +5,6 @@ mobile API). The page server-renders the full payload for instant first paint;
 the AJAX ``data`` endpoint returns the same shape for date-range changes.
 """
 
-import csv
 from datetime import datetime
 from functools import wraps
 
@@ -17,6 +16,7 @@ from django.views.decorators.http import require_GET
 from attribution.constants import CHANNEL_CHOICES
 from attribution.services import preview
 from attribution.services.dashboard_data import PERIODS, build_payload, resolve_period
+from core.spreadsheet_safety import safe_csv_writer
 from staff_roles.services import has_category_access
 
 _CHANNEL_LABELS = {cid: str(label) for cid, label in CHANNEL_CHOICES}
@@ -94,7 +94,7 @@ def attribution_export(request):
     response = HttpResponse(content_type="text/csv")
     fname = f"attribution_{model}_{start.date()}_{end.date()}.csv"
     response["Content-Disposition"] = f'attachment; filename="{fname}"'
-    writer = csv.writer(response)
+    writer = safe_csv_writer(response)
     writer.writerow(["Channel", "Revenue", "Orders", "Share %"])
     for row in prev["by_model"][model]["channels"]:
         writer.writerow(

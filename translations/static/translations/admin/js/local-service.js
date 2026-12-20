@@ -86,7 +86,7 @@
                     <div class="error-display">
                         <i class="fas fa-exclamation-triangle"></i>
                         <h3>Failed to Load Service Data</h3>
-                        <p>${error.message}</p>
+                        <p>${AdminUtils.escapeHtml(error.message)}</p>
                         <button class="button default" data-action="reload">
                             <i class="fas fa-refresh"></i> Retry
                         </button>
@@ -212,7 +212,7 @@
 
     return `
             <div class="quality-card ${quality.is_active ? 'active' : quality.is_available ? 'available' : ''} ${!quality.is_supported ? 'hardware-unsupported' : ''}"
-                 data-model="${modelId}" data-quant="${quality.name}"
+                 data-model="${AdminUtils.escapeHtml(modelId)}" data-quant="${AdminUtils.escapeHtml(quality.name)}"
                  ${!quality.is_supported ? 'data-unsupported-message="⚠️ Hardware incompatible"' : ''}>
                 ${
                   quality.is_active
@@ -222,18 +222,18 @@
                       : ''
                 }
                 <h4 class="quality-title"><i class="${icons[quality.name]}"></i> ${titles[quality.name]}</h4>
-                <p class="quality-subtitle">${quality.subtitle}</p>
+                <p class="quality-subtitle">${AdminUtils.escapeHtml(quality.subtitle)}</p>
                 <div class="quality-metrics">
                     ${generateQualityMetrics(quality.name, modelId)}
                 </div>
-                <p class="quality-size">${quality.description}</p>
-                ${!quality.is_supported ? '<p class="quality-error"><i class="fas fa-exclamation-triangle"></i> ' + quality.error_message + '</p>' : ''}
+                <p class="quality-size">${AdminUtils.escapeHtml(quality.description)}</p>
+                ${!quality.is_supported ? '<p class="quality-error"><i class="fas fa-exclamation-triangle"></i> ' + AdminUtils.escapeHtml(quality.error_message) + '</p>' : ''}
                 ${
                   quality.is_active
                     ? '<button class="deletelink" data-action="unload-model"><i class="fas fa-power-off"></i> Deactivate</button>'
                     : quality.is_available
-                      ? `<button class="button default" data-action="activate-quality" data-model-id="${modelId}" data-quality="${quality.name}">Activate</button>`
-                      : `<button class="button default" data-action="install-and-activate" data-model-id="${modelId}" data-quality="${quality.name}">
+                      ? `<button class="button default" data-action="activate-quality" data-model-id="${AdminUtils.escapeHtml(modelId)}" data-quality="${AdminUtils.escapeHtml(quality.name)}">Activate</button>`
+                      : `<button class="button default" data-action="install-and-activate" data-model-id="${AdminUtils.escapeHtml(modelId)}" data-quality="${AdminUtils.escapeHtml(quality.name)}">
                         <i class="${quality.model_downloaded ? 'fas fa-cog' : 'fas fa-download'}"></i>
                         ${quality.model_downloaded ? 'Install & Activate' : 'Install & Activate'}
                     </button>`
@@ -429,7 +429,7 @@
                 <span class="progress-value">0%</span>
             </div>
             <div class="progress-container">
-                <div class="progress-bar active" data-width="0" id="progress-${modelId}-${quality}">
+                <div class="progress-bar active" data-width="0" id="progress-${AdminUtils.escapeHtml(modelId)}-${AdminUtils.escapeHtml(quality)}">
                     <span class="progress-text"></span>
                 </div>
             </div>

@@ -303,6 +303,7 @@ UI_STRING_REGISTRY = {
     "gift_card.spend_hint": gettext_noop(
         "Gift cards are applied at checkout, on the payment step."
     ),
+    "gift_card.reserved_for_order": gettext_noop("Reserved for an order in progress:"),
     # Gift card product page (denomination picker) — P2.5e-2
     "gift_card.delivered_by_email": gettext_noop("Delivered by email once payment clears"),
     "gift_card.amount": gettext_noop("Amount"),
@@ -458,6 +459,13 @@ UI_STRING_REGISTRY = {
     "blog.save_preferences": gettext_noop("Save Preferences"),
     "blog.unsubscribe_from_all": gettext_noop("Unsubscribe from all notifications"),
     "blog.subscription_verified": gettext_noop("Subscription Verified"),
+    # Page the verification email opens: verifying takes a click, not just a visit
+    "blog.confirm_your_subscription": gettext_noop("Confirm your subscription"),
+    "blog.confirm_subscription_prompt": gettext_noop(
+        "Click the button below to confirm that you want to receive notifications "
+        "about new blog posts."
+    ),
+    "blog.confirm_subscription": gettext_noop("Confirm subscription"),
     "blog.youre_subscribed": gettext_noop("You're subscribed!"),
     "blog.manage_preferences": gettext_noop("Manage Preferences"),
     "blog.back_to_blog": gettext_noop("Back to Blog"),
@@ -498,6 +506,10 @@ UI_STRING_REGISTRY = {
     "form_builder.allowed": gettext_noop("Allowed:"),
     "form_builder.max_size": gettext_noop("Max size:"),
     "form_builder.max_files": gettext_noop("Max files:"),
+    # File upload messages; the form script fills in {count}, {name}, {size}, {ext}.
+    "form_builder.too_many_files": gettext_noop("You can attach up to {count} files."),
+    "form_builder.file_too_large": gettext_noop("{name} is larger than {size} MB."),
+    "form_builder.file_type_not_allowed": gettext_noop("Files of type .{ext} can't be attached."),
     "form_builder.search_products": gettext_noop("Search products..."),
     "form_builder.loading": gettext_noop("Loading..."),
     "form_builder.no_products_found": gettext_noop("No products found"),
@@ -555,6 +567,12 @@ UI_STRING_REGISTRY = {
     "js.use_different_address": gettext_noop("Use a different address"),
     "js.product_added": gettext_noop("Product added to cart!"),
     "js.error_adding": gettext_noop("Error adding to cart"),
+    "js.initializing_express_checkout": gettext_noop("Initializing express checkout..."),
+    "js.redirecting_to_checkout": gettext_noop("Redirecting to checkout..."),
+    "js.express_checkout_failed": gettext_noop("Express checkout failed"),
+    "js.added_to_wishlist": gettext_noop("Added to wishlist!"),
+    "js.removed_from_wishlist": gettext_noop("Removed from wishlist"),
+    "js.wishlist_error": gettext_noop("Could not update wishlist"),
     "js.adding": gettext_noop("Adding..."),
     "js.added": gettext_noop("Added!"),
     "js.error": gettext_noop("Error"),
@@ -759,6 +777,12 @@ UI_STRING_REGISTRY = {
     # Newsletter widget
     "widgets.subscribe_agreement": gettext_noop("By subscribing, you agree to our"),
     "widgets.privacy_policy": gettext_noop("Privacy Policy"),
+    # Newsletter confirmation page, opened from the double opt-in email
+    "widgets.newsletter_confirm_title": gettext_noop("Confirm your subscription"),
+    "widgets.newsletter_confirm_prompt": gettext_noop(
+        "Click the button below to confirm that you want to receive our emails."
+    ),
+    "widgets.newsletter_confirm_button": gettext_noop("Confirm subscription"),
     # Menu widget
     "widgets.toggle_menu": gettext_noop("Toggle menu"),
     # === Cookie Consent ===
@@ -1109,6 +1133,8 @@ UI_STRING_REGISTRY = {
     "elements.thank_you_for_your_message_we_ll_get_back_to_you_s": gettext_noop(
         "Thank you for your message! We'll get back to you soon."
     ),
+    # Shown instead of the one below when the store publishes reviews without approval
+    "elements.thank_you_for_your_review": gettext_noop("Thank you for your review!"),
     "elements.thank_you_for_your_review_it_will_be_visible_once": gettext_noop(
         "Thank you for your review! It will be visible once approved."
     ),
@@ -1694,6 +1720,19 @@ def get_strings_by_section():
             grouped[section] = {}
         grouped[section][key] = value
     return grouped
+
+
+# A UI translation is a short label or sentence; refuse anything longer.
+MAX_UI_TRANSLATION_LENGTH = 2000
+
+
+def is_valid_ui_translation(value) -> bool:
+    """Whether ``value`` can be stored as a UI translation: text, and not too long.
+
+    Translations are rendered as plain text (escaped) wherever they appear; a
+    list, a dict or a number would break the storefront scripts that read them.
+    """
+    return isinstance(value, str) and len(value) <= MAX_UI_TRANSLATION_LENGTH
 
 
 def get_total_string_count():

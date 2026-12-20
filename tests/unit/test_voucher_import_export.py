@@ -98,6 +98,14 @@ def test_parse_csv_strips_whitespace_and_drops_blank_rows():
     assert parsed.rows[1] == {"Voucher Code": "BD-002", "Member ID": "1002", "Notes": "Bob"}
 
 
+def test_parse_csv_reads_a_doubled_quote_after_the_sniffed_sample():
+    # Another program's semicolon file, with the only quoted cell past the first 4 KB.
+    rows = "\n".join(f"V{i:03d};Voucher {i}" for i in range(600))
+    body = "Code;Name\n" + rows + '\nZQ;"Say ""hi"""\n'
+    parsed = parse_file(_csv_upload(body))
+    assert parsed.rows[-1] == {"Code": "ZQ", "Name": 'Say "hi"'}
+
+
 def test_parse_xlsx_matches_csv_shape():
     upload = _xlsx_upload(
         ["Voucher Code", "Member ID", "Notes"],

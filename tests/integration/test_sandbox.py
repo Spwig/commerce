@@ -1485,7 +1485,7 @@ class TestSMSSendingServiceSandbox:
         ):
             service = SMSSendingService()
             result = service.send_sms(
-                phone="+19995559999",
+                phone="+12025559999",
                 message="Your order has shipped!",
                 account=self.account,
             )
@@ -1509,7 +1509,7 @@ class TestSMSSendingServiceSandbox:
             service._providers = {f"{self.account.provider_key}_{self.account.pk}": mock_provider}
 
             result = service.send_sms(
-                phone="+19995559999",
+                phone="+12025559999",
                 message="Your order has shipped!",
                 account=self.account,
             )
@@ -1528,7 +1528,7 @@ class TestSMSSendingServiceSandbox:
         ):
             service = SMSSendingService()
             result = service.send_whatsapp(
-                phone="+19995559999",
+                phone="+12025559999",
                 template_name="order_shipped",
                 template_params={"1": "ORD-001"},
                 account=self.account,
@@ -1553,7 +1553,7 @@ class TestSMSSendingServiceSandbox:
             service._providers = {f"{self.account.provider_key}_{self.account.pk}": mock_provider}
 
             result = service.send_whatsapp(
-                phone="+19995559999",
+                phone="+12025559999",
                 template_name="order_shipped",
                 template_params={"1": "ORD-001"},
                 account=self.account,

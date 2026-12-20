@@ -355,13 +355,10 @@ class AffiliateImporter:
         first_name = source.get("first_name", "")
         last_name = source.get("last_name", "")
 
-        # Generate unique username from email
-        base_username = email.split("@")[0][:30]
-        username = base_username
-        counter = 1
-        while User.objects.filter(username=username).exists():
-            username = f"{base_username}{counter}"
-            counter += 1
+        # Generate unique username from email, never one the store keeps for guests
+        from accounts.services.guest_accounts import available_username
+
+        username = available_username(email.split("@")[0][:30])
 
         date_joined = self._parse_date(source.get("registered_date"))
 

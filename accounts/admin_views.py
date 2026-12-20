@@ -128,7 +128,9 @@ def filter_preferences(request):
     if request.headers.get("X-Requested-With") != "XMLHttpRequest":
         return JsonResponse({"error": "Invalid request"}, status=400)
 
-    queryset = CommunicationPreference.objects.select_related("user").all()
+    queryset = CommunicationPreference.with_profile_phone(
+        CommunicationPreference.objects.select_related("user")
+    )
 
     search = request.GET.get("search", "").strip()
     if search:

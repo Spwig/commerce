@@ -7,14 +7,33 @@ Handles email sending through provider accounts with queue management.
 import logging
 from typing import Any
 
+from django.conf import settings
 from django.db import transaction
 from django.utils import timezone
 
 from core.license import is_sandbox_mode
+from email_system.confidential import CREDENTIAL_TEMPLATE_TYPES, SECURITY_NOTICE_TYPES
 from email_system.models import EmailAccount, EmailOutbox
 from email_system.providers.base import EmailMessage, EmailRecipientsRefused, SendResult
 
 logger = logging.getLogger(__name__)
+
+
+def redirect_address_for(site_settings, template_type) -> str:
+    """Where the store's test redirect sends an email of this type, or "" for nowhere.
+
+    An email that carries a sign-in link, an invitation or a key goes to its recipient
+    whatever the setting, except in a sandbox or a development store: a password reset
+    sent to the test address would let whoever reads that mailbox into the account, the
+    owner's included.
+    """
+    address = (site_settings.email_test_redirect_address or "").strip()
+    if not address:
+        return ""
+    if template_type in CREDENTIAL_TEMPLATE_TYPES and not (settings.DEBUG or is_sandbox_mode()):
+        logger.info("[TEST REDIRECT] Not applied to a '%s' email", template_type)
+        return ""
+    return address
 
 
 class EmailSendingService:
@@ -239,8 +258,11 @@ class EmailSendingService:
         site_settings = SiteSettings.get_settings()
         delivery_mode = site_settings.email_delivery_mode
 
-        # Determine outbox status based on delivery mode
-        if delivery_mode == "log_only":
+        # Determine outbox status based on delivery mode. A notice to the owners about a
+        # security change is never logged or held: it is the one email that must arrive.
+        if template_type in SECURITY_NOTICE_TYPES:
+            outbox_status = "queued"
+        elif delivery_mode == "log_only":
             outbox_status = "logged"
         elif delivery_mode == "paused":
             outbox_status = "held"
@@ -248,9 +270,10 @@ class EmailSendingService:
             outbox_status = "queued"
 
         # Test redirect: merchant-controlled redirect to test address
-        if site_settings.email_test_redirect_address:
+        redirect_to = redirect_address_for(site_settings, template_type)
+        if redirect_to:
             original_to = to_email
-            to_email = site_settings.email_test_redirect_address
+            to_email = redirect_to
             if not subject.startswith("[TEST]"):
                 subject = f"[TEST] {subject}"
             test_banner = (
@@ -402,7 +425,7 @@ class EmailSendingService:
             from core.models import SiteSettings
 
             delivery_mode = SiteSettings.get_settings().email_delivery_mode
-            if delivery_mode != "live":
+            if delivery_mode != "live" and outbox.template_type not in SECURITY_NOTICE_TYPES:
                 new_status = "held" if delivery_mode == "paused" else "logged"
                 EmailOutbox.objects.filter(id=outbox_id, status__in=("queued", "failed")).update(
                     status=new_status, updated_at=timezone.now()
@@ -839,9 +862,10 @@ class EmailSendingService:
                 final_status = "queued"
 
             # Apply test redirect if configured
-            if site_settings.email_test_redirect_address:
+            redirect_to = redirect_address_for(site_settings, template_type)
+            if redirect_to:
                 original_to = outbox.to_email
-                outbox.to_email = site_settings.email_test_redirect_address
+                outbox.to_email = redirect_to
                 if not subject.startswith("[TEST]"):
                     subject = f"[TEST] {subject}"
                 test_banner = (

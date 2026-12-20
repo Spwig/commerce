@@ -27,6 +27,16 @@ class WalletFrozen(Exception):
     """Raised when an operation is attempted on a frozen wallet."""
 
 
+class CreditHeldAtCheckout(InsufficientBalance):
+    """
+    Raised when a reversal would take back credit a checkout is holding.
+
+    The hold has promised that credit to an order being paid for; taking it back
+    would make the capture fail after the customer has paid. The hold ends when
+    the checkout completes or is released (at most WalletTenderService.HOLD_MINUTES).
+    """
+
+
 class WalletCurrencyMismatch(Exception):
     """
     Raised when a movement's currency differs from the wallet's.
@@ -306,7 +316,7 @@ class WalletService:
 
     @staticmethod
     @transaction.atomic
-    def reverse_transaction(original_txn, reason=""):
+    def reverse_transaction(original_txn, reason="", created_by=None):
         """
         Reverse a completed credit transaction.
 
@@ -315,13 +325,11 @@ class WalletService:
         Args:
             original_txn: WalletTransaction to reverse
             reason: Reason for reversal
+            created_by: Staff user who caused the reversal, if any, for the audit trail
 
         Returns:
             WalletTransaction (the reversal entry)
         """
-        if original_txn.status == WalletTransaction.STATUS_REVERSED:
-            raise ValueError("Transaction is already reversed")
-
         if original_txn.transaction_type not in (
             WalletTransaction.TYPE_CREDIT,
             WalletTransaction.TYPE_REFUND,
@@ -336,6 +344,20 @@ class WalletService:
 
         # Lock the wallet row to prevent concurrent balance corruption
         wallet = CustomerWallet.objects.select_for_update().get(pk=original_txn.wallet_id)
+
+        # Re-read the original under the wallet lock before deciding. The copy the
+        # caller holds may be stale: another reversal of the same transaction could
+        # have committed since it was loaded, and every reversal takes this lock
+        # first, so the fresh read is the one that counts.
+        original_txn.refresh_from_db(fields=["status", "reversed_by"])
+        if original_txn.status == WalletTransaction.STATUS_REVERSED:
+            raise ValueError("Transaction is already reversed")
+        if original_txn.reversed_by_id is not None:
+            # A completed credit that still points at a compensating row has had
+            # its unspent part taken back on expiry (take_back_expired_credit).
+            # Reversing it in full now would take that part a second time.
+            raise ValueError("Transaction has already been taken back on expiry")
+
         amount = original_txn.amount.amount
 
         # Take the currency from the WALLET, and assert the transaction agrees.
@@ -358,6 +380,21 @@ class WalletService:
                 f"spent — resolve manually rather than clamping to zero."
             )
 
+        # Live checkout holds don't move the balance, but they have promised part
+        # of it to an order being paid for. Taking that part back would make the
+        # capture fail after the customer paid. Voiding the holds instead isn't
+        # safe for the same reason, so refuse and let staff try again once the
+        # checkout has finished or its hold has lapsed.
+        from .tender_service import WalletTenderService
+
+        held = WalletTenderService.held_amount(wallet)
+        if new_balance < held:
+            raise CreditHeldAtCheckout(
+                f"This credit is being used at checkout right now "
+                f"({Money(held, currency)} held for an order in progress). "
+                f"Try again in {WalletTenderService.HOLD_MINUTES} minutes."
+            )
+
         reversal = WalletTransaction.objects.create(
             wallet=wallet,
             transaction_type=WalletTransaction.TYPE_REVERSAL,
@@ -368,6 +405,7 @@ class WalletService:
             description=reason or f"Reversal of transaction #{original_txn.id}",
             reference_id=original_txn.reference_id,
             reversed_by=None,
+            created_by=created_by,
         )
 
         # Mark the original as reversed, pointing to the reversal entry
@@ -395,6 +433,169 @@ class WalletService:
             f"(reversal txn={reversal.id})"
         )
         return reversal
+
+    @staticmethod
+    def unspent_credit_remaining(credit_txn, wallet=None):
+        """
+        Work out how much of one credit is still unspent, spending the oldest credit first.
+
+        A wallet is a single pooled balance, so "what is left of this credit"
+        needs a rule. The rule is first in, first out: spending uses up the
+        oldest credit first. What is left of this credit is then whatever the
+        wallet holds beyond the value that arrived after it, capped at the
+        credit itself (less anything already taken back) and never below zero::
+
+            min(credit - already taken back, max(0, balance - value added since))
+
+        "Value added since" counts later credits and refunds that are still on
+        the books (a reversed one counts nothing, a partly taken-back one only
+        what is left of it) and later increase adjustments. Debits, reversals
+        and decrease adjustments are already reflected in the balance.
+
+        Read-only. A caller that acts on the answer must hold the wallet lock so
+        the balance cannot move underneath it (take_back_expired_credit does).
+
+        Returns a Decimal in the wallet's currency.
+        """
+        from django.db.models import Q
+
+        if credit_txn.transaction_type not in (
+            WalletTransaction.TYPE_CREDIT,
+            WalletTransaction.TYPE_REFUND,
+        ):
+            raise ValueError(f"A {credit_txn.transaction_type} transaction is not a credit")
+        if credit_txn.status != WalletTransaction.STATUS_COMPLETED:
+            return Decimal("0")
+        if wallet is None:
+            wallet = CustomerWallet.objects.get(pk=credit_txn.wallet_id)
+
+        cap = credit_txn.amount.amount
+        if credit_txn.reversed_by_id is not None:
+            cap -= credit_txn.reversed_by.amount.amount
+        if cap <= 0:
+            return Decimal("0")
+
+        later_rows = (
+            WalletTransaction.objects.filter(
+                wallet_id=credit_txn.wallet_id,
+                status__in=(
+                    WalletTransaction.STATUS_COMPLETED,
+                    WalletTransaction.STATUS_REVERSED,
+                ),
+            )
+            .filter(
+                Q(created_at__gt=credit_txn.created_at)
+                | Q(created_at=credit_txn.created_at, pk__gt=credit_txn.pk)
+            )
+            .select_related("reversed_by")
+            .order_by("created_at", "pk")
+        )
+
+        added_since = Decimal("0")
+        previous_balance = credit_txn.balance_after.amount
+        for row in later_rows:
+            if row.transaction_type in (
+                WalletTransaction.TYPE_CREDIT,
+                WalletTransaction.TYPE_REFUND,
+            ):
+                if row.status == WalletTransaction.STATUS_COMPLETED:
+                    still_held = row.amount.amount
+                    if row.reversed_by_id is not None:
+                        still_held -= row.reversed_by.amount.amount
+                    added_since += max(still_held, Decimal("0"))
+            elif row.transaction_type == WalletTransaction.TYPE_ADJUSTMENT:
+                # The direction of an adjustment is only recorded in its
+                # balance_after (see adjust_balance); an increase is new value.
+                delta = row.balance_after.amount - previous_balance
+                if delta > 0:
+                    added_since += delta
+            previous_balance = row.balance_after.amount
+
+        left = wallet.available_balance.amount - added_since
+        return max(Decimal("0"), min(cap, left))
+
+    @staticmethod
+    @transaction.atomic
+    def take_back_expired_credit(credit_txn, reason="", created_by=None):
+        """
+        Take back what is left unspent of an expired credit, never more and never below zero.
+
+        Writes one compensating ``TYPE_REVERSAL`` row for the unspent part (see
+        :meth:`unspent_credit_remaining`) and points the credit's
+        ``reversed_by`` at it. That link is what makes this happen at most once
+        per credit: a credit already pointing at a compensating row is left
+        alone, and :meth:`reverse_transaction` refuses it too. The credit keeps
+        its ``completed`` status, because the part the customer spent was spent
+        legitimately.
+
+        Returns the compensating WalletTransaction, or None when nothing was
+        left to take back (spent, reversed, or already taken back).
+
+        Raises:
+            CreditHeldAtCheckout: a checkout is holding that credit right now;
+                the caller should try again on a later run.
+            WalletCurrencyMismatch: the credit is not in the wallet's currency.
+        """
+        wallet = CustomerWallet.objects.select_for_update().get(pk=credit_txn.wallet_id)
+
+        # Re-read under the wallet lock: every writer takes that lock first, so
+        # this is the copy that counts (same reasoning as reverse_transaction).
+        credit_txn.refresh_from_db(fields=["status", "reversed_by"])
+        if (
+            credit_txn.status != WalletTransaction.STATUS_COMPLETED
+            or credit_txn.reversed_by_id is not None
+        ):
+            return None
+
+        WalletService._assert_currency(wallet, credit_txn.amount.currency)
+        currency = str(wallet.available_balance.currency)
+
+        remaining = WalletService.unspent_credit_remaining(credit_txn, wallet=wallet)
+        if remaining <= 0:
+            return None
+        new_balance = wallet.available_balance.amount - remaining
+
+        # A live checkout hold has promised part of the balance to an order
+        # being paid for; taking it away now would fail that capture.
+        from .tender_service import WalletTenderService
+
+        held = WalletTenderService.held_amount(wallet)
+        if new_balance < held:
+            raise CreditHeldAtCheckout(
+                f"This credit is being used at checkout right now "
+                f"({Money(held, currency)} held for an order in progress). "
+                f"Try again in {WalletTenderService.HOLD_MINUTES} minutes."
+            )
+
+        take_back = WalletTransaction.objects.create(
+            wallet=wallet,
+            transaction_type=WalletTransaction.TYPE_REVERSAL,
+            amount=Money(remaining, currency),
+            balance_after=Money(new_balance, currency),
+            status=WalletTransaction.STATUS_COMPLETED,
+            source=credit_txn.source,
+            description=reason or f"Expired: unspent part of transaction #{credit_txn.id}",
+            reference_id=credit_txn.reference_id,
+            created_by=created_by,
+        )
+
+        credit_txn.reversed_by = take_back
+        credit_txn.save(_allow_update=True, update_fields=["reversed_by"])
+
+        wallet.available_balance = Money(new_balance, currency)
+        wallet.save(
+            update_fields=[
+                "available_balance",
+                "available_balance_currency",
+                "updated_at",
+            ]
+        )
+
+        logger.info(
+            f"Took back {remaining} {currency} of expired transaction #{credit_txn.id} "
+            f"(txn={take_back.id})"
+        )
+        return take_back
 
     ADJUST_INCREASE = "increase"
     ADJUST_DECREASE = "decrease"

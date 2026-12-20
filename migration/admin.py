@@ -15,6 +15,7 @@ from django.utils import timezone
 from django.utils.html import conditional_escape, format_html
 from django.utils.translation import gettext_lazy as _
 
+from core.spreadsheet_safety import safe_csv_writer
 from staff_roles.admin_gates import GatedAdminViewMixin
 
 from .models import MigrationJob, MigrationLog, MigrationMapping, MigrationStep
@@ -75,6 +76,8 @@ class MigrationJobAdmin(GatedAdminViewMixin, admin.ModelAdmin):
         # change permission read those credentials and nominate arbitrary
         # affiliates and user accounts for deletion by the next rollback.
         "connection_config",
+        # Written by the migration itself; an upload here would be served from media.
+        "report_file",
     ]
 
     # Custom template for list view
@@ -2114,8 +2117,6 @@ class MigrationJobAdmin(GatedAdminViewMixin, admin.ModelAdmin):
 
     def download_report(self, request, job_id):
         """Download migration report as CSV or PDF"""
-        import csv
-
         from django.http import HttpResponse
 
         job = get_object_or_404(MigrationJob, pk=job_id)
@@ -2128,7 +2129,8 @@ class MigrationJobAdmin(GatedAdminViewMixin, admin.ModelAdmin):
         response = HttpResponse(content_type="text/csv")
         response["Content-Disposition"] = f'attachment; filename="migration_report_{job.id}.csv"'
 
-        writer = csv.writer(response)
+        # Error messages quote names and values from the other platform's data.
+        writer = safe_csv_writer(response)
 
         # Job metadata
         writer.writerow(["Migration Report"])
@@ -2345,8 +2347,6 @@ class MigrationJobAdmin(GatedAdminViewMixin, admin.ModelAdmin):
 
     def download_logs(self, request, job_id):
         """Download migration logs as CSV"""
-        import csv
-
         from django.http import HttpResponse
 
         job = get_object_or_404(MigrationJob, pk=job_id)
@@ -2354,7 +2354,7 @@ class MigrationJobAdmin(GatedAdminViewMixin, admin.ModelAdmin):
         response = HttpResponse(content_type="text/csv")
         response["Content-Disposition"] = f'attachment; filename="migration_logs_{job.id}.csv"'
 
-        writer = csv.writer(response)
+        writer = safe_csv_writer(response)
         writer.writerow(["Timestamp", "Level", "Message", "Source Type", "Source ID", "Action"])
 
         for log in job.logs.all().order_by("timestamp"):

@@ -122,6 +122,7 @@
 
     <form method="post" id="returnrequest_form" enctype="multipart/form-data">
         {% csrf_token %}
+        {{ adminform.form.loaded_status }}
 
         <!-- Tab Navigation -->
         <div class="admin-tabs" role="tablist">
@@ -386,6 +387,7 @@
 
     <form method="post" id="returnrequest_form" enctype="multipart/form-data">
         {% csrf_token %}
+        {{ adminform.form.loaded_status }}
         {% for fieldset in adminform %}
         <div class="form-card">
             <h2>

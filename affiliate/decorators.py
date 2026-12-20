@@ -11,6 +11,8 @@ from django.core.cache import cache
 from django.http import HttpResponse
 from django.utils.translation import gettext as _
 
+from core.client_ip import client_ip
+
 logger = logging.getLogger(__name__)
 
 
@@ -73,25 +75,12 @@ def rate_limit(max_requests=100, window_seconds=60, key_prefix="rate_limit"):
 
 def get_client_ip(request):
     """
-    Extract client IP address from request.
+    The visitor's IP address (core.client_ip), for rate limits and click logs.
 
-    Handles X-Forwarded-For header for proxied requests.
-
-    Args:
-        request: Django HttpRequest object
-
-    Returns:
-        str: Client IP address
+    Never the X-Forwarded-For header: a visitor writes it, so each made-up
+    value would be a fresh rate-limit allowance.
     """
-    x_forwarded_for = request.META.get("HTTP_X_FORWARDED_FOR")
-
-    if x_forwarded_for:
-        # X-Forwarded-For can contain multiple IPs, get the first one
-        ip = x_forwarded_for.split(",")[0].strip()
-    else:
-        ip = request.META.get("REMOTE_ADDR", "0.0.0.0")
-
-    return ip
+    return client_ip(request) or "0.0.0.0"
 
 
 def track_affiliate_click(view_func):

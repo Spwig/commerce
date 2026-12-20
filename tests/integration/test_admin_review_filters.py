@@ -8,7 +8,9 @@ import pytest
 from django.urls import reverse
 
 from affiliate.models import Commission, OrderReferral
-from tests.factories import CustomerSubscriptionFactory, OrderFactory
+from subscriptions.events import SubscriptionEventType
+from subscriptions.models import SubscriptionWebhookEvent
+from tests.factories import BillingCycleLogFactory, CustomerSubscriptionFactory, OrderFactory
 from tests.integration.test_affiliate_referrals import _link
 
 pytestmark = [pytest.mark.django_db, pytest.mark.integration]
@@ -59,3 +61,44 @@ def test_subscriptions_whose_first_order_was_never_paid(staff):
     result = _filtered(staff, name, **{"first-order": "unpaid"})
     assert result["count"] == 1
     assert unpaid.user.email in result["html"]
+
+
+def test_subscriptions_with_no_payment_recorded(staff):
+    """Started through the 1.9.1 API or added by staff, or with an order nobody paid."""
+    unpaid = [
+        CustomerSubscriptionFactory(),  # no order: the API, or added in the admin
+        CustomerSubscriptionFactory(originating_order=OrderFactory(payment_status="unpaid")),
+        CustomerSubscriptionFactory(originating_order=OrderFactory(payment_status="refunded")),
+    ]
+    declined = CustomerSubscriptionFactory()
+    BillingCycleLogFactory(subscription=declined, failed=True)
+    unpaid.append(declined)
+
+    paid = [
+        CustomerSubscriptionFactory(originating_order=OrderFactory(payment_status="paid")),
+        CustomerSubscriptionFactory(
+            originating_order=OrderFactory(payment_status="partially_refunded")
+        ),
+    ]
+    renewed = CustomerSubscriptionFactory()
+    BillingCycleLogFactory(subscription=renewed, status="successful")
+    confirmed = CustomerSubscriptionFactory(provider_mode="native")
+    SubscriptionWebhookEvent.objects.create(
+        event_id="evt_paid_by_the_provider",
+        event_type=SubscriptionEventType.PAYMENT_SUCCEEDED.value,
+        source="webhook",
+        subscription=confirmed,
+        status="processed",
+    )
+    paid += [renewed, confirmed]
+
+    page = staff.get(reverse("admin:subscriptions_customersubscription_changelist"))
+    assert '<option value="no_payment">No payment recorded</option>' in page.content.decode()
+
+    name = "subscriptions:filter_customer_subscriptions"
+    result = _filtered(staff, name, **{"first-order": "no_payment"})
+    assert result["count"] == len(unpaid)
+    for subscription in unpaid:
+        assert subscription.user.email in result["html"]
+    for subscription in paid:
+        assert subscription.user.email not in result["html"]

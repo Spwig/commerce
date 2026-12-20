@@ -43,6 +43,12 @@ When maintenance mode is active, every page of your storefront (the shop, produc
 
 Customers who are mid-session or mid-checkout at the moment maintenance mode is enabled will also see the maintenance page on their next request. No in-progress orders are lost — the data is still there when you disable maintenance mode.
 
+### What stays available
+
+During maintenance mode your admin, including its sign-in page, the API used by headless storefronts and mobile apps, and the webhooks that payment and shipping providers send to you stay reachable, so you can still work and orders in progress can settle. This also holds when your store uses a market or sub-folder in its web address, such as `/nz/...` or `/shop/...`. (In earlier versions the admin sign-in page could show the maintenance page there.)
+
+While a **restore** runs, the store is stricter: the API and webhooks answer "try again in a few minutes" (HTTP 503), including the ones under a market address like `/nz/api/`, so that nothing is written and then lost. Payment providers try again later on their own.
+
 ## Disabling maintenance mode
 
 1. Navigate to **Management > System Metrics**

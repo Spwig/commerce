@@ -9,7 +9,9 @@ import logging
 
 from celery import shared_task
 from django.db import transaction
+from django.db.models import F, Q
 from django.utils import timezone
+from django.utils.translation import gettext as _
 
 from core.utils import get_default_currency
 
@@ -43,29 +45,96 @@ def process_payout(self, payout_id: int, provider_account_id: int = None):
     Returns:
         dict: Processing result with status and details
     """
-    from affiliate.models import Payout
+    from affiliate.models import Affiliate, Payout
+    from affiliate.services.payouts import (
+        hold_payout_for_review,
+        provider_request_id_for,
+        reconcile_payout,
+    )
 
     from .loader import get_provider_class
     from .models import PayoutProviderAccount
-    from .providers.base import PayoutMethod, PayoutRecipient, PayoutRequest
 
     logger.info(f"Processing payout {payout_id}")
 
     try:
         with transaction.atomic():
+            # The affiliate first, then the payout: the order the payout service
+            # locks them in.
+            affiliate_id = Payout.objects.values_list("affiliate_id", flat=True).get(id=payout_id)
+            Affiliate.objects.select_for_update(no_key=True).get(id=affiliate_id)
             payout = (
                 Payout.objects.select_for_update().select_related("affiliate").get(id=payout_id)
             )
 
-            # Check if already processed. Holding the row lock while we re-check
+            # Only a pending payout is sent. Holding the row lock while we re-check
             # and claim the payout means a concurrent duplicate delivery or a
             # retry racing the original cannot both pass this guard and call
-            # create_payout, which would double-pay the affiliate.
-            if payout.status in ("completed", "processing"):
-                logger.warning(f"Payout {payout_id} already {payout.status}, skipping")
+            # create_payout, which would double-pay the affiliate. A failed or
+            # cancelled payout has given its commissions back to the affiliate's
+            # balance, so sending it would pay for them twice.
+            if payout.status != "pending" or payout.held_for_review:
+                logger.warning(f"Payout {payout_id} is {payout.status}, not pending; skipping")
                 return {
                     "success": False,
                     "error": f"Payout already {payout.status}",
+                    "payout_id": payout_id,
+                }
+
+            # Claimed before but with no request id: an attempt from before 1.9.2,
+            # under a batch id no provider can look up. It may have been paid, so
+            # it is held, still pending, for staff to check with the provider.
+            if not payout.provider_request_id and payout.processed_at:
+                from affiliate.services.payouts import _append_note
+
+                payout.held_for_review = True
+                payout.internal_notes = _append_note(
+                    payout.internal_notes,
+                    "Held, not sent: an earlier attempt before 1.9.2 may have reached the "
+                    "payout provider, under an id that cannot be looked up. Check with the "
+                    "provider, then complete or cancel it.",
+                )
+                payout.save(update_fields=["held_for_review", "internal_notes"])
+                logger.warning(f"Payout {payout_id} held: attempted before 1.9.2")
+                return {
+                    "success": False,
+                    "error": "Attempted before 1.9.2",
+                    "payout_id": payout_id,
+                    "held": True,
+                }
+
+            # An affiliate who is not active (suspended, say) is not paid: the
+            # payout is held, still pending, for staff to decide.
+            if payout.affiliate.status != "active":
+                from affiliate.services.payouts import _append_note
+
+                payout.held_for_review = True
+                payout.internal_notes = _append_note(
+                    payout.internal_notes,
+                    f"Held, not sent: the affiliate is {payout.affiliate.status}.",
+                )
+                payout.save(update_fields=["held_for_review", "internal_notes"])
+                logger.warning(f"Payout {payout_id} held: affiliate not active")
+                return {
+                    "success": False,
+                    "error": "Affiliate is not active",
+                    "payout_id": payout_id,
+                    "held": True,
+                }
+
+            # Never pay more than the approved commissions it is for: an order
+            # refunded since takes its commission out, and a payout with nothing
+            # left is cancelled.
+            if reconcile_payout(payout, source="Before sending") is None:
+                reason = (
+                    "nothing left to pay"
+                    if payout.status == "cancelled"
+                    else "needs review, see its internal notes"
+                )
+                logger.warning(f"Payout {payout_id} not sent: {reason}")
+                return {
+                    "success": False,
+                    "error": f"Payout {payout.status}: {reason}",
                     "payout_id": payout_id,
                 }
 
@@ -78,17 +147,50 @@ def process_payout(self, payout_id: int, provider_account_id: int = None):
 
     affiliate = payout.affiliate
 
+    # A payout with a provider request id was sent on an earlier attempt, whose
+    # outcome is unknown. Nothing that goes wrong now proves the provider does
+    # not have it.
+    sent_before = bool(payout.provider_request_id)
+
+    def give_up(message, provider_response=None):
+        """Fail the payout, or, once it may be with the provider, try again and then hold it."""
+        if sent_before:
+            raise RuntimeError(f"{message} (an earlier attempt may have reached the provider)")
+        payout.mark_as_failed(
+            notes=_("The payment provider did not accept this payout."),
+            provider_response=provider_response,
+            detail=message,
+        )
+        return {"success": False, "error": message, "payout_id": payout_id}
+
     # Everything below runs after the payout has already been claimed as
     # 'processing'. It must all sit inside this try: an exception during provider
     # lookup, instantiation, or request construction would otherwise escape, and
     # because the task autoretries on any Exception the retry would hit the
-    # 'already processing, skipping' guard above and abandon the payout forever
+    # 'not pending, skipping' guard above and abandon the payout forever
     # (the sync fallback only rescues rows that have a provider_reference, which
-    # such a payout never gets). Catching here marks it failed first, so the
-    # retry re-enters past the guard and reprocesses.
+    # such a payout never gets). Catching here puts it back to pending, still
+    # holding its commissions, so the retry re-enters past the guard and
+    # reprocesses; only when the retries run out is it marked failed.
     try:
-        # Determine provider account
-        if provider_account_id:
+        # Determine provider account. One sent before goes only through the
+        # account it was sent through: only that provider can recognise it, and
+        # another would pay it again.
+        if sent_before:
+            provider_account = payout.provider_account
+            if provider_account is None or not provider_account.is_active:
+                hold_payout_for_review(
+                    payout,
+                    "It was sent through a payout provider account that is now removed or "
+                    "switched off. Check with that provider before doing anything else.",
+                )
+                return {
+                    "success": False,
+                    "payout_id": payout_id,
+                    "error": "Provider account of an earlier send is not active",
+                    "held": True,
+                }
+        elif provider_account_id:
             try:
                 provider_account = PayoutProviderAccount.objects.get(
                     id=provider_account_id, is_active=True
@@ -98,12 +200,7 @@ def process_payout(self, payout_id: int, provider_account_id: int = None):
                 logger.error(error_msg)
                 # The payout was already claimed as 'processing' above; without
                 # this it would be stuck there forever.
-                payout.mark_as_failed(notes=error_msg)
-                return {
-                    "success": False,
-                    "error": "Provider account not found",
-                    "payout_id": payout_id,
-                }
+                return give_up(error_msg)
         else:
             # Auto-select based on affiliate's payment method
             provider_account = _get_provider_for_affiliate(affiliate)
@@ -111,8 +208,7 @@ def process_payout(self, payout_id: int, provider_account_id: int = None):
         if not provider_account:
             error_msg = f"No active provider found for payment method: {affiliate.payment_method}"
             logger.error(error_msg)
-            payout.mark_as_failed(notes=error_msg)
-            return {"success": False, "error": error_msg, "payout_id": payout_id}
+            return give_up(error_msg)
 
         # Get provider class and instantiate
         provider_class = get_provider_class(
@@ -122,48 +218,83 @@ def process_payout(self, payout_id: int, provider_account_id: int = None):
         if not provider_class:
             error_msg = f"Provider class not found for type: {provider_account.provider_type}"
             logger.error(error_msg)
-            payout.mark_as_failed(notes=error_msg)
-            return {"success": False, "error": error_msg, "payout_id": payout_id}
+            return give_up(error_msg)
 
         # Instantiate provider with credentials
         config = provider_account.credentials
         config.update(provider_account.settings)
         provider = provider_class(config)
 
-        # Build recipient info
-        recipient = PayoutRecipient(
-            affiliate_id=affiliate.id,
-            email=affiliate.paypal_email or affiliate.user.email,
-            bank_account_holder=affiliate.bank_account_holder,
-            bank_account_number=affiliate.bank_account_number,
-            bank_routing_code=affiliate.bank_routing_code,
-            bank_swift_code=affiliate.bank_swift_code,
-            bank_country=affiliate.bank_country or affiliate.country,
-        )
+        # What is sent: recipient, method and amount. Its reference is set once
+        # the payout has one, below.
+        payout_request = _payout_request(payout, sent_before=sent_before)
+        recipient, payout_method = payout_request.recipient, payout_request.method
 
-        # Determine payout method
-        if affiliate.payment_method == "paypal":
-            payout_method = PayoutMethod.PAYPAL
-        else:
-            payout_method = PayoutMethod.BANK_TRANSFER
-
-        # Create payout request
-        payout_request = PayoutRequest(
-            payout_id=payout.id,
-            recipient=recipient,
-            amount=payout.amount,
-            currency=payout.currency or get_default_currency(),
-            reference=f"SPWIG-PAYOUT-{payout.id}",
-            method=payout_method,
-            note=f"Commission payout for {affiliate.company_name or affiliate.user.email}",
-            metadata={
-                "affiliate_id": affiliate.id,
-                "payout_id": payout.id,
-            },
-        )
-
-        # Mark as processing before API call
-        payout.mark_as_processing(provider_account=provider_account)
+        # The reference the provider knows this payout by. Made once and kept,
+        # so a retry sends it under the same one and the provider can refuse to
+        # pay it twice.
+        # Recorded with the provider account under the payout's lock, and only
+        # if it is still processing: staff may have cancelled it meanwhile.
+        # Where it goes. A retry goes to the same place: if the affiliate's
+        # details changed since the first send, it is held for staff instead.
+        shown_destination, fingerprint = _destination(payout_method, recipient)
+        other_account = other_destination = False
+        with transaction.atomic():
+            locked = Payout.objects.select_for_update().get(id=payout_id)
+            if locked.status != "processing" or locked.held_for_review:
+                logger.warning(f"Payout {payout_id} is {locked.status}; not sending it")
+                return {
+                    "success": False,
+                    "error": f"Payout {locked.status}",
+                    "payout_id": payout_id,
+                }
+            # Sent through another account meanwhile: never send it through two
+            other_account = bool(
+                locked.provider_request_id and locked.provider_account_id != provider_account.id
+            )
+            other_destination = bool(
+                locked.provider_request_id
+                and locked.destination_fingerprint
+                and locked.destination_fingerprint != fingerprint
+            )
+            if not other_account and not other_destination:
+                provider_request_id_for(locked)
+                locked.provider_account = provider_account
+                if not locked.destination_fingerprint:
+                    locked.destination = shown_destination
+                    locked.destination_fingerprint = fingerprint
+                locked.save(
+                    update_fields=[
+                        "provider_request_id",
+                        "provider_account",
+                        "destination",
+                        "destination_fingerprint",
+                    ]
+                )
+        if other_destination:
+            hold_payout_for_review(
+                payout,
+                f"The affiliate's payout details changed after it was first sent "
+                f"(to {payout.destination}). It was not sent again.",
+            )
+            return {
+                "success": False,
+                "payout_id": payout_id,
+                "error": "Payout details changed since the first send",
+                "held": True,
+            }
+        if other_account:
+            hold_payout_for_review(
+                payout, "It was sent through another payout provider account meanwhile."
+            )
+            return {
+                "success": False,
+                "payout_id": payout_id,
+                "error": "Sent through another provider account",
+                "held": True,
+            }
+        payout.refresh_from_db()
+        payout_request.reference = payout.provider_request_id
 
         # Call provider
         result = provider.create_payout(payout_request)
@@ -181,11 +312,14 @@ def process_payout(self, payout_id: int, provider_account_id: int = None):
                 )
                 logger.info(f"Payout {payout_id} completed immediately")
             else:
-                # Still processing - save the reference for webhook updates
-                payout.save()
+                # Still processing - save the reference for webhook updates. Only
+                # these fields: a webhook may have moved the status on meanwhile.
+                payout.save(update_fields=["provider_reference", "provider_response"])
                 logger.info(
                     f"Payout {payout_id} submitted, awaiting confirmation. Ref: {result.provider_reference}"
                 )
+                if not result.provider_reference:
+                    hold_payout_for_review(payout, result.message or "No provider reference")
 
             return {
                 "success": True,
@@ -195,29 +329,49 @@ def process_payout(self, payout_id: int, provider_account_id: int = None):
                 "message": result.message,
             }
         else:
-            # Provider returned failure
-            payout.mark_as_failed(
-                notes=result.message or "Provider returned failure",
-                provider_response=result.raw_response,
-            )
-            logger.error(f"Payout {payout_id} failed: {result.message}")
-
+            message = result.message or "Provider returned failure"
+            logger.error(f"Payout {payout_id} failed: {message}")
+            # Only a provider that reports a failure solely when it sent nothing
+            # can be taken at its word; for any other, a lost answer may look
+            # the same as a refusal, so staff check it.
+            if not getattr(provider, "REPORTS_DEFINITE_FAILURES", False):
+                hold_payout_for_review(payout, f"The provider reported a failure: {message}")
+                return {"success": False, "payout_id": payout_id, "error": message, "held": True}
+            # On the first attempt that is a refusal; on a later one (a sign-in
+            # failure, say) the earlier attempt may still be paid, so give_up
+            # retries and then holds it instead.
             return {
-                "success": False,
-                "payout_id": payout_id,
-                "error": result.message,
+                **give_up(message, provider_response=result.raw_response),
                 "raw_response": result.raw_response,
             }
 
     except Exception as e:
         logger.error(f"Error processing payout {payout_id}: {e}", exc_info=True)
 
-        # Mark as failed
-        payout.mark_as_failed(notes=str(e))
-
-        # Retry if not max retries
+        # Retry if not max retries. Back to pending rather than failed: a failed
+        # payout gives its commissions back, and the affiliate could request them
+        # again before the retry sends this one.
         if self.request.retries < self.max_retries:
+            # One never sent drops its claim time too: a pending payout that has
+            # one, but no request id, was attempted before 1.9.2 (see above).
+            Payout.objects.filter(id=payout_id, status="processing", provider_request_id="").update(
+                status="pending", processed_at=None
+            )
+            Payout.objects.filter(id=payout_id, status="processing").update(status="pending")
             raise self.retry(exc=e)
+
+        # Out of retries. Once it has been sent, the provider may have it: it is
+        # kept for staff to check rather than failed, which would give its
+        # commissions back while the provider may still pay it.
+        payout.refresh_from_db()
+        if payout.provider_request_id:
+            hold_payout_for_review(payout, f"Last error: {e}")
+            return {"success": False, "payout_id": payout_id, "error": str(e), "held": True}
+
+        # Never sent: mark as failed, which gives the commissions back
+        payout.mark_as_failed(
+            notes=_("This payout could not be sent to the payment provider."), detail=str(e)
+        )
 
         return {"success": False, "payout_id": payout_id, "error": str(e)}
 
@@ -230,232 +384,30 @@ def process_payout(self, payout_id: int, provider_account_id: int = None):
 )
 def process_batch_payouts(self, payout_ids: list, provider_account_id: int):
     """
-    Process multiple payouts as a batch (optimized for PayPal).
+    Send several payouts, each through process_payout.
 
-    PayPal supports up to 15,000 payments per batch, making this much more
-    efficient than individual API calls.
+    Every payout is claimed, checked against its commissions, given its
+    provider request id and sent under its own lock, with its own retries, and
+    a cancelled one is never sent. No provider's batch call is relied on: one
+    batch that fails as a whole would fail every payout in it, and a batch sent
+    again could pay some of them twice.
 
     Args:
         payout_ids: List of Payout IDs to process
-        provider_account_id: Provider account to use for the batch
+        provider_account_id: Provider account to send them through
 
     Returns:
-        dict: Batch processing result
+        dict: The process_payout task queued for each payout
     """
-    from affiliate.models import Payout
-
-    from .loader import get_provider_class
-    from .models import PayoutProviderAccount
-    from .providers.base import PayoutMethod, PayoutRecipient, PayoutRequest
-
-    logger.info(
-        f"Processing batch of {len(payout_ids)} payouts with provider {provider_account_id}"
-    )
-
     if not payout_ids:
         return {"success": False, "error": "No payout IDs provided"}
 
-    try:
-        provider_account = PayoutProviderAccount.objects.get(id=provider_account_id, is_active=True)
-    except PayoutProviderAccount.DoesNotExist:
-        logger.error(f"Provider account {provider_account_id} not found or inactive")
-        return {"success": False, "error": "Provider account not found"}
-
-    # Get provider class
-    provider_class = get_provider_class(provider_account.provider_type, provider_account.component)
-
-    if not provider_class:
-        return {
-            "success": False,
-            "error": f"Provider class not found: {provider_account.provider_type}",
-        }
-
-    # Instantiate provider
-    config = provider_account.credentials
-    config.update(provider_account.settings)
-    provider = provider_class(config)
-
-    # Check if provider supports batch
-    if not hasattr(provider, "create_batch_payout"):
-        # Fall back to individual processing
-        logger.info(
-            f"Provider {provider_account.provider_type} doesn't support batch, processing individually"
-        )
-        results = []
-        for payout_id in payout_ids:
-            result = process_payout.delay(payout_id, provider_account_id)
-            results.append({"payout_id": payout_id, "task_id": str(result.id)})
-        return {"success": True, "message": "Queued for individual processing", "tasks": results}
-
-    # Load payouts. Only 'pending' rows are eligible. pending_ids is the
-    # candidate set; the actual set this worker claims (claimed_ids, computed
-    # under a row lock below) is what every later status update targets, never
-    # the raw payout_ids, so we never force-process an id that was already
-    # completed/failed and never built into a request.
-    payouts = list(
-        Payout.objects.filter(id__in=payout_ids, status="pending").select_related("affiliate")
-    )
-
-    if not payouts:
-        return {"success": False, "error": "No pending payouts found"}
-
-    pending_ids = [payout.id for payout in payouts]
-
-    # Build payout requests
-    payout_requests = []
-    payout_map = {}  # Map payout id to payout for later update
-
-    for payout in payouts:
-        affiliate = payout.affiliate
-
-        recipient = PayoutRecipient(
-            affiliate_id=affiliate.id,
-            email=affiliate.paypal_email or affiliate.user.email,
-            bank_account_holder=affiliate.bank_account_holder,
-            bank_account_number=affiliate.bank_account_number,
-            bank_routing_code=affiliate.bank_routing_code,
-            bank_swift_code=affiliate.bank_swift_code,
-            bank_country=affiliate.bank_country or affiliate.country,
-        )
-
-        reference = f"SPWIG-PAYOUT-{payout.id}"
-
-        payout_request = PayoutRequest(
-            payout_id=payout.id,
-            recipient=recipient,
-            amount=payout.amount,
-            currency=payout.currency or get_default_currency(),
-            reference=reference,
-            method=PayoutMethod.PAYPAL
-            if affiliate.payment_method == "paypal"
-            else PayoutMethod.BANK_TRANSFER,
-            note=f"Commission payout for {affiliate.company_name or affiliate.user.email}",
-            metadata={"affiliate_id": affiliate.id, "payout_id": payout.id},
-        )
-
-        payout_requests.append(payout_request)
-        payout_map[payout.id] = payout
-
-    # The exact set of ids this worker wins the claim for. Only these are ever
-    # submitted to the provider or touched by any later status update.
-    claimed_ids = []
-
-    try:
-        # Claim only the rows we actually win. select_for_update locks the
-        # still-pending rows so a concurrent batch sharing an id cannot also
-        # claim it; claimed_ids is the precise rowset this worker owns. A
-        # conditional UPDATE ... WHERE status='pending' alone cannot tell us
-        # which rows it changed, so a losing concurrent batch would still submit
-        # its prebuilt request for that id = double payment. Locking and reading
-        # the pending rows first gives us that set. The lock is released when the
-        # atomic block commits status='processing'; that claim is durable, so we
-        # deliberately do NOT hold the lock across the provider network call.
-        with transaction.atomic():
-            locked = list(
-                Payout.objects.select_for_update().filter(id__in=pending_ids, status="pending")
-            )
-            claimed_ids = [payout.id for payout in locked]
-            if claimed_ids:
-                Payout.objects.filter(id__in=claimed_ids).update(
-                    status="processing",
-                    processed_at=timezone.now(),
-                    provider_account=provider_account,
-                )
-
-        if not claimed_ids:
-            # Every candidate row was won by a concurrent batch; submit nothing.
-            return {"success": False, "error": "No pending payouts found"}
-
-        # Restrict the submission set to the rows we actually claimed. Rows won
-        # by another worker were left untouched and must never be sent to the
-        # provider.
-        claimed_set = set(claimed_ids)
-        payout_requests = [req for req in payout_requests if req.payout_id in claimed_set]
-
-        # Call batch payout
-        batch_result = provider.create_batch_payout(payout_requests)
-
-        if batch_result.success:
-            # Inspect per-item results so requests the provider skipped/rejected
-            # (e.g. a recipient with no PayPal email) are not recorded as
-            # submitted payouts. Fall back to treating the whole batch as
-            # submitted only when the provider returns no per-item detail.
-            submitted_ids = []
-            failed_items = []  # (payout_id, message)
-            if batch_result.results and len(batch_result.results) == len(payout_requests):
-                for req, item_result in zip(payout_requests, batch_result.results, strict=True):
-                    if item_result.success:
-                        submitted_ids.append(req.payout_id)
-                    else:
-                        failed_items.append((req.payout_id, item_result.message))
-            else:
-                submitted_ids = list(claimed_ids)
-
-            if submitted_ids:
-                # Every payout in the batch shares the one batch_reference, so it
-                # cannot uniquely identify a payout for item-level webhooks.
-                # Persist the unique per-item reference (echoed by the provider as
-                # sender_item_id) on each payout so item events resolve to exactly
-                # one record, while the batch reference drives batch-level events.
-                submitted_payouts = []
-                for payout_id in submitted_ids:
-                    payout = payout_map[payout_id]
-                    payout.reference = f"SPWIG-PAYOUT-{payout.id}"
-                    payout.provider_reference = batch_result.batch_reference or ""
-                    payout.provider_response = batch_result.raw_response or {}
-                    submitted_payouts.append(payout)
-                Payout.objects.bulk_update(
-                    submitted_payouts, ["reference", "provider_reference", "provider_response"]
-                )
-
-            for failed_id, message in failed_items:
-                Payout.objects.filter(id=failed_id).update(
-                    status="failed",
-                    notes=message or "Payout skipped by provider",
-                    provider_response=batch_result.raw_response or {},
-                )
-
-            logger.info(
-                f"Batch payout submitted. Ref: {batch_result.batch_reference}. "
-                f"Submitted: {len(submitted_ids)}, skipped: {len(failed_items)}"
-            )
-
-            return {
-                "success": True,
-                "batch_reference": batch_result.batch_reference,
-                "message": batch_result.message,
-                "count": len(submitted_ids),
-                "failed_count": len(failed_items),
-            }
-        else:
-            # Batch was rejected outright by the provider - mark the claimed
-            # set failed (never the raw payout_ids or rows won by another worker).
-            Payout.objects.filter(id__in=claimed_ids).update(
-                status="failed",
-                notes=batch_result.message or "Batch submission failed",
-                provider_response=batch_result.raw_response or {},
-            )
-
-            logger.error(f"Batch payout failed: {batch_result.message}")
-
-            return {"success": False, "error": batch_result.message, "count": len(claimed_ids)}
-
-    except Exception as e:
-        logger.error(f"Error processing batch payout: {e}", exc_info=True)
-
-        if self.request.retries < self.max_retries:
-            # Restore the claimed payouts to 'pending' so the retried invocation
-            # can resubmit them. Marking them 'failed' here would make the retry
-            # filter (status="pending") find nothing and submit nothing. Only the
-            # rows this worker claimed are restored; rows won by another worker
-            # stay untouched.
-            Payout.objects.filter(id__in=claimed_ids, status="processing").update(status="pending")
-            raise self.retry(exc=e)
-
-        # Retries exhausted - now it is safe to record the failure.
-        Payout.objects.filter(id__in=claimed_ids).update(status="failed", notes=str(e))
-
-        return {"success": False, "error": str(e)}
+    tasks = []
+    for payout_id in payout_ids:
+        result = process_payout.delay(payout_id, provider_account_id)
+        tasks.append({"payout_id": payout_id, "task_id": str(result.id)})
+    logger.info(f"Queued {len(tasks)} payout(s) to send one by one")
+    return {"success": True, "message": "Queued for individual processing", "tasks": tasks}
 
 
 @shared_task(
@@ -490,7 +442,7 @@ def sync_payout_status(self, payout_id: int):
     if not payout.provider_account:
         return {"success": False, "error": "No provider account associated"}
 
-    if not payout.provider_reference:
+    if not payout.provider_reference and not payout.provider_request_id:
         return {"success": False, "error": "No provider reference to sync"}
 
     provider_account = payout.provider_account
@@ -506,6 +458,9 @@ def sync_payout_status(self, payout_id: int):
     provider = provider_class(config)
 
     try:
+        if not payout.provider_reference:
+            return _find_unconfirmed_payout(payout, provider)
+
         result = provider.get_payout_status(payout.provider_reference)
 
         if result.success:
@@ -561,13 +516,50 @@ def sync_pending_payout_statuses():
     # (gives webhooks time to arrive first)
     cutoff_time = timezone.now() - timedelta(minutes=5)
 
-    processing_payouts = (
-        Payout.objects.filter(
-            status="processing", provider_reference__isnull=False, processed_at__lt=cutoff_time
+    now = timezone.now()
+
+    def least_recently_checked(payouts, limit=100):
+        # The ones asked about longest ago (or never) first, so every eligible
+        # payout is asked about in turn, not the same newest hundred each hour.
+        return list(
+            payouts.order_by(F("last_status_checked_at").asc(nulls_first=True), "id").values_list(
+                "id", flat=True
+            )[:limit]
         )
-        .exclude(provider_reference="")
-        .values_list("id", flat=True)[:100]
-    )  # Process 100 at a time
+
+    # Held payouts are left to staff: asking again would only add notes.
+    sent_and_waiting = least_recently_checked(
+        Payout.objects.filter(
+            status="processing",
+            provider_reference__isnull=False,
+            processed_at__lt=cutoff_time,
+            held_for_review=False,
+        ).exclude(provider_reference="")
+    )
+
+    # Payouts that were sent and then failed or were cancelled: a provider can
+    # still report one paid for a while (PayPal returns unclaimed money after 30
+    # days), which holds it for staff. Asked about for 45 days after sending. One
+    # never confirmed, with only the reference it was sent under, is looked up by it.
+    ended_but_sent = least_recently_checked(
+        Payout.objects.filter(
+            status__in=("failed", "cancelled"),
+            held_for_review=False,
+            processed_at__gte=now - timedelta(days=45),
+        ).exclude(provider_reference="", provider_request_id="")
+    )
+    # Sent, but never confirmed, half an hour on: looked up by the reference they
+    # were sent under where the provider can, otherwise held for staff.
+    unconfirmed = least_recently_checked(
+        Payout.objects.filter(
+            status="processing",
+            provider_reference="",
+            held_for_review=False,
+            processed_at__lt=now - timedelta(minutes=30),
+        ).exclude(provider_request_id="")
+    )
+    processing_payouts = sent_and_waiting + ended_but_sent + unconfirmed
+    Payout.objects.filter(id__in=processing_payouts).update(last_status_checked_at=now)
 
     synced = 0
     failed = 0
@@ -657,9 +649,35 @@ def handle_webhook_event(webhook_log_id: int):
         # resolve to exactly one payout (never an arbitrary .first()).
         event_type = event_data.get("event_type", "") or ""
         if "ITEM" in event_type.upper():
-            payouts = list(Payout.objects.filter(reference=payout_reference))
+            # The reference the payout was sent under (its provider request id,
+            # or the reference saved for payouts batched before 1.9.2)
+            payouts = list(
+                Payout.objects.filter(
+                    Q(provider_request_id=payout_reference) | Q(reference=payout_reference)
+                )
+            )
+            batch_reference = event_data.get("batch_reference")
+            if not payouts and batch_reference:
+                # A batch with a single payout: the item is that payout's
+                in_batch = list(Payout.objects.filter(provider_reference=batch_reference)[:2])
+                if len(in_batch) == 1:
+                    payouts = in_batch
         else:
             payouts = list(Payout.objects.filter(provider_reference=payout_reference))
+            request_reference = event_data.get("request_reference")
+            if not payouts and request_reference:
+                # Sent but never confirmed: it has no provider reference yet, only
+                # the reference it was sent under. Record the provider's now.
+                payouts = list(
+                    Payout.objects.filter(
+                        provider_request_id=request_reference, provider_reference=""
+                    )
+                )
+                Payout.objects.filter(pk__in=[p.pk for p in payouts]).update(
+                    provider_reference=payout_reference
+                )
+                for p in payouts:
+                    p.provider_reference = payout_reference
 
         if not payouts:
             webhook_log.payout_reference = payout_reference
@@ -676,13 +694,22 @@ def handle_webhook_event(webhook_log_id: int):
         # sync_payout_status, so a late/duplicate cancellation cannot regress an
         # already completed payout. Cancellations route through Payout.cancel(),
         # which reverts the related commissions.
-        new_status = _map_provider_status(provider_status)
         message = event_data.get("message", "")
         raw_data = event_data.get("raw_data", {})
 
         updated_ids = []
         for payout in payouts:
-            if _apply_provider_status(payout, new_status, message=message, raw_response=raw_data):
+            status, status_message = provider_status, message
+            if status is None and payout.provider_reference:
+                # The event does not say whether the money arrived (a PayPal
+                # batch event): ask the provider about the payout itself.
+                looked_up = provider.get_payout_status(payout.provider_reference)
+                if looked_up.success:
+                    status, status_message = looked_up.status, looked_up.message or message
+            new_status = _map_provider_status(status)
+            if _apply_provider_status(
+                payout, new_status, message=status_message, raw_response=raw_data
+            ):
                 updated_ids.append(payout.id)
             logger.info(f"Payout {payout.id} webhook processed; status={payout.status}")
 
@@ -704,6 +731,251 @@ def handle_webhook_event(webhook_log_id: int):
         webhook_log.processing_error = str(e)
         webhook_log.save()
         return {"success": False, "error": str(e)}
+
+
+def _destination(method, recipient):
+    """Where a payout goes: shown to staff partly hidden, and a fingerprint of all of it."""
+    import hashlib
+    import json
+
+    from .providers.base import PayoutMethod
+
+    if method == PayoutMethod.PAYPAL:
+        local, _at, domain = (recipient.email or "").partition("@")
+        shown = f"PayPal {local[:1]}***@{domain}" if domain else "PayPal (no address)"
+    else:
+        number = recipient.bank_account_number or ""
+        shown = f"Bank account ****{number[-4:]}"
+        if recipient.bank_country:
+            shown += f" ({recipient.bank_country})"
+    details = [
+        method.value,
+        (recipient.email or "").strip().lower(),
+        recipient.bank_account_holder or "",
+        recipient.bank_account_number or "",
+        recipient.bank_routing_code or "",
+        recipient.bank_swift_code or "",
+        recipient.bank_country or "",
+    ]
+    fingerprint = hashlib.sha256(json.dumps(details).encode()).hexdigest()
+    return shown, fingerprint
+
+
+def _payout_request(payout, *, sent_before):
+    """The PayoutRequest a payout is sent as, from the affiliate's details as they are now."""
+    from .providers.base import PayoutMethod, PayoutRecipient, PayoutRequest
+
+    affiliate = payout.affiliate
+    recipient = PayoutRecipient(
+        affiliate_id=affiliate.id,
+        email=affiliate.payment_email or affiliate.user.email,
+        bank_account_holder=affiliate.bank_account_holder,
+        bank_account_number=affiliate.bank_account_number,
+        bank_routing_code=affiliate.bank_routing_code,
+        bank_swift_code=affiliate.bank_swift_code,
+        bank_country=affiliate.bank_country,
+    )
+    method = (
+        PayoutMethod.PAYPAL if affiliate.payment_method == "paypal" else PayoutMethod.BANK_TRANSFER
+    )
+    return PayoutRequest(
+        payout_id=payout.id,
+        recipient=recipient,
+        amount=payout.amount,
+        currency=payout.currency or get_default_currency(),
+        reference=payout.provider_request_id,
+        method=method,
+        note=f"Commission payout for {affiliate.company_name or affiliate.user.email}",
+        metadata={
+            "affiliate_id": affiliate.id,
+            "payout_id": payout.id,
+            # Whether an earlier attempt may have reached the provider. A
+            # provider can then tell a sign-in failure on a first attempt (it
+            # certainly sent nothing) from one on a retry (unknown). Treat a
+            # missing value as "maybe sent".
+            "sent_before": sent_before,
+            # First sent with its reference itself as PayPal's batch id: retries
+            # keep that id.
+            "reference_is_batch_id": payout.legacy_batch_id,
+        },
+    )
+
+
+def _call_find_payout(provider, reference, request):
+    """provider.find_payout, given the request it would be sent as when it takes one.
+
+    Providers written before find_payout took a request still work: they are
+    called with the reference alone.
+    """
+    import inspect
+
+    try:
+        parameters = inspect.signature(provider.find_payout).parameters
+    except (TypeError, ValueError):
+        parameters = {}
+    takes_request = "request" in parameters or any(
+        p.kind is inspect.Parameter.VAR_KEYWORD for p in parameters.values()
+    )
+    if takes_request:
+        return provider.find_payout(reference, request=request)
+    return provider.find_payout(reference)
+
+
+def _find_unconfirmed_payout(payout, provider):
+    """Settle a payout sent but never confirmed, by looking it up under the reference it was sent under.
+
+    Found: its provider reference is recorded and its status applied, so a late
+    success on a payout already failed or cancelled holds it for staff. Certainly
+    not with the provider, or the provider cannot tell: held for staff, unless the
+    payout already failed or was cancelled, when it is left as it is.
+    """
+    from affiliate.services.payouts import hold_payout_for_review
+
+    if payout.held_for_review:
+        return {"success": False, "payout_id": payout.pk, "error": "Held for review"}
+    # The request as it would be sent, so the provider can also check the
+    # amount, currency and account of what it finds
+    request = _payout_request(payout, sent_before=True)
+    found = _call_find_payout(provider, payout.provider_request_id, request)
+    if found is None or not found.success:
+        reason = (
+            "The provider cannot look payouts up by the reference they were sent under."
+            if found is None
+            else f"The provider has no payout under that reference: {found.message}"
+        )
+        if payout.status in ("failed", "cancelled"):
+            return {"success": False, "payout_id": payout.pk, "error": reason}
+        hold_payout_for_review(payout, reason)
+        return {"success": False, "payout_id": payout.pk, "error": reason, "held": True}
+    type(payout).objects.filter(pk=payout.pk, provider_reference="").update(
+        provider_reference=found.provider_reference or ""
+    )
+    payout.refresh_from_db()
+    _apply_provider_status(
+        payout,
+        _map_provider_status(found.status),
+        message=found.message or "",
+        raw_response=found.raw_response,
+    )
+    return {"success": True, "payout_id": payout.pk, "new_status": payout.status}
+
+
+class CancelAnswer(str):
+    """The provider's answer to a cancel; ``money_moving`` when it says the payout is paid or being paid."""
+
+    money_moving = False
+
+
+def try_provider_cancel(payout):
+    """Ask the payout's provider to cancel it, before staff give its commissions back.
+
+    Notes the provider's answer on the payout and returns it, or None when the
+    payout was never with a provider or the provider cannot be asked. A provider
+    that cannot cancel (the money has gone) is answered as it is: staff decide.
+    A payout that went in one provider batch with others (before 1.9.2) is not
+    cancelled there, as that would cancel the others too; the answer says so.
+    """
+
+    from .loader import get_provider_class
+    from .providers.base import PayoutStatus
+
+    account = payout.provider_account
+    if account is None or not (payout.provider_reference or payout.provider_request_id):
+        return None
+    if not payout.provider_reference:
+        # Sent but never confirmed: ask the provider whether it has it before
+        # staff give the commissions back, as it may have paid it.
+        found = _find_before_cancelling(payout, account)
+        if found is not None:
+            _note_cancel_answer(payout, found)
+            return found
+        payout.refresh_from_db()
+    shared = (
+        type(payout)
+        .objects.filter(provider_reference=payout.provider_reference)
+        .exclude(pk=payout.pk)
+        .exists()
+    )
+    if shared:
+        # A batch sent before 1.9.2 holds other payouts, other affiliates'
+        # among them: cancelling it would cancel theirs too.
+        answer = (
+            "not asked: it went in one batch with other payouts, and cancelling the batch "
+            "would cancel theirs too. Cancel only its own item in the provider's dashboard"
+        )
+    else:
+        provider_class = get_provider_class(account.provider_type, account.component)
+        if not provider_class:
+            return None
+        config = account.credentials
+        config.update(account.settings)
+        try:
+            result = provider_class(config).cancel_payout(payout.provider_reference)
+            answer = CancelAnswer(
+                f"{'cancelled' if result.success else 'not cancelled'}: {result.message or ''}"
+            )
+            # It could not be cancelled because the money has gone or is going:
+            # its commissions are not given back
+            answer.money_moving = not result.success and result.status in (
+                PayoutStatus.COMPLETED,
+                PayoutStatus.PROCESSING,
+            )
+        except Exception as e:
+            logger.error(f"Cancelling payout {payout.pk} with its provider failed: {e}")
+            answer = f"could not be asked: {e}"
+    _note_cancel_answer(payout, answer)
+    return answer
+
+
+def _note_cancel_answer(payout, answer):
+    """Note the provider's answer on the payout, under the payout's row lock."""
+    from django.db import transaction
+
+    from affiliate.services.payouts import _append_note
+
+    with transaction.atomic():
+        locked = type(payout).objects.select_for_update().get(pk=payout.pk)
+        locked.internal_notes = _append_note(
+            locked.internal_notes,
+            f"Asked the payout provider to cancel it before giving its commissions back; "
+            f"it was {answer}",
+        )
+        locked.save(update_fields=["internal_notes"])
+    payout.refresh_from_db()
+
+
+def _find_before_cancelling(payout, account):
+    """For a payout with no provider reference yet: the answer to give, or None to go on and cancel.
+
+    Looks it up under the reference it was sent under. Found: its provider
+    reference is recorded and the cancel goes on. Not found, or the provider
+    cannot tell: the answer says it was not cancelled, and staff decide.
+    """
+    from .loader import get_provider_class
+
+    provider_class = get_provider_class(account.provider_type, account.component)
+    if not provider_class:
+        return None
+    config = account.credentials
+    config.update(account.settings)
+    provider = provider_class(config)
+    try:
+        found = _call_find_payout(
+            provider, payout.provider_request_id, _payout_request(payout, sent_before=True)
+        )
+    except Exception as e:
+        logger.error(f"Looking up payout {payout.pk} before cancelling failed: {e}")
+        return f"could not be asked: {e}"
+    if found is None or not found.success or not found.provider_reference:
+        return (
+            "not cancelled: the provider could not confirm it has this payout under the "
+            "reference it was sent under; check the provider before giving its commissions back"
+        )
+    type(payout).objects.filter(pk=payout.pk, provider_reference="").update(
+        provider_reference=found.provider_reference
+    )
+    payout.refresh_from_db()
+    return None
 
 
 def _get_provider_for_affiliate(affiliate):
@@ -758,31 +1030,46 @@ def _apply_provider_status(payout, new_status, message="", raw_response=None):
 
     Returns True if the payout status changed.
     """
+    from affiliate.services.payouts import hold_after_reversal
+
     raw_response = raw_response or {}
 
+    # The money reached the affiliate and was taken back, or a completed payout
+    # is reported failed or returned: staff decide what is owed.
+    if new_status == "reversed" or (
+        new_status in ("failed", "cancelled") and payout.status == "completed"
+    ):
+        return hold_after_reversal(payout, message or new_status, raw_response, report=new_status)
+
     if new_status == "completed" and payout.status != "completed":
-        payout.mark_as_completed(
+        # A failed or cancelled payout is held for staff instead: see
+        # complete_payout.
+        return payout.mark_as_completed(
             provider_reference=payout.provider_reference,
             provider_response=raw_response,
         )
-        return True
 
+    # A payout held for review keeps its hold: the transition notes what the
+    # provider said, and staff decide.
     if new_status == "failed" and payout.status not in ("completed", "failed"):
-        payout.mark_as_failed(
-            notes=message or "Provider reported failure",
+        return payout.mark_as_failed(
+            notes=_("The payment provider could not pay this payout."),
             provider_response=raw_response,
+            detail=message or "Provider reported failure",
         )
-        return True
 
     if new_status in ("returned", "cancelled") and payout.status not in (
         "completed",
         "failed",
         "cancelled",
     ):
-        payout.cancel(notes=message or f"Provider status: {new_status}")
+        changed = payout.cancel(
+            notes=_("The payment provider cancelled or returned this payout."),
+            detail=message or f"Provider status: {new_status}",
+        )
         payout.provider_response = raw_response
         payout.save(update_fields=["provider_response"])
-        return True
+        return changed
 
     # No status transition; persist the latest response for the audit trail.
     payout.provider_response = raw_response
@@ -813,6 +1100,7 @@ def _map_provider_status(provider_status):
         PayoutStatus.FAILED: "failed",
         PayoutStatus.CANCELLED: "cancelled",
         PayoutStatus.RETURNED: "cancelled",  # Map returned to cancelled
+        PayoutStatus.REVERSED: "reversed",  # Paid, then taken back: held for staff
     }
 
     return status_map.get(provider_status, "pending")

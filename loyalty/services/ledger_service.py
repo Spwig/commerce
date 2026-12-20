@@ -238,14 +238,33 @@ class LedgerService:
                 f"Released {transaction.points} pending points for member {transaction.member.id}"
             )
 
-    def expire_points(self, transaction: LoyaltyTransaction) -> LoyaltyTransaction:
+    def expire_points(self, transaction: LoyaltyTransaction) -> LoyaltyTransaction | None:
         """
-        Expire points from a transaction.
+        Expire what is left unspent of one earning lot, at most once.
 
-        Creates an expiration transaction.
+        Only the unspent remainder of the lot expires — points the member has
+        already spent stay spent (see ``points_expiry.unspent_points_remaining``,
+        oldest points are spent first), so the balance never goes below zero.
+
+        The expiry row points back at the lot through ``reversal_of``. The
+        unique constraint on that column means a lot can be compensated once —
+        expired, or revoked by a refund — and never twice, however many sweeps
+        run at the same time.
+
+        Returns:
+            The ``TYPE_EXPIRE`` transaction, or None when nothing was expired
+            (not an expirable lot, not yet due, already expired or revoked, or
+            nothing left unspent).
         """
-        if transaction.status == LoyaltyTransaction.STATUS_EXPIRED:
-            logger.warning(f"Transaction {transaction.id} already expired")
+        from loyalty.services.points_expiry import unspent_points_remaining
+
+        if (
+            transaction.transaction_type
+            not in (LoyaltyTransaction.TYPE_EARN, LoyaltyTransaction.TYPE_BONUS)
+            or transaction.points <= 0
+            or transaction.status != LoyaltyTransaction.STATUS_AVAILABLE
+        ):
+            logger.warning(f"Transaction {transaction.id} is not an expirable points lot")
             return None
 
         if not transaction.expires_at:
@@ -256,25 +275,37 @@ class LedgerService:
             logger.warning(f"Transaction {transaction.id} not yet expired")
             return None
 
-        description = f"Expired {transaction.points} points from transaction #{transaction.id}"
-
         with db_transaction.atomic():
+            # Every writer that moves points serialises on the balance row, so
+            # the balance read here cannot change before the expiry is written.
+            balance = self._get_locked_balance(transaction.member)
+
+            if LoyaltyTransaction.objects.filter(reversal_of=transaction).exists():
+                logger.info(f"Transaction {transaction.id} already expired or revoked")
+                return None
+
+            remaining = unspent_points_remaining(transaction, balance.available_points)
+            if remaining <= 0:
+                return None
+
             expiration = LoyaltyTransaction.objects.create(
                 member=transaction.member,
                 transaction_type=LoyaltyTransaction.TYPE_EXPIRE,
-                points=-transaction.points,  # Negative to subtract
+                points=-remaining,  # Negative to subtract
                 status=LoyaltyTransaction.STATUS_EXPIRED,
-                description=description,
+                description=(
+                    f"Expired {remaining} unspent of {transaction.points} points "
+                    f"from transaction #{transaction.id}"
+                ),
                 reason=f"Expiration of transaction #{transaction.id}",
+                reversal_of=transaction,
             )
 
-            # Update balance
-            balance = LoyaltyBalance.objects.get(member=transaction.member)
-            balance.available_points -= transaction.points
-            balance.lifetime_expired += transaction.points
-            balance.save()
+            balance.available_points -= remaining
+            balance.lifetime_expired += remaining
+            balance.save(update_fields=["available_points", "lifetime_expired", "updated_at"])
 
-            logger.info(f"Expired {transaction.points} points from transaction {transaction.id}")
+            logger.info(f"Expired {remaining} points from transaction {transaction.id}")
 
         return expiration
 

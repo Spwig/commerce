@@ -6,6 +6,7 @@ from django.utils import translation
 from django.utils.translation import get_supported_language_variant
 
 from core.translation_utils import get_primary_language
+from design.content_sanitizer import cached_rich_text
 
 # Map serializer field names to model field names where they differ
 _MODEL_FIELD_MAP = {
@@ -79,12 +80,16 @@ class TranslatedFieldsMixin:
         return self.get_translated_field(obj, "name", prefer_html=False)
 
     def get_translated_description(self, obj):
-        """Get translated description (prefers HTML)"""
-        return self.get_translated_field(obj, "description", prefer_html=True)
+        """Get translated description (prefers HTML), cleaned to the editor's formatting."""
+        return cached_rich_text(self.get_translated_field(obj, "description", prefer_html=True))
 
     def get_translated_short_description(self, obj):
-        """Get translated short description (prefers HTML)"""
-        return self.get_translated_field(obj, "short_description", prefer_html=True)
+        """Get translated short description (prefers HTML), cleaned to the editor's formatting."""
+        # Storefront scripts (quick view) insert it as HTML, and content stored
+        # before descriptions were cleaned on save may hold any markup.
+        return cached_rich_text(
+            self.get_translated_field(obj, "short_description", prefer_html=True)
+        )
 
     def get_translated_meta_title(self, obj):
         """Get translated meta title"""

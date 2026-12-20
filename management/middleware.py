@@ -37,7 +37,11 @@ class ManagementAccessMiddleware(MiddlewareMixin):
         unresolved/404 probes under /admin/management/ are still logged, not
         only successfully resolved management views.
         """
-        path = request.path
+        # path_info is the path the URL resolver routes; request.path also
+        # carries a market segment or deployment subpath (/shop/en/admin/…),
+        # and matching on it left those requests out of the access log. The
+        # log itself still records the full request.path.
+        path = request.path_info
         # Strip a leading locale prefix (e.g. /en, /zh-hans) if one is present.
         # get_language_from_path only returns a language for a genuine locale
         # segment, so /admin/... is never mistaken for a locale prefix.
@@ -78,13 +82,10 @@ class ManagementAccessMiddleware(MiddlewareMixin):
             logger.error(f"Failed to log management access: {e}")
 
     def get_client_ip(self, request):
-        """Get the real client IP address"""
-        x_forwarded_for = request.META.get("HTTP_X_FORWARDED_FOR")
-        if x_forwarded_for:
-            ip = x_forwarded_for.split(",")[0].strip()
-        else:
-            ip = request.META.get("REMOTE_ADDR", "127.0.0.1")
-        return ip
+        """The visitor's IP address (core.client_ip), never one a header claims."""
+        from core.client_ip import client_ip
+
+        return client_ip(request) or "127.0.0.1"
 
     def get_action_from_path(self, path):
         """Extract action type from request path"""

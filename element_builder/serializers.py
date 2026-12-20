@@ -5,6 +5,7 @@ DRF serializers for custom element API endpoints.
 Uses page_builder Element model for element tree structure.
 """
 
+from django.utils.translation import gettext_lazy as _
 from rest_framework import serializers
 
 from .models import CustomElement, ElementBinding
@@ -147,6 +148,16 @@ class ElementCreateSerializer(serializers.Serializer):
     content = serializers.JSONField(default=dict)
     parent_id = serializers.IntegerField(required=False, allow_null=True)
     order = serializers.IntegerField(default=0)
+
+    def validate_element_type(self, value):
+        """Refuse a type the builder doesn't know; it would be stored and rendered as sent."""
+        from page_builder.element_registry import is_known_element_type
+
+        if not is_known_element_type(value):
+            raise serializers.ValidationError(
+                _("Unknown element type. Choose an element from the builder's list.")
+            )
+        return value
 
 
 class BindingCreateSerializer(serializers.Serializer):

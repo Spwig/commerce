@@ -39,6 +39,7 @@ from django.core.exceptions import PermissionDenied
 from django.http import JsonResponse
 
 from staff_roles.services import has_category_access
+from staff_roles.storefront_tokens import is_storefront_token_sign_in
 
 
 def _forbidden(ajax):
@@ -108,12 +109,17 @@ def requires_permission(*perms, ajax=False):
     """Require the user to hold every Django permission in ``perms``.
 
     Use when a precise model permission (``"catalog.view_brand"``) fits better
-    than a whole category. Superusers pass automatically (Django's ``has_perm``).
+    than a whole category. Superusers pass automatically (Django's ``has_perm``),
+    except when signed in with a storefront API token, which never acts as staff
+    (``staff_roles.storefront_tokens``; the category gates refuse it through
+    ``has_category_access``).
     """
 
     def decorator(view_func):
         @wraps(view_func)
         def _wrapped(request, *args, **kwargs):
+            if is_storefront_token_sign_in(request.user):
+                return _forbidden(ajax)
             if not all(request.user.has_perm(p) for p in perms):
                 return _forbidden(ajax)
             return view_func(request, *args, **kwargs)

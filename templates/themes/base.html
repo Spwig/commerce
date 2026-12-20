@@ -33,6 +33,9 @@
     {% endblock %}
 
     {% block extra_css %}{% endblock %}
+
+    <!-- Dialogs (AdminModal's API on the browser's own dialogs) for this page's scripts -->
+    <script src="{% static 'core/js/site-dialogs.js' %}"></script>
 </head>
 <body class="{% block body_class %}theme-{{ active_theme.slug|default:'default' }}{% endblock %}">
     <!-- Theme Container -->

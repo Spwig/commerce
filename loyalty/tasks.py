@@ -350,6 +350,7 @@ def trigger_expiring_points_campaigns():
     """
     from loyalty.models import LoyaltyCampaign, LoyaltyTransaction
     from loyalty.services.campaign_orchestrator import CampaignOrchestrator
+    from loyalty.services.points_expiry import unspent_points_to_remind
 
     # Find campaigns for expiring points
     campaigns = LoyaltyCampaign.objects.filter(
@@ -376,8 +377,12 @@ def trigger_expiring_points_campaigns():
         ).select_related("member", "member__customer", "member__balance")
 
         for txn in transactions:
+            # Only the unspent part of a lot that will expire by itself is worth a reminder.
+            expiring = unspent_points_to_remind(txn)
+            if expiring <= 0:
+                continue
             context = {
-                "expiring_points": txn.points,
+                "expiring_points": expiring,
                 "expiration_date": txn.expires_at.isoformat(),
                 "days_until_expiration": days,
             }
@@ -392,6 +397,27 @@ def trigger_expiring_points_campaigns():
 
     logger.info(f"Triggered expiring points campaigns for {processed} members")
     return {"processed": processed}
+
+
+@shared_task(name="loyalty.expire_due_points", base=BackgroundDBTask, ignore_result=True)
+def expire_due_points():
+    """
+    Expire the unspent part of points whose expiry date has passed.
+
+    Runs daily via Celery Beat. Points whose expiry date fell on or before the
+    upgrade are left for the merchant (``manage.py expiry_backlog``).
+
+    Returns:
+        dict: Summary of lots and points expired
+    """
+    from loyalty.services.points_expiry import expire_due_loyalty_points
+
+    summary = expire_due_loyalty_points()
+    logger.info(
+        f"Points expiry complete: {summary['expired_lots']} lots, "
+        f"{summary['points_expired']} points expired, {summary['failed']} failed"
+    )
+    return summary
 
 
 # Helper functions

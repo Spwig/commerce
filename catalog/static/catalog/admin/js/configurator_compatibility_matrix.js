@@ -256,7 +256,8 @@
       error: 'fa-exclamation-circle',
       loading: 'fa-spinner fa-spin',
     };
-    bar.innerHTML = '<i class="fas ' + (icons[type] || '') + '"></i> ' + message;
+    bar.innerHTML =
+      '<i class="fas ' + (icons[type] || '') + '"></i> ' + AdminUtils.escapeHtml(message);
     if (type !== 'loading') {
       setTimeout(function () {
         bar.className = 'status-bar';

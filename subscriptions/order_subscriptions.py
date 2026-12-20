@@ -20,6 +20,10 @@ logger = logging.getLogger(__name__)
 # Where an order's metadata lists its subscriptions
 ORDERED = "ordered_subscriptions"
 
+# The trial days each one gets. Noted since 1.9.2: an order noted before charged a full
+# cycle at checkout for every subscription, trial or not, so those start without a trial.
+TRIAL_DAYS = "trial_days"
+
 _FIELDS = (
     "product_id",
     "variant_id",
@@ -34,10 +38,16 @@ class SubscriptionNotStarted(Exception):
 
 
 def record_subscriptions(order, cart) -> None:
-    """Note on an unpaid order which subscriptions of ``cart`` it is for."""
+    """Note on an unpaid order which subscriptions of ``cart`` it is for.
+
+    With each, the trial days it gets: those of its plan when the order charges the
+    trial price for it, none when it charges a full cycle (subscriptions.trials).
+    """
+    from subscriptions.trials import checkout_trial_days
+
     ordered = Counter()
     for line in cart.items.filter(is_subscription=True).order_by("pk"):
-        ids = (getattr(line, field) for field in _FIELDS)
+        ids = tuple(getattr(line, field) for field in _FIELDS) + (checkout_trial_days(line),)
         ordered[tuple(i if i is None or isinstance(i, int) else str(i) for i in ids)] += (
             line.quantity
         )
@@ -46,7 +56,7 @@ def record_subscriptions(order, cart) -> None:
     _save(
         order,
         [
-            {**dict(zip(_FIELDS, ids, strict=True)), "quantity": quantity}
+            {**dict(zip((*_FIELDS, TRIAL_DAYS), ids, strict=True)), "quantity": quantity}
             for ids, quantity in ordered.items()
         ],
     )
@@ -132,12 +142,15 @@ def _start(order, subscription: dict) -> str:
         quantity=subscription["quantity"],
         **{field: subscription[field] for field in _FIELDS},
     )
-    return start_subscription(order, line, token)
+    return start_subscription(order, line, token, trial_days=subscription.get(TRIAL_DAYS) or 0)
 
 
-def start_subscription(order, line, token) -> str:
+def start_subscription(order, line, token, *, trial_days: int) -> str:
     """
     Start the subscription that a cart line asks for, and return its ID.
+
+    ``trial_days`` is the trial the order paid for: the plan's when it charged the trial
+    price, 0 when it charged a full cycle (then nothing is due until that period ends).
 
     Raises:
         SubscriptionNotStarted: If its plan is incomplete
@@ -157,6 +170,7 @@ def start_subscription(order, line, token) -> str:
         product=line.product,
         variant=line.variant,
         quantity=line.quantity,
+        trial_override_days=trial_days,
         originating_order=order,
     )
     logger.info(

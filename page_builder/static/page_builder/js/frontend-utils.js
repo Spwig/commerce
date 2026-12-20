@@ -138,20 +138,40 @@
   };
 
   // === Merchant Translation Helper ===
-  // Reads translations from JSON script tag if available
-  let uiTranslations = {};
-  const translationsElement = document.getElementById('ui-translations');
-  if (translationsElement) {
+  // The storefront's JS strings ("js.<name>" keys from the UI string registry,
+  // with the merchant's translations) are in a JSON script tag at the end of the
+  // page, after this script. Read it on first use, once it has been parsed.
+  let uiTranslations = null;
+
+  function loadUiTranslations() {
+    if (uiTranslations !== null) return uiTranslations;
+    const translationsElement = document.getElementById('ui-translations');
+    if (!translationsElement) return {}; // not parsed yet (or not on this page)
     try {
       uiTranslations = JSON.parse(translationsElement.textContent);
     } catch (e) {
       console.warn('Failed to parse UI translations:', e);
+      uiTranslations = {};
     }
+    return uiTranslations;
   }
 
+  // _mt('product_added', fallback) and _mt('js.product_added', fallback) both work;
+  // the registered "js." key is tried first.
   window._mt = function (key, fallback) {
-    return uiTranslations[key] || fallback || key;
+    const strings = loadUiTranslations();
+    const prefixed = key.indexOf('js.') === 0 ? key : 'js.' + key;
+    return strings[prefixed] || strings[key] || fallback || key;
   };
+
+  // window.UI_STRINGS, keyed by "js.<name>", is how the checkout, cart and search
+  // scripts read the same strings.
+  if (!('UI_STRINGS' in window)) {
+    Object.defineProperty(window, 'UI_STRINGS', {
+      get: loadUiTranslations,
+      configurable: true,
+    });
+  }
 
   // === Notification System ===
   // Storefront-only toast. Uses `.toast` / `.toast--{type}` styles from
@@ -197,22 +217,16 @@
           if (window.MiniCart) {
             window.MiniCart.open(data);
           }
-          window.showNotification(
-            window._mt('product_added_to_cart', 'Product added to cart!'),
-            'success'
-          );
+          window.showNotification(window._mt('product_added', 'Product added to cart!'), 'success');
         } else {
           window.showNotification(
-            data.message || window._mt('error_adding_to_cart', 'Error adding to cart'),
+            data.message || window._mt('error_adding', 'Error adding to cart'),
             'error'
           );
         }
       })
       .catch(error => {
-        window.showNotification(
-          window._mt('error_adding_to_cart', 'Error adding to cart'),
-          'error'
-        );
+        window.showNotification(window._mt('error_adding', 'Error adding to cart'), 'error');
       });
   };
 

@@ -87,6 +87,39 @@ ELEMENT_TEMPLATE_FIELDS = [
 ]
 
 
+def _rules_by_element_name(page):
+    """Rule group ids of every named element on ``page``, nested ones included.
+
+    Every element name on the page is a key, with an empty list when the
+    element has no rules, so a caller can tell "no rules" from "not here".
+    """
+    from page_builder.models import Element
+
+    rules = {}
+    elements = list(Element.objects.filter(page=page, parent_element__isnull=True))
+    while elements:
+        element = elements.pop()
+        if element.name:
+            group_ids = element.visibility_rules.values_list("id", flat=True)
+            rules.setdefault(element.name, []).extend(group_ids)
+        elements.extend(element.child_elements.all())
+    return rules
+
+
+def _rule_groups_by_name(names):
+    """Map rule group names to ids; returns ``(ids, names with no single match)``."""
+    from visibility.models import RuleGroup
+
+    ids, missing = [], []
+    for name in names:
+        matches = list(RuleGroup.objects.filter(name=name).values_list("id", flat=True)[:2])
+        if len(matches) == 1:
+            ids.append(matches[0])
+        else:
+            missing.append(name)
+    return ids, missing
+
+
 class PageContentSerializer(CollectionSyncSerializer):
     """Serializer for pages, page templates, and element templates.
 
@@ -182,6 +215,10 @@ class PageContentSerializer(CollectionSyncSerializer):
     def _export_element(self, elem, elements_list, parent_name=None):
         data = {f: getattr(elem, f) for f in ELEMENT_FIELDS}
         data["_parent_name"] = parent_name
+        # Rule groups that limit who sees the element, by name: ids differ between stores.
+        data["_visibility_rule_groups"] = sorted(
+            elem.visibility_rules.values_list("name", flat=True)
+        )
         elements_list.append(data)
 
         for child in elem.child_elements.all().order_by("order"):
@@ -197,6 +234,7 @@ class PageContentSerializer(CollectionSyncSerializer):
         skipped = 0
         failed = 0
         errors = []
+        self._warnings = []
 
         # Import order: PageTemplate, ElementTemplate, then Pages
         ordered = sorted(
@@ -226,7 +264,13 @@ class PageContentSerializer(CollectionSyncSerializer):
                 failed += 1
                 errors.append(f"{item.get('name') or item.get('title', 'Unknown')}: {e}")
 
-        result = {"synced": synced, "skipped": skipped, "failed": failed, "errors": errors}
+        result = {
+            "synced": synced,
+            "skipped": skipped,
+            "failed": failed,
+            "errors": errors,
+            "warnings": self._warnings,
+        }
 
         if sync_mode == "mirror":
             deleted = self._delete_absent(items)
@@ -279,6 +323,7 @@ class PageContentSerializer(CollectionSyncSerializer):
         et.save()
 
     def _import_page(self, item):
+        from page_builder.element_registry import is_known_element_type
         from page_builder.models import Element, Page
 
         existing = Page.objects.filter(slug=item["slug"]).first()
@@ -293,6 +338,12 @@ class PageContentSerializer(CollectionSyncSerializer):
             for f in PAGE_FIELDS:
                 if f in item:
                     setattr(page, f, item[f])
+
+        # A page's script runs for every visitor: a sync never brings one in and
+        # keeps this store's own (only the owner sets it, in the admin).
+        from page_builder.custom_code import guard_page_layout
+
+        page.layout_config = guard_page_layout(existing, page.layout_config, None)
 
         # Resolve cross-category refs
         theme_slug = item.get("_theme_slug")
@@ -324,21 +375,66 @@ class PageContentSerializer(CollectionSyncSerializer):
 
         page.save()
 
+        # The rules on the elements about to be replaced, for an export from a
+        # version that did not send rule groups.
+        previous_rules = _rules_by_element_name(page)
+
         # Clear and re-import elements
         Element.objects.filter(page=page).delete()
 
         elem_map = {}  # name -> Element instance
+        skipped_names = set()
         for elem_data in item.get("_elements", []):
+            # A type this store can't render is skipped, with whatever sits inside
+            # it: it would be stored as sent and used to find a template.
+            parent_name = elem_data.get("_parent_name")
+            if not is_known_element_type(elem_data.get("element_type")) or (
+                parent_name and parent_name in skipped_names
+            ):
+                skipped_names.add(elem_data.get("name"))
+                message = (
+                    f"Page '{page.slug}': element '{elem_data.get('name')}' was skipped "
+                    "because its element type is unknown here, or it sits inside one that is."
+                )
+                logger.warning(message)
+                self._warnings.append(message)
+                continue
+
             elem = Element(page=page)
             for f in ELEMENT_FIELDS:
                 if f in elem_data:
                     setattr(elem, f, elem_data[f])
 
-            parent_name = elem_data.get("_parent_name")
             if parent_name and parent_name in elem_map:
                 elem.parent_element = elem_map[parent_name]
 
+            group_names = elem_data.get("_visibility_rule_groups")
+            if group_names is None:
+                # Exported before 1.9.2, which sent no rules. Keep the rules of the
+                # element of that name on this page; with no such element, its
+                # rules are unknown, so it arrives hidden rather than public.
+                group_ids = previous_rules.get(elem.name, [])
+                if elem.name not in previous_rules and elem.is_active:
+                    elem.is_active = False
+                    self._warnings.append(
+                        f"Page '{page.slug}': element '{elem.name}' was imported hidden "
+                        "because the export has no visibility rules for it and this page "
+                        "had no element of that name to take them from."
+                    )
+            else:
+                group_ids, missing = _rule_groups_by_name(group_names)
+                if missing and elem.is_active:
+                    # Never let a rule the store can't apply make the element public.
+                    elem.is_active = False
+                    self._warnings.append(
+                        f"Page '{page.slug}': element '{elem.name}' was imported hidden "
+                        f"because its visibility rule group(s) {', '.join(missing)} "
+                        "do not exist here, or more than one has that name."
+                    )
+
             elem.save()
+            if group_ids:
+                elem.visibility_rules.set(group_ids)
             if elem.name:
                 elem_map[elem.name] = elem
 

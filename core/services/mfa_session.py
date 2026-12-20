@@ -52,8 +52,21 @@ def session_mfa_verified(request) -> bool:
         return False
     if session.get(MFA_VERIFIED_SESSION_KEY):
         return True
-    methods = session.get("account_authentication_methods") or []
-    return any(isinstance(m, dict) and m.get("method") == "mfa" for m in methods)
+    # allauth's own record counts only for an authenticator of the user who is signed in:
+    # the session may have been used by someone else before (a shared browser)
+    user = getattr(request, "user", None)
+    if user is None or not user.is_authenticated:
+        return False
+    ids = [
+        m.get("id")
+        for m in session.get("account_authentication_methods") or []
+        if isinstance(m, dict) and m.get("method") == "mfa"
+    ]
+    if not ids:
+        return False
+    from allauth.mfa.models import Authenticator
+
+    return Authenticator.objects.filter(user=user, pk__in=ids).exists()
 
 
 def mark_session_mfa_verified(request) -> None:

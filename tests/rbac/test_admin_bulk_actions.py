@@ -104,11 +104,17 @@ def test_view_access_to_everything_offers_only_the_actions_that_read(rf, staff_w
     assert sum(len(registered) for _label, registered, _offered in lists) >= 100
 
 
+# Actions only the owner is offered: they hand out secrets
+OWNER_ONLY_ACTIONS = {"export_license_keys", "export_pool_keys"}
+
+
 @pytest.mark.parametrize("category", PERMISSION_CATEGORIES)
 def test_full_access_to_a_category_offers_every_action_of_its_lists(rf, staff_with_role, category):
     manager = staff_with_role(f"{category}-manager", {category: "full"})
 
-    missing = {label: all_ - offered for label, all_, offered in _lists(rf, manager)}
+    missing = {
+        label: all_ - offered - OWNER_ONLY_ACTIONS for label, all_, offered in _lists(rf, manager)
+    }
 
     assert {label: names for label, names in missing.items() if names} == {}
 

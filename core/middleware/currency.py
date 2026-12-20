@@ -17,6 +17,7 @@ import logging
 from django.utils.deprecation import MiddlewareMixin
 from moneyed import CURRENCIES
 
+from core.client_ip import client_ip
 from core.models import SiteSettings
 
 logger = logging.getLogger(__name__)
@@ -243,12 +244,8 @@ class CurrencyMiddleware(MiddlewareMixin):
     def _detect_currency_from_geoip(self, request, settings):
         """Detect currency from customer's country via GeoIP"""
         try:
-            # Get client IP
-            x_forwarded_for = request.META.get("HTTP_X_FORWARDED_FOR")
-            if x_forwarded_for:
-                ip = x_forwarded_for.split(",")[0].strip()
-            else:
-                ip = request.META.get("REMOTE_ADDR", "")
+            # The visitor's address; never one a header claims
+            ip = client_ip(request) or ""
 
             # Skip local/private IPs
             if (

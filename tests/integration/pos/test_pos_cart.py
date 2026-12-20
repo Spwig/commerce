@@ -170,9 +170,8 @@ class TestAddToCart:
         assert resp.status_code == 400
 
     def test_rejects_draft_product(self, pos_client, open_shift, category, site_settings):
-        """POS add-to-cart via product_id does not filter by status (the barcode
-        path does). Verify that adding a draft product by ID succeeds at the
-        cart level; status gating is enforced at checkout, not add-to-cart."""
+        """A draft product is not for sale at the till either. Adding it by ID is
+        refused like the barcode path refuses it."""
         draft = ProductFactory(
             name="Draft Product",
             slug="draft-product",
@@ -181,10 +180,7 @@ class TestAddToCart:
             status="draft",
         )
         resp = pos_client.post(URL_ADD, {"product_id": draft.id})
-        # CartService.add_item does not check product status — it delegates
-        # to the caller. POS intentionally allows staff to add any product.
-        data = assert_pos_success(resp)
-        assert any(item["product_id"] == draft.id for item in data["cart"]["items"])
+        assert resp.status_code == 400
 
     def test_checks_stock(self, pos_client, open_shift, product_with_stock, warehouse):
         """Cannot add more than available stock for tracked products."""

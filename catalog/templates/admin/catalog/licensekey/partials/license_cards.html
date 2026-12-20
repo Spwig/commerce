@@ -14,12 +14,19 @@
 
         <div class="list-row-card-content">
             <h3 class="list-row-card-title">
+                {% comment %}Only the owner sees whole keys: anyone who reads one can activate the product.{% endcomment %}
+                {% if request.user.is_superuser %}
                 <a href="{% url 'admin:catalog_licensekey_change' license.pk %}">
                     <code class="text-size-14">{{ license.key }}</code>
                 </a>
                 <button type="button" class="copy-license-key util-btn small" data-key="{{ license.key }}" title="{% trans 'Copy to clipboard' %}">
                     <i class="fas fa-copy"></i>
                 </button>
+                {% else %}
+                <a href="{% url 'admin:catalog_licensekey_change' license.pk %}">
+                    <code class="text-size-14">•••• {{ license.key|slice:"-4:" }}</code>
+                </a>
+                {% endif %}
             </h3>
             <p class="list-row-card-subtitle">
                 {% if license.digital_asset %}

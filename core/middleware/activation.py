@@ -53,7 +53,10 @@ class ActivationMiddleware(MiddlewareMixin):
     REDIRECT_URL = "/activate/"
 
     def process_request(self, request):
-        path = request.path
+        # Decide on path_info, the path the URL resolver routes: request.path
+        # also carries a market segment or deployment subpath (/shop/activate/),
+        # which would send the activation page itself back to /activate/.
+        path = request.path_info
 
         # Always allow exempt paths
         if any(path.startswith(prefix) for prefix in self.EXEMPT_PREFIXES):

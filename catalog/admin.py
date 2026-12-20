@@ -24,6 +24,7 @@ from django_ckeditor_5.widgets import CKEditor5Widget
 from modeltranslation.admin import TranslationAdmin
 
 from core.admin_mixins import MoneyFieldCurrencyMixin, TranslatableAdminMixin
+from core.spreadsheet_safety import safe_csv_writer
 from core.widgets import IconPickerWidget, KeyValueWidget, TranslatableFieldWidget
 from custom_fields.mixins import CustomFieldsAdminMixin
 from media_library.widgets import MediaLibrarySelectWidget
@@ -78,19 +79,6 @@ from .models import (
     Warehouse,
     WebhookSubscription,
 )
-
-
-def _csv_safe_cell(value):
-    """Neutralise CSV/formula injection in an externally controlled cell.
-
-    A cell beginning with ``= + - @`` or a control char is executed as a formula
-    by Excel/Sheets. Product free-text fields (name, SKU, licence number) are
-    merchant-supplied, so prefix such cells with a single quote to keep them
-    inert as text. Non-string values pass through unchanged.
-    """
-    if isinstance(value, str) and value and value[0] in ("=", "+", "-", "@", "\t", "\r", "\n"):
-        return "'" + value
-    return value
 
 
 class ProductImageInline(admin.TabularInline):
@@ -2725,14 +2713,12 @@ class ProductAdmin(
     @admin.action(permissions=["view"])
     def export_customs_data(self, request, queryset):
         """Export customs data (HS code, origin, licence) for products as CSV."""
-        import csv
-
         from django.http import HttpResponse
 
         response = HttpResponse(content_type="text/csv")
         response["Content-Disposition"] = 'attachment; filename="product_customs_data.csv"'
 
-        writer = csv.writer(response)
+        writer = safe_csv_writer(response)
         writer.writerow(
             [
                 "SKU",
@@ -2749,12 +2735,12 @@ class ProductAdmin(
         for product in queryset:
             writer.writerow(
                 [
-                    _csv_safe_cell(product.sku),
-                    _csv_safe_cell(product.name),
-                    _csv_safe_cell(product.hs_code or ""),
-                    _csv_safe_cell(product.country_of_origin or ""),
+                    product.sku,
+                    product.name,
+                    product.hs_code or "",
+                    product.country_of_origin or "",
                     product.unit_price_for_customs or "",
-                    _csv_safe_cell(product.export_license_number or ""),
+                    product.export_license_number or "",
                     product.export_license_expiry or "",
                     "Yes" if product.is_international_shipping_ready() else "No",
                 ]
@@ -2809,8 +2795,6 @@ class ProductAdmin(
 
     def bulk_action_view(self, request):
         """Handle bulk actions on products via AJAX."""
-        import csv
-
         from django.http import HttpResponse, JsonResponse
 
         if request.method != "POST":
@@ -2881,14 +2865,14 @@ class ProductAdmin(
             elif action == "export":
                 response = HttpResponse(content_type="text/csv")
                 response["Content-Disposition"] = 'attachment; filename="products_export.csv"'
-                writer = csv.writer(response)
+                writer = safe_csv_writer(response)
                 writer.writerow(["ID", "Name", "SKU", "Status", "Featured", "Price"])
                 for p in products.select_related():
                     writer.writerow(
                         [
                             p.id,
-                            _csv_safe_cell(p.name),
-                            _csv_safe_cell(p.sku or ""),
+                            p.name,
+                            p.sku or "",
                             p.status,
                             p.is_featured,
                             str(p.price) if p.price else "",
@@ -2968,6 +2952,8 @@ class ProductReviewAdmin(admin.ModelAdmin):
     autocomplete_fields = ["product", "user"]
     readonly_fields = [
         "helpful_count",
+        "author_name_snapshot",
+        "author_handle_snapshot",
         "external_id",
         "migration_job",
         "created_at",
@@ -2995,6 +2981,8 @@ class ProductReviewAdmin(admin.ModelAdmin):
             {
                 "fields": (
                     "helpful_count",
+                    "author_name_snapshot",
+                    "author_handle_snapshot",
                     "external_id",
                     "migration_job",
                     "created_at",
@@ -3032,6 +3020,18 @@ class ProductReviewAdmin(admin.ModelAdmin):
         obj.images = images
         super().save_model(request, obj, form, change)
 
+        from .services.review_moderation import shown_review_image
+
+        if add and add in images and not shown_review_image(obj, add):
+            self.message_user(
+                request,
+                _(
+                    "The image link was added, but the storefront won't show it: only "
+                    "links to pictures in this store's media are shown on reviews."
+                ),
+                level="warning",
+            )
+
     def change_view(self, request, object_id, form_url="", extra_context=None):
         """Inject customer, purchase and attribution-journey context for the
         tabbed change form."""
@@ -3056,16 +3056,28 @@ class ProductReviewAdmin(admin.ModelAdmin):
 
         ctx = {}
 
-        # Normalise review images (list of URL strings and/or {"url": ...} dicts).
-        # Images are customer-submitted, so only surface safe http(s)/relative
-        # URLs — this blocks javascript:/data: schemes that would otherwise be a
-        # stored-XSS vector when an admin clicks a rendered thumbnail.
-        images = []
+        # Every stored image item, so the merchant sees all of them (list of URL
+        # strings and/or {"url": ...} dicts, or anything stored before links were
+        # checked). Only safe http(s)/relative URLs render as pictures — this blocks
+        # javascript:/data: schemes that would otherwise be a stored-XSS vector when
+        # an admin clicks a rendered thumbnail. Anything else is listed as text.
+        # "shown" says whether the storefront shows the item.
+        import json
+
+        from .services.review_moderation import shown_review_image, store_media_locations
+
+        images, other_items = [], []
+        locations = store_media_locations() if review.images else None
         for idx, item in enumerate(review.images or []):
             url = item.get("url") or item.get("src") if isinstance(item, dict) else item
+            shown = bool(shown_review_image(review, item, locations))
             if isinstance(url, str) and url.startswith(("http://", "https://", "/")):
-                images.append({"i": idx, "url": url})
+                images.append({"i": idx, "url": url, "shown": shown})
+            else:
+                text = item if isinstance(item, str) else json.dumps(item, default=str)
+                other_items.append({"i": idx, "text": text[:500], "shown": shown})
         ctx["review_images"] = images
+        ctx["review_other_image_items"] = other_items
 
         user = review.user
         ctx["customer_since"] = getattr(user, "date_joined", None)
@@ -4132,8 +4144,6 @@ class StockItemAdmin(admin.ModelAdmin):
     @admin.action(permissions=["view"])
     def export_stock_report(self, request, queryset):
         """Export stock report to CSV"""
-        import csv
-
         from django.http import HttpResponse
         from django.utils import timezone
 
@@ -4142,7 +4152,7 @@ class StockItemAdmin(admin.ModelAdmin):
             f'attachment; filename="stock_report_{timezone.now().strftime("%Y%m%d_%H%M%S")}.csv"'
         )
 
-        writer = csv.writer(response)
+        writer = safe_csv_writer(response)
         writer.writerow(
             [
                 "Product",
@@ -4644,6 +4654,59 @@ class LicenseKeyAdmin(admin.ModelAdmin):
             .select_related("digital_asset__product", "user", "order_item__order")
         )
 
+    # A licence key is what activates the product. Only the owner sees it in full: anyone who
+    # can read it can use it (reported by a researcher for the email outbox in 1.9.1).
+    def get_list_display(self, request):
+        columns = super().get_list_display(request)
+        if request.user.is_superuser:
+            return columns
+        return ["masked_key" if column == "key_display" else column for column in columns]
+
+    def get_fieldsets(self, request, obj=None):
+        fieldsets = super().get_fieldsets(request, obj)
+        if request.user.is_superuser:
+            return fieldsets
+        return [
+            (
+                name,
+                {
+                    **options,
+                    "fields": ["masked_key" if f == "key" else f for f in options["fields"]],
+                },
+            )
+            for name, options in fieldsets
+        ]
+
+    def get_readonly_fields(self, request, obj=None):
+        fields = list(super().get_readonly_fields(request, obj))
+        if not request.user.is_superuser:
+            fields.append("masked_key")
+        return fields
+
+    def get_actions(self, request):
+        actions = super().get_actions(request)
+        if not request.user.is_superuser:
+            actions.pop("export_license_keys", None)
+        return actions
+
+    # Searching or filtering by part of a key answers yes or no to each guess, which rebuilds
+    # the key one character at a time. Other staff can find a key only by the whole key.
+    def get_search_fields(self, request):
+        fields = super().get_search_fields(request)
+        if request.user.is_superuser:
+            return fields
+        return ["=key" if field == "key" else field for field in fields]
+
+    def lookup_allowed(self, lookup, value, request=None):
+        if request is not None and not request.user.is_superuser and lookup.split("__")[0] == "key":
+            return False
+        return super().lookup_allowed(lookup, value, request)
+
+    @admin.display(description=_("License Key"))
+    def masked_key(self, obj):
+        """The end of the key, enough to tell keys apart."""
+        return f"•••• {obj.key[-4:]}" if obj.key else "-"
+
     def key_display(self, obj):
         """Display license key with copy button"""
         from django.utils.html import format_html
@@ -4835,8 +4898,6 @@ class LicenseKeyAdmin(admin.ModelAdmin):
 
     def export_license_keys(self, request, queryset):
         """Export selected license keys to CSV"""
-        import csv
-
         from django.http import HttpResponse
         from django.utils import timezone
 
@@ -4845,7 +4906,7 @@ class LicenseKeyAdmin(admin.ModelAdmin):
             f'attachment; filename="license_keys_{timezone.now().strftime("%Y%m%d_%H%M%S")}.csv"'
         )
 
-        writer = csv.writer(response)
+        writer = safe_csv_writer(response)
         writer.writerow(
             [
                 "License Key",
@@ -4878,7 +4939,7 @@ class LicenseKeyAdmin(admin.ModelAdmin):
                     license_key.get_key_type_display(),
                     license_key.max_activations if license_key.max_activations else "Unlimited",
                     license_key.current_activations,
-                    license_key.created_at.strftime("%Y-%m-%d %H:%M:%S"),
+                    license_key.issued_at.strftime("%Y-%m-%d %H:%M:%S"),
                     license_key.expires_at.strftime("%Y-%m-%d")
                     if license_key.expires_at
                     else "Never",
@@ -5149,6 +5210,41 @@ class LicenseKeyTemplateAdmin(admin.ModelAdmin):
         if not change:
             obj.created_by = request.user
         super().save_model(request, obj, form, change)
+
+    def changelist_view(self, request, extra_context=None):
+        """Warn about templates saved before the strength check that are too weak to use."""
+        if request.method == "GET":
+            weak = [t.name for t in LicenseKeyTemplate.objects.all() if not t.is_strong_enough]
+            if weak:
+                from django.contrib import messages
+
+                messages.warning(
+                    request,
+                    _(
+                        "These templates would give keys that are too easy to guess, so no keys "
+                        "are made from them until they are strengthened: %(names)s"
+                    )
+                    % {"names": ", ".join(weak)},
+                )
+        return super().changelist_view(request, extra_context)
+
+    def change_view(self, request, object_id, form_url="", extra_context=None):
+        """Warn when the template being edited is too weak to make keys."""
+        if request.method == "GET":
+            obj = self.get_object(request, object_id)
+            problem = obj.strength_error() if obj is not None else None
+            if problem:
+                from django.contrib import messages
+
+                messages.warning(
+                    request,
+                    _(
+                        "%(problem)s Until then no keys are made from this template: orders "
+                        "get a standard random key instead, and bulk generation is refused."
+                    )
+                    % {"problem": problem},
+                )
+        return super().change_view(request, object_id, form_url, extra_context)
 
     class Media:
         css = {"all": ("catalog/css/admin_license_template.css",)}
@@ -5433,6 +5529,23 @@ class ExternalLicenseSyncAdmin(admin.ModelAdmin):
     ]
     list_filter = ["sync_status", "sync_direction", "provider", "synced_at"]
     search_fields = ["license_key__key", "external_id", "error_message"]
+
+    # As in LicenseKeyAdmin: other staff find a key only by the whole key, and see its end
+    def get_search_fields(self, request):
+        fields = super().get_search_fields(request)
+        if request.user.is_superuser:
+            return fields
+        return ["=license_key__key" if field == "license_key__key" else field for field in fields]
+
+    def lookup_allowed(self, lookup, value, request=None):
+        if (
+            request is not None
+            and not request.user.is_superuser
+            and lookup.startswith("license_key__key")
+        ):
+            return False
+        return super().lookup_allowed(lookup, value, request)
+
     readonly_fields = ["license_key", "provider", "synced_at", "external_data_display"]
     date_hierarchy = "synced_at"
 
@@ -5456,7 +5569,7 @@ class ExternalLicenseSyncAdmin(admin.ModelAdmin):
         from django.utils.html import format_html
 
         url = reverse("admin:catalog_licensekey_change", args=[obj.license_key.id])
-        return format_html('<a href="{}">{}</a>', url, obj.license_key.key[:20] + "...")
+        return format_html('<a href="{}">{}</a>', url, f"•••• {obj.license_key.key[-4:]}")
 
     license_key_display.short_description = _("License Key")
 
@@ -5627,6 +5740,13 @@ class LicensePoolAdmin(admin.ModelAdmin):
     autocomplete_fields = ["product", "license_template", "sync_to_provider", "created_by"]
     date_hierarchy = "created_at"
     actions = ["generate_pool_keys", "export_pool_keys", "reset_pool_status"]
+
+    def get_actions(self, request):
+        actions = super().get_actions(request)
+        if not request.user.is_superuser:
+            # Writes every key of a pool, sold ones included: anyone who reads one can use it
+            actions.pop("export_pool_keys", None)
+        return actions
 
     fieldsets = (
         (_("Basic Information"), {"fields": ("name", "description", "product")}),
@@ -5824,14 +5944,12 @@ class LicensePoolAdmin(admin.ModelAdmin):
     @admin.action(description=_("Export pool keys to CSV"))
     def export_pool_keys(self, request, queryset):
         """Export license keys from selected pools to CSV"""
-        import csv
-
         from django.http import HttpResponse
 
         response = HttpResponse(content_type="text/csv")
         response["Content-Disposition"] = 'attachment; filename="license_pool_keys.csv"'
 
-        writer = csv.writer(response)
+        writer = safe_csv_writer(response)
         writer.writerow(
             ["Pool Name", "License Key", "Key Type", "Max Activations", "Status", "Is Distributed"]
         )
@@ -6203,8 +6321,6 @@ class DigitalAssetAdmin(admin.ModelAdmin):
     @admin.action(permissions=["view"])
     def export_asset_report(self, request, queryset):
         """Export asset report to CSV"""
-        import csv
-
         from django.http import HttpResponse
         from django.utils import timezone
 
@@ -6213,7 +6329,7 @@ class DigitalAssetAdmin(admin.ModelAdmin):
             f'attachment; filename="digital_assets_{timezone.now().strftime("%Y%m%d_%H%M%S")}.csv"'
         )
 
-        writer = csv.writer(response)
+        writer = safe_csv_writer(response)
         writer.writerow(
             [
                 "Filename",

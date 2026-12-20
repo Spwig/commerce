@@ -24,7 +24,7 @@ from core.admin_mixins import TranslatableAdminMixin
 from core.widgets import TranslatableFieldWidget
 from media_library.widgets import MediaLibrarySelectWidget
 from seo_generator.admin_mixin import SEOGeneratorAdminMixin
-from staff_roles.admin_gates import GatedAdminViewMixin
+from staff_roles.admin_gates import GatedAdminViewMixin, OwnerOnlyFieldsAdminMixin
 
 from .models import (
     BlogCategory,
@@ -565,8 +565,11 @@ class BlogPostAdmin(
 
 
 @admin.register(BlogSubscriber)
-class BlogSubscriberAdmin(admin.ModelAdmin):
+class BlogSubscriberAdmin(OwnerOnlyFieldsAdminMixin, admin.ModelAdmin):
     """Admin for blog subscribers."""
+
+    # Whoever holds a token can verify or end the subscription as if the subscriber had
+    owner_only_fields = ("verification_token", "unsubscribe_token")
 
     change_list_template = "admin/blog/blogsubscriber/change_list.html"
     list_display = [
@@ -666,6 +669,8 @@ class BlogSubscriberAdmin(admin.ModelAdmin):
         pending = queryset.filter(verification_status="pending")
         count = 0
         for subscriber in pending:
+            # An expired link would open nothing: send a new one
+            subscriber.renew_verification_link()
             send_blog_verification_email.delay(subscriber.pk)
             count += 1
         self.message_user(request, _("Verification emails queued for %d subscribers.") % count)

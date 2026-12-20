@@ -1246,11 +1246,11 @@
             product => `
                     <tr>
                         <td class="table-td-left-light">
-                            <span class="table-rank">${product.rank || ''}</span>
-                            ${product.product_name}
+                            <span class="table-rank">${AdminUtils.escapeHtml(product.rank || '')}</span>
+                            ${AdminUtils.escapeHtml(product.product_name)}
                         </td>
                         <td class="table-td-right-light">
-                            ${product.units_sold}
+                            ${AdminUtils.escapeHtml(product.units_sold)}
                         </td>
                         <td class="table-td-right-light">
                             ${formatCurrency(product.revenue)}
@@ -1310,17 +1310,17 @@
     tbody.innerHTML = products
       .map(product => {
         const imageHtml = product.image_url
-          ? `<img src="${product.image_url}" alt="${product.name}" class="product-image">`
+          ? `<img src="${AdminUtils.escapeHtml(product.image_url)}" alt="${AdminUtils.escapeHtml(product.name)}" class="product-image">`
           : '<div class="product-image-placeholder"><i class="fas fa-image"></i></div>';
 
         return `<tr>
                 <td>
                     <div class="product-info">
                         ${imageHtml}
-                        <span class="product-name">${product.name}</span>
+                        <span class="product-name">${AdminUtils.escapeHtml(product.name)}</span>
                     </div>
                 </td>
-                <td class="text-right">${product.units_sold}</td>
+                <td class="text-right">${AdminUtils.escapeHtml(product.units_sold)}</td>
                 <td class="text-right">$${parseFloat(product.revenue).toFixed(2)}</td>
             </tr>`;
       })
@@ -1483,15 +1483,15 @@
     productList.innerHTML = products
       .map(product => {
         const imageHtml = product.image_url
-          ? `<img src="${product.image_url}" alt="${product.name}" class="list-item-image">`
+          ? `<img src="${AdminUtils.escapeHtml(product.image_url)}" alt="${AdminUtils.escapeHtml(product.name)}" class="list-item-image">`
           : '<div class="list-item-image-placeholder"><i class="fas fa-image"></i></div>';
 
         return `<li class="data-list-item">
                 <div class="list-item-content">
                     ${imageHtml}
-                    <span class="list-item-label">${product.name}</span>
+                    <span class="list-item-label">${AdminUtils.escapeHtml(product.name)}</span>
                 </div>
-                <span class="list-item-value">${product.views}</span>
+                <span class="list-item-value">${AdminUtils.escapeHtml(product.views)}</span>
             </li>`;
       })
       .join('');
@@ -1518,16 +1518,16 @@
         // Check if this is country-level or drill-down (city-level) data
         if (item.country_name) {
           // Country view with flags and drill-down
-          return `<li class="data-list-item geography-country" data-country-code="${item.country_code}">
+          return `<li class="data-list-item geography-country" data-country-code="${AdminUtils.escapeHtml(item.country_code)}">
                     <div class="list-item-content">
-                        <span class="country-flag" style="font-size: 24px; margin-right: 10px;">${item.flag}</span>
+                        <span class="country-flag" style="font-size: 24px; margin-right: 10px;">${AdminUtils.escapeHtml(item.flag)}</span>
                         <span class="list-item-label" style="font-weight: 500;">
-                            ${item.country_name}
-                            <span style="color: #999; font-size: 12px; margin-left: 5px;">(${item.country_code})</span>
+                            ${AdminUtils.escapeHtml(item.country_name)}
+                            <span style="color: #999; font-size: 12px; margin-left: 5px;">(${AdminUtils.escapeHtml(item.country_code)})</span>
                         </span>
                     </div>
                     <div style="display: flex; align-items: center; gap: 10px;">
-                        <span class="list-item-value">${item.visitors}</span>
+                        <span class="list-item-value">${AdminUtils.escapeHtml(item.visitors)}</span>
                         <i class="fas fa-chevron-right" style="color: #999; font-size: 12px;"></i>
                     </div>
                 </li>`;
@@ -1537,10 +1537,10 @@
                     <div class="list-item-content">
                         <i class="fas fa-map-marker-alt" style="color: #667eea; margin-right: 8px;"></i>
                         <span class="list-item-label">
-                            ${item.city}${item.region ? ', ' + item.region : ''}
+                            ${AdminUtils.escapeHtml(item.city)}${item.region ? ', ' + AdminUtils.escapeHtml(item.region) : ''}
                         </span>
                     </div>
-                    <span class="list-item-value">${item.visitors}</span>
+                    <span class="list-item-value">${AdminUtils.escapeHtml(item.visitors)}</span>
                 </li>`;
         }
       })
@@ -1620,9 +1620,9 @@
               return `<li class="geography-city-item">
                             <div style="display: flex; align-items: center; gap: 8px;">
                                 <i class="fas fa-map-marker-alt" style="color: #667eea; font-size: 12px;"></i>
-                                <span class="city-name">${city.city}${city.region ? ', ' + city.region : ''}</span>
+                                <span class="city-name">${AdminUtils.escapeHtml(city.city)}${city.region ? ', ' + AdminUtils.escapeHtml(city.region) : ''}</span>
                             </div>
-                            <span class="city-visitors">${city.visitors}</span>
+                            <span class="city-visitors">${AdminUtils.escapeHtml(city.visitors)}</span>
                         </li>`;
             })
             .join('');
@@ -1696,8 +1696,8 @@
     referrerList.innerHTML = referrers
       .map(referrer => {
         return `<li class="data-list-item">
-                <span class="list-item-label">${referrer.source}</span>
-                <span class="list-item-value">${referrer.visitors}</span>
+                <span class="list-item-label">${AdminUtils.escapeHtml(referrer.source)}</span>
+                <span class="list-item-value">${AdminUtils.escapeHtml(referrer.visitors)}</span>
             </li>`;
       })
       .join('');

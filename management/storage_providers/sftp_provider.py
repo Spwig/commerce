@@ -6,15 +6,19 @@ import io
 import logging
 import os
 import shlex
+import socket
 import stat
 from collections.abc import Callable
 from datetime import UTC
 
 from .base import (
+    ADDRESS_NOT_ALLOWED,
+    GENERIC_CONNECTION_FAILURE,
     BaseStorageProvider,
     ConnectionTestResult,
     RemoteFile,
     UploadResult,
+    backup_allows_private_hosts,
 )
 
 logger = logging.getLogger(__name__)
@@ -99,6 +103,9 @@ class SFTPStorageProvider(BaseStorageProvider):
             "port": port,
             "username": username,
             "timeout": 30,
+            # Connected to the address that was checked, so the host name
+            # cannot be looked up again to somewhere else.
+            "sock": self._open_checked_socket(hostname, port),
         }
 
         if private_key_str:
@@ -121,6 +128,24 @@ class SFTPStorageProvider(BaseStorageProvider):
         ssh.connect(**connect_kwargs)
         sftp = ssh.open_sftp()
         return ssh, sftp
+
+    @staticmethod
+    def _open_checked_socket(hostname: str, port: int):
+        """Open a TCP connection to the SFTP host on an address the outbound rules allow."""
+        from core.outbound_http import resolve_public_addresses
+
+        if not 0 < port < 65536:
+            raise ValueError("Invalid port.")
+        # Public addresses, or this store's own network when
+        # SPWIG_BACKUP_ALLOW_PRIVATE_HOSTS is on; cloud metadata never.
+        addresses = resolve_public_addresses(hostname, allow_private=backup_allows_private_hosts())
+        last_error = None
+        for address in addresses[:4]:
+            try:
+                return socket.create_connection((address, port), timeout=30)
+            except OSError as exc:
+                last_error = exc
+        raise last_error
 
     def _ensure_remote_dir(self, sftp, path: str):
         """Recursively create remote directories if they don't exist."""
@@ -191,6 +216,10 @@ class SFTPStorageProvider(BaseStorageProvider):
             )
 
         except Exception as e:
+            from core.outbound_http import OutboundURLRefused
+
+            if isinstance(e, OutboundURLRefused):
+                return ConnectionTestResult(success=False, message=ADDRESS_NOT_ALLOWED)
             error_msg = str(e)
             if "Authentication failed" in error_msg:
                 msg = "Authentication failed. Check username, password, or SSH key."
@@ -199,7 +228,8 @@ class SFTPStorageProvider(BaseStorageProvider):
             elif "timed out" in error_msg.lower():
                 msg = "Connection timed out. Check hostname, port, and firewall rules."
             else:
-                msg = f"Connection failed: {error_msg}"
+                logger.warning("SFTP connection test failed: %s", error_msg)
+                msg = GENERIC_CONNECTION_FAILURE
             return ConnectionTestResult(success=False, message=msg)
 
         finally:

@@ -13,6 +13,8 @@ from collections.abc import Callable
 
 import requests
 
+from migration.utils.outbound import migration_http_session
+
 logger = logging.getLogger(__name__)
 
 
@@ -49,7 +51,11 @@ class MagentoAPIClient:
         self.timeout = timeout
         self.base_url = f"{self.store_url}/rest/V1"
 
-        self.session = requests.Session()
+        # Public addresses only (unless the store allows private hosts), pinned
+        # to the checked address, redirects re-checked, responses capped.
+        # The session pools connections per checked address itself.
+        # It carries the store's API credentials: redirects stay on the same host.
+        self.session = migration_http_session(credentialed=True)
         self.session.verify = verify_ssl
         self.session.headers.update(
             {
@@ -58,11 +64,6 @@ class MagentoAPIClient:
                 "Content-Type": "application/json",
             }
         )
-
-        # Connection pooling
-        adapter = requests.adapters.HTTPAdapter(pool_connections=5, pool_maxsize=10)
-        self.session.mount("https://", adapter)
-        self.session.mount("http://", adapter)
 
         # Rate limiting
         self.last_request_time = 0

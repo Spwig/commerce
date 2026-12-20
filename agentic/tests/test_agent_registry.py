@@ -1,5 +1,5 @@
 """
-Agent-registry merchant actions: verify (promote + remove caps) and change-policy,
+Agent-registry merchant actions: verify (promote, lifting limits) and change-policy,
 plus the admin surfaces that route through them so every change is audited.
 """
 
@@ -23,8 +23,45 @@ def _agent(kid="reg-1", trust=AgentIdentity.TRUST_CAPPED, **kw):
     )
 
 
+class TestBlockAndUnblock:
+    def test_block_agent_cuts_it_off_and_records_who_and_why(self):
+        agent = _agent()
+
+        assert ars.block_agent(agent, reason="Card testing", actor="staff-1") is True
+
+        agent.refresh_from_db()
+        assert agent.trust_state == AgentIdentity.TRUST_BLOCKED
+        assert agent.blocked_reason == "Card testing"
+        assert agent.blocked_at is not None
+        ev = AgentEvent.objects.get(event_type=AgentEvent.EVENT_AGENT_BLOCKED)
+        assert ev.detail == {"by": "staff-1"}
+        # Blocking again changes nothing and records nothing.
+        assert ars.block_agent(agent) is False
+        assert AgentEvent.objects.filter(event_type=AgentEvent.EVENT_AGENT_BLOCKED).count() == 1
+        assert AgentEvent.verify_chain() is True
+
+    def test_unblock_agent_returns_it_to_capped_never_verified(self):
+        agent = _agent(trust=AgentIdentity.TRUST_BLOCKED, blocked_reason="Card testing")
+
+        assert ars.unblock_agent(agent, actor="staff-1") is True
+
+        agent.refresh_from_db()
+        assert agent.trust_state == AgentIdentity.TRUST_CAPPED
+        assert agent.blocked_reason == ""
+        assert agent.blocked_at is None
+        ev = AgentEvent.objects.get(event_type=AgentEvent.EVENT_AGENT_UNBLOCKED)
+        assert ev.detail == {"by": "staff-1"}
+        # An agent that isn't blocked is left as it is.
+        verified = _agent(kid="reg-verified", trust=AgentIdentity.TRUST_VERIFIED)
+        assert ars.unblock_agent(verified) is False
+        verified.refresh_from_db()
+        assert verified.trust_state == AgentIdentity.TRUST_VERIFIED
+
+
 class TestVerifyAgentIdentity:
-    def test_promotes_capped_to_verified_and_removes_caps(self):
+    def test_promotes_capped_to_verified_and_lifts_its_limits(self):
+        from agentic.services.checkout_service import _limits_for
+
         agent = _agent()
         AgentPolicy.objects.create(
             agent=agent, max_order_amount=Money(100, "USD"), daily_spend_cap=Money(500, "USD")
@@ -34,12 +71,14 @@ class TestVerifyAgentIdentity:
 
         agent.refresh_from_db()
         assert agent.trust_state == AgentIdentity.TRUST_VERIFIED
+        assert _limits_for(agent) is None  # held to no limits while verified
+        # The caps are kept, so they apply again if it is blocked and unblocked.
         policy = agent.policy
         policy.refresh_from_db()
-        assert policy.max_order_amount is None  # caps lifted
-        assert policy.daily_spend_cap is None
+        assert policy.max_order_amount == Money(100, "USD")
+        assert policy.daily_spend_cap == Money(500, "USD")
         ev = AgentEvent.objects.filter(event_type=AgentEvent.EVENT_AGENT_VERIFIED).first()
-        assert ev is not None and ev.detail["caps_removed"] is True
+        assert ev is not None and ev.detail["limits_lifted"] is True
         assert AgentEvent.verify_chain() is True
 
     def test_blocked_agent_cannot_be_verified(self):

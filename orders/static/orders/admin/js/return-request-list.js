@@ -59,21 +59,21 @@
 
     if (search) {
       hasFilters = true;
-      html += `<span class="active-filter-tag">${t.search || 'Search'}: ${search}
+      html += `<span class="active-filter-tag">${t.search || 'Search'}: ${AdminUtils.escapeHtml(search)}
                 <i class="fas fa-times" data-action="clear-single-filter" data-filter-id="filter-search"></i>
             </span>`;
     }
     if (status) {
       hasFilters = true;
       const label = document.getElementById('filter-status').selectedOptions[0].text;
-      html += `<span class="active-filter-tag">${t.status || 'Status'}: ${label}
+      html += `<span class="active-filter-tag">${t.status || 'Status'}: ${AdminUtils.escapeHtml(label)}
                 <i class="fas fa-times" data-action="clear-single-filter" data-filter-id="filter-status"></i>
             </span>`;
     }
     if (reason) {
       hasFilters = true;
       const label = document.getElementById('filter-reason').selectedOptions[0].text;
-      html += `<span class="active-filter-tag">${t.reason || 'Reason'}: ${label}
+      html += `<span class="active-filter-tag">${t.reason || 'Reason'}: ${AdminUtils.escapeHtml(label)}
                 <i class="fas fa-times" data-action="clear-single-filter" data-filter-id="filter-reason"></i>
             </span>`;
     }

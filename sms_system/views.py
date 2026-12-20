@@ -310,9 +310,19 @@ class WizardStep4View(WizardSessionMixin, View):
                 )
                 return redirect("sms_system:wizard_step4")
 
-        # Get default settings
+        # Get default settings. The default accounts send the store's verification codes:
+        # only the owner chooses them.
         is_default_sms = request.POST.get("is_default_sms") == "on"
         is_default_whatsapp = request.POST.get("is_default_whatsapp") == "on"
+        if (is_default_sms or is_default_whatsapp) and not request.user.is_superuser:
+            is_default_sms = is_default_whatsapp = False
+            messages.info(
+                request,
+                _(
+                    "The account was not made a default: the default accounts send your "
+                    "store's verification codes, and only the store owner chooses them."
+                ),
+            )
 
         try:
             # Create account
@@ -325,6 +335,7 @@ class WizardStep4View(WizardSessionMixin, View):
                 connection_status="success" if test_result.get("success") else "failed",
             )
             account.set_credentials(credentials)
+            account.changed_by = request.user
             account.save()
 
             # Store account ID for completion page

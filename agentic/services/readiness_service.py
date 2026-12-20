@@ -12,6 +12,7 @@ from __future__ import annotations
 import logging
 
 from django.utils.translation import gettext_lazy as _
+from django.utils.translation import ngettext
 
 from agentic.domain.versions import CAPABILITY_CHECKOUT, CAPABILITY_FULFILLMENT
 from agentic.services import capability_service
@@ -58,6 +59,76 @@ def _agent_stats() -> dict:
     except Exception:
         logger.warning("readiness: agent stats failed", exc_info=True)
         return {"total": 0, "blocked": 0, "events": 0, "ok": False}
+
+
+def _limit_currency_check() -> dict | None:
+    """
+    Whether every spending limit is in the store's currency; None when no limit is set.
+
+    A cap in another currency refuses every order checked against it (the
+    checkout won't guess an exchange rate), so a mismatch is worth a warning.
+    Only limits that apply are looked at: the store-wide ones on the settings
+    page, and those of capped assistants (a verified assistant's caps are not
+    applied, and a blocked assistant can't check out at all).
+    """
+    try:
+        from django.db.models import Q
+
+        from agentic.models import AgenticSettings, AgentIdentity, AgentPolicy
+        from core.utils import get_default_currency
+
+        currency = str(get_default_currency() or "")
+        store = AgenticSettings.get_settings()
+        store_caps = [
+            store.store_daily_spend_cap,
+            store.default_max_order_amount,
+            store.default_daily_spend_cap,
+        ]
+        policies = AgentPolicy.objects.exclude(
+            agent__trust_state__in=(AgentIdentity.TRUST_VERIFIED, AgentIdentity.TRUST_BLOCKED)
+        ).filter(Q(max_order_amount__isnull=False) | Q(daily_spend_cap__isnull=False))
+        if all(cap is None for cap in store_caps) and not policies.exists():
+            return None
+
+        store_off = any(cap is not None and str(cap.currency) != currency for cap in store_caps)
+        agents_off = policies.filter(
+            (Q(max_order_amount__isnull=False) & ~Q(max_order_amount_currency=currency))
+            | (Q(daily_spend_cap__isnull=False) & ~Q(daily_spend_cap_currency=currency))
+        ).count()
+    except Exception:
+        logger.warning("readiness: limit currency check failed", exc_info=True)
+        return None
+
+    hints = []
+    if store_off:
+        hints.append(
+            str(_("A spending limit on this page is not in %(currency)s.")) % {"currency": currency}
+        )
+    if agents_off:
+        hints.append(
+            ngettext(
+                "%(count)d assistant has a limit in another currency.",
+                "%(count)d assistants have a limit in another currency.",
+                agents_off,
+            )
+            % {"count": agents_off}
+        )
+    if hints:
+        hints.append(
+            str(
+                _(
+                    "Orders are refused while a limit is in another currency. "
+                    "Set limits in %(currency)s."
+                )
+            )
+            % {"currency": currency}
+        )
+    return {
+        "key": "limit_currency",
+        "label": _("Spending limits are in your store's currency"),
+        "ok": not hints,
+        "hint": " ".join(hints),
+    }
 
 
 def store_readiness() -> dict:
@@ -129,6 +200,9 @@ def store_readiness() -> dict:
             else "",
         },
     ]
+    limit_currency = _limit_currency_check()
+    if limit_currency is not None:
+        checks.append(limit_currency)
 
     return {
         "verdict": verdict,

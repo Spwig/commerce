@@ -4,11 +4,10 @@ Form Builder Template Tags
 Template tags for rendering Form Builder forms in templates.
 """
 
-import json
-
 from django import template
 from django.utils.safestring import mark_safe
 
+from core.templatetags.script_json import dumps_for_script
 from form_builder.models import Form
 
 register = template.Library()
@@ -177,7 +176,8 @@ def form_data_json(form_data):
     """
     if not form_data:
         return "null"
-    return mark_safe(json.dumps(form_data))
+    # Escaped like json_script: labels and messages staff typed can't end the <script>.
+    return mark_safe(dumps_for_script(form_data))
 
 
 @register.inclusion_tag("form_builder/render_form.html", takes_context=True)

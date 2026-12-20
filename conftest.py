@@ -7,6 +7,7 @@ app/tests/conftest.py. Anything here becomes global.
 """
 
 import os
+import re
 
 import pytest
 
@@ -86,6 +87,23 @@ def _test_wants_db(request) -> bool:
 
         return isinstance(instance, TransactionTestCase)
     return False
+
+
+@pytest.fixture(scope="session")
+def _component_signing_root(tmp_path_factory):
+    return tmp_path_factory.mktemp("component-signing")
+
+
+@pytest.fixture(autouse=True)
+def _private_component_signing_dir(request, _component_signing_root):
+    """Keep component signing keys made by a test out of the checkout's folders."""
+    from django.conf import settings as django_settings
+
+    original = getattr(django_settings, "COMPONENT_SIGNING_DIR", None)
+    folder = re.sub(r"[^A-Za-z0-9_.-]+", "_", request.node.name)[:80]
+    django_settings.COMPONENT_SIGNING_DIR = _component_signing_root / folder
+    yield
+    django_settings.COMPONENT_SIGNING_DIR = original
 
 
 @pytest.fixture(autouse=True)
@@ -170,6 +188,109 @@ def _bypass_license_acceptance_middleware(monkeypatch):
             return (False, None)
 
     monkeypatch.setattr(la, "get_license_acceptance_service", lambda: _StubService())
+
+
+# Hosted Spwig services tests must never reach. Each call counts against something real: the
+# update server records every installation UUID it doesn't know as a new install, and every
+# test database has a fresh one; the GeoIP and address services count every call against the
+# caller's free quota (shared by everyone behind one network address) and answer 429 when it's
+# used up. The GeoIP middleware asks on nearly every request a test makes.
+HOSTED_SERVICE_HOSTS = frozenset({"updates.spwig.com", "geoip.spwig.com", "geocoder.spwig.com"})
+
+# Settings that point at those services. A run whose settings point one somewhere else (a
+# private service on the local network, say) is kept off that host too, unless it is this
+# machine.
+HOSTED_SERVICE_URL_SETTINGS = (
+    "UPGRADE_SERVER_URL",
+    "UPDATE_SERVER_URL",
+    "GEOIP_SERVICE_URL",
+    "ADDRESS_AUTOCOMPLETE_URL",
+    "GEOCODER_SERVICE_URL",
+)
+
+
+class HostedServiceCallBlocked(UserWarning):
+    """A test tried to reach a hosted Spwig service and was refused."""
+
+
+def _hosted_service_hosts() -> frozenset:
+    """The host names of the hosted services, by default and as this run's settings name them."""
+    from urllib.parse import urlsplit
+
+    from django.conf import settings
+
+    hosts = set(HOSTED_SERVICE_HOSTS)
+    for name in HOSTED_SERVICE_URL_SETTINGS:
+        url = getattr(settings, name, None)
+        host = urlsplit(url).hostname if isinstance(url, str) else None
+        if host and host not in {"localhost", "127.0.0.1", "::1", "testserver"}:
+            hosts.add(host)
+    return frozenset(hosts)
+
+
+@pytest.fixture(scope="session", autouse=True)
+def _block_hosted_services():
+    """Refuse every request to a hosted Spwig service during tests.
+
+    The request fails the way it does for a store that can't reach the service —
+    ``requests.exceptions.ConnectionError`` or ``httpx.ConnectError`` — with a message that
+    names the host. Code that handles an unreachable service carries on as it would in a
+    store; a test that needs an answer fails with that message and should mock the call.
+    Mocks of ``requests``, a session or an httpx client answer before this is reached.
+
+    The first refusal of each address in a run also warns, naming the test, in pytest's
+    warnings summary. Only the first: the GeoIP middleware asks on almost every request, and a
+    warning for each would bury everything else.
+    """
+    import warnings
+    from urllib.parse import urlsplit
+
+    import httpx
+    import requests
+    from requests.adapters import HTTPAdapter
+
+    hosts = _hosted_service_hosts()
+    warned = set()
+
+    def refusal(host, method, url):
+        message = (
+            f"Tests may not reach the hosted service at {host} ({method} {url}); mock the call."
+        )
+        endpoint = (method, str(url).split("?", 1)[0])
+        if endpoint not in warned:
+            warned.add(endpoint)
+            warnings.warn(message, HostedServiceCallBlocked, stacklevel=3)
+        return message
+
+    real_send = HTTPAdapter.send
+    real_handle = httpx.HTTPTransport.handle_request
+    real_handle_async = httpx.AsyncHTTPTransport.handle_async_request
+
+    def send(self, request, *args, **kwargs):
+        host = urlsplit(request.url).hostname
+        if host in hosts:
+            raise requests.exceptions.ConnectionError(
+                refusal(host, request.method, request.url), request=request
+            )
+        return real_send(self, request, *args, **kwargs)
+
+    def handle_request(self, request):
+        host = request.url.host.lower()
+        if host in hosts:
+            raise httpx.ConnectError(refusal(host, request.method, request.url), request=request)
+        return real_handle(self, request)
+
+    async def handle_async_request(self, request):
+        host = request.url.host.lower()
+        if host in hosts:
+            raise httpx.ConnectError(refusal(host, request.method, request.url), request=request)
+        return await real_handle_async(self, request)
+
+    with pytest.MonkeyPatch.context() as mp:
+        mp.setattr(HTTPAdapter, "send", send)
+        mp.setattr(httpx.HTTPTransport, "handle_request", handle_request)
+        mp.setattr(httpx.AsyncHTTPTransport, "handle_async_request", handle_async_request)
+        yield
 
 
 @pytest.fixture(scope="session")

@@ -10,6 +10,7 @@ import logging
 
 from django.utils.translation import gettext_lazy as _
 
+from core.client_ip import client_ip
 from core.models import APIToken
 from core.utils.api_tokens import validate_api_token
 
@@ -64,11 +65,12 @@ def authenticate_sync_request(request):
 
 
 def _get_client_ip(request):
-    """Extract client IP from request, accounting for proxies."""
-    x_forwarded_for = request.META.get("HTTP_X_FORWARDED_FOR")
-    if x_forwarded_for:
-        return x_forwarded_for.split(",")[0].strip()
-    return request.META.get("REMOTE_ADDR")
+    """
+    The visitor's IP address (core.client_ip), for the sync token's IP allowlist.
+
+    Never X-Forwarded-For: anyone could name an allowed address in it.
+    """
+    return client_ip(request)
 
 
 def _is_development(request):

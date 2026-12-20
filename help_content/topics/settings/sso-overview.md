@@ -108,6 +108,33 @@ If no matching user is found:
 - **Auto-Create Users disabled** (default) — the login is denied. You must create the staff account in Spwig first with a matching email address.
 - **Auto-Create Users enabled** — a new user account is created automatically with the name and email from the identity provider's claims.
 
+### Verified email addresses
+
+Because accounts are matched by email address, Spwig only accepts a sign-in when your identity provider says it has verified that address (the `email_verified` claim). A sign-in is refused when:
+
+- the provider marks the address as **not verified**
+- the provider sends no verification claim at all and the setting below is off
+- more than one Spwig account has the same email address
+- you matched on a claim other than `email` (such as `upn` or `preferred_username`) and the setting below is off, because the verification claim only covers `email`
+
+Some providers, notably **Microsoft Entra ID**, usually leave the verification claim out. If your staff are refused after you upgrade to Spwig 1.9.2 or later, open **Enterprise SSO > SSO Provider Configuration**, go to the **Claims & Roles** tab, and in **Claims Mapping** turn on **My identity provider only issues verified email addresses**.
+
+Only turn it on if your provider never lets people set or change their own email address, for example a single-tenant Entra directory with no guest users. A sign-in that is explicitly marked as not verified is still refused. The switch has no effect with Entra's multi-tenant endpoints (`common`, `organizations`, `consumers`), because anyone from any organization can sign in there, and Spwig won't let you save it with one of those addresses.
+
+If you're refused and can't fix it straight away, use the recovery options below (`?password=1` on the login URL) to sign in with a password. The same rules apply to the Spwig Merchant app's SSO sign-in.
+
+### First sign-in and linked accounts
+
+The first time someone signs in with SSO, Spwig links their identity provider account to one Spwig account, and every later sign-in uses that link. The first sign-in only links to a **staff account**, or to an account whose owner has confirmed the email address. It never links to a checkout guest account, or to an account already linked to someone else. If auto-create is on, such a person gets a new account instead. Role mapping only runs on an account that passed this check.
+
+If the provider didn't verify the address, the person sees a message asking them to tell the store administrator to check the single sign-on settings. Every other refusal (no matching account, several accounts, a staff-only restriction) shows the same general "SSO authentication failed" message, so the page never reveals which accounts exist. The real reason is in the server log, with the email address partly hidden.
+
+When the identity provider itself says the address is verified, that also counts as confirming the address in your store.
+
+### Linked sign-ins
+
+The store owner can see and remove these links. On the **Claims & Roles** tab, find **Linked Sign-ins** and click **View linked sign-ins**. The list is read-only and shows each linked person, their email, and when the link was made. To unlink someone (for example when they get a new identity provider account), delete the link. Their next SSO sign-in is matched to an account again, using the rules above.
+
 The **Restrict to Staff** setting (enabled by default) adds an additional check: even if a user account exists, the login is denied unless the user has staff status. This prevents non-staff accounts from accessing the admin panel via SSO.
 
 ## Role Mapping
@@ -168,4 +195,5 @@ For other OIDC-compliant providers (Auth0, Keycloak, OneLogin, Ping Identity, Ju
 - **Create staff accounts first** — Unless you enable Auto-Create Users, staff members need an existing Spwig account with a matching email address before they can sign in via SSO.
 - **Use the Auto-Discover button** — Enter your provider's OIDC Discovery URL and click Auto-Discover to automatically populate all endpoint fields. This is faster and less error-prone than entering endpoints manually.
 - **Keep a local admin account** — Always maintain at least one local admin account with a password as a recovery option in case of identity provider issues.
+- **Self-hosted stores can use a private identity provider** — an identity provider on your own network, such as a Keycloak server, works on a self-hosted store. Hosted stores need one that is reachable on the public internet. All addresses must use HTTPS, and Spwig refuses addresses it isn't allowed to connect to when you save.
 - **Monitor client secret expiration** — Some providers (notably Microsoft Entra ID) issue client secrets with expiration dates. Set a calendar reminder to rotate the secret before it expires.

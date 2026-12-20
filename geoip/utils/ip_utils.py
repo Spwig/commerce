@@ -5,52 +5,21 @@ IP utility functions for GeoIP
 import ipaddress
 import logging
 
+from core.client_ip import client_ip
+
 logger = logging.getLogger(__name__)
 
 
-def get_client_ip(request) -> str:
+def get_client_ip(request) -> str | None:
     """
-    Get the client's real IP address from the request
+    The visitor's IP address, or None: the one core.client_ip works out.
 
-    Args:
-        request: Django request object
-
-    Returns:
-        IP address as string or None
+    Cloudflare's CF-Connecting-IP counts only when the store is behind
+    Cloudflare and the request came from Cloudflare (SPWIG_BEHIND_CLOUDFLARE).
+    No other header is read: whoever sends the request writes them, and the
+    AI-shopping limiter and GeoIP lookups use this address.
     """
-    # List of headers to check for the real IP
-    # Cloudflare headers first (they contain the actual visitor IP),
-    # before X-Real-IP/X-Forwarded-For which may contain edge server IPs
-    headers_to_check = [
-        "HTTP_CF_CONNECTING_IP",  # Cloudflare (actual visitor IP)
-        "HTTP_TRUE_CLIENT_IP",  # Cloudflare Enterprise
-        "HTTP_X_REAL_IP",
-        "HTTP_X_FORWARDED_FOR",
-        "HTTP_X_CLIENT_IP",
-        "HTTP_X_CLUSTER_CLIENT_IP",
-        "HTTP_FORWARDED_FOR",
-        "HTTP_FORWARDED",
-        "REMOTE_ADDR",
-    ]
-
-    for header in headers_to_check:
-        ip = request.META.get(header)
-        if ip:
-            # X-Forwarded-For can contain multiple IPs
-            if "," in ip:
-                ip = ip.split(",")[0].strip()
-
-            # Validate IP
-            if is_valid_ip(ip) and not is_private_ip(ip):
-                return ip
-
-    # Fallback to REMOTE_ADDR
-    ip = request.META.get("REMOTE_ADDR")
-    if ip and is_valid_ip(ip):
-        # Return even if private (for development)
-        return ip
-
-    return None
+    return client_ip(request)
 
 
 def is_valid_ip(ip: str) -> bool:

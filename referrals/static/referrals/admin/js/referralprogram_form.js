@@ -3,6 +3,11 @@
 (function () {
   'use strict';
 
+  /** Escape stored config values before they go into preview markup. */
+  function esc(value) {
+    return AdminUtils.escapeHtml(value);
+  }
+
   /** Load config and i18n strings from page data island */
   let _cfg = {};
   function getCfg() {
@@ -266,20 +271,20 @@
 
     if (config.referrer?.enabled) {
       const amount = config.referrer.is_percentage
-        ? `${config.referrer.amount}%`
-        : `${cs}${config.referrer.amount}`;
-      html += `<div class="summary-item"><strong>${cfg.i18n.referrer || 'Referrer'}:</strong> ${amount} ${config.referrer.kind}</div>`;
+        ? `${esc(config.referrer.amount)}%`
+        : `${esc(cs)}${esc(config.referrer.amount)}`;
+      html += `<div class="summary-item"><strong>${cfg.i18n.referrer || 'Referrer'}:</strong> ${amount} ${esc(config.referrer.kind)}</div>`;
     }
 
     if (config.referee?.enabled) {
       const amount = config.referee.is_percentage
-        ? `${config.referee.amount}%`
-        : `${cs}${config.referee.amount}`;
-      html += `<div class="summary-item"><strong>${cfg.i18n.referee || 'Referee'}:</strong> ${amount} ${config.referee.kind}</div>`;
+        ? `${esc(config.referee.amount)}%`
+        : `${esc(cs)}${esc(config.referee.amount)}`;
+      html += `<div class="summary-item"><strong>${cfg.i18n.referee || 'Referee'}:</strong> ${amount} ${esc(config.referee.kind)}</div>`;
     }
 
     if (config.expiry_days > 0) {
-      html += `<div class="summary-item"><strong>${cfg.i18n.expiry || 'Expiry'}:</strong> ${config.expiry_days} ${cfg.i18n.days || 'days'}</div>`;
+      html += `<div class="summary-item"><strong>${cfg.i18n.expiry || 'Expiry'}:</strong> ${esc(config.expiry_days)} ${cfg.i18n.days || 'days'}</div>`;
     }
 
     html += '</div>';
@@ -364,10 +369,10 @@
         '</div>';
     }
     if (config.referee_min_order_value > 0) {
-      html += `<div class="summary-item"><strong>${cfg.i18n.min_order || 'Min order'}:</strong> ${cfg.currency_symbol}${config.referee_min_order_value}</div>`;
+      html += `<div class="summary-item"><strong>${cfg.i18n.min_order || 'Min order'}:</strong> ${esc(cfg.currency_symbol)}${esc(config.referee_min_order_value)}</div>`;
     }
     if (config.referrer_min_orders > 0) {
-      html += `<div class="summary-item"><strong>${cfg.i18n.referrer_min_orders || 'Referrer min orders'}:</strong> ${config.referrer_min_orders}</div>`;
+      html += `<div class="summary-item"><strong>${cfg.i18n.referrer_min_orders || 'Referrer min orders'}:</strong> ${esc(config.referrer_min_orders)}</div>`;
     }
 
     html += '</div>';
@@ -422,9 +427,9 @@
     }
 
     let html = '<div class="config-summary">';
-    html += `<div class="summary-item"><strong>${cfg.i18n.cookie_ttl || 'Cookie TTL'}:</strong> ${config.cookie_ttl_days || 30} ${cfg.i18n.days || 'days'}</div>`;
-    html += `<div class="summary-item"><strong>${cfg.i18n.attribution || 'Attribution'}:</strong> ${config.attribution_method || 'last-click'}</div>`;
-    html += `<div class="summary-item"><strong>${cfg.i18n.issue_rewards || 'Issue rewards'}:</strong> ${config.referrer_reward_when || 'first-order'}</div>`;
+    html += `<div class="summary-item"><strong>${cfg.i18n.cookie_ttl || 'Cookie TTL'}:</strong> ${esc(config.cookie_ttl_days || 30)} ${cfg.i18n.days || 'days'}</div>`;
+    html += `<div class="summary-item"><strong>${cfg.i18n.attribution || 'Attribution'}:</strong> ${esc(config.attribution_method || 'last-click')}</div>`;
+    html += `<div class="summary-item"><strong>${cfg.i18n.issue_rewards || 'Issue rewards'}:</strong> ${esc(config.referrer_reward_when || 'first-order')}</div>`;
     html += '</div>';
     preview.innerHTML = html;
   }
@@ -479,13 +484,13 @@
     let html = '<div class="config-summary">';
 
     if (config.max_referrals_per_month > 0) {
-      html += `<div class="summary-item"><strong>${cfg.i18n.max_per_month || 'Max/month'}:</strong> ${config.max_referrals_per_month} ${cfg.i18n.referrals || 'referrals'}</div>`;
+      html += `<div class="summary-item"><strong>${cfg.i18n.max_per_month || 'Max/month'}:</strong> ${esc(config.max_referrals_per_month)} ${cfg.i18n.referrals || 'referrals'}</div>`;
     }
     if (config.max_reward_per_month > 0) {
-      html += `<div class="summary-item"><strong>${cfg.i18n.max_reward_per_month || 'Max reward/month'}:</strong> ${cs}${config.max_reward_per_month}</div>`;
+      html += `<div class="summary-item"><strong>${cfg.i18n.max_reward_per_month || 'Max reward/month'}:</strong> ${esc(cs)}${esc(config.max_reward_per_month)}</div>`;
     }
     if (config.program_budget_monthly > 0) {
-      html += `<div class="summary-item"><strong>${cfg.i18n.program_budget || 'Program budget'}:</strong> ${cs}${config.program_budget_monthly}${cfg.i18n.per_month || '/month'}</div>`;
+      html += `<div class="summary-item"><strong>${cfg.i18n.program_budget || 'Program budget'}:</strong> ${esc(cs)}${esc(config.program_budget_monthly)}${cfg.i18n.per_month || '/month'}</div>`;
     }
 
     html += '</div>';
@@ -544,9 +549,9 @@
     }
 
     let html = '<div class="config-summary">';
-    html += `<div class="summary-item"><strong>${cfg.i18n.url_param || 'URL param'}:</strong> ?${config.param_name || 'ref'}=CODE</div>`;
-    html += `<div class="summary-item"><strong>${cfg.i18n.code_format || 'Code format'}:</strong> ${config.code_format || 'custom-slug'}</div>`;
-    html += `<div class="summary-item"><strong>${cfg.i18n.conversion || 'Conversion'}:</strong> ${config.conversion_event || 'first-order'}</div>`;
+    html += `<div class="summary-item"><strong>${cfg.i18n.url_param || 'URL param'}:</strong> ?${esc(config.param_name || 'ref')}=CODE</div>`;
+    html += `<div class="summary-item"><strong>${cfg.i18n.code_format || 'Code format'}:</strong> ${esc(config.code_format || 'custom-slug')}</div>`;
+    html += `<div class="summary-item"><strong>${cfg.i18n.conversion || 'Conversion'}:</strong> ${esc(config.conversion_event || 'first-order')}</div>`;
     html += '</div>';
     preview.innerHTML = html;
   }
@@ -611,9 +616,9 @@
     }
 
     let html = '<div class="config-summary">';
-    html += `<div class="summary-item"><strong>${cfg.i18n.policy || 'Policy'}:</strong> ${config.policy_level || 'balanced'}</div>`;
-    html += `<div class="summary-item"><strong>${cfg.i18n.auto_reject_at || 'Auto-reject at'}:</strong> ${config.auto_reject_threshold || 80}% ${cfg.i18n.risk || 'risk'}</div>`;
-    html += `<div class="summary-item"><strong>${cfg.i18n.manual_review_at || 'Manual review at'}:</strong> ${config.manual_review_threshold || 50}% ${cfg.i18n.risk || 'risk'}</div>`;
+    html += `<div class="summary-item"><strong>${cfg.i18n.policy || 'Policy'}:</strong> ${esc(config.policy_level || 'balanced')}</div>`;
+    html += `<div class="summary-item"><strong>${cfg.i18n.auto_reject_at || 'Auto-reject at'}:</strong> ${esc(config.auto_reject_threshold || 80)}% ${cfg.i18n.risk || 'risk'}</div>`;
+    html += `<div class="summary-item"><strong>${cfg.i18n.manual_review_at || 'Manual review at'}:</strong> ${esc(config.manual_review_threshold || 50)}% ${cfg.i18n.risk || 'risk'}</div>`;
     html += '</div>';
     preview.innerHTML = html;
   }

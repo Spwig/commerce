@@ -45,7 +45,7 @@ var UITransEditor = {
         } else {
           container.innerHTML =
             '<div class="ui-trans-loading"><i class="fas fa-exclamation-triangle"></i><p>' +
-            (data.error || 'Failed to load') +
+            UITransEditor.esc(data.error || 'Failed to load') +
             '</p></div>';
         }
       })
@@ -70,7 +70,7 @@ var UITransEditor = {
         if (strings[k].translation) translated++;
       }
 
-      html += '<div class="ui-trans-section" data-section="' + sectionKey + '">';
+      html += '<div class="ui-trans-section" data-section="' + this.esc(sectionKey) + '">';
       html += '<div class="ui-trans-section__header" onclick="UITransEditor.toggleSection(this)">';
       html += '<div class="ui-trans-section__title">' + this.esc(section.label);
       html +=
@@ -104,13 +104,13 @@ var UITransEditor = {
           '<div class="ui-trans-row' +
           (isLocked ? ' ui-trans-row--locked' : '') +
           '" data-key="' +
-          stringKey +
+          this.esc(stringKey) +
           '"';
         html += ' data-has-translation="' + !isEmpty + '"';
         html += ' data-is-auto="' + !!meta.auto + '"';
         html += ' data-is-verified="' + !!meta.verified + '"';
         html += ' data-is-locked="' + isLocked + '"';
-        html += ' data-source="' + (entry.source || '') + '">';
+        html += ' data-source="' + this.esc(entry.source || '') + '">';
 
         html += '<div class="ui-trans-row__source">';
         html += this.esc(entry.english);
@@ -121,7 +121,7 @@ var UITransEditor = {
           '<textarea class="ui-trans-row__input' +
           (isEmpty ? ' ui-trans-row__input--empty' : '') +
           '"';
-        html += ' data-key="' + stringKey + '"';
+        html += ' data-key="' + this.esc(stringKey) + '"';
         html += ' oninput="UITransEditor.onInput(this)"';
         if (isLocked) html += ' readonly';
         html += ' rows="1">' + this.esc(entry.translation || '') + '</textarea>';
@@ -131,7 +131,7 @@ var UITransEditor = {
           '<button type="button" class="ui-trans-row__lock' +
           (isLocked ? ' ui-trans-row__lock--active' : '') +
           '" data-key="' +
-          stringKey +
+          this.esc(stringKey) +
           '"';
         html +=
           ' onclick="UITransEditor.toggleLock(this)" title="' +
@@ -139,7 +139,9 @@ var UITransEditor = {
           '">';
         html += '<i class="fas ' + (isLocked ? 'fa-lock' : 'fa-lock-open') + '"></i></button>';
         html +=
-          '<button type="button" class="ui-trans-row__translate" data-key="' + stringKey + '"';
+          '<button type="button" class="ui-trans-row__translate" data-key="' +
+          this.esc(stringKey) +
+          '"';
         html += ' onclick="UITransEditor.translateString(this)" title="AI Translate"';
         if (isLocked) html += ' disabled';
         html += '>';
@@ -314,9 +316,8 @@ var UITransEditor = {
   },
 
   esc: function (text) {
-    const div = document.createElement('div');
-    div.textContent = text || '';
-    return div.innerHTML;
+    // Escapes quotes too, so the result is safe inside attribute values.
+    return AdminUtils.escapeHtml(text || '');
   },
 
   // === Export / Import ===
@@ -460,9 +461,9 @@ var UITransEditor = {
       html += '<p class="ui-trans-import-notice"><i class="fas fa-info-circle"></i> ';
       html +=
         'Pack was exported with ' +
-        preview.pack_registry_version +
+        this.esc(preview.pack_registry_version) +
         ' strings; current registry has ' +
-        preview.current_registry_version +
+        this.esc(preview.current_registry_version) +
         '.</p>';
     }
 

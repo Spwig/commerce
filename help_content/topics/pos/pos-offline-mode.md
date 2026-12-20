@@ -96,6 +96,16 @@ When internet access is restored, the POS automatically:
 
 **Conflict detection** — in rare cases the backend may flag a queued sale as a conflict (for example, if a product was deleted server-side while the device was offline). Conflicted sales appear in **POS > Settings > Pending Transactions** so you can review and resolve them manually.
 
+**Prices, tax and vouchers.** Since 1.9.2 an offline sale that includes tax or a voucher is priced the same way as an online sale, and a small difference is accepted and flagged for staff instead of the sale being refused. Update every till to the 1.9.2 till app and let it reconnect: it sends sales it kept earlier by itself, but only if the till's browser data is still there, so don't clear it first. Afterwards, check that your sales for the period are complete.
+
+**Warnings on offline sales.** A sale is never refused because of something staff can sort out later. Instead it is recorded and a note is added to its order:
+
+- **Price differs from the catalogue** — shown unless the cashier was allowed to change prices. The sale is not re-priced.
+- **Till clock ahead of the shop's** — the sale is recorded at the time it arrived and the till's time is kept in the order's details.
+- **Sale outside the cashier's shifts** — it is booked to their latest earlier shift on that till.
+- **Gift card sold offline** — the card is not issued, because it needs a recipient. The note names the gift cards, so issue them by hand from the gift card admin.
+- **Gift card paid less than expected** — the shortfall is left to the next card.
+
 **Inventory adjustments** offline are handled the same way: stock changes made while offline are queued and replayed when the connection returns. Local inventory figures on the device are updated immediately so the cashier sees an accurate (estimated) count.
 
 ## Installing the POS to a device home screen

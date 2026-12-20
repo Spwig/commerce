@@ -7,7 +7,29 @@ import logging
 
 from django.db import transaction
 
+from email_system.confidential import CREDENTIAL_TEMPLATE_TYPES
+
 logger = logging.getLogger(__name__)
+
+_TEMPLATE_SYNTAX = ("{{", "{%")
+
+
+def adds_template_syntax(source: str, translated: str) -> bool:
+    """Whether a translated string has template syntax ({{ or {%) its source lacks.
+
+    A translation is text. If it brings code of its own into the template, whoever
+    controls the translation controls what the email says and links to.
+    """
+    return any(translated.count(token) > (source or "").count(token) for token in _TEMPLATE_SYNTAX)
+
+
+def strings_that_add_template_syntax(source_strings: dict, translated_strings: dict) -> list:
+    """The keys of translated strings that add template syntax to their source."""
+    return [
+        key
+        for key, text in translated_strings.items()
+        if adds_template_syntax(str(source_strings.get(key, "")), str(text))
+    ]
 
 
 class EmailTemplateTranslationService:
@@ -233,6 +255,16 @@ class EmailTemplateTranslationService:
                 # Translated strings should be in the translated_content
                 # The AI service should return dict mapping keys to translated text
                 translated_strings = translated.get("translatable_strings", {})
+                refused = strings_that_add_template_syntax(
+                    source_content["translatable_strings"], translated_strings
+                )
+                if refused:
+                    logger.error(
+                        "Translation job %s refused: %d translated string(s) add template syntax",
+                        job_id,
+                        len(refused),
+                    )
+                    return
                 templates_with_placeholders = source_content["templates_with_placeholders"]
 
                 # Reconstruct the full templates
@@ -252,6 +284,16 @@ class EmailTemplateTranslationService:
                 subject = translated.get("subject", "")
                 html_content = translated.get("html_content", "")
                 text_content = translated.get("text_content", "")
+                if any(
+                    adds_template_syntax(getattr(template, source_field), text)
+                    for source_field, text in (
+                        ("subject", subject),
+                        ("html_content", html_content),
+                        ("text_content", text_content),
+                    )
+                ):
+                    logger.error("Translation job %s refused: it adds template syntax", job_id)
+                    return
 
             # Get target language from translated_data or target_languages
             target_lang = translated_data.get("language")
@@ -333,6 +375,9 @@ class EmailTemplateTranslationService:
             target_languages = ["es", "fr", "de", "ja", "pt", "zh-hans"]
 
         system_templates = EmailTemplate.objects.filter(is_system=True, language_code="en")
+        if user is None or not user.is_superuser:
+            # Templates whose emails carry credentials are the owner's to translate
+            system_templates = system_templates.exclude(template_type__in=CREDENTIAL_TEMPLATE_TYPES)
 
         total_jobs = 0
         results = []

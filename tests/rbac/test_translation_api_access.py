@@ -158,3 +158,79 @@ def test_saving_a_field_needs_a_csrf_token(owner, product):
     )
     product.refresh_from_db()
     assert (genuine.status_code, product.name) == (200, "Genuine")
+
+
+def _save_translation(client, model, pk, field, text, lang="es"):
+    return client.post(
+        _url("save", model, pk, field),
+        data=json.dumps({"translations": {lang: text}}),
+        content_type="application/json",
+    )
+
+
+def test_owner_can_save_a_page_translation_from_the_page_form(signed_in, owner):
+    from tests.factories import PageFactory
+
+    page = PageFactory(title="About us", slug="about-us-tr")
+
+    response = _save_translation(
+        signed_in(owner), "page_builder.page", page.pk, "title", "Nosotros"
+    )
+
+    page.refresh_from_db()
+    assert response.status_code == 200
+    assert page.translations["es"]["title"] == "Nosotros"
+
+
+def test_owner_can_save_a_form_field_translation_from_the_form_builder(signed_in, owner):
+    from form_builder.models import Form, FormField
+
+    form = Form.objects.create(name="contact-tr", title="Contact")
+    field = FormField.objects.create(
+        form=form, field_name="email", field_type="text", label="Email"
+    )
+
+    response = _save_translation(
+        signed_in(owner), "form_builder.formfield", field.pk, "label", "Correo"
+    )
+
+    field.refresh_from_db()
+    assert response.status_code == 200
+    assert field.translations["es"]["label"] == "Correo"
+
+
+def test_owner_can_save_an_affiliate_feature_item_translation(signed_in, owner):
+    from affiliate.models import AffiliateSettings
+
+    settings_row = AffiliateSettings.objects.first() or AffiliateSettings.objects.create()
+    client = signed_in(owner)
+
+    ok = _save_translation(
+        client, "affiliate.affiliatesettings", settings_row.pk, "features.0.title", "Ganar"
+    )
+    undeclared_sub = _save_translation(
+        client, "affiliate.affiliatesettings", settings_row.pk, "features.0.icon", "x"
+    )
+    undeclared_parent = _save_translation(
+        client, "affiliate.affiliatesettings", settings_row.pk, "secrets.0.title", "x"
+    )
+
+    settings_row.refresh_from_db()
+    assert settings_row.translations["es"]["features.0.title"] == "Ganar"
+    assert [ok.status_code, undeclared_sub.status_code, undeclared_parent.status_code] == [
+        200,
+        400,
+        400,
+    ]
+
+
+def test_an_undeclared_page_field_is_still_refused(signed_in, owner):
+    from tests.factories import PageFactory
+
+    page = PageFactory(title="Terms", slug="terms-tr")
+
+    response = _save_translation(signed_in(owner), "page_builder.page", page.pk, "slug", "x")
+
+    page.refresh_from_db()
+    assert response.status_code == 400
+    assert "slug" not in json.dumps(page.translations)

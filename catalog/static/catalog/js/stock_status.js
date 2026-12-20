@@ -185,9 +185,10 @@ class StockStatusManager {
     }
 
     this.elements.badge.className = badgeClass;
+    const safeText = this.escapeHtml(badgeText);
     this.elements.badge.innerHTML = badgeIcon
-      ? `${badgeIcon} <span>${badgeText}</span>`
-      : `<span>${badgeText}</span>`;
+      ? `${badgeIcon} <span>${safeText}</span>`
+      : `<span>${safeText}</span>`;
   }
 
   hideAllOptionalElements() {
@@ -346,11 +347,22 @@ class StockStatusManager {
     // Add new error message
     const errorEl = document.createElement('div');
     errorEl.className = 'stock-status__notify-error';
-    errorEl.innerHTML = `<i class="fas fa-exclamation-circle"></i> <span>${message}</span>`;
+    errorEl.innerHTML = `<i class="fas fa-exclamation-circle"></i> <span>${this.escapeHtml(message)}</span>`;
     this.elements.notifyForm?.after(errorEl);
 
     // Auto-remove after 5 seconds
     setTimeout(() => errorEl.remove(), 5000);
+  }
+
+  // Storefront script: AdminUtils is not loaded here, so escape locally.
+  escapeHtml(value) {
+    if (value === null || value === undefined) return '';
+    return String(value)
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;')
+      .replace(/'/g, '&#39;');
   }
 
   getCsrfToken() {

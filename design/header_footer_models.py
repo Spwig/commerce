@@ -11,6 +11,8 @@ from django.db import models
 from django.utils import timezone
 from django.utils.translation import gettext_lazy as _
 
+from .services.custom_widgets import guard_placement_config
+
 User = get_user_model()
 
 
@@ -322,9 +324,9 @@ class HeaderTemplate(models.Model):
         self.save()
 
         # Sync published_data to widget_placements for frontend rendering
-        self._sync_widget_placements()
+        self._sync_widget_placements(user)
 
-    def _sync_widget_placements(self):
+    def _sync_widget_placements(self, user=None):
         """Sync published_data zones to WidgetPlacement table for frontend rendering"""
         from django.db import transaction
 
@@ -347,7 +349,10 @@ class HeaderTemplate(models.Model):
                         placement = existing_placements[placement_id]
                         placement.zone = zone_name
                         placement.order = idx
-                        placement.override_config = widget_data.get("config", {})
+                        # Only the owner may change a placement's custom script.
+                        placement.override_config = guard_placement_config(
+                            widget_data.get("config", {}), placement.override_config, user
+                        )
                         placement.is_active = True
                         placement.save()
                         updated_ids.add(placement_id)
@@ -358,7 +363,9 @@ class HeaderTemplate(models.Model):
                             header=self,
                             zone=zone_name,
                             order=idx,
-                            override_config=widget_data.get("config", {}),
+                            override_config=guard_placement_config(
+                                widget_data.get("config", {}), {}, user
+                            ),
                             is_active=True,
                         )
 
@@ -513,9 +520,9 @@ class FooterTemplate(models.Model):
         self.save()
 
         # Sync published_data to widget_placements for frontend rendering
-        self._sync_widget_placements()
+        self._sync_widget_placements(user)
 
-    def _sync_widget_placements(self):
+    def _sync_widget_placements(self, user=None):
         """Sync published_data zones to WidgetPlacement table for frontend rendering"""
         from django.db import transaction
 
@@ -538,7 +545,10 @@ class FooterTemplate(models.Model):
                         placement = existing_placements[placement_id]
                         placement.zone = zone_name
                         placement.order = idx
-                        placement.override_config = widget_data.get("config", {})
+                        # Only the owner may change a placement's custom script.
+                        placement.override_config = guard_placement_config(
+                            widget_data.get("config", {}), placement.override_config, user
+                        )
                         placement.is_active = True
                         placement.save()
                         updated_ids.add(placement_id)
@@ -549,7 +559,9 @@ class FooterTemplate(models.Model):
                             footer=self,
                             zone=zone_name,
                             order=idx,
-                            override_config=widget_data.get("config", {}),
+                            override_config=guard_placement_config(
+                                widget_data.get("config", {}), {}, user
+                            ),
                             is_active=True,
                         )
 

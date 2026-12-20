@@ -63,9 +63,24 @@ Drag one or more files onto the **Upload** zone in the left sidebar, or click th
 
 | Type | Formats |
 |------|---------|
-| **Images** | JPEG, PNG, GIF, WebP, SVG, BMP, TIFF |
+| **Images** | JPEG, PNG, GIF, WebP, AVIF, ICO, SVG, HDR |
 | **Videos** | MP4, WebM, MOV, MKV, AVI |
 | **3D Models** | GLB, glTF |
+
+Since 1.9.2 Spwig checks every upload by what the file really contains, not by its name. This applies everywhere you can upload, including the media library, page builder, announcements and customer design uploads:
+
+- **BMP, TIFF, PDF and similar files are no longer accepted.** Convert them first, for example to JPEG, PNG or WebP.
+- **HTML and XML files are refused,** even if renamed to look like an image.
+- **SVG files are cleaned** when uploaded: anything that could run code is removed, so a rare SVG may look slightly different afterwards.
+- **Broken images are refused,** and so are images over 40 million pixels (about 6,300 by 6,300). Images uploaded by customers are limited to 16 million pixels.
+- **Files under `/media/` that could run code, such as pages or scripts, are downloaded rather than opened** in the browser, and SVGs are sandboxed.
+
+#### Checking files uploaded before 1.9.2
+
+Files uploaded earlier aren't cleaned again automatically. After upgrading, run the following from your Spwig folder with `docker compose exec shop python manage.py <command>`:
+
+1. `sanitize_stored_media` shows what isn't safe: web pages saved as posters, SVGs kept as uploaded, and file types the library no longer takes.
+2. `sanitize_stored_media --apply` cleans the SVGs and moves the other files to a quarantine folder. Their entries go to the **Recycle Bin**, so you can see what was removed. Files listed as "check by hand" are outside the media library, so look at them yourself.
 
 ### Upload Queue
 

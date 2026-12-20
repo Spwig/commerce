@@ -259,6 +259,25 @@ To convert a guest to a registered customer:
 
 The customer can now log in with their email address and will see their past guest orders in their order history.
 
+> **Note:** The storefront's convert-guest request (`/api/accounts/convert-guest/`) is always refused from Spwig 1.9.2. Customers convert their guest account through the link in the email they receive.
+
+### Checking for suspicious guest accounts after upgrading to 1.9.2
+
+Before 1.9.2, an account could be registered with a `guest_` username, or reach the same email address as a guest, and so take over that guest's orders. Spwig 1.9.2 stops this, but accounts created earlier may still need a look. Ask your server administrator to run this once after upgrading:
+
+```
+docker exec spwig_shop python manage.py find_suspect_guest_accounts
+```
+
+On a store installed from source, run `docker compose exec web python manage.py find_suspect_guest_accounts` from the store's folder instead.
+
+The command changes nothing. It lists two things:
+
+- accounts with a `guest_` username that can sign in, with the date they joined, their last sign-in, whether they sign in with a password or a social login, and their number of orders
+- accounts that can sign in and show the signs of an earlier takeover, and whether they confirmed their email address
+
+For each account, compare its email address, orders and sign-up date with your guest orders before you act. The till does not list or sell to accounts that never confirmed their email address: a walk-in sale goes to a walk-in record instead.
+
 ### Why Convert Guest Customers?
 
 - Guest orders don't count toward customer analytics or segments
@@ -318,6 +337,8 @@ Before deleting a customer account in response to a GDPR request:
 5. Then proceed with deletion
 
 The export includes: customer profile, order history, addresses, notes, and analytics data.
+
+> **Exported files are safe to open in a spreadsheet.** A spreadsheet program such as Excel, LibreOffice or Google Sheets treats a cell as a formula when its text starts with `=`, `+`, `-` or `@` (also after spaces, tabs or line breaks, and in full-width or invisible-character forms). Since Spwig 1.9.2, every CSV export puts an apostrophe in front of such text, so a customer name, address or search term can't run as a formula when you open the file. You may therefore see a leading `'` in front of text that begins with one of those characters. Numbers, prices and dates are written as they are and stay numeric.
 
 ## Tips
 

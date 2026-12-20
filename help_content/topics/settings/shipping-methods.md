@@ -148,7 +148,9 @@ $150+: Free
 **Requirements**:
 - Active carrier account (FedEx, UPS, DHL, etc.)
 - API credentials from carrier
-- Shipping packages defined (for dimensional weight calculation)
+- Shipping packages defined (for dimensional weight calculation), or a weight and dimensions on each product that ships
+
+The method costs the carrier's rate for its **Carrier Service Code** (or the carrier's cheapest rate when no code is set). When there is no rate — no active provider account for the carrier, products without weight and size, the carrier not answering, or no rate for the service — the method is not offered at checkout, and a customer who already chose it is asked to choose another. It is never offered as free shipping.
 
 **Example**: "FedEx Ground" method fetches live FedEx rates based on cart weight, dimensions, and destination at checkout.
 

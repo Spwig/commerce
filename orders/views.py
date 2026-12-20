@@ -576,11 +576,8 @@ class AddressViewSet(HeadlessAPIMixin, viewsets.ModelViewSet):
     list=extend_schema(tags=["Returns"]),
     retrieve=extend_schema(tags=["Returns"]),
     create=extend_schema(tags=["Returns"]),
-    update=extend_schema(tags=["Returns"]),
-    partial_update=extend_schema(tags=["Returns"]),
-    destroy=extend_schema(tags=["Returns"]),
 )
-class ReturnRequestViewSet(HeadlessAPIMixin, viewsets.ModelViewSet):
+class ReturnRequestViewSet(HeadlessAPIMixin, viewsets.GenericViewSet):
     """
     ViewSet for return request operations
 
@@ -588,12 +585,19 @@ class ReturnRequestViewSet(HeadlessAPIMixin, viewsets.ModelViewSet):
     - GET /return-requests/ - List user's return requests
     - GET /return-requests/{id}/ - Get return request details
     - POST /return-requests/create-for-order/{order_number}/ - Create return request for an order
+    - POST /return-requests/{id}/cancel/ - Withdraw a return request that is still pending
     - GET /return-requests/{id}/return-label/ - Get return shipping label
+
+    Customers can't change or delete a return request once it is made: the
+    merchant works from what was asked for, and the reason becomes the refund
+    reason. Only GET and POST are offered.
     """
 
     permission_classes = [IsAuthenticated]
     serializer_class = ReturnRequestSerializer
     pagination_class = OrderPagination
+    # Ids are numbers; anything else is a 404 rather than a server error.
+    lookup_value_regex = r"\d+"
 
     def get_queryset(self):
         """Get return requests for current user"""
@@ -766,6 +770,53 @@ class ReturnRequestViewSet(HeadlessAPIMixin, viewsets.ModelViewSet):
                 "return_request": return_serializer.data,
             },
             status=status.HTTP_201_CREATED,
+        )
+
+    @extend_schema(
+        tags=["Returns"],
+        summary=_("Cancel a pending return request"),
+        description=_(
+            "Withdraw the customer's own return request while it is still pending approval. "
+            "Once the merchant has approved or rejected it, it can no longer be cancelled here."
+        ),
+        request=None,
+        responses={
+            200: OpenApiResponse(description=_("Return request cancelled")),
+            400: OpenApiResponse(description=_("The return request is no longer pending")),
+            401: OpenApiResponse(description=_("Authentication required")),
+            404: OpenApiResponse(description=_("Return request not found")),
+        },
+    )
+    @action(detail=True, methods=["post"])
+    def cancel(self, request, pk=None):
+        """
+        Withdraw a return request that is still pending approval.
+
+        POST /api/return-requests/{id}/cancel/
+        """
+        from .models import ReturnStatusConflict
+
+        return_request = get_object_or_404(ReturnRequest, pk=pk, user=request.user)
+        try:
+            # Locks the row and checks it is still pending, so a merchant approving
+            # it at the same moment can't be overtaken.
+            return_request.cancel_by_customer()
+        except ReturnStatusConflict:
+            return Response(
+                {
+                    "success": False,
+                    "message": _("Only a return request that is still pending can be cancelled."),
+                },
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+
+        serializer = ReturnRequestSerializer(return_request, context={"request": request})
+        return Response(
+            {
+                "success": True,
+                "message": _("Return request cancelled."),
+                "return_request": serializer.data,
+            }
         )
 
     @extend_schema(tags=["Returns"])

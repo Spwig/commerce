@@ -2,8 +2,9 @@ import uuid as uuid_lib
 from decimal import Decimal
 
 from django.contrib.auth import get_user_model
+from django.core.cache import cache
 from django.core.validators import MaxValueValidator, MinValueValidator
-from django.db import models
+from django.db import models, transaction
 from django.db.models import F, Prefetch, Q, Sum
 from django.urls import reverse
 from django.utils import timezone
@@ -464,6 +465,11 @@ class ProductQuerySet(models.QuerySet):
             QuerySet of published products
         """
         return self.filter(status="published")
+
+    def sellable_on(self, channel: str = "web"):
+        """Products a customer can buy through ``channel``; see Product.sellable_on."""
+        excluded = "online_only" if channel == "pos" else "pos_only"
+        return self.filter(status="published", is_deleted=False).exclude(sales_channel=excluded)
 
     def on_sale(self):
         """
@@ -1591,9 +1597,33 @@ class Product(CustomFieldsMixin, DesignMixin):
     def __str__(self):
         return self.name
 
+    # Rich text fields (CKEditor) and the translation keys that hold them.
+    RICH_TEXT_FIELDS = ("short_description", "full_description")
+    RICH_TEXT_TRANSLATION_KEYS = (
+        "short_description",
+        "short_description_html",
+        "short_description_text",
+        "full_description",
+        "description_html",
+        "description_text",
+    )
+
+    def sanitize_rich_text(self):
+        """Clean the description HTML (and its translations) to the editor's formatting."""
+        from design.content_sanitizer import sanitize_rich_text, sanitize_translated_fields
+
+        for name in self.RICH_TEXT_FIELDS:
+            setattr(self, name, sanitize_rich_text(getattr(self, name)))
+        self.translations = sanitize_translated_fields(
+            self.translations, self.RICH_TEXT_TRANSLATION_KEYS, sanitize_rich_text
+        )
+
     def save(self, *args, **kwargs):
         if not self.slug:
             self.slug = slugify(self.name)
+
+        # Descriptions are written by staff and shown to everyone as HTML.
+        self.sanitize_rich_text()
 
         # Auto-set is_digital based on product_type
         # Digital products and gift cards are always digital
@@ -1721,6 +1751,21 @@ class Product(CustomFieldsMixin, DesignMixin):
     def is_active(self):
         """Check if the product is active (not deleted)"""
         return not self.is_deleted
+
+    def sellable_on(self, channel: str = "web") -> bool:
+        """
+        Say whether a customer can buy this product through ``channel``.
+
+        "pos" is the till; every other channel (web, headless, agents) sells online.
+        A product sells only when it is published and not deleted, and an in-store-only
+        product never sells online, nor an online-only one at the till. Hidden from the
+        storefront is not the same: such a product is unlisted, and still sells.
+        """
+        if self.is_deleted or self.status != "published":
+            return False
+        if channel == "pos":
+            return self.sales_channel != "online_only"
+        return self.sales_channel != "pos_only"
 
     # ============================================================================
     # Multi-Location Inventory Properties
@@ -3128,6 +3173,16 @@ class AttributeValue(models.Model):
     def __str__(self):
         return f"{self.attribute.name}: {self.value}"
 
+    def clean(self):
+        super().clean()
+        from django.core.exceptions import ValidationError
+
+        from .input_validation import is_valid_color_hex
+
+        # The swatch colour is put into style attributes.
+        if self.color_hex and not is_valid_color_hex(self.color_hex):
+            raise ValidationError({"color_hex": _("Use a colour such as #F00 or #FF0000.")})
+
 
 class ProductAttributeAssignment(models.Model):
     """
@@ -3601,6 +3656,29 @@ class ProductVariantImage(models.Model):
         super().save(*args, **kwargs)
 
 
+def review_author_names(user):
+    """
+    The (name, handle) to show for a review's author, from their account now.
+
+    name is the account's full name, or "" when there is none or it holds an
+    email address. handle is the user name the customer chose, or a short form
+    of their name ("Jo S."), or "" when neither can be shown: user names made
+    from the email address, or guest_ ones, are private.
+    """
+    full_name = f"{user.first_name} {user.last_name}".strip()
+    name = full_name if full_name and "@" not in full_name else ""
+
+    username = user.username or ""
+    mailbox = (user.email or "").partition("@")[0].lower()
+    from_email = "@" in username or bool(mailbox and username.lower().startswith(mailbox))
+    if not from_email and not username.startswith("guest_"):
+        return name, username
+    first, last = (user.first_name or "").strip(), (user.last_name or "").strip()
+    if not first or "@" in first:
+        return name, ""
+    return name, f"{first} {last[0].upper()}." if last else first
+
+
 class ProductReview(models.Model):
     """Customer product reviews"""
 
@@ -3634,6 +3712,25 @@ class ProductReview(models.Model):
     # Review images
     images = models.JSONField(default=list, blank=True, help_text="URLs to review images")
 
+    # The author's name and handle as shown with the review, taken when the review
+    # is written, so a later change to the account's name doesn't change published
+    # reviews. "" means the account had none (shown as "Customer"); NULL means not
+    # taken yet, and the account's current name is used.
+    author_name_snapshot = models.CharField(
+        _("author name shown"),
+        max_length=320,
+        null=True,
+        blank=True,
+        help_text=_("The customer's name as shown with the review, kept from when it was written"),
+    )
+    author_handle_snapshot = models.CharField(
+        _("author handle shown"),
+        max_length=320,
+        null=True,
+        blank=True,
+        help_text=_("The short name the API shows for the customer, kept from when it was written"),
+    )
+
     created_at = models.DateTimeField(default=timezone.now)
     updated_at = models.DateTimeField(auto_now=True)
 
@@ -3641,11 +3738,31 @@ class ProductReview(models.Model):
         ordering = ["-created_at"]
         unique_together = ["product", "user"]
 
+    def save(self, *args, **kwargs):
+        """Take the author's name when the review is first saved (see author_name_snapshot).
+
+        A snapshot already set, as by a full-store migration bringing a review
+        over with the name it was published under, is kept.
+        """
+        missing = self.author_name_snapshot is None or self.author_handle_snapshot is None
+        if self._state.adding and missing and self.user_id:
+            name, handle = review_author_names(self.user)
+            if self.author_name_snapshot is None:
+                self.author_name_snapshot = name
+            if self.author_handle_snapshot is None:
+                self.author_handle_snapshot = handle
+        super().save(*args, **kwargs)
+
     @property
     def author_name(self) -> str:
-        """The customer's name on the store's pages. Never an email address."""
-        name = self.user.get_full_name().strip()
-        return name if name and "@" not in name else self.author_handle
+        """The customer's name on the store's pages, as it was when they wrote the review.
+
+        Never an email address.
+        """
+        name = self.author_name_snapshot
+        if name is None:
+            name = review_author_names(self.user)[0]
+        return name or self.author_handle
 
     @property
     def author_handle(self) -> str:
@@ -3653,22 +3770,43 @@ class ProductReview(models.Model):
         What the API calls the customer: the user name they chose, or a short form of their name.
 
         Spwig makes most user names from the email address, or from what comes before the "@".
-        Those are private.
+        Those are private. Taken when the review was written, like author_name.
         """
         from translations.templatetags.merchant_trans import merchant_gettext
 
-        user, username = self.user, self.user.username
-        mailbox = user.email.partition("@")[0].lower()
-        from_email = "@" in username or (mailbox and username.lower().startswith(mailbox))
-        if not from_email and not username.startswith("guest_"):
-            return username
-        first, last = user.first_name.strip(), user.last_name.strip()
-        if not first or "@" in first:
-            return merchant_gettext("Customer")
-        return f"{first} {last[0].upper()}." if last else first
+        handle = self.author_handle_snapshot
+        if handle is None:
+            handle = review_author_names(self.user)[1]
+        return handle or merchant_gettext("Customer")
 
     def __str__(self):
         return f"Review for {self.product.name} by {self.user.username}"
+
+
+class ReviewVote(models.Model):
+    """One customer's "helpful" vote on a review. A customer votes once per review."""
+
+    review = models.ForeignKey(
+        ProductReview, related_name="votes", on_delete=models.CASCADE, verbose_name=_("review")
+    )
+    user = models.ForeignKey(
+        User, related_name="review_votes", on_delete=models.CASCADE, verbose_name=_("customer")
+    )
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        verbose_name = _("review vote")
+        verbose_name_plural = _("review votes")
+        constraints = [
+            # Also the index for "has this customer voted on this review?".
+            models.UniqueConstraint(
+                fields=["review", "user"], name="catalog_reviewvote_one_per_customer"
+            ),
+        ]
+
+    def __str__(self):
+        return f"User {self.user_id} found review {self.review_id} helpful"
 
 
 class ProductTag(models.Model):
@@ -4961,6 +5099,18 @@ class DigitalDownload(models.Model):
         return self.digital_asset.generate_download_url(expiration_seconds)
 
 
+class LicenseActivationError(ValueError):
+    """A licence key cannot be activated on a device. The message is safe to show the buyer."""
+
+    def __init__(self, message, *, code):
+        super().__init__(message)
+        self.code = code
+
+
+class LicenseDeactivationLimitReached(ValueError):
+    """The key was deactivated on as many devices today as the public API allows."""
+
+
 class LicenseKey(models.Model):
     """
     Software license keys for digital products requiring activation.
@@ -5115,7 +5265,8 @@ class LicenseKey(models.Model):
         product = self.digital_asset.product.name if self.digital_asset else ""
         if not product and self.order_item:
             product = self.order_item.product_name
-        return f"{product} - {self.key[:20]}..."
+        # Only the end: the name shows up in the admin and its history, and the key activates
+        return f"{product} - •••• {self.key[-4:]}"
 
     def save(self, *args, **kwargs):
         """Auto-generate license key if not set"""
@@ -5165,6 +5316,21 @@ class LicenseKey(models.Model):
         return not self.is_expired
 
     @property
+    def licensed_product_id(self):
+        """The product this key is for: its order line's, else its pool's, else its file's.
+
+        None when the key is tied to no product; such a key matches no product.
+        """
+        for source in (self.order_item, self.license_pool, self.digital_asset):
+            if source is not None and source.product_id:
+                return source.product_id
+        return None
+
+    def is_for_product(self, product_id):
+        """Whether this key is for the given product."""
+        return product_id is not None and self.licensed_product_id == product_id
+
+    @property
     def activations_remaining(self):
         """Get number of activations remaining"""
         return max(0, self.max_activations - self.current_activations)
@@ -5184,90 +5350,225 @@ class LicenseKey(models.Model):
 
         return True, "OK"
 
-    def activate(self, device_identifier, device_name="", ip_address=None):
+    def _lock_for_activation_change(self):
+        """Lock this key's row for the rest of the transaction and reload it.
+
+        Every change to which devices hold this key goes through this lock, so
+        two requests at once cannot both take the last free slot. ``of`` keeps
+        the lock on this table alone, should the queryset ever join a nullable
+        relation (Postgres refuses FOR UPDATE on the nullable side of a join).
         """
-        Activate license on a new device.
+        self.refresh_from_db(
+            from_queryset=LicenseKey.objects.select_for_update(of=("self",)),
+        )
+
+    def recount_activations(self):
+        """Set current_activations to the number of devices that hold this key now."""
+        with transaction.atomic():
+            self._lock_for_activation_change()
+            self._store_activation_count()
+        return self.current_activations
+
+    def _store_activation_count(self):
+        """Write the live count of active devices; call with the row lock held."""
+        count = self.activations.filter(is_active=True).count()
+        if count != self.current_activations:
+            self.current_activations = count
+            self.save(update_fields=["current_activations"])
+        return count
+
+    def activate_device(
+        self, device_identifier, *, device_name="", ip_address=None, device_info=None
+    ):
+        """
+        Activate this licence key on a device, on no more devices at a time than it allows.
+
+        Asking again for a device that already holds the key only updates its
+        last-seen time, and a device that was deactivated gets its own record
+        back, so client software can safely activate every time it starts.
 
         Args:
             device_identifier: Unique device ID (hardware ID, MAC address, etc.)
-            device_name: Human-readable device name (optional)
-            ip_address: IP address of activation request (optional)
+            device_name: Human-readable device name (optional, kept when blank)
+            ip_address: IP address of the activation request (optional)
+            device_info: Extra device details (optional; a dict). Stored for a new or
+                returning device, replacing what its record held; ignored on a repeat.
 
         Returns:
-            LicenseActivation: Created activation record
+            tuple: (LicenseActivation, newly_active). newly_active is False when the
+            device already held the key.
 
         Raises:
-            ValueError: If license cannot be activated
+            LicenseActivationError: the key is not active, has expired, or is
+            already active on as many devices as it allows.
         """
-        can_activate, reason = self.can_activate()
-        if not can_activate:
-            raise ValueError(f"Cannot activate license: {reason}")
+        device_info = device_info if isinstance(device_info, dict) else {}
+        refusal = None
+        with transaction.atomic():
+            self._lock_for_activation_change()
 
-        # Check if device is already activated
-        existing = self.activations.filter(
-            device_identifier=device_identifier, is_active=True
-        ).first()
+            if self.status != "active":
+                refusal = LicenseActivationError(f"License is {self.status}", code="not_active")
+            elif self.is_expired:
+                self.status = "expired"
+                self.save(update_fields=["status"])
+                refusal = LicenseActivationError("License has expired", code="expired")
+            else:
+                # This device's record whether active or not; (license_key,
+                # device_identifier) is unique, so there is at most one.
+                activation = self.activations.filter(device_identifier=device_identifier).first()
 
-        if existing:
-            # Update last seen timestamp
-            existing.last_seen_at = timezone.now()
-            existing.save(update_fields=["last_seen_at"])
-            return existing
+                if activation is not None and activation.is_active:
+                    # A repeat only says the device is still there; what it sends
+                    # is not stored, so repeating cannot grow the record.
+                    activation.save(update_fields=["last_seen_at"])  # auto_now stamps now
+                    self._store_activation_count()
+                    return activation, False
 
-        # Create new activation
-        activation = LicenseActivation.objects.create(
-            license_key=self,
-            device_identifier=device_identifier,
+                if self.activations.filter(is_active=True).count() >= self.max_activations:
+                    self._store_activation_count()
+                    refusal = LicenseActivationError(
+                        f"Maximum activations ({self.max_activations}) reached",
+                        code="limit_reached",
+                    )
+                else:
+                    now = timezone.now()
+                    if activation is not None:
+                        # Deactivated earlier: the same device takes its record back.
+                        activation.is_active = True
+                        activation.activated_at = now
+                        activation.deactivated_at = None
+                        activation.ip_address = ip_address
+                        if device_name:
+                            activation.device_name = device_name
+                        activation.device_info = device_info  # replaced, never merged
+                        activation.save(
+                            update_fields=[
+                                "is_active",
+                                "activated_at",
+                                "deactivated_at",
+                                "ip_address",
+                                "device_name",
+                                "device_info",
+                                "last_seen_at",
+                            ]
+                        )
+                    else:
+                        activation = LicenseActivation.objects.create(
+                            license_key=self,
+                            device_identifier=device_identifier,
+                            device_name=device_name,
+                            ip_address=ip_address,
+                            device_info=device_info,
+                            is_active=True,
+                        )
+
+                    self.current_activations = self.activations.filter(is_active=True).count()
+                    self.last_activated_at = now
+                    if not self.first_activated_at:
+                        self.first_activated_at = now
+                    self.save(
+                        update_fields=[
+                            "current_activations",
+                            "first_activated_at",
+                            "last_activated_at",
+                        ]
+                    )
+
+        if refusal is not None:
+            # Raised outside the transaction so an expiry it recorded is kept.
+            raise refusal
+        return activation, True
+
+    def activate(self, device_identifier, device_name="", ip_address=None, device_info=None):
+        """
+        Activate this licence key on a device; see activate_device().
+
+        Returns:
+            LicenseActivation: the device's activation record
+
+        Raises:
+            LicenseActivationError (a ValueError): If license cannot be activated
+        """
+        activation, _newly_active = self.activate_device(
+            device_identifier,
             device_name=device_name,
             ip_address=ip_address,
-            is_active=True,
+            device_info=device_info,
         )
+        return activation
 
-        # Update activation count
-        self.current_activations = self.activations.filter(is_active=True).count()
-        self.last_activated_at = timezone.now()
+    # Anyone holding a key can deactivate its devices through the public API, so
+    # that is capped per key per day; the owner's account is not.
+    DEACTIVATIONS_PER_DEVICE_PER_DAY = 2
 
-        if not self.first_activated_at:
-            self.first_activated_at = self.last_activated_at
+    @property
+    def daily_deactivation_limit(self):
+        """How many deactivations the public API allows this key in a day."""
+        return self.DEACTIVATIONS_PER_DEVICE_PER_DAY * self.max_activations
 
-        self.save(update_fields=["current_activations", "first_activated_at", "last_activated_at"])
+    def _deactivations_today_cache_key(self):
+        return f"license-key:{self.pk}:deactivations:{timezone.now():%Y-%m-%d}"
 
+    def deactivate_device(self, device_identifier, *, limit_per_day=False):
+        """
+        Deactivate this licence key on a device, freeing its slot for another one.
+
+        Args:
+            device_identifier: Device ID to deactivate
+            limit_per_day: Refuse once the key has been deactivated
+                daily_deactivation_limit times today (UTC). For the public API.
+
+        Returns:
+            LicenseActivation or None: the record deactivated, or None when the
+            device did not hold the key
+
+        Raises:
+            LicenseDeactivationLimitReached: limit_per_day and the cap is reached
+        """
+        with transaction.atomic():
+            self._lock_for_activation_change()
+            activation = self.activations.filter(
+                device_identifier=device_identifier, is_active=True
+            ).first()
+            if activation is not None:
+                counter = self._deactivations_today_cache_key()
+                if limit_per_day and (cache.get(counter) or 0) >= self.daily_deactivation_limit:
+                    # Nothing written yet; the lock is released with the rollback
+                    raise LicenseDeactivationLimitReached(
+                        f"This license has been deactivated {self.daily_deactivation_limit} "
+                        "times today, the most allowed in a day. Try again tomorrow."
+                    )
+                activation.is_active = False
+                activation.deactivated_at = timezone.now()
+                activation.save(update_fields=["is_active", "deactivated_at"])
+                if limit_per_day:
+                    # Counted under the key's lock, so parallel requests cannot overshoot
+                    cache.add(counter, 0, timeout=2 * 24 * 60 * 60)
+                    try:
+                        cache.incr(counter)
+                    except ValueError:  # expired between add and incr
+                        cache.set(counter, 1, timeout=2 * 24 * 60 * 60)
+            self._store_activation_count()
         return activation
 
     def deactivate(self, device_identifier):
         """
-        Deactivate license on a specific device.
-
-        Args:
-            device_identifier: Device ID to deactivate
+        Deactivate license on a specific device; see deactivate_device().
 
         Returns:
             bool: True if deactivated, False if not found
         """
-        activation = self.activations.filter(
-            device_identifier=device_identifier, is_active=True
-        ).first()
-
-        if not activation:
-            return False
-
-        activation.is_active = False
-        activation.deactivated_at = timezone.now()
-        activation.save(update_fields=["is_active", "deactivated_at"])
-
-        # Update activation count
-        self.current_activations = self.activations.filter(is_active=True).count()
-        self.save(update_fields=["current_activations"])
-
-        return True
+        return self.deactivate_device(device_identifier) is not None
 
     def deactivate_all(self):
         """Deactivate license on all devices"""
-        self.activations.filter(is_active=True).update(
-            is_active=False, deactivated_at=timezone.now()
-        )
-        self.current_activations = 0
-        self.save(update_fields=["current_activations"])
+        with transaction.atomic():
+            self._lock_for_activation_change()
+            self.activations.filter(is_active=True).update(
+                is_active=False, deactivated_at=timezone.now()
+            )
+            self._store_activation_count()
 
     def suspend(self, reason=""):
         """Suspend license (can be reactivated)"""
@@ -5278,11 +5579,14 @@ class LicenseKey(models.Model):
 
     def revoke(self, reason=""):
         """Revoke license permanently"""
-        self.status = "revoked"
-        self.deactivate_all()
-        if reason:
-            self.notes = f"{self.notes}\n[{timezone.now()}] Revoked: {reason}".strip()
-        self.save(update_fields=["status", "notes"])
+        with transaction.atomic():
+            # Takes the row lock (and reloads the row) first, so no device can
+            # activate between the devices being cleared and the status changing.
+            self.deactivate_all()
+            self.status = "revoked"
+            if reason:
+                self.notes = f"{self.notes}\n[{timezone.now()}] Revoked: {reason}".strip()
+            self.save(update_fields=["status", "notes"])
 
     def restore(self):
         """Restore suspended/revoked license to active status"""
@@ -5483,15 +5787,9 @@ class LicenseActivation(models.Model):
         if not self.is_active:
             return
 
-        self.is_active = False
-        self.deactivated_at = timezone.now()
-        self.save(update_fields=["is_active", "deactivated_at"])
-
-        # Update license key activation count
-        self.license_key.current_activations = self.license_key.activations.filter(
-            is_active=True
-        ).count()
-        self.license_key.save(update_fields=["current_activations"])
+        # Through the key's locked routine, so its device count stays exact
+        self.license_key.deactivate_device(self.device_identifier)
+        self.refresh_from_db(fields=["is_active", "deactivated_at"])
 
     def update_device_info(self, **kwargs):
         """
@@ -5581,6 +5879,10 @@ class LicenseKeyTemplate(models.Model):
         related_name="license_templates_created",
     )
 
+    # Keys are bearer secrets checked by an anonymous API, so each needs enough
+    # random characters that guessing one is hopeless.
+    MIN_RANDOM_BITS = 60
+
     class Meta:
         verbose_name = _("License Key Template")
         verbose_name_plural = _("License Key Templates")
@@ -5588,6 +5890,87 @@ class LicenseKeyTemplate(models.Model):
 
     def __str__(self):
         return self.name
+
+    @property
+    def random_alphabet(self):
+        """The characters {RANDOM} draws from: each distinct one once, in the order given.
+
+        Keys are drawn uniformly from these, so a character listed twice is not
+        more likely than the others.
+        """
+        return "".join(dict.fromkeys(self.character_set or ""))
+
+    def random_bits(self):
+        """Bits of randomness in each key: {RANDOM:N} characters drawn from the distinct
+        characters of the character set."""
+        import math
+        import re
+
+        alphabet = len(self.random_alphabet)
+        if alphabet < 2:
+            return 0.0
+        characters = sum(int(n) for n in re.findall(r"\{RANDOM:(\d+)\}", self.pattern or ""))
+        return characters * math.log2(alphabet)
+
+    def strength_error(self):
+        """Why keys from this template would be too easy to guess, or None if they would not."""
+        bits = self.random_bits()
+        if bits >= self.MIN_RANDOM_BITS:
+            return None
+        return _(
+            "Keys from this template would have only %(bits)d bits of randomness; "
+            "at least %(minimum)d are needed so that keys cannot be guessed. Add "
+            "{RANDOM:N} characters to the pattern, or more characters to the "
+            "character set (for example 12 random characters from the default set)."
+        ) % {"bits": int(bits), "minimum": self.MIN_RANDOM_BITS}
+
+    @property
+    def is_strong_enough(self):
+        """Whether keys from this template have enough randomness to be issued."""
+        return self.strength_error() is None
+
+    def character_set_error(self):
+        """Why the character set is refused (a character listed more than once), or None."""
+        characters = self.character_set or ""
+        repeated = [c for c in dict.fromkeys(characters) if characters.count(c) > 1]
+        if not repeated:
+            return None
+        return _(
+            "The character set lists %(characters)s more than once. List each character "
+            "once, so that every character is equally likely in a key."
+        ) % {"characters": ", ".join(f'"{c}"' for c in repeated)}
+
+    def key_shape_errors(self):
+        """Field errors that stop keys from this template being safe to issue."""
+        errors = {}
+        if problem := self.character_set_error():
+            errors["character_set"] = problem
+        if problem := self.strength_error():
+            errors["pattern"] = problem
+        return errors
+
+    def clean(self):
+        """Refuse a template whose keys would be too easy to guess."""
+        from django.core.exceptions import ValidationError
+
+        super().clean()
+        if errors := self.key_shape_errors():
+            raise ValidationError(errors)
+
+    def save(self, *args, **kwargs):
+        """Never store a weak pattern or a character set with repeats, however it is saved.
+
+        A save limited to fields that do not shape keys (for example
+        update_fields=["is_active"]) is allowed, so a weak template saved before
+        this check can still be switched off; the generator refuses it anyway.
+        """
+        from django.core.exceptions import ValidationError
+
+        update_fields = kwargs.get("update_fields")
+        shapes_keys = update_fields is None or {"pattern", "character_set"} & set(update_fields)
+        if shapes_keys and (errors := self.key_shape_errors()):
+            raise ValidationError(errors)
+        super().save(*args, **kwargs)
 
     def generate_sample_key(self, context=None):
         """Generate a sample license key for preview"""
@@ -5867,6 +6250,20 @@ class WebhookSubscription(models.Model):
 
     def __str__(self):
         return self.name
+
+    def clean(self):
+        """Refuse URLs that are not public HTTPS addresses (internal networks, metadata)."""
+        from django.core.exceptions import ValidationError
+
+        from webhooks.serializers import check_webhook_target_url
+
+        super().clean()
+        if self.url:
+            try:
+                check_webhook_target_url(self.url)
+            except ValueError as exc:
+                # The guard's own wording (scheme, unresolvable or internal host)
+                raise ValidationError({"url": str(exc)}) from exc
 
 
 class LicensePool(models.Model):
@@ -7014,7 +7411,8 @@ class GiftCard(models.Model):
             GiftCardTransaction: The transaction record
 
         Raises:
-            ValidationError: If the adjustment would drive the balance negative.
+            ValidationError: If the adjustment would drive the balance negative, or
+                below what checkouts hold on the card.
         """
         from django.core.exceptions import ValidationError
         from django.db import transaction as db_transaction
@@ -7030,6 +7428,15 @@ class GiftCard(models.Model):
                     f"Adjustment of {amount} would take gift card {locked.code} "
                     f"to {new_balance}. A card cannot hold a negative balance."
                 )
+            # A hold is debited when its order is paid, so what is held has to stay on
+            # the card. Read under the lock that placing a hold takes too.
+            if amount.amount < 0:
+                held = locked.held_amount
+                if new_balance < held:
+                    raise ValidationError(
+                        f"Adjustment of {amount} would take gift card {locked.code} "
+                        f"to {new_balance}, below the {held} held for orders being paid."
+                    )
 
             locked.current_balance = new_balance
             locked.save(update_fields=["current_balance", "updated_at"])

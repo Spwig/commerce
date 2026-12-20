@@ -628,9 +628,12 @@ def test_preference_center_optout_is_audited(db):
 def test_storefront_optin_mirror_is_audited(db):
     """The storefront double opt-in mirror writes a PreferenceChangeLog for the
     reconstructed fields it flips (closes the cross-app audit gap)."""
+    from accounts.services.email_ownership import confirm_email
     from email_marketing.services.subscriptions import _mirror_optin_to_preferences
 
     user = UserFactory()
+    # The opt-in is only mirrored to an account that has confirmed its address.
+    confirm_email(user)
     prefs = CommunicationPreference.get_or_create_for_user(user)[0]
     prefs.email_enabled = False
     prefs.email_marketing = False

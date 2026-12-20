@@ -133,7 +133,7 @@ document.addEventListener('DOMContentLoaded', function () {
       const label = document.querySelector(`[data-filter="${filterName}"] .label`);
       const labelText = getCurrentLabelText(filterName);
       if (label && count !== null && labelText) {
-        label.innerHTML = `${labelText}<br>(${count})`;
+        label.innerHTML = `${AdminUtils.escapeHtml(labelText)}<br>(${count})`;
       }
     }
 

@@ -166,7 +166,7 @@ class Command(BaseCommand):
         # Sign each component
         signed_count = 0
         failed_count = 0
-        get_component_signer()
+        get_component_signer(create_keys=True)
 
         for component in components:
             success, message = component.sign_package()

@@ -1,7 +1,7 @@
 import uuid
 
 from django.contrib.auth import get_user_model
-from django.core.exceptions import ValidationError
+from django.core.exceptions import PermissionDenied, ValidationError
 from django.db import models
 from django.db.models.functions import Upper
 from django.utils import timezone
@@ -177,6 +177,16 @@ class EmailAccount(models.Model):
         related_name="created_email_accounts",
         verbose_name=_("created by"),
     )
+    # Who last changed how this account sends (see services.account_transport)
+    transport_set_by = models.ForeignKey(
+        User,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        editable=False,
+        related_name="+",
+        verbose_name=_("transport last set by"),
+    )
 
     class Meta:
         verbose_name = _("email account")
@@ -198,6 +208,11 @@ class EmailAccount(models.Model):
 
     def __str__(self):
         return f"{self.name} ({self.from_email})"
+
+    OWNER_ONLY_TRANSPORT_ERROR = _(
+        "Only the store owner can change how transactional email (order confirmations, "
+        "password resets) is sent, or set up an account that sends it."
+    )
 
     NO_TRANSACTIONAL_ACCOUNT_ERROR = _(
         "At least one active email account must be able to send transactional email "
@@ -238,11 +253,52 @@ class EmailAccount(models.Model):
         if self.would_orphan_transactional():
             raise ValidationError(self.NO_TRANSACTIONAL_ACCOUNT_ERROR)
 
+    # The person the owner has confirmed set this account up, when promoting it to send
+    # transactional email (see services.account_transport.require_setter_confirmation)
+    confirmed_setter_id = None
+
+    # Who is saving the account, when a person is: set by the views that change accounts,
+    # for the owner-only check and the audit log (see services.account_transport)
+    changed_by = None
+
     def save(self, *args, **kwargs):
         """
         Override save to ensure only one default account per site.
         If this account is being set as default, unset all other defaults for this site.
+
+        Only the owner changes how transactional email is sent: a save by someone else
+        (``changed_by``) that would is refused, and every such change is recorded and the
+        owner told (see ``email_system.services.account_transport``).
         """
+        from email_system.services import account_transport
+
+        update_fields = kwargs.get("update_fields")
+        checks_transport = update_fields is None or bool(
+            {"component", *account_transport.TRANSPORT_FIELDS} & set(update_fields)
+        )
+        before = account_transport.stored_transport(self) if checks_transport else None
+        if (
+            checks_transport
+            and self.changed_by is not None
+            and not account_transport.may_change_transport(self.changed_by, before, self)
+        ):
+            raise PermissionDenied(self.OWNER_ONLY_TRANSPORT_ERROR)
+        if checks_transport and before is not None and self.changed_by is not None:
+            account_transport.require_setter_confirmation(self, before)
+        recorded = (
+            account_transport.should_record_transport_change(before, self)
+            if checks_transport
+            else []
+        )
+        if (
+            checks_transport
+            and self.changed_by is not None
+            and account_transport.transport_changes(before, self)
+        ):
+            self.transport_set_by = self.changed_by
+            if update_fields is not None:
+                kwargs["update_fields"] = {*update_fields, "transport_set_by"}
+
         if self.is_default:
             # Unset all other defaults for this site
             EmailAccount.objects.filter(site=self.site, is_default=True).exclude(pk=self.pk).update(
@@ -250,6 +306,11 @@ class EmailAccount(models.Model):
             )
 
         super().save(*args, **kwargs)
+
+        if recorded:
+            account_transport.record_transport_change(
+                self, recorded, user=self.changed_by, before=before
+            )
 
     def validate_constraints(self, exclude=None):
         """
@@ -1526,9 +1587,9 @@ class EmailTemplateTranslation(models.Model):
             from django.core.exceptions import ValidationError
 
             try:
-                from mjml.mjml2html import mjml_to_html
+                from email_system.services.mjml_compiler import compile_mjml
 
-                result = mjml_to_html(self.html_content)
+                result = compile_mjml(self.html_content)
                 if result.get("errors"):
                     error_msgs = [
                         f"Line {e.get('line', '?')}: {e.get('message', 'Unknown error')}"

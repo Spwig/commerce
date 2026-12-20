@@ -127,11 +127,12 @@ Microsoft Entra ID includes a maximum of **200 groups** in the token. If a user 
 4. Click **Auto-Discover** — this populates all the endpoint fields automatically
 5. Enter the **Client ID** from Step 2
 6. Enter the **Client Secret** (the Value) from Step 3
-7. If you configured group claims in Step 6:
+7. Open the **Claims & Roles** tab. In **Claims Mapping**, turn on **My identity provider only issues verified email addresses**. Entra ID usually doesn't send the `email_verified` claim, and since Spwig 1.9.2 a sign-in without it is refused unless this is on. Only turn it on for a single-tenant directory with no guest users, as in Step 1. Spwig won't let you save it with a `common`, `organizations` or `consumers` Discovery URL. If you match staff on `upn` or `preferred_username` instead of `email`, you also need this switch on.
+8. If you configured group claims in Step 6:
    - Set **Groups Claim** to `groups`
    - In **Staff Groups**, enter the Object IDs of groups whose members should be staff (comma-separated)
    - In **Superuser Groups**, enter the Object IDs of groups whose members should be superusers (comma-separated)
-8. Click **Save**
+9. Click **Save**
 
 ## Step 8: Enable and Test
 
@@ -151,6 +152,7 @@ Microsoft Entra ID includes a maximum of **200 groups** in the token. If a user 
 | **AADSTS50011: The redirect URI does not match** | The redirect URI in Entra doesn't match exactly | Verify the redirect URI is `https://your-store.com/oidc/callback/` with the trailing slash. Check for HTTP vs HTTPS mismatch. |
 | **AADSTS700016: Application not found** | Wrong Client ID or tenant | Double-check the Client ID and that the Discovery URL uses the correct tenant ID |
 | **Login succeeds at Microsoft but fails at Spwig** | No matching user in Spwig | Ensure a staff account exists in Spwig with the same email address as the Microsoft account. Check that the user has staff status if Restrict to Staff is enabled. |
+| **Sign-in refused with a message about your identity provider not confirming the email address** | Entra didn't send `email_verified` and the verified-email switch is off | In **Claims & Roles > Claims Mapping**, turn on **My identity provider only issues verified email addresses** (single-tenant directories without guest users only). Use `?password=1` on the admin login URL to sign in meanwhile. |
 | **Groups claim is empty** | Group claims not configured | Follow Step 6 to add a groups claim to the token configuration |
 | **Groups claim returns a URL instead of IDs** | User is in more than 200 groups | Use group filtering to limit groups in the token, or assign specific groups |
 | **SSO stops working after a few months** | Client secret expired | Create a new client secret in Entra and update it in Spwig's SSO Provider Configuration |

@@ -79,9 +79,10 @@
     <script src="{% static 'page_builder/js/home-page.js' %}" defer></script>
     {% endif %}
 
-    {% if page.layout_config.custom_js %}
-    <script nonce="{{ request.csp_nonce }}">{{ page.layout_config.custom_js|safe }}</script>
-    {% endif %}
+    {# The page's custom script (only the store owner can set it), loaded as a file #}
+    {% with page_script_url=page.custom_script_url %}{% if page_script_url %}
+    <script src="{{ page_script_url }}"></script>
+    {% endif %}{% endwith %}
 
     {% if capture_mode %}
     <script src="{% static 'page_builder/js/page-thumbnail-capture.js' %}"></script>

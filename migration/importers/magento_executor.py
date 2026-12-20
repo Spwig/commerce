@@ -21,6 +21,7 @@ from django.utils import timezone
 from tqdm import tqdm
 
 from accounts.models import CustomerProfile
+from accounts.services.email_ownership import record_email_set_by_staff
 from catalog.models import (
     Category,
     Product,
@@ -30,6 +31,7 @@ from catalog.models import (
     Warehouse,
 )
 from media_library.models import MediaAsset
+from media_library.upload_validation import check_media_content
 from migration.fetchers.magento_api import MagentoAPIClient
 from migration.importers.cancellation import CancellationMixin, MigrationCancelled
 from migration.importers.dedup import should_skip_existing, try_replace_existing
@@ -44,6 +46,7 @@ from migration.mappers.magento import (
 )
 from migration.models import MigrationJob, MigrationLog, MigrationStagedItem, MigrationStep
 from migration.utils.magento_transformers import resolve_attribute_label
+from migration.utils.outbound import MIGRATION_MAX_IMAGE_BYTES, migration_http_session
 from migration.utils.pricing import apply_price_adjustment, get_adjustment
 from migration.utils.transformers import safe_money
 from orders.models import Order, OrderItem
@@ -136,11 +139,11 @@ class MagentoImportExecutor(CancellationMixin):
     def _get_image_session(self) -> requests.Session:
         """Get or create a persistent session for image downloads."""
         if self._image_session is None:
-            self._image_session = requests.Session()
+            # Public addresses only (unless the store allows private hosts),
+            # pinned, redirects re-checked, each image size-capped; it pools
+            # connections per checked address itself.
+            self._image_session = migration_http_session(max_bytes=MIGRATION_MAX_IMAGE_BYTES)
             self._image_session.verify = self.job.connection_config.get("verify_ssl", True)
-            adapter = requests.adapters.HTTPAdapter(pool_connections=5, pool_maxsize=10)
-            self._image_session.mount("https://", adapter)
-            self._image_session.mount("http://", adapter)
         return self._image_session
 
     def _step_increment(self, step: MigrationStep, field: str, amount: int = 1):
@@ -894,16 +897,9 @@ class MagentoImportExecutor(CancellationMixin):
                 if not filename:
                     filename = f"product_{product.id}_image_{idx}.jpg"
 
-                ext = filename.lower().split(".")[-1] if "." in filename else "jpg"
-                mime_type_map = {
-                    "jpg": "image/jpeg",
-                    "jpeg": "image/jpeg",
-                    "png": "image/png",
-                    "gif": "image/gif",
-                    "webp": "image/webp",
-                    "svg": "image/svg+xml",
-                }
-                mime_type = mime_type_map.get(ext, "image/jpeg")
+                # The type comes from the content, never the URL; anything the
+                # media library doesn't accept is skipped (InvalidMedia).
+                filename, content, mime_type = check_media_content(response.content, filename)
 
                 media_asset = MediaAsset.objects.create(
                     external_id=image_external_id,
@@ -911,9 +907,9 @@ class MagentoImportExecutor(CancellationMixin):
                     title=f"{product.name} - Image {idx + 1}",
                     alt_text=img_data.get("alt_text") or product.name,
                     mime_type=mime_type,
-                    file_size=len(response.content),
+                    file_size=len(content),
                 )
-                media_asset.original_file.save(filename, ContentFile(response.content), save=True)
+                media_asset.original_file.save(filename, ContentFile(content), save=True)
 
                 # Generate WebP version
                 if media_asset.is_image() and mime_type != "image/svg+xml":
@@ -1088,14 +1084,19 @@ class MagentoImportExecutor(CancellationMixin):
                 self._step_increment(step, "items_skipped")
                 return
 
+            from accounts.services.guest_accounts import available_username
+
             user = User.objects.create_user(
                 email=email,
-                username=mapped.get("username", email.split("@")[0]),
+                # Unique, and never a username the store keeps for guests
+                username=available_username(mapped.get("username") or email.split("@")[0]),
                 first_name=mapped.get("first_name", ""),
                 last_name=mapped.get("last_name", ""),
             )
             user.set_unusable_password()
             user.save()
+            # Imported: nobody here has confirmed the address is the customer's
+            record_email_set_by_staff(user)
 
             CustomerProfile.objects.update_or_create(
                 user=user,

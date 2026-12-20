@@ -89,10 +89,10 @@
 
     entry.innerHTML = `
             <span class="col-timestamp">${formatTimestamp(log.timestamp)}</span>
-            <span class="col-container">${log.container}</span>
+            <span class="col-container">${escapeHtml(log.container)}</span>
             <span class="col-level">
                 <span class="level-badge ${levelClass}">
-                    ${log.level}
+                    ${escapeHtml(log.level)}
                 </span>
             </span>
             <span class="col-message">${escapeHtml(log.message)}</span>
@@ -101,11 +101,9 @@
     return entry;
   }
 
-  // Escape HTML
+  // Escape HTML (text and quoted attribute values)
   function escapeHtml(text) {
-    const div = document.createElement('div');
-    div.textContent = text;
-    return div.innerHTML;
+    return AdminUtils.escapeHtml(text);
   }
 
   // Get current filters
@@ -170,7 +168,7 @@
     } catch (error) {
       console.error('Error fetching logs:', error);
       if (!append) {
-        elements.logEntries.innerHTML = `<div class="log-error"><i class="fas fa-exclamation-triangle"></i> ${error.message}</div>`;
+        elements.logEntries.innerHTML = `<div class="log-error"><i class="fas fa-exclamation-triangle"></i> ${escapeHtml(error.message)}</div>`;
       }
     } finally {
       state.loading = false;

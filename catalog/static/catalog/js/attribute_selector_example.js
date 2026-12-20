@@ -52,19 +52,14 @@
         const validation = selector.validate();
 
         if (!validation.valid) {
-          AdminModal.alert({
-            message: 'Please select all required options:\n' + validation.errors.join('\n'),
-            type: 'warning',
-          });
+          // Native dialogs: a storefront page has no admin styles, so no AdminModal.
+          window.alert('Please select all required options:\n' + validation.errors.join('\n'));
           return;
         }
 
         const selectedVariant = selector.getSelectedVariant();
         if (selectedVariant) {
-          AdminModal.toast(
-            'Added to cart: ' + selectedVariant.name + ' (' + selectedVariant.sku + ')',
-            'success'
-          );
+          window.alert('Added to cart: ' + selectedVariant.name + ' (' + selectedVariant.sku + ')');
         }
       });
     }

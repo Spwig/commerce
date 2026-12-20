@@ -9,7 +9,6 @@ Provides comprehensive analytics and reporting for the loyalty program including
 - Segment performance
 """
 
-import csv
 from datetime import timedelta
 
 from django.contrib.admin.views.decorators import staff_member_required
@@ -19,6 +18,7 @@ from django.http import HttpResponse
 from django.shortcuts import render
 from django.utils import timezone
 
+from core.spreadsheet_safety import safe_csv_writer
 from loyalty.models import (
     LoyaltyBalance,
     LoyaltyCampaign,
@@ -153,7 +153,7 @@ def export_campaign_report(request, campaign_id):
     response = HttpResponse(content_type="text/csv")
     response["Content-Disposition"] = f'attachment; filename="campaign_{campaign.slug}_report.csv"'
 
-    writer = csv.writer(response)
+    writer = safe_csv_writer(response)
     writer.writerow(
         [
             "Execution ID",

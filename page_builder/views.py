@@ -907,7 +907,9 @@ def order_confirmation_view(request, order_number):
 
     # Check if user is guest and should see account creation prompt
     settings = get_site_settings()
-    is_guest_user = request.user.is_authenticated and request.user.username.startswith("guest_")
+    from accounts.services.guest_accounts import is_guest_account
+
+    is_guest_user = request.user.is_authenticated and is_guest_account(request.user)
 
     context = {
         "order": order,

@@ -193,9 +193,9 @@
                 '<span style="color: ' +
                 logColor +
                 ';">[' +
-                log.timestamp +
+                AdminUtils.escapeHtml(log.timestamp) +
                 '] ' +
-                log.message +
+                AdminUtils.escapeHtml(log.message) +
                 '</span>';
               logsContainer.appendChild(logEntry);
             });

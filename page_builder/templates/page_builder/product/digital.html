@@ -1,5 +1,5 @@
 {% extends "page_builder/product/_base.html" %}
-{% load i18n static merchant_trans currency_tags %}
+{% load i18n static merchant_trans currency_tags rich_text_tags %}
 {# Digital Product Template - Optimized for software, ebooks, courses, digital downloads #}
 {# No shipping UI, feature lists, instant delivery badges, license info #}
 
@@ -51,7 +51,7 @@
                     {% endif %}
 
                     {% if product.short_description %}
-                    <div class="product-info__description">{{ product.short_description|safe }}</div>
+                    <div class="product-info__description">{{ product.short_description|rich_text }}</div>
                     {% endif %}
 
                     {# What's Included / Features List #}

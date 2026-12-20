@@ -143,8 +143,9 @@ class RedemptionEngine:
         # Lock and re-read before the status check. cancel_redemption and
         # expire_redemption already do this; confirm did not, so two racing
         # confirms could both read PENDING and both issue. The database
-        # constraint on (source='loyalty', reference_id) is the backstop for
-        # the fixed-value path, but the lock stops the race for every path.
+        # constraint on loyalty credits (source='loyalty', reference_id) is the
+        # backstop for the fixed-value path, but the lock stops the race for
+        # every path.
         redemption = LoyaltyRedemption.objects.select_for_update().get(pk=redemption.pk)
 
         if redemption.status != LoyaltyRedemption.STATUS_PENDING:
@@ -243,11 +244,13 @@ class RedemptionEngine:
         """
         Fixed-value reward -> wallet credit, exactly once per redemption.
 
-        Idempotency is the partial UniqueConstraint on
-        (source='loyalty', reference_id=redemption.uuid) — an existing row
-        means a previous confirm already paid, so this reports success without
-        crediting again rather than treating the collision as failure: the
-        member HAS their money.
+        Idempotency is the partial UniqueConstraint on loyalty credits
+        (source='loyalty', transaction_type='credit',
+        reference_id=redemption.uuid) — an existing credit means a previous
+        confirm already paid, so this reports success without crediting again
+        rather than treating the collision as failure: the member HAS their
+        money. A credit that was later reversed (the redemption was cancelled
+        or expired) still counts, so a reversed redemption is never paid twice.
         """
         from core.utils import get_default_currency
         from wallet.models import WalletTransaction
@@ -260,6 +263,7 @@ class RedemptionEngine:
         already = WalletTransaction.objects.filter(
             source=WalletTransaction.SOURCE_LOYALTY,
             reference_id=str(redemption.uuid),
+            transaction_type=WalletTransaction.TYPE_CREDIT,
         ).exists()
         if already:
             logger.info(
@@ -341,7 +345,7 @@ class RedemptionEngine:
         redemption.voucher_code = voucher
         return True, "Reward voucher issued"
 
-    def _revoke_discount_reward(self, redemption):
+    def _revoke_discount_reward(self, redemption, actor=None):
         """
         Reverse the monetary benefit a discount redemption already issued, so
         the member cannot keep it after the points that bought it are refunded.
@@ -361,13 +365,13 @@ class RedemptionEngine:
             return True, "No discount benefit to revoke"
 
         if reward.discount_type == LoyaltyReward.DISCOUNT_TYPE_FIXED:
-            return self._revoke_wallet_credit(redemption)
+            return self._revoke_wallet_credit(redemption, actor=actor)
         if reward.discount_type == LoyaltyReward.DISCOUNT_TYPE_PERCENTAGE:
             return self._revoke_percentage_voucher(redemption)
 
         return True, "No discount benefit to revoke"
 
-    def _revoke_wallet_credit(self, redemption):
+    def _revoke_wallet_credit(self, redemption, actor=None):
         """
         Reverse the loyalty wallet credit issued for a fixed-value redemption.
 
@@ -376,6 +380,9 @@ class RedemptionEngine:
         pending redemption, or one already reversed) is a no-op success; a
         credit already spent makes reverse_transaction raise, which surfaces as
         failure so the caller does not refund on top of spent store credit.
+
+        ``actor`` is the staff user behind the revocation, recorded as the
+        reversal's created_by; None for system runs such as expiry.
         """
         from wallet.models import WalletTransaction
         from wallet.services import WalletService
@@ -396,6 +403,7 @@ class RedemptionEngine:
             WalletService.reverse_transaction(
                 credit,
                 reason=f"Reversal for redemption {redemption.redemption_code}",
+                created_by=actor,
             )
         except Exception as exc:  # already spent, frozen wallet, race loser
             logger.warning(
@@ -488,7 +496,7 @@ class RedemptionEngine:
         return True, "Redemption fulfilled successfully"
 
     @db_transaction.atomic
-    def cancel_redemption(self, redemption, reason="", refund_points=True):
+    def cancel_redemption(self, redemption, reason="", refund_points=True, cancelled_by=None):
         """
         Cancel a redemption and optionally refund points.
 
@@ -496,6 +504,8 @@ class RedemptionEngine:
             redemption (LoyaltyRedemption): Redemption to cancel
             reason (str): Cancellation reason
             refund_points (bool): Whether to refund points
+            cancelled_by (User): Staff user cancelling it, if any. Recorded on the
+                wallet reversal (created_by) and the points refund (admin user).
 
         Returns:
             tuple: (success: bool, message: str)
@@ -510,7 +520,7 @@ class RedemptionEngine:
         # Revoke any already-issued discount benefit before returning the points
         # that bought it, so the member cannot keep both. Fail the cancellation
         # if the benefit cannot be revoked (e.g. a voucher already spent).
-        revoked, revoke_message = self._revoke_discount_reward(redemption)
+        revoked, revoke_message = self._revoke_discount_reward(redemption, actor=cancelled_by)
         if not revoked:
             return False, revoke_message
 
@@ -519,6 +529,7 @@ class RedemptionEngine:
             refunded, refund_message = self._refund_points(
                 redemption,
                 reason=f"Refund for cancelled redemption: {redemption.redemption_code}",
+                admin_user=cancelled_by,
             )
             if not refunded:
                 # The revocation above already reversed the wallet credit /
@@ -648,7 +659,7 @@ class RedemptionEngine:
 
         return stats
 
-    def _refund_points(self, redemption, reason):
+    def _refund_points(self, redemption, reason, admin_user=None):
         """
         Return the points a redemption spent.
 
@@ -674,6 +685,7 @@ class RedemptionEngine:
                 self.ledger.refund_redemption(
                     redemption_transaction=txn,
                     reason=reason,
+                    admin_user=admin_user,
                 )
                 return True, "Points refunded"
             except ValueError as e:
@@ -697,7 +709,7 @@ class RedemptionEngine:
                 member=redemption.member,
                 points=redemption.points_spent,
                 reason=reason,
-                admin_user=None,
+                admin_user=admin_user,
             )
             return True, "Points refunded"
         except Exception as e:

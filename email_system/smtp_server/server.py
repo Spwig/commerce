@@ -6,6 +6,7 @@ and forwards them to Postfix for delivery. All outgoing emails are signed with D
 """
 
 import asyncio
+import hashlib
 import logging
 import smtplib
 from email.parser import BytesParser
@@ -77,7 +78,7 @@ class BuiltinSMTPHandler:
                 return "550 Invalid sender address"
 
             # Get the default EmailAccount for built-in server
-            account = self._get_builtin_account()
+            account = self._get_builtin_account(mail_from)
 
             # Sign with DKIM. Every outgoing message must be signed, so a
             # returned-unsigned result (missing key or signing error) is a hard
@@ -154,30 +155,43 @@ class BuiltinSMTPHandler:
         with smtplib.SMTP(self.postfix_host, self.postfix_port, timeout=30) as smtp:
             smtp.sendmail(mail_from, rcpt_tos, message)
 
-    def _get_builtin_account(self) -> EmailAccount | None:
+    def _get_builtin_account(self, mail_from: str = "") -> EmailAccount | None:
         """
-        Get the default built-in EmailAccount.
+        Get the built-in EmailAccount that is sending this message.
 
-        Returns:
-            EmailAccount instance or None
+        The account whose from address is the sender's is the one that sends, so its DKIM
+        key signs. Failing that, an account on the sender's domain, then the default one.
         """
-        # Cache the account lookup
-        cache_key = "builtin_smtp_account"
+        sender = (mail_from or "").strip().lower()
+        cache_key = "builtin_smtp_account:" + hashlib.sha256(sender.encode()).hexdigest()[:32]
         account = cache.get(cache_key)
 
         if not account:
             try:
-                account = EmailAccount.objects.filter(
-                    provider_key="builtin_smtp", is_active=True
-                ).first()
-
+                account = self.pick_builtin_account(sender)
                 if account:
                     cache.set(cache_key, account, 300)  # Cache for 5 minutes
-
             except Exception as e:
                 logger.error(f"Failed to get built-in account: {e}")
 
         return account
+
+    @staticmethod
+    def pick_builtin_account(sender: str) -> EmailAccount | None:
+        """Pick the active built-in account that sends as ``sender``."""
+        accounts = list(
+            EmailAccount.objects.filter(provider_key="builtin_smtp", is_active=True).order_by(
+                "-is_default", "name"
+            )
+        )
+        domain = sender.rsplit("@", 1)[-1] if "@" in sender else ""
+        for account in accounts:
+            if account.from_email.strip().lower() == sender:
+                return account
+        for account in accounts:
+            if domain and account.from_email.strip().lower().endswith("@" + domain):
+                return account
+        return accounts[0] if accounts else None
 
     def get_stats(self) -> dict:
         """Get server statistics."""

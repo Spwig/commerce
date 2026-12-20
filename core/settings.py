@@ -8,6 +8,17 @@ from pathlib import Path
 import environ
 from celery.schedules import crontab
 from csp.constants import NONCE
+from django.core.exceptions import ImproperlyConfigured
+
+from core.client_ip import CLOUDFLARE_IP_RANGES, DEFAULT_TRUSTED_PROXY_NETWORKS
+from core.secret_key import (
+    DEFAULT_EMAIL_ENCRYPTION_KEY_FILE,
+    DEFAULT_SECRET_KEY_FILE,
+    INSECURE_DEV_SECRET_KEY,
+    is_published_email_encryption_key,
+    read_secret_key_file,
+    secret_key_problem,
+)
 
 # Platform version - single source of truth in core/version.py
 from core.version import __version__ as PLATFORM_VERSION
@@ -27,14 +38,33 @@ BASE_DIR = Path(__file__).resolve().parent.parent
 # Read .env file
 environ.Env.read_env(BASE_DIR / ".env")
 
-# SECURITY WARNING: keep the secret key used in production secret!
-SECRET_KEY = env(
-    "SPWIG_SECRET_KEY",
-    default=env("DJANGO_SECRET_KEY", default="spwig-insecure-changeme-in-production"),
-)
-
 # SECURITY WARNING: don't run with debug turned on in production!
 DEBUG = env("DEBUG", default=False)
+
+# SECURITY WARNING: keep the secret key used in production secret!
+# It signs links and sessions and encrypts saved passwords. Taken from SPWIG_SECRET_KEY (or
+# DJANGO_SECRET_KEY), else from the file the Docker entrypoint makes on first start, which is
+# also how `docker compose exec` commands find it. See core/secret_key.py.
+SECRET_KEY = env("SPWIG_SECRET_KEY", default="") or env("DJANGO_SECRET_KEY", default="")
+if not SECRET_KEY:
+    _secret_key_file = env("SPWIG_SECRET_KEY_FILE", default=DEFAULT_SECRET_KEY_FILE)
+    try:
+        SECRET_KEY = read_secret_key_file(_secret_key_file)
+    except OSError as error:
+        raise ImproperlyConfigured(
+            f"Could not read the secret key from {_secret_key_file}: {error.strerror}."
+        ) from error
+if not SECRET_KEY and DEBUG:
+    SECRET_KEY = INSECURE_DEV_SECRET_KEY
+if not DEBUG and (_secret_key_problem := secret_key_problem(SECRET_KEY)):
+    raise ImproperlyConfigured(
+        f"Spwig needs a secret key of its own to run with DEBUG off, but {_secret_key_problem}. "
+        "With Docker, leave SPWIG_SECRET_KEY empty: the entrypoint makes a key on first start, "
+        "keeps it, and moves data encrypted with a published key to it. Otherwise set "
+        "SPWIG_SECRET_KEY to 50 or more random characters (python -c 'import secrets; "
+        "print(secrets.token_urlsafe(50))'), and on a store that already has data run "
+        "manage.py rotate_secret_key --from-published."
+    )
 
 # ALLOWED_HOSTS: Check SPWIG_ALLOWED_HOSTS, ALLOWED_HOSTS, and DJANGO_ALLOWED_HOSTS for flexibility
 ALLOWED_HOSTS = (
@@ -78,8 +108,6 @@ INSTALLED_APPS = [
     "allauth.socialaccount.providers.apple",
     "allauth.socialaccount.providers.microsoft",
     "allauth.mfa",  # Multi-Factor Authentication
-    "dj_rest_auth",
-    "dj_rest_auth.registration",
     # Local apps
     "core",
     # Platform apps
@@ -187,19 +215,29 @@ SPWIG_ENFORCE_QUOTE_DRIFT = env.bool("SPWIG_ENFORCE_QUOTE_DRIFT", default=False)
 SPWIG_E2E_INSPECTION = env.bool("SPWIG_E2E_INSPECTION", default=False)
 SPWIG_E2E_INSPECTION_TOKEN = env("SPWIG_E2E_INSPECTION_TOKEN", default="")
 if SPWIG_E2E_INSPECTION and not SPWIG_E2E_INSPECTION_TOKEN:
-    from django.core.exceptions import ImproperlyConfigured
-
     raise ImproperlyConfigured(
         "SPWIG_E2E_INSPECTION is enabled but SPWIG_E2E_INSPECTION_TOKEN is unset — "
         "refusing to expose the footprint inspection endpoint without a shared secret."
     )
 
-# Addresses nginx can connect from. For requests from these, ClientIPMiddleware
-# takes the visitor's address from nginx's X-Real-IP header. Narrow it if the app
-# port itself is ever reachable from an untrusted private network.
-TRUSTED_PROXY_NETWORKS = env.list(
-    "SPWIG_TRUSTED_PROXY_NETWORKS",
-    default=["127.0.0.0/8", "::1/128", "10.0.0.0/8", "172.16.0.0/12", "192.168.0.0/16", "fc00::/7"],
+# The visitor's address (core/client_ip.py). ClientIPMiddleware believes:
+# - X-Real-IP from these networks: where the store's proxy connects from. The default
+#   (core.client_ip.DEFAULT_TRUSTED_PROXY_NETWORKS) is loopback and the private networks
+#   Docker uses, where the bundled nginx reaches the store; the store's own port must then not be
+#   reachable from other machines (docker-compose.yml binds it to 127.0.0.1). Set it, comma
+#   separated, when Docker uses other addresses or the proxy is on another machine.
+TRUSTED_PROXY_NETWORKS = env.list("SPWIG_TRUSTED_PROXY_NETWORKS", default=[]) or list(
+    DEFAULT_TRUSTED_PROXY_NETWORKS
+)
+# - CF-Connecting-IP, only when the store sits behind Cloudflare's proxy, and only from
+#   Cloudflare's addresses (core.client_ip.CLOUDFLARE_IP_RANGES). Off by default: anyone can
+#   send requests through Cloudflare with a CF-Connecting-IP of their choosing, so a store that
+#   is not behind it must not believe the header. SPWIG_CLOUDFLARE_NETWORKS replaces the ranges
+#   (when Cloudflare adds one before Spwig's list has it, or to add a Cloudflare Tunnel
+#   connector's address).
+BEHIND_CLOUDFLARE = env.bool("SPWIG_BEHIND_CLOUDFLARE", default=False)
+CLOUDFLARE_NETWORKS = env.list("SPWIG_CLOUDFLARE_NETWORKS", default=[]) or list(
+    CLOUDFLARE_IP_RANGES
 )
 
 MIDDLEWARE = [
@@ -628,6 +666,12 @@ if not DEBUG:
         },
     }
 
+# WhiteNoise answers before the CSP middleware: static HTML/XML/SVG (component files
+# are installed at run time) get a sandbox policy of their own. See core/static_headers.py.
+from core.static_headers import add_static_document_headers  # noqa: E402
+
+WHITENOISE_ADD_HEADERS_FUNCTION = add_static_document_headers
+
 # Media files
 # Include subpath prefix for proper URL generation
 MEDIA_URL = f"{_subpath}/media/"
@@ -645,6 +689,24 @@ elif os.path.ismount(BASE_DIR / "logs"):
 else:
     _default_backup_dir = BASE_DIR / "backups"
 BACKUP_DIR = Path(env("BACKUP_DIR", default=str(_default_backup_dir)))
+
+# Component signing keys (design.component_signer). The private key signs marketplace
+# components, so it must never be inside MEDIA_ROOT either. It goes on the same
+# private, persistent volume as the backups, beside them rather than in BACKUP_DIR,
+# which the backup tools manage. Keys found at the old place, MEDIA_ROOT/
+# component_signing, are moved here on first use.
+if os.path.ismount(BASE_DIR / "backups"):
+    _default_signing_dir = BASE_DIR / "backups" / "component-signing"
+elif os.path.ismount(BASE_DIR / "logs"):
+    _default_signing_dir = BASE_DIR / "logs" / "component-signing"
+else:
+    _default_signing_dir = BASE_DIR / "backups" / "component-signing"
+COMPONENT_SIGNING_DIR = Path(env("COMPONENT_SIGNING_DIR", default=str(_default_signing_dir)))
+# Uploads that must never be served (developers' unreviewed packages on Spwig's
+# marketplace): beside the signing keys, on the same private volume.
+PRIVATE_UPLOADS_DIR = Path(
+    env("PRIVATE_UPLOADS_DIR", default=str(_default_signing_dir.parent / "private-uploads"))
+)
 # Needed to make and to open encrypted backups. Keep a copy outside the server.
 BACKUP_PASSPHRASE = env("BACKUP_PASSPHRASE", default="")
 
@@ -747,7 +809,10 @@ REST_FRAMEWORK = {
         # authenticator (which raises on an unknown Bearer token).
         "core.authentication.APITokenAuthentication",
         "admin_api.authentication.MobileTokenAuthentication",  # Mobile app Bearer tokens
-        "rest_framework.authentication.TokenAuthentication",
+        # Storefront "Token <key>" credentials: ignored on /api/admin/ and /api/pos/,
+        # marked as a customer sign-in elsewhere, and held to the hosted account status
+        # (suspended / cancelled stores), which AccountStatusMiddleware cannot see for tokens.
+        "admin_api.authentication.StorefrontTokenAuthentication",
         "rest_framework.authentication.SessionAuthentication",
     ],
     "DEFAULT_PERMISSION_CLASSES": [
@@ -771,6 +836,10 @@ REST_FRAMEWORK = {
         "rest_framework.parsers.FormParser",
         "rest_framework.parsers.MultiPartParser",
     ],
+    # Guests are counted per REMOTE_ADDR, the address ClientIPMiddleware set
+    # (core/client_ip.py). Without this, DRF counts per X-Forwarded-For text, which
+    # whoever sends the request writes: every made-up value is a new guest.
+    "NUM_PROXIES": 0,
     # Throttling configuration for API security
     "DEFAULT_THROTTLE_CLASSES": [
         "core.api.throttling.BurstRateThrottle",
@@ -801,6 +870,12 @@ REST_FRAMEWORK = {
         "social_tracking": "50/hour",  # Prevent spam in social tracking (authenticated)
         "social_tracking_anonymous": "20/hour",  # Stricter limit for anonymous guest share tracking
         "geoip": "100/hour",  # Prevent abuse as free IP lookup service
+        # Anonymous licence-key API, per REMOTE_ADDR. Checking (validate/info) allows
+        # more, for offices of many seats behind one address; both slow guessing keys.
+        "license_check_burst": "120/minute",
+        "license_check_sustained": "2000/hour",
+        "license_device_burst": "30/minute",  # Activate/deactivate
+        "license_device_sustained": "500/hour",
         # Admin API rate limits (merchant mobile app)
         "admin_auth": "5/minute",  # Login attempts (strict to prevent brute force)
         "admin_api": "300/minute",  # General admin API calls
@@ -929,7 +1004,7 @@ Public endpoints may be rate-limited. Authenticated requests have higher limits.
             "operationsSorter": "alpha",
         },
         "PREPROCESSING_HOOKS": [],
-        "SERVE_PERMISSIONS": ["rest_framework.permissions.IsAdminUser"],
+        "SERVE_PERMISSIONS": ["staff_roles.permissions.IsStaffMember"],
         "SERVERS": [],
         # Every tag applied to an operation via @extend_schema must be declared
         # here so it renders with a description and consistent grouping in the
@@ -1081,10 +1156,30 @@ MEDIA_LIBRARY_SETTINGS = {
     # Thumbnail sizes are now managed via ImageSizePreset model in media_library
     # Run `python manage.py setup_system_presets` to create system presets
     "MAX_UPLOAD_SIZE": 100 * 1024 * 1024,  # 100MB for videos
-    # SVG removed from allowed extensions due to XSS risk
-    # HTML/HTM files are blocked at validation layer
+    # SVG is accepted only as .svg and is stored as rebuilt by the SVG sanitiser.
     "ALLOWED_IMAGE_EXTENSIONS": ["jpg", "jpeg", "png", "gif", "webp", "avif"],
-    "BLOCKED_EXTENSIONS": ["html", "htm", "xhtml", "svg", "svgz"],  # Security: XSS risk
+    # Security: documents a browser renders (and runs script in) when served
+    # from the store's domain. Covers every HTML/XML type in nginx's mime.types.
+    "BLOCKED_EXTENSIONS": [
+        "html",
+        "htm",
+        "shtml",
+        "xhtml",
+        "xht",
+        "xml",
+        "xsl",
+        "xslt",
+        "rss",
+        "atom",
+        "kml",
+        "xspf",
+        "mml",
+        "wml",
+        "mht",
+        "mhtml",
+        "svg",
+        "svgz",
+    ],
     "BLOCKED_MIME_TYPES": [
         "text/html",
         "application/xhtml+xml",
@@ -1168,7 +1263,8 @@ else:
 
 # Content-Security-Policy configuration (django-csp 4.0)
 # Nonce-based enforcement: no 'unsafe-inline' in script-src.
-# Merchant custom JS (page.html, custom widget) uses nonce="{{ request.csp_nonce }}".
+# Merchant custom JS on a page (page.html) uses nonce="{{ request.csp_nonce }}"; a custom
+# widget's JS is served as a same-origin file (design.services.custom_widgets).
 # All other inline scripts were extracted to external .js files during CSP migration.
 #
 # To temporarily revert to report-only mode (monitor without blocking):
@@ -1180,8 +1276,9 @@ _CSP_DIRECTIVES = {
         "'self'",
         NONCE,  # Per-request nonce for merchant custom JS
         "'wasm-unsafe-eval'",  # POS barcode scanner (WebAssembly)
-        "https://cdnjs.cloudflare.com",  # Monaco Editor (admin email template editor)
-        "https://cdn.jsdelivr.net",  # ReDoc (API developer docs)
+        # No general-purpose CDNs here: anyone can publish a script on one. The
+        # email template editor (Monaco) and the API docs (ReDoc, Swagger UI) add
+        # their CDN on those pages only (core.decorators.allow_csp_sources).
         "https://static.cloudflareinsights.com",  # Cloudflare Web Analytics beacon
         "https://www.google.com/recaptcha/",  # Google reCAPTCHA v3 (form spam protection)
         "https://www.gstatic.com/recaptcha/",  # reCAPTCHA dynamically-loaded assets
@@ -1190,15 +1287,12 @@ _CSP_DIRECTIVES = {
     "style-src": [
         "'self'",
         "'unsafe-inline'",
-        "https://cdnjs.cloudflare.com",  # Monaco Editor CSS
-        "https://cdn.jsdelivr.net",  # Swagger UI CSS (API docs)
         "https://fonts.googleapis.com",
     ],
     "img-src": ["'self'", "data:", "https:", "blob:"],
     "media-src": ["'self'", UPGRADE_SERVER_URL],
     "font-src": [
         "'self'",
-        "https://cdnjs.cloudflare.com",  # Monaco Editor fonts
         "https://fonts.gstatic.com",
         "data:",
     ],
@@ -1213,7 +1307,11 @@ _CSP_DIRECTIVES = {
         "'self'",
         # Video & media embeds (page builder video element + CKEditor mediaEmbed)
         "https://www.youtube.com",  # YouTube embeds
+        "https://youtube.com",  # YouTube embeds without the www prefix
         "https://www.youtube-nocookie.com",  # YouTube privacy-enhanced embeds
+        "https://youtube-nocookie.com",  # privacy-enhanced embeds without www
+        "https://videopress.com",  # VideoPress embeds (imported WordPress posts)
+        "https://video.wordpress.com",  # WordPress.com video embeds
         "https://player.vimeo.com",  # Vimeo embeds
         "https://www.dailymotion.com",  # Dailymotion embeds
         "https://open.spotify.com",  # Spotify embeds
@@ -1230,6 +1328,9 @@ _CSP_DIRECTIVES = {
     ],
     "frame-ancestors": ["'none'"],
     "form-action": ["'self'"],
+    # No <base> element may move relative URLs elsewhere, and no plugin content.
+    "base-uri": ["'none'"],
+    "object-src": ["'none'"],
     "report-uri": ["/api/csp-report/"],
 }
 
@@ -1323,12 +1424,16 @@ if SENTRY_DSN:
     import sentry_sdk
     from sentry_sdk.integrations.django import DjangoIntegration
 
+    from core.sentry_privacy import drop_private_frame_variables
+
     sentry_sdk.init(
         dsn=SENTRY_DSN,
         integrations=[DjangoIntegration()],
         traces_sample_rate=0.1,
         send_default_pii=False,
         environment="production" if not DEBUG else "development",
+        # Keys and decrypted passwords live in the local variables of the encryption code.
+        before_send=drop_private_frame_variables,
     )
 
 # Django-allauth configuration
@@ -1346,10 +1451,12 @@ AUTHENTICATION_BACKENDS = [
 
 # Allauth settings
 ACCOUNT_EMAIL_VERIFICATION = "optional"  # Don't require email verification for social accounts
-ACCOUNT_EMAIL_REQUIRED = True
 ACCOUNT_UNIQUE_EMAIL = True
-ACCOUNT_USERNAME_REQUIRED = False  # We use email as primary identifier
-ACCOUNT_AUTHENTICATION_METHOD = "email"
+ACCOUNT_LOGIN_METHODS = {"email"}  # Email is the sign-in identifier (no usernames)
+ACCOUNT_SIGNUP_FIELDS = ["email*", "password1*", "password2*"]
+# Scheme for links allauth builds without a browser request (verification emails
+# sent from services). Follows the same TLS switch as secure session cookies.
+ACCOUNT_DEFAULT_HTTP_PROTOCOL = "https" if SESSION_COOKIE_SECURE else "http"
 ACCOUNT_ADAPTER = "accounts.adapter.SpwigAccountAdapter"
 SOCIALACCOUNT_AUTO_SIGNUP = True  # Automatically create accounts via social login
 SOCIALACCOUNT_EMAIL_REQUIRED = True
@@ -1400,6 +1507,10 @@ OIDC_OP_AUTHORIZATION_ENDPOINT = ""  # Overridden from DB
 OIDC_OP_TOKEN_ENDPOINT = ""  # Overridden from DB
 OIDC_OP_USER_ENDPOINT = ""  # Overridden from DB
 OIDC_RP_SIGN_ALGO = "RS256"
+# Seconds before a request to the identity provider gives up. Spwig's own
+# sign-in requests set their timeout through core.outbound_http; this covers
+# anything else in mozilla-django-oidc, which otherwise waits forever.
+OIDC_TIMEOUT = 10
 OIDC_CREATE_USER = False  # Controlled by DB setting (auto_create_users)
 LOGIN_REDIRECT_URL = "/en/admin/"
 LOGIN_REDIRECT_URL_FAILURE = "/en/admin/login/"
@@ -1412,6 +1523,9 @@ OIDC_AUTHENTICATE_CLASS = "enterprise_sso.views.SpwigOIDCAuthenticateView"
 MFA_FORMS = {
     "activate_totp": "accounts.forms.ActivateTOTPForm",
 }
+# allauth's "every email verified" rule is replaced by the primary-only rule in
+# accounts.forms.ActivateTOTPForm (affects TOTP activation only; WebAuthn is off).
+MFA_ALLOW_UNVERIFIED_EMAIL = True
 
 # Django Channels (WebSocket support for POS customer display)
 ASGI_APPLICATION = "core.asgi.application"
@@ -1442,6 +1556,12 @@ CELERY_WORKER_MAX_TASKS_PER_CHILD = 1000  # Restart worker after 1000 tasks
 CELERY_TASK_IGNORE_RESULT = True  # Don't store results in Redis (no code uses AsyncResult)
 CELERY_RESULT_EXPIRES = 3600  # Safety net: expire any stored results after 1 hour
 CELERY_BEAT_MAX_LOOP_INTERVAL = 30  # DatabaseScheduler DB poll interval (default: 5s)
+# With Redis, a task scheduled further ahead than the visibility timeout (default 1 hour)
+# is handed to a second worker when the timeout passes, and runs twice. The longest
+# countdowns are billing retries: up to 8 hours (subscriptions, licence and hosted
+# billing). So 12 hours. The cost: an acks_late task (store-migration rollback, webhook
+# delivery) whose worker died is redelivered after up to 12 hours instead of 1.
+CELERY_BROKER_TRANSPORT_OPTIONS = {"visibility_timeout": 12 * 60 * 60}
 
 # Task routing - route shipping tasks to dedicated queue
 CELERY_TASK_ROUTES = {
@@ -1475,6 +1595,35 @@ MIGRATION_ROLLBACK_WINDOW_HOURS = env.int("MIGRATION_ROLLBACK_WINDOW_HOURS", def
 # MigrationJob rows themselves are never purged — they carry the provenance that
 # makes rollback possible.
 MIGRATION_LOG_RETENTION_DAYS = env.int("MIGRATION_LOG_RETENTION_DAYS", default=90)
+
+# Let migrations fetch from a store on a private network. Off by default.
+#
+# Migrations fetch the source store's API, and then the image and media URLs
+# that store's data names, and save what comes back where staff can see it. By
+# default every one of those requests must go to a public internet address, so
+# staff with migration access (or a source store's data) cannot make this store
+# read its own internal network. Turn this on (SPWIG_MIGRATION_ALLOW_PRIVATE_HOSTS=1)
+# only when the shop you are migrating from runs on a private network this
+# store can reach, such as a WooCommerce site on the office LAN. It then also
+# allows loopback, private (10/8, 172.16/12, 192.168/16, fc00::/7) and
+# carrier-grade NAT (100.64/10) addresses, for every migration on this store.
+# Link-local addresses (169.254/16, fe80::/10) and the cloud providers'
+# metadata and platform addresses (169.254.169.254, fd00:ec2::254,
+# 100.100.100.200, 168.63.129.16, 192.0.0.192) stay refused either way.
+# Turn it off again once the migration is done.
+SPWIG_MIGRATION_ALLOW_PRIVATE_HOSTS = env.bool("SPWIG_MIGRATION_ALLOW_PRIVATE_HOSTS", default=False)
+
+# Let backups go to a host on a private network. Off by default.
+#
+# Remote backup destinations (an S3-compatible endpoint, an SFTP server) are
+# set by staff, and by default must be public internet addresses, so the
+# backup settings cannot be used to reach this store's own network. Turn this
+# on (SPWIG_BACKUP_ALLOW_PRIVATE_HOSTS=1) to back up to a NAS or MinIO server
+# on a private network this store can reach. It then also allows loopback,
+# private (10/8, 172.16/12, 192.168/16, fc00::/7) and carrier-grade NAT
+# (100.64/10) addresses. Link-local and cloud metadata addresses stay refused
+# either way.
+SPWIG_BACKUP_ALLOW_PRIVATE_HOSTS = env.bool("SPWIG_BACKUP_ALLOW_PRIVATE_HOSTS", default=False)
 
 CELERY_BEAT_SCHEDULE = {
     "send-daily-telemetry": {
@@ -1661,6 +1810,13 @@ CELERY_BEAT_SCHEDULE = {
     "trigger-expiring-points-campaigns": {
         "task": "loyalty.trigger_expiring_points_campaigns",
         "schedule": crontab(hour=10, minute=0),  # Daily at 10 AM
+    },
+    "expire-due-loyalty-points": {
+        # Takes the unspent part of each points lot once its expiry date has
+        # passed. Lots that expired before the upgrade are left for the merchant
+        # (manage.py expiry_backlog).
+        "task": "loyalty.expire_due_points",
+        "schedule": crontab(hour=1, minute=30),  # Daily at 1:30 AM
     },
     "refresh-segment-memberships": {
         "task": "loyalty.refresh_segment_memberships",
@@ -1862,6 +2018,11 @@ CELERY_BEAT_SCHEDULE = {
         "options": {
             "expires": 1500.0,  # Task expires after 25 minutes if not executed
         },
+    },
+    # Sessions of visitors who have not come back
+    "delete-expired-sessions": {
+        "task": "core.delete_expired_sessions",
+        "schedule": crontab(hour=4, minute=15),  # Daily at 4:15 AM
     },
     # 2FA Trusted Device Cleanup
     "cleanup-expired-trusted-devices": {
@@ -2078,9 +2239,10 @@ if SPWIG_IS_HQ:
 # Spwig GeoIP service with BGP routing data for 98% accuracy
 GEOIP_SERVICE_URL = env("GEOIP_SERVICE_URL", default="https://geoip.spwig.com")
 
-# Use the same JWT secret as the geocoder service for platform consistency
+# Key to sign requests with. Empty by default: the key from the licence server is used if there
+# is one (core.platform_secrets), and without any key the service answers within its free limit.
 GEOIP_JWT_SECRET_KEY = env(
-    "GEOIP_JWT_SECRET_KEY", default=env("GEOCODER_JWT_SECRET_KEY", default=SECRET_KEY)
+    "GEOIP_JWT_SECRET_KEY", default=env("GEOCODER_JWT_SECRET_KEY", default="")
 )
 
 # GeoIP service tier and configuration
@@ -2111,7 +2273,23 @@ ADDRESS_AUTOCOMPLETE_CONFIG = {
     "cache_timeout": 300,  # 5 minutes cache
     "request_timeout": 5,  # 5 second timeout
     "max_suggestions": 10,  # Maximum suggestions to return
+    # Shares of the store's quota at the address service (see AutocompleteClient
+    # ._wait_before_calling). Past them visitors get only cached answers for a while.
+    # Visitors who aren't signed in, all together: this share of the daily quota
+    "anonymous_share_of_daily_quota": 0.5,
+    # Calls an hour for one visitor address, and for one signed-in customer
+    "calls_per_visitor_per_hour": env.int(
+        "ADDRESS_AUTOCOMPLETE_CALLS_PER_VISITOR_PER_HOUR", default=20
+    ),
+    "calls_per_customer_per_hour": env.int(
+        "ADDRESS_AUTOCOMPLETE_CALLS_PER_CUSTOMER_PER_HOUR", default=40
+    ),
 }
+
+# The most texts the store sends a day on each channel, to everyone together
+# (sms_system.services.sms_sender.take_daily_text)
+SMS_DAILY_LIMIT = env.int("SPWIG_SMS_DAILY_LIMIT", default=1000)
+WHATSAPP_DAILY_LIMIT = env.int("SPWIG_WHATSAPP_DAILY_LIMIT", default=1000)
 
 # JWT configuration for geocoder authentication (prevent anonymous abuse).
 # The shop signs its own JWTs with a shared secret set by the update server
@@ -2129,7 +2307,26 @@ GEOCODER_JWT_EXPIRY_HOURS = env.int("GEOCODER_JWT_EXPIRY_HOURS", default=24)
 # Encryption key for storing API credentials securely
 # Generate with: from cryptography.fernet import Fernet; print(Fernet.generate_key().decode())
 SHIPPING_ENCRYPTION_KEY = env("SHIPPING_ENCRYPTION_KEY", default=None)
-EMAIL_ENCRYPTION_KEY = env("EMAIL_ENCRYPTION_KEY", default=None)
+# Encrypts saved email, SMS and social account passwords and SSO client secrets. Taken from
+# EMAIL_ENCRYPTION_KEY, else from the file the Docker entrypoint makes on first start.
+EMAIL_ENCRYPTION_KEY = env("EMAIL_ENCRYPTION_KEY", default="")
+if not EMAIL_ENCRYPTION_KEY:
+    _email_key_file = env(
+        "SPWIG_EMAIL_ENCRYPTION_KEY_FILE", default=DEFAULT_EMAIL_ENCRYPTION_KEY_FILE
+    )
+    try:
+        EMAIL_ENCRYPTION_KEY = read_secret_key_file(_email_key_file) or None
+    except OSError as error:
+        raise ImproperlyConfigured(
+            f"Could not read the email encryption key from {_email_key_file}: {error.strerror}."
+        ) from error
+if not DEBUG and is_published_email_encryption_key(EMAIL_ENCRYPTION_KEY):
+    raise ImproperlyConfigured(
+        "EMAIL_ENCRYPTION_KEY is a key published in Spwig's source code, so anyone could read "
+        "the email, SMS and social account passwords and SSO secrets it protects. Set a new "
+        "one (python -c 'from cryptography.fernet import Fernet; "
+        "print(Fernet.generate_key().decode())'), then enter those passwords again in the admin."
+    )
 
 # Default origin country for shipping calculations
 SHIPPING_ORIGIN_COUNTRY = env("SHIPPING_ORIGIN_COUNTRY", default="US")

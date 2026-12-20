@@ -25,6 +25,21 @@ class VoucherRestrictionSerializer(serializers.ModelSerializer):
         ]
         read_only_fields = ["id", "created_at"]
 
+    def validate(self, data):
+        """Refuse a value checkout could not read, as the admin does."""
+        from django.core.exceptions import ValidationError as DjangoValidationError
+
+        from vouchers.models import validate_restriction_value
+
+        instance = self.instance
+        restriction_type = data.get("restriction_type", getattr(instance, "restriction_type", None))
+        value = data.get("restriction_value", getattr(instance, "restriction_value", ""))
+        try:
+            validate_restriction_value(restriction_type, value)
+        except DjangoValidationError as exc:
+            raise serializers.ValidationError(exc.message_dict) from exc
+        return data
+
 
 class VoucherCodeSerializer(serializers.ModelSerializer):
     """Full serializer for voucher codes (admin)"""

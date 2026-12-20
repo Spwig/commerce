@@ -208,6 +208,7 @@ class TwilioWhatsAppProvider(SMSProviderBase):
         Returns:
             Dict with success status and message ID
         """
+        sending = False
         try:
             self.validate_credentials()
             client = self._get_client()
@@ -224,6 +225,7 @@ class TwilioWhatsAppProvider(SMSProviderBase):
             # Send the approved template via Twilio's Content API. All template
             # parameters are passed as JSON-encoded content variables so the
             # placeholders defined by the template are populated verbatim.
+            sending = True
             msg = client.messages.create(
                 to=to_number,
                 from_=from_number,
@@ -243,10 +245,23 @@ class TwilioWhatsAppProvider(SMSProviderBase):
             return {
                 "success": False,
                 "error": "Twilio SDK not installed",
+                "refused": True,
             }
         except Exception as e:
             logger.error(f"Twilio WhatsApp template send failed: {e}")
             return {
                 "success": False,
                 "error": str(e),
+                # Certainly not sent if it failed before sending, or Twilio answered no. A
+                # timeout or lost connection while sending may follow a message Twilio took.
+                "refused": not sending or _twilio_refused(e),
             }
+
+
+def _twilio_refused(error):
+    """Whether Twilio answered a request with an error, so it took no message."""
+    try:
+        from twilio.base.exceptions import TwilioRestException
+    except ImportError:
+        return False
+    return isinstance(error, TwilioRestException)

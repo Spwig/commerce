@@ -3,6 +3,24 @@ from decimal import Decimal
 from rest_framework import serializers
 
 
+class POSOfflineManualDiscountSerializer(serializers.Serializer):
+    """A manual discount the till gave offline, on a line or on the whole sale."""
+
+    # What the till took off, in the sale's currency
+    amount = serializers.DecimalField(max_digits=10, decimal_places=2, min_value=Decimal("0.00"))
+    # The percentage it was given as, when it was; the amount is then worked out from it
+    percent = serializers.DecimalField(
+        max_digits=5,
+        decimal_places=2,
+        min_value=Decimal("0.00"),
+        max_value=Decimal("100.00"),
+        required=False,
+        allow_null=True,
+    )
+    # The manager who approved a discount above the cashier's limit
+    approved_by_id = serializers.IntegerField(required=False, allow_null=True)
+
+
 class POSOfflineTransactionItemSerializer(serializers.Serializer):
     """Single item in an offline transaction."""
 
@@ -12,6 +30,9 @@ class POSOfflineTransactionItemSerializer(serializers.Serializer):
     unit_price = serializers.DecimalField(
         max_digits=10, decimal_places=2, min_value=Decimal("0.00")
     )
+    manual_discount = POSOfflineManualDiscountSerializer(required=False, allow_null=True)
+    # The cashier set this price themselves, with permission to change prices
+    price_overridden = serializers.BooleanField(required=False, default=False)
 
 
 class POSOfflinePaymentSerializer(serializers.Serializer):
@@ -39,23 +60,30 @@ class POSOfflineTransactionSerializer(serializers.Serializer):
     cashier_id = serializers.IntegerField()
     items = POSOfflineTransactionItemSerializer(many=True, allow_empty=False)
     payments = POSOfflinePaymentSerializer(many=True, allow_empty=False)
+    # The vouchers the till applied to the sale, as their codes. Always sent by tills
+    # from 1.9.2, [] when none; absent from a sale an older till recorded, whose
+    # discount it never told (see upload_offline_transactions).
+    voucher_codes = serializers.ListField(
+        child=serializers.CharField(max_length=50),
+        required=False,
+        max_length=10,
+    )
+    # Tills from 1.9.2 send 2: voucher codes and manual discounts are recorded, and the
+    # payments are the discounted total
+    format = serializers.IntegerField(required=False, min_value=1, max_value=2)
+    manual_discount = POSOfflineManualDiscountSerializer(required=False, allow_null=True)
     customer_id = serializers.IntegerField(required=False, allow_null=True)
     created_at = serializers.DateTimeField()
 
     def validate(self, attrs):
-        """Reject transactions whose payments do not settle the item total."""
-        item_total = sum(
-            (item["unit_price"] * item["quantity"] for item in attrs["items"]),
-            Decimal("0.00"),
-        )
-        paid_total = sum(
-            (payment["amount"] for payment in attrs["payments"]),
-            Decimal("0.00"),
-        )
-        if paid_total != item_total:
-            raise serializers.ValidationError(
-                "Payment amounts must equal the transaction item total."
-            )
+        """
+        Reject malformed transactions, never ones whose money doesn't add up.
+
+        Payments used to have to equal the item total. A sale with a voucher, or with tax
+        added to its prices, never does, so it was refused for good although it had
+        happened. The upload now prices the sale as the till does online and records any
+        difference for staff (see upload_offline_transactions).
+        """
         for payment in attrs["payments"]:
             if payment["method"] == "cash":
                 tendered = payment.get("amount_tendered")

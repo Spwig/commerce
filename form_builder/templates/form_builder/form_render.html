@@ -21,8 +21,14 @@
         </div>
         {% endif %}
 
+        {% mtrans "You can attach up to {count} files." as msg_too_many_files %}
+        {% mtrans "{name} is larger than {size} MB." as msg_file_too_large %}
+        {% mtrans "Files of type .{ext} can't be attached." as msg_file_type_not_allowed %}
         <form id="form-{{ form.slug }}"
               class="spwig-form{% if form.is_multi_step %} multi-step{% endif %}"
+              data-msg-too-many-files="{{ msg_too_many_files }}"
+              data-msg-file-too-large="{{ msg_file_too_large }}"
+              data-msg-file-type-not-allowed="{{ msg_file_type_not_allowed }}"
               method="post"
               action="{% url 'form_builder_api:form-submit' slug=form.slug %}"
               enctype="multipart/form-data">

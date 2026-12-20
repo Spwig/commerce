@@ -1,4 +1,4 @@
-{% load static i18n core_extras %}
+{% load static i18n core_extras script_json %}
 <!DOCTYPE html>
 <html lang="{{ LANGUAGE_CODE }}" data-theme="{{ admin_theme|default:'light' }}">
 <head>
@@ -20,6 +20,9 @@
 
     <!-- Admin Base Styles -->
     <link rel="stylesheet" href="{% static 'core/admin/css/admin-base.css' %}">
+    <!-- Admin dialogs and toasts (AdminModal), which this page's scripts use -->
+    <link rel="stylesheet" href="{% static 'core/admin/css/admin-toast.css' %}">
+    <script src="{% static 'core/admin/js/admin-modal.js' %}"></script>
 
     <!-- Menu Builder Styles -->
     <link rel="stylesheet" href="{% static 'design/css/menu-builder.css' %}">
@@ -569,13 +572,13 @@
         "baseCssUrl": {% if base_css_url %}"{{ base_css_url }}"{% else %}null{% endif %},
         "menuWidgetCssUrl": {% if menu_widget_css_url %}"{{ menu_widget_css_url }}"{% else %}null{% endif %},
         "brandingId": {% if branding_id %}{{ branding_id }}{% else %}null{% endif %},
-        "menuTokens": {{ menu_tokens|safe }},
-        "menuTokensCustom": {{ menu_tokens_custom|safe }},
-        "menuTokensDefaults": {{ menu_tokens_defaults|safe }},
+        "menuTokens": {{ menu_tokens|script_json }},
+        "menuTokensCustom": {{ menu_tokens_custom|script_json }},
+        "menuTokensDefaults": {{ menu_tokens_defaults|script_json }},
         "apiMenuTokensUrl": "{{ api_menu_tokens_url }}",
-        "initialItemsTree": {{ items_tree|safe }},
-        "availablePages": {{ available_pages|safe }},
-        "availableCategories": {{ available_categories|safe }},
+        "initialItemsTree": {{ items_tree|script_json }},
+        "availablePages": {{ available_pages|script_json }},
+        "availableCategories": {{ available_categories|script_json }},
         "pagesUseAjax": {{ pages_use_ajax|yesno:"true,false" }},
         "categoriesUseAjax": {{ categories_use_ajax|yesno:"true,false" }},
         "pagesCount": {{ pages_count }},

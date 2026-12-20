@@ -2,8 +2,10 @@
 Make and restore store backups from inside the app container.
 
 An archive is ``spwig_<type>_<date>.tar.gz`` (plus ``.gpg`` when encrypted) holding one
-folder: ``manifest.json``, ``database.dump``, ``media/``, ``digital/`` (files of
-downloadable products), ``config/`` and, last, ``end.json`` with the number of entries.
+folder: ``manifest.json``, ``database.dump``, ``media/``, ``private_uploads/`` (files
+kept out of the media folder, such as developers' submitted packages), ``digital/``
+(files of downloadable products), ``config/``, ``signing/`` (the component signing
+keys, only in an encrypted backup) and, last, ``end.json`` with the number of entries.
 
 A restore never touches the live database until it has a complete replacement. The
 dump is loaded into a second database and brought up to the running version there.
@@ -16,7 +18,9 @@ the database being replaced. A request or job that was already running and takes
 than we wait for it still could. That is the other reason to keep that database.
 
 ``config/`` is kept for setting up a new server by hand. A restore does not apply it:
-an old ``.env`` would bring back old passwords and an old Spwig version.
+an old ``.env`` would bring back old passwords and an old Spwig version. The signing
+keys are put back with the database, because the signatures it holds were made with
+them.
 """
 
 import gzip
@@ -478,6 +482,35 @@ def _media_files():
                 yield path, path.relative_to(root), info.st_size
 
 
+# The component signing keys (settings.COMPONENT_SIGNING_DIR) that a backup keeps.
+SIGNING_KEY_FILES = ("private_key.pem", "public_key.pem")
+
+
+def _private_upload_files():
+    """Regular files under PRIVATE_UPLOADS_DIR, with their sizes. Links are left out."""
+    root = Path(settings.PRIVATE_UPLOADS_DIR)
+    if not root.is_dir():
+        return
+    for folder, _subfolders, names in os.walk(root):
+        for name in sorted(names):
+            path = Path(folder, name)
+            try:
+                info = path.lstat()
+            except FileNotFoundError:
+                continue
+            if stat.S_ISREG(info.st_mode):
+                yield path, path.relative_to(root), info.st_size
+
+
+def _signing_key_files():
+    """The component signing keys there are, as regular files."""
+    folder = Path(settings.COMPONENT_SIGNING_DIR)
+    for name in SIGNING_KEY_FILES:
+        path = folder / name
+        if path.is_file() and not path.is_symlink():
+            yield path
+
+
 def _digital_files():
     """The storage for downloadable products, and what is in it.
 
@@ -574,6 +607,7 @@ def create_archive(backup_type="full", encrypt=False, progress=_no_progress):
         _check_media_folder()
         _check_has_media()
         needed += sum(size for _path, _relative, size in _media_files())
+        needed += sum(size for _path, _relative, size in _private_upload_files())
     if "config" in contents and CONFIG_SOURCES["components"].is_dir():
         files = CONFIG_SOURCES["components"].rglob("*")
         needed += sum(path.lstat().st_size for path in files)
@@ -619,6 +653,11 @@ def create_archive(backup_type="full", encrypt=False, progress=_no_progress):
                     except FileNotFoundError:
                         continue  # deleted since the list was made
                 tar.dereference = False
+                for path, relative, _size in _private_upload_files():
+                    try:
+                        tar.add(path, f"{name}/private_uploads/{relative}", recursive=False)
+                    except FileNotFoundError:
+                        continue
 
             if "digital" in contents:
                 progress(72, "Saving downloadable products...")
@@ -643,6 +682,9 @@ def create_archive(backup_type="full", encrypt=False, progress=_no_progress):
                 for label, source in CONFIG_SOURCES.items():
                     if source.exists():
                         tar.add(source, f"{name}/config/{label}")
+                # A secret like the keys above: only ever in an encrypted backup.
+                for path in _signing_key_files():
+                    tar.add(path, f"{name}/signing/{path.name}", recursive=False)
 
             count = len(tar.getmembers())
             _add_text(tar, f"{name}/end.json", json.dumps({"entries": count}))
@@ -1054,19 +1096,36 @@ def _restore_files(archive, problem, progress):
 
 
 def _put_files_back(archive, progress):
-    """Put media files and downloadable products back. Files added since are kept."""
+    """Put media files, private uploads and downloadable products back.
+
+    Files added since are kept. Private uploads go back to PRIVATE_UPLOADS_DIR, readable
+    by the app only.
+    """
     from core.storage import MinIODigitalAssetsStorage
 
     root = Path(settings.MEDIA_ROOT).resolve()
     root.mkdir(parents=True, exist_ok=True)
     owner = root.stat()
+    private_root = Path(settings.PRIVATE_UPLOADS_DIR)
     count, bucket = 0, None
     with _open_archive(archive) as tar:
         for entry in tar:
             parts = PurePosixPath(entry.name).parts
-            if len(parts) < 3 or parts[1] not in ("media", "digital") or not entry.isfile():
+            kinds = ("media", "digital", "private_uploads")
+            if len(parts) < 3 or parts[1] not in kinds or not entry.isfile():
                 continue
-            if parts[1] == "digital":
+            if parts[1] == "private_uploads":
+                private_root.mkdir(mode=0o700, parents=True, exist_ok=True)
+                _restore_media_file(
+                    tar.extractfile(entry),
+                    entry.mtime,
+                    private_root.resolve(),
+                    _app_owner(),
+                    parts[2:],
+                    mode=0o600,
+                    folder_mode=0o700,
+                )
+            elif parts[1] == "digital":
                 bucket = bucket or MinIODigitalAssetsStorage().bucket
                 # Through a file, because an upload needs to be able to go back.
                 with tempfile.TemporaryFile(dir=archive.parent) as file:
@@ -1078,23 +1137,42 @@ def _put_files_back(archive, progress):
             count += 1
             if count % 500 == 0:
                 progress(85, f"Restoring files ({count})...")
+    _relocate_private_files()
 
 
-def _restore_media_file(source, modified, root, owner, parts):
+def _relocate_private_files():
+    """Files a backup from an older version put in the media folder that belong elsewhere.
+
+    The migrations that move them ran before the files came back.
+    """
+    from django.apps import apps
+
+    if apps.is_installed("developer_portal"):
+        from developer_portal.storage import relocate_packages_from_media
+
+        relocate_packages_from_media()
+
+
+def _app_owner():
+    """Who the app's files belong to: the owner of the app's own folder."""
+    return Path(settings.BASE_DIR).stat()
+
+
+def _restore_media_file(source, modified, root, owner, parts, mode=0o644, folder_mode=0o775):
     target = root.joinpath(*parts)
     # A symbolic link already in the media folder must not lead outside it.
     if ".." in parts or not target.parent.resolve().is_relative_to(root):
         raise BackupError("The backup has a file that belongs outside the media folder.")
     for folder in reversed([p for p in target.parents if p.is_relative_to(root)]):
         if not folder.exists():
-            folder.mkdir(mode=0o775)
+            folder.mkdir(mode=folder_mode)
             if os.geteuid() == 0:
                 os.chown(folder, owner.st_uid, owner.st_gid)
     handle, temporary = tempfile.mkstemp(dir=target.parent, prefix=".restore_")
     try:
         with os.fdopen(handle, "wb") as file:
             shutil.copyfileobj(source, file, CHUNK)
-        os.chmod(temporary, 0o644)
+        os.chmod(temporary, mode)
         os.utime(temporary, (modified, modified))
         if os.geteuid() == 0:
             os.chown(temporary, owner.st_uid, owner.st_gid)
@@ -1121,9 +1199,12 @@ def restore_archive(
     before anything changes.
 
     Returns what was restored, and whether the store should be restarted: after an
-    update of older data, running processes still remember some of the old details.
+    update of older data, running processes still remember some of the old details,
+    and after a different signing key pair is put back they still check signatures
+    with the key they loaded.
     """
     path = Path(path)
+    keys_changed = False
     if checksum and file_checksum(path) != checksum:
         raise BackupError("The backup file has changed since it was made, so it was not restored.")
 
@@ -1156,6 +1237,8 @@ def restore_archive(
                     before_changes(database, media)
                 need_space(work, size)  # again, because the safety backup took some
                 _replace_database(dump, needs_migrating, restore_id, made_at, store, progress)
+                # The restored signatures were made with the backup's keys.
+                keys_changed = _restore_signing_keys(archive)
                 if media:
                     # Before the store opens, so that nobody buys a file that isn't there.
                     problem = "The database was restored, but not all files were"
@@ -1165,7 +1248,63 @@ def restore_archive(
                 before_changes(database, media)
             _restore_files(archive, "Not all files were restored", progress)
 
-    return {"database": database, "media": media, "restart": database and needs_migrating}
+    # Running processes keep what they loaded: the old data's details after an update,
+    # and the signing key they read (a restored key pair differs from it).
+    restart = database and (needs_migrating or keys_changed)
+    return {"database": database, "media": media, "restart": restart}
+
+
+def _restore_signing_keys(archive):
+    """Put back the component signing keys an encrypted backup holds, readable by the app only.
+
+    A key there now that differs is kept beside it as ``*.replaced-<time>``. Returns
+    whether a key changed: running processes keep the key they loaded, so the store
+    must then be restarted.
+    """
+    stamp = f"{timezone.now():%Y%m%d%H%M%S}"
+    changed = False
+    with _open_archive(archive) as tar:
+        for entry in tar:
+            parts = PurePosixPath(entry.name).parts
+            if len(parts) != 3 or parts[1] != "signing" or not entry.isfile():
+                continue
+            if parts[2] not in SIGNING_KEY_FILES:
+                continue
+            changed |= put_back_signing_key(parts[2], tar.extractfile(entry).read(), stamp)
+    return changed
+
+
+def put_back_signing_key(name, data, stamp):
+    """Write one signing key file from a backup (0600, the app's), keeping a different one.
+
+    Returns whether the key on the server changed.
+    """
+    import design.component_signer as signing
+
+    if name not in SIGNING_KEY_FILES:
+        raise BackupError(f"{name} is not a signing key file.")
+    folder = Path(settings.COMPONENT_SIGNING_DIR)
+    target = folder / name
+    if target.is_file() and not target.is_symlink() and target.read_bytes() == data:
+        os.chmod(target, 0o600)
+        return False
+    if target.exists() or target.is_symlink():
+        os.replace(target, folder / f"{name}.replaced-{stamp}")
+    signing.write_key_file(target, data, 0o600)
+    signing._signer_instance = None  # this process loads the restored key on next use
+    return True
+
+
+def put_back_private_upload(source, modified, relative):
+    """Write one private upload from a backup under PRIVATE_UPLOADS_DIR (0600, in 0700 folders)."""
+    root = Path(settings.PRIVATE_UPLOADS_DIR)
+    root.mkdir(mode=0o700, parents=True, exist_ok=True)
+    parts = PurePosixPath(relative).parts
+    if not parts or PurePosixPath(relative).is_absolute():
+        raise BackupError("The backup has a private file with no name inside its folder.")
+    _restore_media_file(
+        source, modified, root.resolve(), _app_owner(), parts, mode=0o600, folder_mode=0o700
+    )
 
 
 def _replace_database(dump, needs_migrating, restore_id, made_at, store, progress):
@@ -1186,7 +1325,7 @@ def _replace_database(dump, needs_migrating, restore_id, made_at, store, progres
         progress(70, "Switching to the restored database...")
         with _second_connection(new) as using:
             _carry_over(using, restore_id, store.was_closed, made_at)
-        _swap_databases(new, f"{live}_replaced_{timezone.now():%Y%m%d%H%M%S}", check)
+        _swap_databases(new, _name_for_replaced(live), check)
     except BaseException:
         _drop_quietly(new)
         raise
@@ -1201,6 +1340,19 @@ def _replace_database(dump, needs_migrating, restore_id, made_at, store, progres
     except Exception as error:
         logger.exception("The database was restored, but a later step failed")
         raise BackupError(f"The database was restored, but a later step failed: {error}") from error
+
+
+def _name_for_replaced(live):
+    """A name for the database a restore replaces, ordered by time and not taken yet.
+
+    Two restores within the same second would otherwise want the same name.
+    """
+    taken = set(_replaced_databases())
+    while True:
+        name = f"{live}_replaced_{timezone.now():%Y%m%d%H%M%S}"
+        if name not in taken:
+            return name
+        time.sleep(1)
 
 
 def _replaced_databases():

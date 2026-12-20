@@ -1,6 +1,7 @@
 from datetime import timedelta
 
-from django.contrib import admin
+from django import forms
+from django.contrib import admin, messages
 from django.db.models import (
     Count,
     DateTimeField,
@@ -27,9 +28,28 @@ from .views.import_export import (
     export_vouchers_xlsx,
 )
 
+RESTRICTION_VALUE_HELP = _(
+    "Comma-separated values, checked when the order is placed. Delivery country: codes "
+    "or English names (US, United Kingdom). Payment method: the payment provider's name "
+    "(Stripe, PayPal Checkout). Email domain (example.com): met only by a signed-in "
+    "customer with a verified email address at that domain; guests are asked to sign in. "
+    "Customer group: group names. Day: Monday, Tuesday... Time: 09:00-17:00, in the "
+    "store's time zone."
+)
+
+
+class VoucherRestrictionForm(forms.ModelForm):
+    """A voucher restriction, saying how each kind of value is checked."""
+
+    class Meta:
+        model = VoucherRestriction
+        fields = ["voucher", "restriction_type", "restriction_value", "is_inclusive"]
+        help_texts = {"restriction_value": RESTRICTION_VALUE_HELP}
+
 
 class VoucherRestrictionInline(admin.TabularInline):
     model = VoucherRestriction
+    form = VoucherRestrictionForm
     extra = 0
     fields = ["restriction_type", "restriction_value", "is_inclusive"]
 
@@ -345,6 +365,12 @@ class VoucherCodeAdmin(admin.ModelAdmin):
             # cache (see get_queryset) rather than re-querying each relation.
             product_ids = [product.pk for product in original.eligible_products.all()]
             category_ids = [category.pk for category in original.eligible_categories.all()]
+            # And its restrictions: a copy without them would be open to everyone
+            restrictions = list(
+                original.restrictions.values(
+                    "restriction_type", "restriction_value", "is_inclusive"
+                )
+            )
 
             original.pk = None
             original.code = original.generate_unique_code()
@@ -361,11 +387,31 @@ class VoucherCodeAdmin(admin.ModelAdmin):
             # valid for every product.
             original.eligible_products.add(*product_ids)
             original.eligible_categories.add(*category_ids)
+            VoucherRestriction.objects.bulk_create(
+                VoucherRestriction(voucher=original, **restriction) for restriction in restrictions
+            )
 
             cloned += 1
         self.message_user(request, _("Cloned {} vouchers.").format(cloned))
 
     clone_vouchers.short_description = _("Clone selected vouchers")
+
+    def _warn_unmatchable_payment_restrictions(self, request, response, vouchers, obj=None):
+        """
+        Name each voucher whose payment-method restriction can't match at checkout.
+
+        Only on a page that was shown, to someone allowed to see these vouchers:
+        the warnings name voucher codes. Called after the admin's own permission
+        checks, and before the page renders, which is when messages are read.
+        """
+        from .services.payment_restrictions import describe, find_unmatchable_payment_restrictions
+
+        if request.method != "GET" or getattr(response, "status_code", None) != 200:
+            return
+        if not self.has_view_permission(request, obj):
+            return
+        for found in find_unmatchable_payment_restrictions(vouchers):
+            messages.warning(request, describe(found))
 
     def changelist_view(self, request, extra_context=None):
         """Add context for the custom change list template"""
@@ -404,7 +450,11 @@ class VoucherCodeAdmin(admin.ModelAdmin):
             VoucherCode.objects.aggregate(total=Sum("current_uses"))["total"] or 0
         )
 
-        return super().changelist_view(request, extra_context=extra_context)
+        response = super().changelist_view(request, extra_context=extra_context)
+        self._warn_unmatchable_payment_restrictions(
+            request, response, VoucherCode.objects.filter(is_active=True)
+        )
+        return response
 
     def change_view(self, request, object_id, form_url="", extra_context=None):
         """Add dashboard context for the custom change form"""
@@ -443,7 +493,13 @@ class VoucherCodeAdmin(admin.ModelAdmin):
             except VoucherCode.DoesNotExist:
                 pass
 
-        return super().change_view(request, object_id, form_url, extra_context=extra_context)
+        response = super().change_view(request, object_id, form_url, extra_context=extra_context)
+        if object_id and str(object_id).isdigit():
+            vouchers = VoucherCode.objects.filter(pk=object_id)
+            self._warn_unmatchable_payment_restrictions(
+                request, response, vouchers, obj=vouchers.first()
+            )
+        return response
 
 
 @admin.register(VoucherUsage)
@@ -459,6 +515,7 @@ class VoucherUsageAdmin(admin.ModelAdmin):
 
 @admin.register(VoucherRestriction)
 class VoucherRestrictionAdmin(admin.ModelAdmin):
+    form = VoucherRestrictionForm
     list_display = ["voucher", "restriction_type", "restriction_value", "is_inclusive"]
     list_filter = ["restriction_type", "is_inclusive"]
     search_fields = ["voucher__code", "restriction_value"]

@@ -51,6 +51,37 @@ def _provider_unavailable_response():
     )
 
 
+def _refuse_unavailable_cart(user, tenders=None):
+    """
+    Refuse to ask a reader for money while the till's cart holds a product no longer sold
+    in store, or a voucher that can't be used on this payment. Once the reader has the
+    money, the sale goes through: see checkout_terminal_card.
+
+    Args:
+        tenders: How the whole sale is paid, sent by the till for a split payment. The
+            voucher's payment-method rules are checked against them (and the reader), as
+            the split checks them, so a voucher for cash lets a split with cash start.
+            Without them the sale is the reader's alone.
+    """
+    from cart.services.cart_service import CartService
+    from pos_api.views.checkout import _refuse_unavailable
+    from pos_app.services.voucher_usage import till_voucher_refusal
+
+    cart = CartService.get_or_create_cart(user=user)
+    refusal = _refuse_unavailable(cart.items.filter(parent_bundle__isnull=True))
+    if refusal:
+        return refusal
+    methods = sorted(set(tenders or []) | {"terminal_card"})
+    reason = till_voucher_refusal(cart, methods)
+    if reason:
+        message = _("%(reason)s Remove it from the sale.") % {"reason": reason}
+        return Response(
+            {"success": False, "error": {"code": "VOUCHER_INVALID", "message": str(message)}},
+            status=status.HTTP_400_BAD_REQUEST,
+        )
+    return None
+
+
 def _get_provider_instance(terminal):
     """
     Get the active terminal provider instance for the given terminal.
@@ -308,6 +339,10 @@ def create_payment_intent(request):
     amount = serializer.validated_data["amount"]
     currency = serializer.validated_data.get("currency") or terminal.effective_currency
 
+    refusal = _refuse_unavailable_cart(request.user, serializer.validated_data.get("tenders"))
+    if refusal:
+        return refusal
+
     provider_instance, provider_account, provider_err = _get_provider_instance(terminal)
     if provider_err:
         return provider_err
@@ -496,6 +531,10 @@ def initiate_cloud_payment(request):
     amount = serializer.validated_data["amount"]
     currency = serializer.validated_data.get("currency") or terminal.effective_currency
     reader_id = serializer.validated_data["reader_id"]
+
+    refusal = _refuse_unavailable_cart(request.user, serializer.validated_data.get("tenders"))
+    if refusal:
+        return refusal
 
     provider_instance, provider_account, provider_err = _get_provider_instance(terminal)
     if provider_err:

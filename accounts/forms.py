@@ -3,24 +3,27 @@ Custom forms for accounts app.
 """
 
 from allauth.account.models import EmailAddress
-from allauth.mfa.forms import ActivateTOTPForm as BaseActivateTOTPForm
+from allauth.mfa.adapter import get_adapter as get_mfa_adapter
+from allauth.mfa.totp.forms import ActivateTOTPForm as BaseActivateTOTPForm
 from django import forms
 from django.utils.translation import gettext_lazy as _
 
 
 class ActivateTOTPForm(BaseActivateTOTPForm):
     """
-    Custom TOTP activation form that only checks PRIMARY email verification.
+    TOTP activation that requires only the PRIMARY email to be verified.
 
-    The default allauth form blocks 2FA activation if ANY email is unverified.
-    We only care about the PRIMARY email being verified - secondary unverified
-    emails shouldn't block 2FA setup.
+    allauth's own check demands that *every* email address on the account is
+    verified, so one stale secondary address would block 2FA (and, with staff
+    2FA "required", lock the user out of admin). Settings turn allauth's check
+    off (``MFA_ALLOW_UNVERIFIED_EMAIL = True``) and this form re-imposes it for
+    the primary address, the one that recovers the account.
     """
 
-    def __init__(self, *args, **kwargs):
-        super().__init__(*args, **kwargs)
-        # Override the email_verified check to only look at primary email
-        self.email_verified = self._check_primary_email_verified()
+    def clean_code(self):
+        if not self._check_primary_email_verified():
+            raise get_mfa_adapter().validation_error("unverified_email")
+        return super().clean_code()
 
     def _check_primary_email_verified(self):
         """Check if the user's PRIMARY email is verified."""

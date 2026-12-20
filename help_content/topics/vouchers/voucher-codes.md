@@ -63,6 +63,10 @@ The voucher page shows an overview with:
 | **Percentage** | Deducts a percentage of the total | 15% off the order |
 | **Free Shipping** | Removes shipping charges | Free shipping on any order |
 
+### Gift Card Value vouchers
+
+Vouchers of the type **Gift Card Value** are refused at checkout since 1.9.2. They bought gift cards, and their balance was never reduced, so they could be used again and again. Run `find_gift_card_value_vouchers` (with `docker compose exec shop python manage.py`, from your Spwig folder) to list any you have, and give their holders a gift card for the remaining balance instead.
+
 ## Managing Vouchers
 
 ### Voucher Cards

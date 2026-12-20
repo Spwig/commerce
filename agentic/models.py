@@ -56,6 +56,76 @@ class AgenticSettings(models.Model):
     # discoverable without being purchasable. Checkout defaults closed.
     allow_unverified_read = models.BooleanField(_("Allow unverified read"), default=True)
     allow_unverified_checkout = models.BooleanField(_("Allow unverified checkout"), default=False)
+    # Off by default: the assistants seen so far sign the request line, not the
+    # body, so requiring a Content-Digest would lock them out of checkout.
+    require_signed_body = models.BooleanField(
+        _("Require signed request bodies"),
+        default=False,
+        help_text=_(
+            "When on, a checkout request that carries a body must also sign a "
+            "Content-Digest of it, so a captured signature can't be reused with a "
+            "different body. Turn this on once the assistants you work with send one."
+        ),
+    )
+
+    # --- Default limits -----------------------------------------------------
+    # The two caps apply, at checkout, to every assistant whose own cap is
+    # blank, whenever it was first seen; default_allow_digital_goods is copied
+    # into a new assistant's policy. They also hold a checkout made without a
+    # signature (allowed only with allow_unverified_checkout), so leaving the
+    # signature off is not a way round them.
+    default_max_order_amount = MoneyField(
+        _("Default max order value"),
+        max_digits=12,
+        decimal_places=2,
+        default_currency="USD",
+        null=True,
+        blank=True,
+        help_text=_(
+            "The largest single order an assistant may place unless it has its own limit, "
+            "and the limit for checkouts without a signature. Leave blank for no cap. Use "
+            "your store's currency: an order in another currency is refused."
+        ),
+    )
+    default_daily_spend_cap = MoneyField(
+        _("Default daily spend cap"),
+        max_digits=12,
+        decimal_places=2,
+        default_currency="USD",
+        null=True,
+        blank=True,
+        help_text=_(
+            "The most an assistant may spend in one day unless it has its own limit. "
+            "Checkouts without a signature share one such cap between them. Leave blank "
+            "for no cap. Use your store's currency: an order in another currency is "
+            "refused."
+        ),
+    )
+    # Store-wide: a cap per assistant is a cap per signing key, and keys are
+    # free to mint. This one is shared by every assistant that isn't verified,
+    # and by checkouts without a signature.
+    store_daily_spend_cap = MoneyField(
+        _("Daily spend cap for all assistants"),
+        max_digits=12,
+        decimal_places=2,
+        default_currency="USD",
+        null=True,
+        blank=True,
+        help_text=_(
+            "The most all assistants that aren't verified may spend together in one day, "
+            "however many keys they sign with, checkouts without a signature included. "
+            "Leave blank for no cap. Use your store's currency: an order in another "
+            "currency is refused."
+        ),
+    )
+    default_allow_digital_goods = models.BooleanField(
+        _("Allow digital goods by default"),
+        default=False,
+        help_text=_(
+            "Whether a new assistant, or a checkout without a signature, may buy digital "
+            "products, including gift cards."
+        ),
+    )
 
     # --- Merchant presentation (falls back to SiteSettings when blank) -------
     merchant_display_name = models.CharField(_("Display name"), max_length=255, blank=True)
@@ -279,11 +349,18 @@ class AgentPolicy(models.Model):
     """
     What a calling agent is allowed to do. One per AgentIdentity.
 
-    The default is deliberately `capped`: order-value and daily caps set, and
-    the higher-risk tenders/goods switched off. A merchant lifts these by
-    promoting the agent (which nulls the caps) — never auto-promoted. Nothing
-    here is ENFORCED until checkout (Phase 4); this phase only records identity
-    and holds the policy the checkout path will read.
+    Created on the agent's first signed request (see `for_agent`). A blank cap
+    means "the store's default", read from AgenticSettings at checkout, so an
+    agent first seen before the merchant set the defaults (or before they
+    existed) is still held to them. A merchant lifts all limits by promoting
+    the agent to `verified` — never auto-promoted. Promotion leaves the caps in
+    place; they apply again if the agent is blocked and later unblocked.
+
+    Enforced by the agentic checkout (`agentic.services.checkout_service`) for
+    every agent that is not `verified`: the order-value cap, the daily spend cap
+    and digital goods. `rate_limit_per_minute` is enforced for every agent at
+    authentication. `allow_discount_codes` and `allow_gift_cards` are not used
+    yet: no agent path applies a discount code or a gift card.
     """
 
     agent = models.OneToOneField(
@@ -293,8 +370,8 @@ class AgentPolicy(models.Model):
         verbose_name=_("Agent"),
     )
 
-    # Caps. NULL means "no cap" (a promoted/verified agent). A capped agent has
-    # concrete amounts, populated from store defaults at trust-on-first-use.
+    # Caps. NULL means "use the store's default" (AgenticSettings), which may
+    # itself be blank: no cap.
     max_order_amount = MoneyField(
         _("Max order value"),
         max_digits=12,
@@ -302,6 +379,10 @@ class AgentPolicy(models.Model):
         default_currency="USD",
         null=True,
         blank=True,
+        help_text=_(
+            "The largest single order this assistant may place. Leave blank to use the "
+            "store's default limit. Not applied to verified assistants."
+        ),
     )
     daily_spend_cap = MoneyField(
         _("Daily spend cap"),
@@ -310,14 +391,44 @@ class AgentPolicy(models.Model):
         default_currency="USD",
         null=True,
         blank=True,
+        help_text=_(
+            "The most this assistant may spend in one day, in your store's time zone. "
+            "Leave blank to use the store's default limit. Not applied to verified "
+            "assistants."
+        ),
     )
 
     # Higher-risk capabilities, off by default under `capped`.
-    allow_discount_codes = models.BooleanField(_("Allow discount codes"), default=False)
-    allow_gift_cards = models.BooleanField(_("Allow gift cards"), default=False)
-    allow_digital_goods = models.BooleanField(_("Allow digital goods"), default=False)
+    # Not yet implemented: no agent path applies discount codes or gift cards,
+    # so these two flags hold nothing back today. They exist so the policy is in
+    # place before such a path is built; that path must read them.
+    allow_discount_codes = models.BooleanField(
+        _("Allow discount codes"),
+        default=False,
+        help_text=_("Not used yet: assistants can't apply discount codes or gift cards."),
+    )
+    allow_gift_cards = models.BooleanField(
+        _("Allow gift cards"),
+        default=False,
+        help_text=_("Not used yet: assistants can't apply discount codes or gift cards."),
+    )
+    allow_digital_goods = models.BooleanField(
+        _("Allow digital goods"),
+        default=False,
+        help_text=_(
+            "Whether this assistant may buy digital products, including gift cards. "
+            "Not applied to verified assistants."
+        ),
+    )
 
-    rate_limit_per_minute = models.PositiveIntegerField(_("Rate limit (per minute)"), default=60)
+    rate_limit_per_minute = models.PositiveIntegerField(
+        _("Rate limit (per minute)"),
+        default=60,
+        help_text=_(
+            "Signed requests this assistant may make per minute, verified or not. "
+            "0 refuses every request."
+        ),
+    )
 
     created_at = models.DateTimeField(_("Created at"), auto_now_add=True)
     updated_at = models.DateTimeField(_("Updated at"), auto_now=True)
@@ -328,6 +439,24 @@ class AgentPolicy(models.Model):
 
     def __str__(self):
         return f"Policy for {self.agent_id}"
+
+    @classmethod
+    def for_agent(cls, agent: AgentIdentity) -> AgentPolicy:
+        """
+        Return the agent's policy, creating it on first use.
+
+        A new policy's caps are left blank, so the store's default caps apply to
+        it at checkout as they are then; the digital-goods default is copied.
+        """
+        policy = cls.objects.filter(agent=agent).first()
+        if policy is not None:
+            return policy
+        store = AgenticSettings.get_settings()
+        policy, _created = cls.objects.get_or_create(
+            agent=agent,
+            defaults={"allow_digital_goods": store.default_allow_digital_goods},
+        )
+        return policy
 
 
 class AgentEvent(models.Model):
@@ -429,23 +558,29 @@ class AgentEvent(models.Model):
         }
 
     @staticmethod
-    def _chain_key() -> bytes:
-        """HMAC key for the chain, derived from SECRET_KEY (domain-separated)."""
+    def _chain_key(secret_key: str | None = None) -> bytes:
+        """HMAC key for the chain, derived from SECRET_KEY (domain-separated).
+
+        ``secret_key`` replaces SECRET_KEY, for moving the chain to a new key.
+        """
         from django.conf import settings
 
-        return hashlib.sha256(b"agentic-event-chain:" + settings.SECRET_KEY.encode()).digest()
+        key = settings.SECRET_KEY if secret_key is None else secret_key
+        return hashlib.sha256(b"agentic-event-chain:" + key.encode()).digest()
 
     @classmethod
-    def _compute_hash(cls, chain_index: int, prev_hash: str, payload: dict) -> str:
+    def _compute_hash(
+        cls, chain_index: int, prev_hash: str, payload: dict, secret_key: str | None = None
+    ) -> str:
         # KEYED with SECRET_KEY (HMAC), not a bare SHA-256: an attacker who
         # reaches the database cannot recompute a consistent chain over forged
         # rows without also holding the secret, so the chain is tamper-evident
-        # rather than merely tamper-detectable-by-anyone. Caveat: rotating
-        # SECRET_KEY invalidates verify_chain() for pre-rotation rows (same
-        # trade-off as the Fernet-encrypted signing keys).
+        # rather than merely tamper-detectable-by-anyone. Caveat: changing
+        # SECRET_KEY invalidates verify_chain() for earlier rows unless they are
+        # re-signed (manage.py rotate_secret_key does that for an intact chain).
         canonical = json.dumps(payload, sort_keys=True, separators=(",", ":"), default=str)
         material = f"{chain_index}\n{prev_hash}\n{canonical}".encode()
-        return hmac.new(cls._chain_key(), material, hashlib.sha256).hexdigest()
+        return hmac.new(cls._chain_key(secret_key), material, hashlib.sha256).hexdigest()
 
     @classmethod
     def append(

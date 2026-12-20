@@ -156,6 +156,39 @@ class BrandingAdminForm(forms.ModelForm):
             self.fields["border_radius_base"].initial = border_tokens.get("radius-base", "0.25rem")
             self.fields["border_radius_lg"].initial = border_tokens.get("radius-lg", "0.5rem")
 
+    # The individual fields and the kind of CSS value each one takes
+    TOKEN_FIELD_KINDS = {
+        "primary_color": "colour",
+        "secondary_color": "colour",
+        "accent_color": "colour",
+        "success_color": "colour",
+        "warning_color": "colour",
+        "error_color": "colour",
+        "font_family_heading": "font",
+        "font_family_body": "font",
+        "font_size_base": "size",
+        "line_height_base": "size",
+        "spacing_unit": "size",
+        "border_radius_sm": "size",
+        "border_radius_base": "size",
+        "border_radius_lg": "size",
+    }
+
+    def clean(self):
+        """Refuse a value that isn't a plain CSS value of its kind.
+
+        They are written into the store's CSS and into every email's, so one must not be
+        able to end its declaration (see design.services.token_validation).
+        """
+        from design.services.token_validation import token_value_problem
+
+        cleaned_data = super().clean()
+        for field, kind in self.TOKEN_FIELD_KINDS.items():
+            problem = token_value_problem(cleaned_data.get(field), kind)
+            if problem:
+                self.add_error(field, _("This value %(problem)s.") % {"problem": problem})
+        return cleaned_data
+
     def save(self, commit=True):
         instance = super().save(commit=False)
 

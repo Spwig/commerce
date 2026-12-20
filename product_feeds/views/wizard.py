@@ -22,6 +22,7 @@ from component_updates.integration_paths import INTEGRATIONS_DIR
 from component_updates.models import ComponentRegistry
 from product_feeds.models import FeedProviderAccount
 from product_feeds.providers.registry import ProviderRegistry
+from product_feeds.services.feed_service import FeedService
 from product_feeds.utils.encryption import encrypt_credentials
 from providers_common.utils import load_manifest_translations
 from staff_roles.decorators import requires_category, requires_category_access
@@ -804,10 +805,16 @@ def download_feed(request, account_id):
     # Get content
     content = feed.get_content()
 
-    # Create response with appropriate content type
-    response = HttpResponse(content, content_type=feed.get_content_type())
+    # Name the file after what the formatter wrote: a tab-separated feed (the default for
+    # "csv") is a .tsv file, so a spreadsheet splits it on tabs, not on commas.
+    try:
+        formatter = FeedService(account).get_formatter(feed.feed_format)
+        extension, content_type = formatter.get_file_extension(), formatter.get_content_type()
+    except ValueError:
+        extension, content_type = feed.feed_format, feed.get_content_type()
+    response = HttpResponse(content, content_type=content_type)
     response["Content-Disposition"] = (
-        f'attachment; filename="{account.component.slug}_feed.{feed.feed_format}"'
+        f'attachment; filename="{account.component.slug}_feed.{extension}"'
     )
 
     # Track download

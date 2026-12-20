@@ -15,7 +15,6 @@ import requests
 from django.conf import settings
 from django.contrib import messages
 from django.contrib.admin.views.decorators import staff_member_required
-from django.contrib.auth.decorators import login_required
 from django.http import HttpResponse, HttpResponseRedirect, JsonResponse
 from django.shortcuts import redirect, render
 from django.urls import reverse
@@ -25,6 +24,7 @@ from django.views.decorators.csrf import csrf_exempt, ensure_csrf_cookie
 from django.views.decorators.http import require_POST
 from django_ratelimit.decorators import ratelimit
 
+from core.client_ip import client_ip
 from staff_roles.decorators import any_staff, requires_category_access
 
 logger = logging.getLogger(__name__)
@@ -85,10 +85,11 @@ def switch_admin_theme(request):
         return JsonResponse({"success": False, "error": _(f"Server error: {str(e)}")}, status=500)
 
 
-@login_required
+@staff_member_required
+@any_staff  # the Community link sits in every staff member's admin header
 def community_redirect(request):
     """
-    Redirect authenticated users to the Spwig community forum via SSO broker.
+    Redirect signed-in staff to the Spwig community forum via SSO broker.
 
     This view handles automatic registration with the SSO broker on first use,
     then generates a short-lived JWT token and redirects to the broker.
@@ -229,7 +230,7 @@ def community_redirect(request):
     secret = site_settings.community_client_secret
 
     # Determine user groups for Discourse
-    groups = ["merchants"]  # All authenticated users are merchants
+    groups = ["merchants"]  # Only staff reach this view
 
     if user.is_staff:
         groups.append("staff")
@@ -322,17 +323,17 @@ def security_txt(request):
         contact_email = (
             site_settings.contact_email
             if site_settings and site_settings.contact_email
-            else "security@spwig.com"
+            else "support@spwig.com"
         )
     except Exception:
-        contact_email = "security@spwig.com"
+        contact_email = "support@spwig.com"
 
     lines = [
         f"Contact: mailto:{contact_email}",
         "Expires: 2027-12-31T23:59:00.000Z",
         "Preferred-Languages: en",
         "Canonical: https://spwig.com/.well-known/security.txt",
-        "Policy: https://spwig.com/security-policy",
+        "Policy: https://github.com/Spwig/commerce/blob/main/SECURITY.md",
     ]
 
     return HttpResponse("\n".join(lines), content_type="text/plain; charset=utf-8")
@@ -510,7 +511,8 @@ def health_ready(request):
 # =============================================================================
 
 
-@login_required
+@staff_member_required
+@any_staff  # hands over the signed-in staff member's own identity, as community_redirect does
 def sso_redirect(request):
     """
     SSO redirect endpoint for external Spwig services.
@@ -572,12 +574,15 @@ def sso_redirect(request):
             "redirect_uris": [
                 "https://sso.spwig.com/sso/callback/",
                 "https://sso.spwig.com/authorize/callback/",
-                # Allow localhost for development
-                "http://localhost:8000/sso/callback/",
-                "http://127.0.0.1:8000/sso/callback/",
             ],
         }
     }
+    # A local broker, for development only: never a valid redirect in production.
+    if settings.DEBUG:
+        allowed_clients["sso-broker"]["redirect_uris"] += [
+            "http://localhost:8000/sso/callback/",
+            "http://127.0.0.1:8000/sso/callback/",
+        ]
 
     # Validate client_id
     if client_id not in allowed_clients:
@@ -969,12 +974,8 @@ def license_accept(request):
 
     if request.method == "POST":
         if request.POST.get("accept") == "true" and request.POST.get("accept_checkbox"):
-            # Get client IP
-            x_forwarded_for = request.META.get("HTTP_X_FORWARDED_FOR")
-            if x_forwarded_for:
-                ip_address = x_forwarded_for.split(",")[0].strip()
-            else:
-                ip_address = request.META.get("REMOTE_ADDR")
+            # The visitor's address; never one a header claims
+            ip_address = client_ip(request)
 
             # Get user if authenticated
             user = request.user if request.user.is_authenticated else None
@@ -1141,6 +1142,12 @@ def cookie_consent_view(request):
     if len(request.body) > 1024:
         return JsonResponse({"ok": False, "error": "request_too_large"}, status=413)
 
+    # The record names the signed-in visitor, so only the banner's JSON post is
+    # taken: a page on another origin can send a form or text/plain post without
+    # asking, but not a JSON one.
+    if request.content_type != "application/json":
+        return JsonResponse({"ok": False, "error": "unsupported_media_type"}, status=415)
+
     try:
         data = json.loads(request.body)
     except (json.JSONDecodeError, ValueError):
@@ -1169,12 +1176,8 @@ def cookie_consent_view(request):
         else:
             action = "save_preferences"
 
-        # Extract client IP (proxy-aware)
-        x_forwarded_for = request.META.get("HTTP_X_FORWARDED_FOR")
-        if x_forwarded_for:
-            ip_address = x_forwarded_for.split(",")[0].strip()
-        else:
-            ip_address = request.META.get("REMOTE_ADDR")
+        # The visitor's address; never one a header claims
+        ip_address = client_ip(request)
 
         CookieConsentLog.objects.create(
             action=action,

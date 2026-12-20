@@ -45,7 +45,7 @@ class RewardExpiryRemindersTaskTest(TestCase):
 
         # Create reward expiring in 7 days
         seven_days_later = timezone.now() + timedelta(days=7)
-        reward = create_referral_reward(status="issued", expires_at=seven_days_later)
+        reward = create_referral_reward(status="issued", kind="coupon", expires_at=seven_days_later)
 
         # Run task
         result = send_reward_expiry_reminders()
@@ -84,7 +84,14 @@ class ExpireOldRewardsTaskTest(TestCase):
     """Tests for expire_old_rewards task."""
 
     def setUp(self):
+        from loyalty.models import ExpiryEnforcement
+
         self.program = create_referral_program()
+        # Expiry is only automatic for dates after the upgrade; start it a week ago.
+        ExpiryEnforcement.objects.update_or_create(
+            kind=ExpiryEnforcement.KIND_REFERRAL_CREDIT,
+            defaults={"enforced_from": timezone.now() - timedelta(days=7)},
+        )
 
     def test_expires_old_rewards(self):
         """Test that expired rewards are marked as expired."""

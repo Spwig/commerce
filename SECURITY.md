@@ -6,7 +6,7 @@ If you believe you've found a security issue in Spwig — the core platform, an
 official theme, an official integration, or one of the SDKs — please report it
 privately.
 
-**Email:** security@spwig.com
+**Email:** support@spwig.com
 
 Please do **not** open a public GitHub issue for security reports.
 
@@ -25,17 +25,23 @@ coordinate patching there in parallel with the OSS fix.
 
 ## What to expect from us
 
-- **Acknowledgement within 48 hours** of your report (typically much faster)
-- **Initial triage within 5 business days** — we'll confirm the issue,
-  ask any clarifying questions, and give you a rough severity assessment
+- **A reply within 72 hours if your finding is new.** We don't reply to
+  reports of issues we already know about, have already fixed, or that are
+  out of scope.
+- **For new findings, triage within 5 business days** — we'll confirm the
+  issue, ask any clarifying questions, and give you a rough severity
+  assessment
 - **Coordinated disclosure timeline** — we aim to ship a patched release
   within 90 days of confirmation for most issues; critical issues we treat as
   a drop-everything priority. We'll agree the exact timeline with you.
-- **Public credit** in the release notes and CVE (if applicable), unless you
-  ask to remain anonymous
-- **A bounty if the impact warrants it** — we don't run a formal bug bounty
-  programme yet, but we may pay a discretionary reward for high-impact
-  findings. Contact us for the current policy.
+- **Credit for new findings** in the release notes and CVE (if applicable),
+  unless you ask to remain anonymous
+
+## No bounty
+
+Spwig is an open-source, community-driven project. As such, there is no bug
+bounty and we don't pay rewards for reports. Please don't ask for one as a
+condition of sharing a finding.
 
 ## Scope
 
@@ -50,7 +56,8 @@ coordinate patching there in parallel with the OSS fix.
 
 **Out of scope:**
 - Denial-of-service attacks against Spwig-hosted infrastructure
-- Reports from automated scanners without a working proof-of-concept
+- Reports from automated scanners or AI tools without a working
+  proof-of-concept against the current release
 - Third-party components we depend on (e.g. Django itself, PostgreSQL, Redis) —
   please report those upstream. If a Spwig-specific misconfiguration
   makes an upstream issue exploitable, that's in scope.

@@ -1,3 +1,4 @@
+from django import forms
 from django.contrib import admin, messages
 from django.urls import reverse
 from django.utils.html import format_html
@@ -5,6 +6,15 @@ from django.utils.safestring import mark_safe
 from django.utils.translation import gettext_lazy as _
 
 from email_system.models import EmailAccount, EmailEvent, EmailOutbox, EmailTemplate, ScheduledEmail
+
+from .confidential import (  # noqa: F401  (imported from here by tests)
+    BODY_VISIBLE_TEMPLATE_TYPES,
+    CREDENTIAL_TEMPLATE_TYPES,
+    SECURITY_NOTICE_TYPES,
+    hide_link_tokens,
+    is_confidential_type,
+    may_change_template,
+)
 
 
 @admin.register(EmailAccount)
@@ -56,6 +66,105 @@ class EmailAccountAdmin(admin.ModelAdmin):
         if not remaining:
             raise PermissionDenied(str(EmailAccount.NO_TRANSACTIONAL_ACCOUNT_ERROR))
         super().delete_queryset(request, queryset)
+
+    # How an account sends its mail. Only the owner changes these on an account that sends
+    # transactional email (password resets among it): see services.account_transport.
+    TRANSPORT_ADMIN_FIELDS = (
+        "site",
+        "component",
+        "from_email",
+        "purpose",
+        "settings",
+        "is_default",
+        "reply_to",
+        "from_name",
+    )
+
+    def get_readonly_fields(self, request, obj=None):
+        """Staff other than the owner can't change how transactional email is sent."""
+        from email_system.services.account_transport import is_transactional_account
+
+        fields = list(super().get_readonly_fields(request, obj))
+        if obj is not None and not request.user.is_superuser and is_transactional_account(obj):
+            fields += [f for f in self.TRANSPORT_ADMIN_FIELDS if f not in fields]
+        return fields
+
+    def formfield_for_choice_field(self, db_field, request, **kwargs):
+        """Staff other than the owner may only make an account send marketing email."""
+        if db_field.name == "purpose" and not request.user.is_superuser:
+            kwargs["choices"] = [
+                choice
+                for choice in EmailAccount.PURPOSE_CHOICES
+                if choice[0] == EmailAccount.PURPOSE_MARKETING
+            ]
+        return super().formfield_for_choice_field(db_field, request, **kwargs)
+
+    def save_model(self, request, obj, form, change):
+        # The account refuses a change to how transactional email is sent by anyone but
+        # the owner, and records the owner's
+        obj.changed_by = request.user
+        if form.cleaned_data.get("confirm_setter"):
+            obj.confirmed_setter_id = obj.transport_set_by_id
+        super().save_model(request, obj, form, change)
+
+    def get_form(self, request, obj=None, **kwargs):
+        """Ask the owner to confirm who set up an account before it carries password resets."""
+        setter = self._unconfirmed_setter(request, obj)
+        if setter is None:
+            return super().get_form(request, obj, **kwargs)
+        form_class = kwargs.pop("form", self.form)
+        who = setter.get_full_name() or setter.get_username()
+
+        class ConfirmSetterForm(form_class):
+            confirm_setter = forms.BooleanField(
+                required=False,
+                label=_("I trust %(who)s's setup of this account") % {"who": who},
+                # Rendered unescaped by the change form, and the name is staff-editable
+                help_text=mark_safe(  # noqa: S308 - the name is escaped just above
+                    str(
+                        _(
+                            "%(who)s set up how this account sends. Confirm to let it send "
+                            "transactional email (password resets, invitations)."
+                        )
+                    )
+                    % {"who": format_html("{}", who)}
+                ),
+            )
+
+            def clean(self):
+                data = super().clean()
+                if data.get("purpose") in (
+                    EmailAccount.PURPOSE_TRANSACTIONAL,
+                    EmailAccount.PURPOSE_BOTH,
+                ) and not data.get("confirm_setter"):
+                    self.add_error(
+                        "confirm_setter",
+                        _(
+                            "Confirm that you trust %(who)s's setup before this account sends "
+                            "transactional email."
+                        )
+                        % {"who": who},
+                    )
+                return data
+
+        return super().get_form(request, obj, form=ConfirmSetterForm, **kwargs)
+
+    def _unconfirmed_setter(self, request, obj):
+        """The non-owner who set up a marketing-only account the owner is now editing."""
+        if obj is None or not request.user.is_superuser:
+            return None
+        if obj.purpose in (EmailAccount.PURPOSE_TRANSACTIONAL, EmailAccount.PURPOSE_BOTH):
+            return None
+        setter = obj.transport_set_by
+        return setter if setter is not None and not setter.is_superuser else None
+
+    def get_fieldsets(self, request, obj=None):
+        fieldsets = [(name, dict(options)) for name, options in super().get_fieldsets(request, obj)]
+        if self._unconfirmed_setter(request, obj) is not None:
+            for _name, options in fieldsets:
+                if "purpose" in options["fields"]:
+                    options["fields"] = (*options["fields"], "confirm_setter")
+        return fieldsets
 
     # Use custom change_list template for modern card view
     change_list_template = "email_system/admin/emailaccount_changelist.html"
@@ -564,7 +673,9 @@ class EmailAccountAdmin(admin.ModelAdmin):
                 handler = DKIMHandler(domain=domain, selector=selector)
                 private_key, public_key = handler.generate_key_pair()
 
-                # Store keys
+                # Store keys. The new key is part of how the account signs its mail, so
+                # the save is the user's: only the owner may rotate a transactional one.
+                account.changed_by = request.user
                 handler.store_keys(private_key, public_key, account)
 
                 regenerated_count += 1
@@ -664,10 +775,51 @@ class EmailTemplateAdmin(admin.ModelAdmin):
                 qs = qs.exclude(template_type__startswith=prefix)
         return qs
 
+    # The emails of some types carry a sign-in link, an invitation or a key: whoever can
+    # change their template can send that elsewhere and take over the account, the
+    # owner's included. Other staff may look at those templates, not change them.
+
+    def has_change_permission(self, request, obj=None):
+        if obj is not None and not may_change_template(request.user, obj.template_type):
+            return False
+        return super().has_change_permission(request, obj)
+
+    def has_delete_permission(self, request, obj=None):
+        if obj is not None and not may_change_template(request.user, obj.template_type):
+            return False
+        return super().has_delete_permission(request, obj)
+
+    def formfield_for_choice_field(self, db_field, request, **kwargs):
+        # Nor may they make a template of such a type
+        if db_field.name == "template_type" and not request.user.is_superuser:
+            kwargs["choices"] = [
+                choice
+                for choice in db_field.get_choices(include_blank=False)
+                if choice[0] not in CREDENTIAL_TEMPLATE_TYPES
+            ]
+        return super().formfield_for_choice_field(db_field, request, **kwargs)
+
+    def _templates_they_may_change(self, request, queryset):
+        """The selected templates the user may change; says which were left out."""
+        if request.user.is_superuser:
+            return queryset
+        kept = queryset.exclude(template_type__in=CREDENTIAL_TEMPLATE_TYPES)
+        if kept.count() != queryset.count():
+            self.message_user(
+                request,
+                _(
+                    "Templates whose emails carry a sign-in link, an invitation or a key "
+                    "were left out: only the store owner can change them."
+                ),
+                messages.WARNING,
+            )
+        return kept
+
     def clone_template(self, request, queryset):
         """Admin action to clone selected templates"""
         from django.contrib import messages
 
+        queryset = self._templates_they_may_change(request, queryset)
         cloned_count = 0
         errors = []
 
@@ -700,6 +852,7 @@ class EmailTemplateAdmin(admin.ModelAdmin):
         """Admin action to activate selected templates"""
         from django.contrib import messages
 
+        queryset = self._templates_they_may_change(request, queryset)
         activated_count = 0
         errors = []
 
@@ -727,6 +880,7 @@ class EmailTemplateAdmin(admin.ModelAdmin):
         """Admin action to deactivate selected templates"""
         from django.contrib import messages
 
+        queryset = self._templates_they_may_change(request, queryset)
         deactivated_count = 0
         errors = []
 
@@ -753,19 +907,11 @@ class EmailTemplateAdmin(admin.ModelAdmin):
 
 # Messages whose body lets the reader sign in as, or collect value meant for, the
 # recipient.
-CREDENTIAL_TEMPLATE_TYPES = frozenset(
-    {
-        "password_reset",
-        "email_verification",
-        "verification_code",
-        "staff_invitation",
-        "account_invitation",
-        "account_welcome",
-        "membership_invitation",
-        "gift_card_delivery",
-        "digital_product_license_key",
-    }
-)
+
+
+def body_is_confidential(message):
+    """Whether only the owner may read what a message says."""
+    return is_confidential_type(message.template_type)
 
 
 @admin.register(EmailOutbox)
@@ -833,29 +979,72 @@ class EmailOutboxAdmin(admin.ModelAdmin):
     actions = ["release_held_emails_action"]
 
     def get_fieldsets(self, request, obj=None):
-        """Hide the body of messages that carry a sign-in link or a code.
+        """Hide the body of messages that may carry a sign-in link, a key or a code.
 
-        Anyone who can read a password reset or an invitation can use it, so
-        viewing the outbox must not be enough to take over an account. A message
-        with no type is treated as one of them.
+        Anyone who can read a password reset, an invitation or a licence key can use it,
+        so viewing the outbox must not be enough to take over an account or a purchase.
+        In the other messages, staff other than the owner see the body with the token of
+        each link that acts for the recipient hidden (an unsubscribe or preferences link),
+        read-only, and no headers: List-Unsubscribe carries such a link.
         """
         fieldsets = super().get_fieldsets(request, obj)
         if request.user.is_superuser or obj is None:
             return fieldsets
-        if obj.template_type and obj.template_type not in CREDENTIAL_TEMPLATE_TYPES:
-            return fieldsets
-        hidden = {"html_body", "text_body", "headers", "attachments"}
+        if body_is_confidential(obj):
+            hidden = {"html_body", "text_body", "headers", "attachments"}
+            replaced = {}
+        else:
+            hidden = {"headers"}
+            replaced = {"html_body": "html_body_shown", "text_body": "text_body_shown"}
         return [
-            (name, {**options, "fields": [f for f in options["fields"] if f not in hidden]})
+            (
+                name,
+                {
+                    **options,
+                    "fields": [replaced.get(f, f) for f in options["fields"] if f not in hidden],
+                },
+            )
             for name, options in fieldsets
         ]
+
+    # Who an email goes to, what it is and whether it goes again. Staff other than the owner
+    # could otherwise readdress a message to themselves and queue it again, and read the
+    # unsubscribe and preference links the outbox hides from them. The account it goes
+    # through counts too: another account may send through a server of someone's choosing.
+    OWNER_ONLY_FIELDS = ("to_email", "cc", "bcc", "status", "template_type", "account")
+
+    def get_readonly_fields(self, request, obj=None):
+        fields = list(super().get_readonly_fields(request, obj))
+        if not request.user.is_superuser:
+            fields += ["html_body_shown", "text_body_shown"]
+            fields += [f for f in self.OWNER_ONLY_FIELDS if f not in fields]
+        return fields
+
+    @admin.display(description=_("HTML body"))
+    def html_body_shown(self, obj):
+        return hide_link_tokens(obj.html_body)
+
+    @admin.display(description=_("text body"))
+    def text_body_shown(self, obj):
+        return hide_link_tokens(obj.text_body)
 
     def has_change_permission(self, request, obj=None):
         # Changing the recipient of a queued message would redirect it.
         if obj is not None and not request.user.is_superuser:
-            if not obj.template_type or obj.template_type in CREDENTIAL_TEMPLATE_TYPES:
+            if body_is_confidential(obj):
                 return False
         return super().has_change_permission(request, obj)
+
+    def has_delete_permission(self, request, obj=None):
+        """Only the owner deletes a confidential email or a security notice.
+
+        Deleting a queued password reset or a notice to the owners before it is sent
+        would hide a change from them.
+        """
+        if obj is not None and not request.user.is_superuser:
+            if body_is_confidential(obj) or obj.template_type in SECURITY_NOTICE_TYPES:
+                return False
+        return super().has_delete_permission(request, obj)
 
     def status_badge(self, obj):
         """Display status with color coding"""
@@ -922,6 +1111,16 @@ class EmailOutboxAdmin(admin.ModelAdmin):
 class EmailEventAdmin(admin.ModelAdmin):
     """Admin for email delivery events"""
 
+    def get_fieldsets(self, request, obj=None):
+        """Hide the data of events of confidential emails: a clicked link is stored there."""
+        fieldsets = super().get_fieldsets(request, obj)
+        if request.user.is_superuser or obj is None or not body_is_confidential(obj.email):
+            return fieldsets
+        return [
+            (name, {**options, "fields": [f for f in options["fields"] if f != "event_data"]})
+            for name, options in fieldsets
+        ]
+
     list_display = ["email", "event_type_badge", "bounce_type", "occurred_at", "created_at"]
     list_filter = ["event_type", "bounce_type", "occurred_at"]
     search_fields = ["email__subject", "email__to_email", "bounce_reason"]
@@ -978,3 +1177,18 @@ class ScheduledEmailAdmin(admin.ModelAdmin):
     search_fields = ("recipient_email", "template_type")
     readonly_fields = ("created_at", "sent_at", "error_message")
     ordering = ("-scheduled_for",)
+
+    # Which email, to whom, and the values it is filled with: changing any of them could
+    # send the store's own email, with links of someone's choosing, to someone else. Other
+    # staff may still cancel or move a scheduled email.
+    OWNER_ONLY_FIELDS = ("template_type", "recipient_email", "context_json")
+
+    def get_readonly_fields(self, request, obj=None):
+        fields = list(super().get_readonly_fields(request, obj))
+        if obj is not None and not request.user.is_superuser:
+            fields += [f for f in self.OWNER_ONLY_FIELDS if f not in fields]
+        return fields
+
+    def has_add_permission(self, request):
+        # A new one chooses all three; the store schedules its emails itself
+        return request.user.is_superuser and super().has_add_permission(request)

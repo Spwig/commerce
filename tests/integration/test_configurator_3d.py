@@ -1278,6 +1278,9 @@ class TestCaptureThumbnailView:
             mock_img = MagicMock()
             mock_img.width = 100
             mock_img.height = 100
+            # The upload check reads the size from the header, opening it in a with.
+            mock_img.size = (100, 100)
+            mock_img.__enter__.return_value = mock_img
             mock_open.return_value = mock_img
 
             url = _url("capture_thumbnail", product_id=configurable_product.pk)
@@ -1322,15 +1325,16 @@ class TestCaptureThumbnailView:
         assert "too large" in resp.json()["error"]
 
     def test_capture_thumbnail_error_masking(self, staff_client, configurable_product):
-        """capture_thumbnail masks raw exceptions in the error response."""
-        # Send base64 that decodes fine but will fail on PIL Image.open
+        """capture_thumbnail refuses data that is not an image with a plain message."""
+        # Send base64 that decodes fine but is not an image: refused by the
+        # content check (400), with no raw exception details in the message.
         url = _url("capture_thumbnail", product_id=configurable_product.pk)
         payload = {"image_data": base64.b64encode(b"not a real image").decode()}
         resp = staff_client.post(url, data=json.dumps(payload), content_type="application/json")
-        assert resp.status_code == 500
+        assert resp.status_code == 400
         error_msg = resp.json()["error"]
         # Error message should be user-friendly, not contain raw exception details
-        assert "error occurred" in error_msg.lower() or "please try again" in error_msg.lower()
+        assert "image format" in error_msg.lower() or "not a valid image" in error_msg.lower()
         # Should NOT leak internal details like file paths or tracebacks
         assert "Traceback" not in error_msg
         assert "PIL" not in error_msg
@@ -1353,6 +1357,9 @@ class TestCaptureThumbnailView:
             mock_img = MagicMock()
             mock_img.width = 50
             mock_img.height = 50
+            # The upload check reads the size from the header, opening it in a with.
+            mock_img.size = (50, 50)
+            mock_img.__enter__.return_value = mock_img
             mock_open.return_value = mock_img
 
             url = _url("capture_thumbnail", product_id=configurable_product.pk)

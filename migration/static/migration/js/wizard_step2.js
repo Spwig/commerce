@@ -214,7 +214,7 @@
       '<i class="fas fa-exclamation-circle"></i> <div><strong>' +
       title +
       '</strong><br>' +
-      (detail || '') +
+      AdminUtils.escapeHtml(detail) +
       '</div>';
     const wizContent = document.querySelector('.wizard-content');
     if (wizContent) {

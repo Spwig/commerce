@@ -16,6 +16,7 @@ from django.core.management.base import BaseCommand, CommandError
 from django.utils import timezone
 
 from accounts.services.preference_export_service import PreferenceExportService
+from core.spreadsheet_safety import safe_csv_writer
 
 User = get_user_model()
 
@@ -120,12 +121,10 @@ class Command(BaseCommand):
                 json.dump(data, f, indent=2)
         elif export_format == "csv":
             # Flatten and write CSV
-            import csv
-
             flattened = PreferenceExportService._flatten_for_csv(data)
 
             with open(filepath, "w", newline="") as f:
-                writer = csv.writer(f)
+                writer = safe_csv_writer(f)
                 writer.writerow(["Field", "Value"])
                 for key, value in flattened.items():
                     writer.writerow([key, value])

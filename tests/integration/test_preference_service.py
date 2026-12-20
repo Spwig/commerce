@@ -32,9 +32,16 @@ import pytest
 from django.contrib.auth import get_user_model
 from django.core.cache import cache
 
-from accounts.models import CommunicationPreference
+from accounts.models import CommunicationPreference, CustomerProfile
 from accounts.services.preference_service import PreferenceService
 from tests.factories import UserFactory
+
+
+def _give_verified_number(prefs, number="+12025550101"):
+    """SMS counts as verified only for the verified number on the profile, so give one."""
+    CustomerProfile.objects.update_or_create(user=prefs.user, defaults={"phone": number})
+    prefs.sms_verified_phone = number
+
 
 User = get_user_model()
 
@@ -206,6 +213,7 @@ def test_check_sms_permission_requires_opt_in(db):
     prefs = user.communication_preferences
     prefs.sms_enabled = True
     prefs.sms_verified = True
+    _give_verified_number(prefs)
     prefs.sms_transactional = True
     prefs.save()
     PreferenceService.invalidate_cache(user.id)
@@ -221,6 +229,7 @@ def test_check_sms_permission_marketing_requires_separate_opt_in(db):
     # Verified + transactional but not marketing.
     prefs.sms_enabled = True
     prefs.sms_verified = True
+    _give_verified_number(prefs)
     prefs.sms_transactional = True
     prefs.save()
 
@@ -243,6 +252,7 @@ def test_check_sms_permission_master_toggle(db):
     # Enable everything else
     prefs.sms_enabled = True
     prefs.sms_verified = True
+    _give_verified_number(prefs)
     prefs.sms_transactional = True
     prefs.sms_marketing = True
     prefs.save()

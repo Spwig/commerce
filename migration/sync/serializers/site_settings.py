@@ -231,11 +231,19 @@ class SiteSettingsSerializer(SingletonSyncSerializer):
 
                 filename = os.path.basename(filename)
 
+                # The type comes from the content, never the name, and only what the
+                # media library accepts is kept (an SVG is stored sanitised).
+                from media_library.upload_validation import check_media_content
+
+                filename, content, mime_type = check_media_content(content, filename)
+
                 # Create or reuse MediaAsset
                 content_file = ContentFile(content, name=filename)
                 asset = MediaAsset(
                     title=f"Synced {file_key}",
                     alt_text=file_key.replace("_", " ").title(),
+                    mime_type=mime_type,
+                    file_size=len(content),
                 )
                 asset.original_file.save(filename, content_file, save=True)
 

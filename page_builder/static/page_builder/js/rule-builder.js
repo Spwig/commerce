@@ -367,9 +367,11 @@ class RuleBuilder {
     }
 
     const icon = this.getRuleIcon(rule.rule_type);
-    const operatorClass = `operator-${rule.operator}`;
-    const operatorLabel = this.config.operatorLabels[rule.operator] || rule.operator;
-    const typeLabel = this.config.ruleTypeLabels[rule.rule_type] || rule.rule_type;
+    const operatorClass = this.escapeHtml(`operator-${rule.operator}`);
+    const operatorLabel = this.escapeHtml(
+      this.config.operatorLabels[rule.operator] || rule.operator
+    );
+    const typeLabel = this.escapeHtml(this.config.ruleTypeLabels[rule.rule_type] || rule.rule_type);
     const valueDisplay = this.formatRuleValue(rule.value);
 
     div.innerHTML = `
@@ -442,7 +444,7 @@ class RuleBuilder {
                 </div>
                 <div class="nested-group-info">
                     <span class="nested-group-name">${this.escapeHtml(group.name || 'Nested Group')}</span>
-                    <span class="logic-badge ${group.logic_operator === 'OR' ? 'logic-or' : ''}">${group.logic_operator}</span>
+                    <span class="logic-badge ${group.logic_operator === 'OR' ? 'logic-or' : ''}">${this.escapeHtml(group.logic_operator)}</span>
                     <span class="nested-group-count">${rulesCount} rules</span>
                 </div>
                 <div class="nested-group-actions">
@@ -461,10 +463,10 @@ class RuleBuilder {
                 </div>
             </div>
             <div class="nested-group-content">
-                <div class="nested-group-rules" id="nested-rules-${group.id || index}">
+                <div class="nested-group-rules" id="nested-rules-${this.escapeHtml(String(group.id || index))}">
                     <!-- Child rules rendered here -->
                 </div>
-                <div class="nested-group-dropzone" data-drop-target="group-${group.id || index}">
+                <div class="nested-group-dropzone" data-drop-target="group-${this.escapeHtml(String(group.id || index))}">
                     <span><i class="fas fa-plus"></i> Drop rules here</span>
                 </div>
             </div>
@@ -799,7 +801,7 @@ class RuleBuilder {
     const panel = document.getElementById('rule-properties-panel');
     if (!panel) return;
 
-    const typeLabel = this.config.ruleTypeLabels[rule.rule_type] || rule.rule_type;
+    const typeLabel = this.escapeHtml(this.config.ruleTypeLabels[rule.rule_type] || rule.rule_type);
 
     panel.innerHTML = `
             <div class="property-group">
@@ -869,7 +871,7 @@ class RuleBuilder {
 
     return operators
       .map(op => {
-        const label = this.config.operatorLabels[op] || op;
+        const label = this.escapeHtml(this.config.operatorLabels[op] || op);
         const selected = rule.operator === op ? 'selected' : '';
         return `<option value="${op}" ${selected}>${label}</option>`;
       })
@@ -944,7 +946,7 @@ class RuleBuilder {
     ) {
       const numValue = typeof value === 'object' ? value.value || '' : value || '';
       return `
-                <input type="number" id="prop-rule-value" class="property-input" value="${numValue}">
+                <input type="number" id="prop-rule-value" class="property-input" value="${this.escapeHtml(String(numValue))}">
             `;
     }
 
@@ -1653,8 +1655,8 @@ class RuleBuilder {
     if (typeof value === 'object') {
       if (value.display) return this.escapeHtml(value.display);
       if (value.values) return this.escapeHtml(value.values.join(', '));
-      if (value.value !== undefined) return String(value.value);
-      return JSON.stringify(value);
+      if (value.value !== undefined) return this.escapeHtml(String(value.value));
+      return this.escapeHtml(JSON.stringify(value));
     }
     return this.escapeHtml(String(value));
   }
@@ -1687,11 +1689,15 @@ class RuleBuilder {
     return findRecursive(this.rulesTree);
   }
 
+  // Safe in text and in quoted attribute values (escapes quotes too).
   escapeHtml(str) {
     if (!str) return '';
-    const div = document.createElement('div');
-    div.textContent = str;
-    return div.innerHTML;
+    return String(str)
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;')
+      .replace(/'/g, '&#39;');
   }
 }
 

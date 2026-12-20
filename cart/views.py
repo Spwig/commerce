@@ -62,14 +62,14 @@ from .services import CartService, CheckoutService, TaxService, WishlistService
         tags=["Cart"],
         summary=_("Get current cart"),
         description=_(
-            "Get the current cart for authenticated user or session. Returns cart items, subtotal, discounts, taxes, and total. Automatically creates cart if it doesn't exist."
+            "Get the current cart for authenticated user or session. Returns cart items, subtotal, discounts, taxes, and total. Automatically creates cart if it doesn't exist. voucher_notices says why vouchers were taken off the cart since it was last shown (it no longer qualified for them), each notice once."
         ),
     ),
     add=extend_schema(
         tags=["Cart"],
         summary=_("Add item to cart"),
         description=_(
-            "Add a product to cart with specified quantity. Optionally include variant ID, customizations, and notes. Validates stock availability and merges with existing cart item if same product/variant. For subscription products, include is_subscription=true with subscription_plan_id and optionally pricing_tier_id (the shopper must be authenticated). No payment token is required here — the reusable payment method is captured at the checkout payment step and bound via the attach-subscription-token endpoint."
+            "Add a product to cart with specified quantity. Optionally include variant ID, customizations, and notes. Validates stock availability and merges with existing cart item if same product/variant. voucher_notices says why any voucher the cart no longer qualifies for was taken off. For subscription products, include is_subscription=true with subscription_plan_id and optionally pricing_tier_id (the shopper must be authenticated). No payment token is required here — the reusable payment method is captured at the checkout payment step and bound via the attach-subscription-token endpoint."
         ),
         request=AddToCartSerializer,
     ),
@@ -84,14 +84,14 @@ from .services import CartService, CheckoutService, TaxService, WishlistService
         tags=["Cart"],
         summary=_("Update cart item"),
         description=_(
-            "Update cart item quantity, customizations, or notes. Validates new quantity against stock availability. Returns updated cart with recalculated totals."
+            "Update cart item quantity, customizations, or notes. Validates new quantity against stock availability. Returns updated cart with recalculated totals, and in voucher_notices why any voucher the cart no longer qualifies for was taken off."
         ),
     ),
     remove_item=extend_schema(
         tags=["Cart"],
         summary=_("Remove cart item"),
         description=_(
-            "Remove a specific item from cart. Recalculates cart totals and revalidates any applied vouchers against new cart total."
+            "Remove a specific item from cart. Recalculates cart totals and revalidates any applied vouchers against new cart total. voucher_notices says why any voucher the cart no longer qualifies for was taken off."
         ),
     ),
     clear=extend_schema(
@@ -165,6 +165,7 @@ class CartViewSet(ShoppingThrottleMixin, HeadlessAPIMixin, viewsets.GenericViewS
         cart = self.get_cart(request)
         serializer = self.get_serializer(cart)
         data = serializer.data
+        data["voucher_notices"] = cart.pop_voucher_notices()
 
         # Add display-only mode metadata for dual-currency display
         from core.models import SiteSettings
@@ -242,6 +243,8 @@ class CartViewSet(ShoppingThrottleMixin, HeadlessAPIMixin, viewsets.GenericViewS
                     "items": mini_cart_data["items"],
                     "subtotal": mini_cart_data["subtotal"],
                     "subtotal_formatted": mini_cart_data["subtotal_formatted"],
+                    # Vouchers the cart no longer qualifies for, e.g. a sale item came in
+                    "voucher_notices": cart.pop_voucher_notices(),
                 },
                 status=status.HTTP_200_OK,
             )
@@ -349,7 +352,12 @@ class CartViewSet(ShoppingThrottleMixin, HeadlessAPIMixin, viewsets.GenericViewS
         if success:
             cart_serializer = CartSerializer(cart)
             return Response(
-                {"success": True, "message": str(message), "cart": cart_serializer.data}
+                {
+                    "success": True,
+                    "message": str(message),
+                    "cart": cart_serializer.data,
+                    "voucher_notices": cart.pop_voucher_notices(),
+                }
             )
         else:
             return Response(
@@ -379,7 +387,14 @@ class CartViewSet(ShoppingThrottleMixin, HeadlessAPIMixin, viewsets.GenericViewS
         success, message = CartService.remove_item(cart_item)
 
         cart_serializer = CartSerializer(cart)
-        return Response({"success": True, "message": str(message), "cart": cart_serializer.data})
+        return Response(
+            {
+                "success": True,
+                "message": str(message),
+                "cart": cart_serializer.data,
+                "voucher_notices": cart.pop_voucher_notices(),
+            }
+        )
 
     @action(detail=False, methods=["post"])
     def clear(self, request):
@@ -858,10 +873,12 @@ class CheckoutViewSet(ShoppingThrottleMixin, HeadlessAPIMixin, viewsets.GenericV
                     {"success": False, "message": str(message)},
                     status=status.HTTP_400_BAD_REQUEST,
                 )
+            from accounts.services.guest_accounts import is_guest_account
+
             user = session.cart.user
             if (
                 user is not None
-                and not user.username.startswith("guest_")
+                and not is_guest_account(user)
                 and not request.user.is_authenticated
             ):
                 from django.contrib.auth import login

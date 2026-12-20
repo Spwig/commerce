@@ -100,9 +100,9 @@
     function updatePreview(imageUrl) {
       if (imageUrl) {
         preview.innerHTML =
-          '<img src="' +
-          imageUrl +
-          '" alt="Selected image" class="preview-image" style="max-width:150px;max-height:150px;object-fit:cover;border:1px solid var(--border-color);border-radius:4px;">';
+          '<img alt="Selected image" class="preview-image" style="max-width:150px;max-height:150px;object-fit:cover;border:1px solid var(--border-color);border-radius:4px;">';
+        // The URL comes from the server: set it as an attribute, never as markup.
+        preview.querySelector('img').setAttribute('src', imageUrl);
         if (!widget.querySelector('.media-clear-btn')) {
           const newClearBtn = document.createElement('button');
           newClearBtn.type = 'button';

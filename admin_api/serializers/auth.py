@@ -261,7 +261,10 @@ class TwoFactorVerifySerializer(serializers.Serializer):
     trust_device = serializers.BooleanField(
         required=False,
         default=False,
-        help_text=_("Remember this device for 30 days (skip 2FA on future logins)"),
+        help_text=_(
+            "Remember this device (skip 2FA on future logins) for the store's trusted-device "
+            "period. Ignored when the store has trusted devices turned off."
+        ),
     )
 
     # Map alternative field names to canonical names

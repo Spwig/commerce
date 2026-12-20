@@ -25,6 +25,17 @@
     'December',
   ];
 
+  // Escape text for HTML markup or a quoted attribute value.
+  function escapeHtml(value) {
+    if (value === null || value === undefined) return '';
+    return String(value)
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;')
+      .replace(/'/g, '&#39;');
+  }
+
   document.addEventListener('DOMContentLoaded', function () {
     const form = document.getElementById('booking-form');
     if (!form) return;
@@ -548,10 +559,10 @@
             if (isFull) cls += ' booking-slot--full';
 
             html += `<button type="button" class="${cls}"
-                                data-start="${slot.start}" data-end="${slot.end}"
+                                data-start="${escapeHtml(slot.start)}" data-end="${escapeHtml(slot.end)}"
                                 ${isFull ? 'disabled' : ''}>
-                        <span class="booking-slot__time">${slot.start}</span>
-                        ${slot.capacity > 1 ? `<span class="booking-slot__capacity">${slot.remaining}/${slot.capacity} left</span>` : ''}
+                        <span class="booking-slot__time">${escapeHtml(slot.start)}</span>
+                        ${slot.capacity > 1 ? `<span class="booking-slot__capacity">${escapeHtml(slot.remaining)}/${escapeHtml(slot.capacity)} left</span>` : ''}
                     </button>`;
           });
           html += '</div>';
@@ -911,7 +922,7 @@
         return;
       }
 
-      const sym = config.currencySymbol;
+      const sym = escapeHtml(config.currencySymbol);
       const numNights = bd.length;
 
       // Sum nightly totals and check if rates vary
@@ -950,7 +961,7 @@
       if (result.length_of_stay_discount) {
         const d = result.length_of_stay_discount;
         html += `<div class="booking-breakdown__line booking-breakdown__line--discount">
-                    <span class="booking-breakdown__desc">${d.label}</span>
+                    <span class="booking-breakdown__desc">${escapeHtml(d.label)}</span>
                     <span class="booking-breakdown__amount">-${sym}${parseFloat(d.amount).toFixed(2)}</span>
                 </div>`;
       }
@@ -1252,9 +1263,9 @@
               'booking-resource-modal__thumb' +
               (i === 0 || img.is_primary ? ' booking-resource-modal__thumb--active' : '');
             if (img.is_video) {
-              btn.innerHTML = `<span class="booking-resource-modal__thumb-video"><i class="fas fa-play"></i></span><img src="${img.thumbnail}" alt="${img.alt_text || ''}" loading="lazy">`;
+              btn.innerHTML = `<span class="booking-resource-modal__thumb-video"><i class="fas fa-play"></i></span><img src="${escapeHtml(img.thumbnail)}" alt="${escapeHtml(img.alt_text || '')}" loading="lazy">`;
             } else {
-              btn.innerHTML = `<img src="${img.thumbnail}" alt="${img.alt_text || ''}" loading="lazy">`;
+              btn.innerHTML = `<img src="${escapeHtml(img.thumbnail)}" alt="${escapeHtml(img.alt_text || '')}" loading="lazy">`;
             }
             btn.addEventListener('click', function () {
               thumbsEl

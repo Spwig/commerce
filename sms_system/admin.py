@@ -12,36 +12,39 @@ from django.urls import reverse
 from django.utils.html import format_html
 from django.utils.translation import gettext_lazy as _
 
-from .models import SMSOutbox, SMSProviderAccount, SMSTemplate
+from .models import OWNER_ONLY_TEMPLATE_TYPES, SMSOutbox, SMSProviderAccount, SMSTemplate
 from .providers.registry import SMSProviderRegistry
+from .services.account_transport import sends_verification_texts
 from .services.provider_service import SMSProviderService
 
 logger = logging.getLogger(__name__)
 
 
-def get_dynamic_sms_form(provider_key=None):
+def get_dynamic_sms_form(provider_key=None, locked_transport=False, may_set_defaults=True):
     """
     Dynamically build a form class based on the provider's credential schema.
 
     Args:
         provider_key: The provider identifier to build the form for
+        locked_transport: Leave out the provider and the credentials: the account sends
+            the store's verification codes and only the owner changes how it sends
+        may_set_defaults: Include the default SMS / WhatsApp choices (the owner only)
 
     Returns:
         A form class with dynamic credential fields
     """
+    form_fields = ["display_name", "provider_key", "is_active"]
+    if locked_transport:
+        form_fields.remove("provider_key")
+    if may_set_defaults:
+        form_fields += ["is_default_sms", "is_default_whatsapp"]
 
     class DynamicSMSProviderAccountForm(forms.ModelForm):
         """Dynamic form that builds credential fields from provider schema."""
 
         class Meta:
             model = SMSProviderAccount
-            fields = [
-                "display_name",
-                "provider_key",
-                "is_active",
-                "is_default_sms",
-                "is_default_whatsapp",
-            ]
+            fields = form_fields
 
         def __init__(self, *args, **kwargs):
             super().__init__(*args, **kwargs)
@@ -54,14 +57,15 @@ def get_dynamic_sms_form(provider_key=None):
                 current_provider = kwargs["data"].get("provider_key")
 
             # Set up provider choices from registry
-            providers = SMSProviderRegistry.list_providers()
-            provider_choices = [("", _("-- Select Provider --"))]
-            for p in providers:
-                provider_choices.append((p["key"], p["name"]))
-            self.fields["provider_key"].widget = forms.Select(choices=provider_choices)
+            if "provider_key" in self.fields:
+                providers = SMSProviderRegistry.list_providers()
+                provider_choices = [("", _("-- Select Provider --"))]
+                for p in providers:
+                    provider_choices.append((p["key"], p["name"]))
+                self.fields["provider_key"].widget = forms.Select(choices=provider_choices)
 
             # Add dynamic credential fields if we have a provider
-            if current_provider:
+            if current_provider and not locked_transport:
                 self._add_credential_fields(current_provider)
 
         def _add_credential_fields(self, provider_key):
@@ -98,6 +102,11 @@ def get_dynamic_sms_form(provider_key=None):
 
         def save(self, commit=True):
             instance = super().save(commit=False)
+            if locked_transport:
+                # The credentials aren't in the form: leave them as they are
+                if commit:
+                    instance.save()
+                return instance
             provider = self.cleaned_data.get("provider_key")
 
             # Build credentials from dynamic fields
@@ -161,6 +170,15 @@ class SMSProviderAccountAdmin(admin.ModelAdmin):
     search_fields = ["display_name"]
     readonly_fields = ["connection_status", "last_checked", "created_at", "updated_at"]
 
+    @staticmethod
+    def _transport_locked(request, obj):
+        """Whether the account's provider and credentials are the owner's alone to change.
+
+        The default SMS and WhatsApp accounts send the store's verification codes: whoever
+        points one at a provider of their own reads every code, the owner's included.
+        """
+        return obj is not None and not request.user.is_superuser and sends_verification_texts(obj)
+
     def get_form(self, request, obj=None, **kwargs):
         """Get dynamic form based on provider."""
         provider_key = None
@@ -169,13 +187,35 @@ class SMSProviderAccountAdmin(admin.ModelAdmin):
         elif request.GET.get("provider"):
             provider_key = request.GET.get("provider")
 
-        return get_dynamic_sms_form(provider_key)
+        return get_dynamic_sms_form(
+            provider_key,
+            locked_transport=self._transport_locked(request, obj),
+            may_set_defaults=request.user.is_superuser,
+        )
+
+    def get_readonly_fields(self, request, obj=None):
+        """Staff other than the owner can't choose the default accounts, nor change how one sends."""
+        fields = list(super().get_readonly_fields(request, obj))
+        if not request.user.is_superuser:
+            fields += ["is_default_sms", "is_default_whatsapp"]
+        if self._transport_locked(request, obj):
+            fields.append("provider_key")
+        return fields
+
+    def save_model(self, request, obj, form, change):
+        # The account refuses a change to how the store's texts are sent by anyone but the
+        # owner, and records the owner's
+        obj.changed_by = request.user
+        super().save_model(request, obj, form, change)
 
     def get_fieldsets(self, request, obj=None):
         """Build fieldsets dynamically based on provider."""
         provider_key = None
         if obj:
             provider_key = obj.provider_key
+        if self._transport_locked(request, obj):
+            # Only the owner sees and changes the credentials of a default account
+            provider_key = None
 
         # Base fieldsets
         fieldsets = [
@@ -205,6 +245,21 @@ class SMSProviderAccountAdmin(admin.ModelAdmin):
                             },
                         )
                     )
+        elif self._transport_locked(request, obj):
+            fieldsets.append(
+                (
+                    _("Provider Credentials"),
+                    {
+                        "fields": [],
+                        "description": _(
+                            "This account sends your store's verification codes. Only the "
+                            "store owner can change its provider, its credentials and the "
+                            "default accounts."
+                        ),
+                        "classes": ["tab-credentials"],
+                    },
+                )
+            )
         else:
             # Show instructions if no provider selected
             fieldsets.append(
@@ -266,6 +321,9 @@ class SMSProviderAccountAdmin(admin.ModelAdmin):
         """Add test connection button to change view."""
         extra_context = extra_context or {}
         extra_context["show_test_connection"] = True
+        extra_context["transport_locked"] = self._transport_locked(
+            request, self.get_object(request, object_id)
+        )
         return super().change_view(request, object_id, form_url, extra_context=extra_context)
 
     def is_active_badge(self, obj):
@@ -326,6 +384,41 @@ class SMSTemplateAdmin(admin.ModelAdmin):
     list_filter = ["template_type", "is_active"]
     search_fields = ["name", "message"]
     readonly_fields = ["created_at", "updated_at"]
+
+    def get_readonly_fields(self, request, obj=None):
+        """A template's type is fixed once it exists."""
+        fields = list(super().get_readonly_fields(request, obj))
+        if obj is not None:
+            fields.append("template_type")
+        return fields
+
+    def _owner_only(self, request, obj):
+        return (
+            obj is not None
+            and obj.template_type in OWNER_ONLY_TEMPLATE_TYPES
+            and not request.user.is_superuser
+        )
+
+    def has_change_permission(self, request, obj=None):
+        """Only the owner changes the text of a verification code or password reset."""
+        if self._owner_only(request, obj):
+            return False
+        return super().has_change_permission(request, obj)
+
+    def has_delete_permission(self, request, obj=None):
+        if self._owner_only(request, obj):
+            return False
+        return super().has_delete_permission(request, obj)
+
+    def formfield_for_choice_field(self, db_field, request, **kwargs):
+        """Staff other than the owner can't make a new template of an owner-only type."""
+        if db_field.name == "template_type" and not request.user.is_superuser:
+            kwargs["choices"] = [
+                c
+                for c in SMSTemplate.TEMPLATE_TYPE_CHOICES
+                if c[0] not in OWNER_ONLY_TEMPLATE_TYPES
+            ]
+        return super().formfield_for_choice_field(db_field, request, **kwargs)
 
     fieldsets = [
         (

@@ -7,13 +7,13 @@
     let html = '<div class="results-header">Query Results</div>';
     html += '<table class="results-table"><thead><tr>';
     data.columns.forEach(function (col) {
-      html += '<th>' + col + '</th>';
+      html += '<th>' + AdminUtils.escapeHtml(col) + '</th>';
     });
     html += '</tr></thead><tbody>';
     data.rows.forEach(function (row) {
       html += '<tr>';
       row.forEach(function (cell) {
-        const cellValue = cell === null ? '<em>NULL</em>' : String(cell);
+        const cellValue = cell === null ? '<em>NULL</em>' : AdminUtils.escapeHtml(String(cell));
         html += '<td>' + cellValue + '</td>';
       });
       html += '</tr>';

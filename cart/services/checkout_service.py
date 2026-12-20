@@ -6,7 +6,7 @@ from datetime import timedelta
 from decimal import Decimal
 from typing import Any
 
-from django.db import transaction
+from django.db import DatabaseError, transaction
 from django.utils import timezone
 from django.utils.translation import get_language
 from django.utils.translation import gettext_lazy as _
@@ -14,6 +14,7 @@ from django.utils.translation import gettext_lazy as _
 from catalog.models import CustomizationOption, CustomizationValue
 from catalog.services.stock_reservation import StockReservationService
 from core.utils import get_default_currency
+from core.utils.countries import country_code
 from orders.models import Address, Order, OrderItem
 from payment_providers.models import PaymentProviderAccount
 from payment_providers.services.payment_method_filter import PaymentMethodFilter
@@ -82,13 +83,14 @@ class CheckoutService:
             Tuple of (success: bool, message: str)
         """
         from accounts.services.account_creation_service import AccountCreationService
+        from accounts.services.guest_accounts import is_guest_account
         from core.utils import get_site_settings
 
         timing = get_site_settings().account_creation_timing
         cart = session.cart
 
         # Already has full account
-        if cart.user and not cart.user.username.startswith("guest_"):
+        if cart.user and not is_guest_account(cart.user):
             return True, "Account exists"
 
         if timing == "before_checkout" and not contact_data.get("password"):
@@ -199,14 +201,26 @@ class CheckoutService:
                 address.phone = phone[:20]
                 address.save(update_fields=["phone", "updated_at"])
 
+            if not country_code(address.country):
+                return False, _(
+                    "The country of this saved address isn't recognised. Please edit the "
+                    "address or choose another."
+                )
+
             session.shipping_address = address
             session.shipping_address_data = None  # Clear JSON data when using saved address
 
         elif address_data:
+            # The country as an ISO code: names and three-letter codes are mapped, and
+            # anything else is refused. Shipping zones, taxes and voucher rules compare
+            # countries, and a value none of them recognise would slip past their rules.
+            country = country_code(address_data.get("country"))
+            if not country:
+                return False, _("Please choose a country from the list.")
             # Store address data in JSON field (don't create Address record yet)
             # Address will be created when order is placed
             session.shipping_address = None  # Clear FK when using temporary data
-            session.shipping_address_data = address_data
+            session.shipping_address_data = {**address_data, "country": country}
 
         else:
             return False, _("Either address_id or address_data must be provided")
@@ -299,6 +313,12 @@ class CheckoutService:
             except Address.DoesNotExist:
                 return False, _("Address not found")
         elif address_data:
+            # The country as an ISO code, as for the shipping address
+            if address_data.get("country"):
+                country = country_code(address_data["country"])
+                if not country:
+                    return False, _("Please choose a country from the list.")
+                address_data = {**address_data, "country": country}
             # Store billing address data in JSON field (don't create Address record yet)
             session.billing_address = None  # Clear FK when using temporary data
             session.billing_address_data = address_data
@@ -358,7 +378,9 @@ class CheckoutService:
             return False, _("Shipping method not found")
 
         # Verify method is available for cart
-        cart_available, cart_reason = shipping_method.is_available_for_cart(session.cart)
+        cart_available, cart_reason = shipping_method.is_available_for_cart(
+            session.cart, address=address
+        )
         if not cart_available:
             return False, cart_reason
 
@@ -367,15 +389,20 @@ class CheckoutService:
         if not address_available:
             return False, address_reason
 
-        # Calculate shipping cost (with promotions/rules applied)
+        # Calculate shipping cost (with promotions/rules applied). A real-time carrier
+        # method without a rate for this cart can't be chosen.
+        from shipping.services.carrier_rates import CarrierRateUnavailable, unpriced_method_message
         from shipping.services.rule_service import ShippingPromotionService
 
-        calculation = ShippingPromotionService.calculate_shipping_for_cart(
-            cart=session.cart,
-            shipping_method=shipping_method,
-            address=address,
-            user=session.cart.user if session.cart.user_id else None,
-        )
+        try:
+            calculation = ShippingPromotionService.calculate_shipping_for_cart(
+                cart=session.cart,
+                shipping_method=shipping_method,
+                address=address,
+                user=session.cart.user if session.cart.user_id else None,
+            )
+        except CarrierRateUnavailable:
+            return False, unpriced_method_message(shipping_method)
         shipping_cost = calculation["final_cost"].amount
 
         # Set shipping method
@@ -389,6 +416,23 @@ class CheckoutService:
         session.recalculate_totals()
 
         return True, _("Shipping method selected")
+
+    @staticmethod
+    def order_country(session: CheckoutSession) -> str:
+        """
+        The country an order is for, for voucher country rules.
+
+        Where it ships when the cart ships, else the billing country. A shipping
+        address left from before the cart stopped needing one doesn't count.
+        """
+        if session.cart.requires_shipping:
+            address = session.shipping_address or session.shipping_address_data
+        else:
+            address = session.billing_address or session.billing_address_data
+        if not address:
+            return ""
+        country = address.country if hasattr(address, "country") else address.get("country")
+        return str(country or "")
 
     @staticmethod
     def get_customer_country(session: CheckoutSession, fallback_country: str = "") -> str:
@@ -536,6 +580,23 @@ class CheckoutService:
         return True, _("Payment method selected")
 
     @staticmethod
+    def _shipping_method_still_available(session: CheckoutSession, address) -> bool:
+        """
+        Say whether the chosen shipping method may still take this cart to this address.
+
+        It is checked when it is chosen, but the cart and the address can change
+        after that: re-submitting the same saved address keeps the method even
+        when the address was edited to another country in the meantime.
+        """
+        method = ShippingMethod.objects.filter(pk=session.selected_shipping_method_id).first()
+        if method is None:
+            return False
+        return (
+            method.is_available_for_cart(session.cart, address=address)[0]
+            and method.is_available_for_address(address)[0]
+        )
+
+    @staticmethod
     def validate_checkout(session: CheckoutSession) -> tuple[bool, list[str]]:
         """
         Validate checkout session is ready for order creation
@@ -552,6 +613,50 @@ class CheckoutService:
         if session.cart.total_items == 0:
             errors.append(_("Cart is empty"))
 
+        # Everything in the cart must still be on sale here. A product unpublished,
+        # deleted or kept for the till after it was added would otherwise be sold.
+        # Bundle and configurator parts are not checked: they sell as part of their line.
+        channel = (session.metadata or {}).get("channel", "web")
+        for item in session.cart.items.filter(parent_bundle__isnull=True).select_related(
+            "product", "variant"
+        ):
+            if not item.product.sellable_on(channel):
+                errors.append(
+                    _('"%(product)s" is no longer available. Please remove it from your cart.')
+                    % {"product": item.product.name}
+                )
+            elif item.variant_id and not item.variant.is_active:
+                errors.append(
+                    _(
+                        '"%(product)s - %(variant)s" is no longer available. '
+                        "Please remove it from your cart."
+                    )
+                    % {"product": item.product.name, "variant": item.variant.name}
+                )
+
+        # The parts of a bundle or a configured product. A part need not be listed
+        # or sold on its own here (hidden and till-only parts are normal), but it must
+        # still exist, be published, and come in a variant that is switched on.
+        for part in session.cart.items.filter(parent_bundle__isnull=False).select_related(
+            "product", "variant", "parent_bundle__product"
+        ):
+            product = part.product
+            if (
+                product.is_deleted
+                or product.status != "published"
+                or (part.variant_id and not part.variant.is_active)
+            ):
+                name = product.name
+                if part.variant_id:
+                    name = f"{product.name} - {part.variant.name}"
+                errors.append(
+                    _(
+                        '"%(item)s" contains "%(part)s", which is no longer available. '
+                        "Please remove it from your cart."
+                    )
+                    % {"item": part.parent_bundle.product.name, "part": name}
+                )
+
         # Check shipping address (only if cart has physical products)
         if session.cart.requires_shipping:
             address = session.shipping_address or session.shipping_address_data
@@ -559,6 +664,14 @@ class CheckoutService:
                 errors.append(_("Shipping address is required"))
             if not session.selected_shipping_method:
                 errors.append(_("Shipping method is required"))
+            elif address and not CheckoutService._shipping_method_still_available(session, address):
+                errors.append(
+                    _(
+                        "The shipping method %(method)s is no longer available for this "
+                        "order. Please choose another."
+                    )
+                    % {"method": session.selected_shipping_method.name}
+                )
 
         # Check billing address (skip for marketplace orders — billing handled externally)
         is_marketplace = session.metadata.get("marketplace", False) if session.metadata else False
@@ -591,9 +704,44 @@ class CheckoutService:
         if not session.payment_provider and session.amount_due.amount > 0:
             errors.append(_("Payment method is required"))
 
+        # A real-time carrier method is charged at its carrier's rate: refused when the
+        # carrier has none for this cart, never charged at 0
+        if session.cart.requires_shipping and session.selected_shipping_method:
+            from shipping.services.carrier_rates import carrier_rate_refusal
+
+            refusal = carrier_rate_refusal(
+                session.selected_shipping_method,
+                session.cart,
+                session.shipping_address or session.shipping_address_data,
+            )
+            if refusal:
+                errors.append(refusal)
+
         # Check session expiry
         if session.expires_at < timezone.now():
             errors.append(_("Checkout session has expired"))
+
+        # A gift card must not pay for another gift card. It is checked when a card
+        # is held, but the cart can change after that and the hold stays.
+        if session.pk is not None:
+            from catalog.services.gift_card_service import GiftCardService
+            from payment_providers.models import PaymentTransaction
+
+            holds_gift_card = PaymentTransaction.objects.filter(
+                checkout_session=session,
+                tender_type=PaymentTransaction.TENDER_GIFT_CARD,
+                transaction_type="authorize",
+                status="authorized",
+            ).exists()
+            if holds_gift_card and GiftCardService.cart_contains_gift_card(
+                session.cart.items.all()
+            ):
+                errors.append(
+                    _(
+                        "A gift card cannot be used to buy another gift card. Remove the "
+                        "gift card payment, or the gift card from your cart."
+                    )
+                )
 
         # Membership purchase gate (authoritative backstop). Re-check per line so a
         # membership that lapsed between add-to-cart and checkout can't buy a
@@ -783,15 +931,19 @@ class CheckoutService:
             )
 
     @staticmethod
-    @transaction.atomic
     def create_order(
         session: CheckoutSession,
         clear_session: bool = True,
         channel: str = "web",
         earlier_attempts_closed: bool = False,
+        payment_provider: PaymentProviderAccount | None = None,
     ) -> tuple[bool, str, Order | None]:
         """
         Create order from checkout session
+
+        An order its gift cards and store credit pay in full is paid at once. When one of
+        them cannot be charged, nothing is: the order is refused, and they are taken off
+        the checkout so that the customer can see what is left to pay.
 
         Args:
             session: CheckoutSession instance
@@ -803,10 +955,80 @@ class CheckoutService:
             earlier_attempts_closed: The caller has closed the checkout's earlier, unpaid
                      orders. Doing it again could settle a payment that the caller then
                      rolls back with a refused order.
+            payment_provider: The provider the order is about to be paid with, when the
+                     caller knows it. Defaults to the one chosen on the session. Vouchers
+                     limited to some payment methods are checked against it.
 
         Returns:
             Tuple of (success: bool, message: str, order: Order)
         """
+        from django.core.exceptions import ValidationError
+
+        from payment_providers.models import PaymentTransaction
+        from payment_providers.services.tender_holds import (
+            TendersNotCollected,
+            failure_reason,
+            live_holds,
+        )
+
+        # Deleted with the session on success, and back after a rollback
+        session_id = session.pk
+        try:
+            return CheckoutService._create_order(
+                session, clear_session, channel, earlier_attempts_closed, payment_provider
+            )
+        except TendersNotCollected as refused:
+            # Rolled back: no order, stock or voucher use, and the holds are on the
+            # checkout again. They are released, or the next attempt fails the same way.
+            # Not when the caller has closed earlier attempts: it rolls its own
+            # transaction back on a refusal, and the release with it. The customer is then
+            # not told the card was removed.
+            if session_id is not None:
+                session.pk = session_id
+            released = session_id is not None and not earlier_attempts_closed
+            if released:
+                live_holds(
+                    checkout_session_id=session_id,
+                    tender_type__in=PaymentTransaction.INTERNAL_TENDERS,
+                ).update(status="voided")
+            cause = refused.__cause__
+            reason = failure_reason(cause) if isinstance(cause, ValidationError) else ""
+            if released and reason:
+                message = _(
+                    "Your gift card or store credit could not be charged (%(reason)s), so the "
+                    "order was not placed and nothing was taken. It has been removed from your "
+                    "checkout: add it again, or choose another way to pay."
+                ) % {"reason": reason}
+            elif released:
+                message = _(
+                    "Your gift card or store credit could not be charged, so the order was not "
+                    "placed and nothing was taken. It has been removed from your checkout: add "
+                    "it again, or choose another way to pay."
+                )
+            elif reason:
+                message = _(
+                    "Your gift card or store credit could not be charged (%(reason)s), so the "
+                    "order was not placed and nothing was taken. Take it off your checkout, or "
+                    "choose another way to pay."
+                ) % {"reason": reason}
+            else:
+                message = _(
+                    "Your gift card or store credit could not be charged, so the order was not "
+                    "placed and nothing was taken. Take it off your checkout, or choose another "
+                    "way to pay."
+                )
+            return False, message, None
+
+    @staticmethod
+    @transaction.atomic
+    def _create_order(
+        session: CheckoutSession,
+        clear_session: bool,
+        channel: str,
+        earlier_attempts_closed: bool,
+        payment_provider: PaymentProviderAccount | None,
+    ) -> tuple[bool, str, Order | None]:
+        """Create the order of ``create_order``, in one transaction."""
         import logging
 
         from catalog.services import InsufficientStockError, fulfillment_service
@@ -826,6 +1048,14 @@ class CheckoutService:
             locked = CheckoutSession.objects.select_for_update().filter(pk=session.pk).first()
             if locked is None:
                 return False, _("Checkout session is no longer active"), None
+
+            # Price the cart again: a price changed since a line was added is not
+            # charged at the old one. The cart is updated, so the customer sees the
+            # new prices when they look again, and nothing is placed this time.
+            from .cart_service import PRICES_CHANGED, CartService
+
+            if CartService.reprice(locked.cart):
+                return False, PRICES_CHANGED, None
 
             # An earlier, unpaid order of this checkout gives back its stock and vouchers
             # before they are checked for the new one.
@@ -1304,7 +1534,9 @@ class CheckoutService:
         # so raising out of here would turn a refused checkout into a 500 —
         # while still discarding the order, its items, and its tender holds.
         try:
-            CheckoutService._process_voucher_usage(cart, order)
+            CheckoutService._process_voucher_usage(
+                cart, order, CheckoutService.voucher_context(session, order, payment_provider)
+            )
         except VoucherNoLongerValid as exc:
             transaction.set_rollback(True)
             logger.warning(f"Checkout refused for cart {cart.pk}: {exc}")
@@ -1328,8 +1560,8 @@ class CheckoutService:
         # and deliberately by marking it paid rather than sending a zero-value
         # charge to a provider — PaymentService.validate_payment_amount rejects
         # `amount <= 0`, correctly, because a gateway has no business being
-        # asked for nothing. Marking paid fires the post_save receiver, which
-        # captures the holds and debits the cards.
+        # asked for nothing. The holds are captured first, here; when one cannot
+        # be, TendersNotCollected rolls the whole order back (see create_order).
         CheckoutService._settle_if_fully_tendered(order)
 
         # A converted cart should stop any cart-abandonment journey it triggered.
@@ -1364,8 +1596,14 @@ class CheckoutService:
         """
         Mark an order paid when its tenders already cover the total.
 
+        The gift cards and store credit are debited first, and the order is paid only
+        when all of them were.
+
         Returns:
             bool: True if the order was marked paid here.
+
+        Raises:
+            TendersNotCollected: One of them could not be debited. Nothing was.
         """
         import logging
 
@@ -1405,18 +1643,49 @@ class CheckoutService:
 
         from django.utils import timezone
 
+        from payment_providers.services.tender_holds import (
+            TendersNotCollected,
+            collect_tenders,
+            collected_amount,
+        )
+
+        # Debited before the order counts as paid. Paid sets off gift card issuance,
+        # licences and subscriptions, which an order whose cards could not be charged
+        # must not get. The savepoint takes back any card debited before the failure.
+        try:
+            with transaction.atomic():
+                captures = collect_tenders(order)
+        except DatabaseError:
+            # A lock timeout or a deadlock is not the card refusing: no reason to take it
+            # off the checkout. The order is rolled back and can be placed again.
+            raise
+        except Exception as exc:
+            logger.warning(
+                f"Gift cards or store credit of order {order.order_number} could not be "
+                f"charged: {exc}"
+            )
+            raise TendersNotCollected(str(exc)) from exc
+        collected = Money(collected_amount(captures), currency)
+        if collected < order.total_amount:
+            # They covered it a moment ago. Never mark paid on less than the total.
+            raise TendersNotCollected(f"Took {collected} of {order.total_amount}")
+
         order.payment_status = "paid"
         order.paid_at = timezone.now()
-        # Seed amount_paid with the net still due — zero, since tenders cover it
-        # all. The settlement receiver (fired by the save below) captures the
-        # tender holds and credits their settled value onto amount_paid,
-        # producing the true figure. This mirrors the gateway path
-        # (amount_paid = amount_due); seeding the full total here would
-        # DOUBLE-count once the capture credit lands.
-        order.amount_paid = Money(Decimal("0"), currency)
-        order.amount_paid_base = Decimal("0")
-        # Full save, not update_fields: the settlement receiver keys off
-        # post_save, and this is the transition it exists to catch.
+        # What the cards took. The settlement receiver (fired by the save below)
+        # finds them captured and adds nothing.
+        order.amount_paid = collected
+        if (
+            order.customer_currency
+            and order.customer_currency != order.base_currency
+            and order.exchange_rate_used
+        ):
+            order.amount_paid_base = (collected.amount / order.exchange_rate_used).quantize(
+                Decimal("0.01")
+            )
+        else:
+            order.amount_paid_base = collected.amount
+        # Full save, not update_fields: the paid receivers key off post_save.
         order.save()
 
         logger.info(
@@ -1464,6 +1733,7 @@ class CheckoutService:
         import logging
 
         from subscriptions.order_subscriptions import start_subscription
+        from subscriptions.trials import checkout_trial_days
 
         logger = logging.getLogger(__name__)
 
@@ -1476,7 +1746,12 @@ class CheckoutService:
             try:
                 with transaction.atomic():
                     created_subscriptions.append(
-                        start_subscription(order, cart_item, cart_item.payment_token)
+                        start_subscription(
+                            order,
+                            cart_item,
+                            cart_item.payment_token,
+                            trial_days=checkout_trial_days(cart_item),
+                        )
                     )
             except Exception as e:
                 logger.critical(
@@ -1571,26 +1846,156 @@ class CheckoutService:
         return created_bookings
 
     @staticmethod
-    def _process_voucher_usage(cart, order):
+    def voucher_context(session, order, payment_provider=None) -> dict:
+        """
+        What voucher restrictions are checked against when the order is placed.
+
+        The email on the order, the country it goes to (billing when nothing
+        ships) and the payment provider. An order with nothing left to pay, its
+        gift cards covering it, is paid with no provider: a voucher only for some
+        payment methods is refused on it, and one barred from some is accepted.
+        So is one whose provider has been switched off or disconnected: it can't
+        take the payment (PaymentProviderAccount.taking_payments).
+        """
+        from vouchers.models import payment_method_names
+
+        provider = payment_provider or session.payment_provider
+        due = session.amount_due if session.pk is not None else session.total_amount
+        if due.amount <= 0 or (provider is not None and not provider.takes_payments):
+            provider = None
+        return {
+            "email": order.email or "",
+            "customer_known": True,
+            "shipping_country": CheckoutService.order_country(session),
+            "payment_method": payment_method_names(provider) if provider else [],
+        }
+
+    @staticmethod
+    def voucher_refusal_for_payment(cart, payment_provider) -> str | None:
+        """
+        Why a voucher on this cart can't be paid for with this provider, or None.
+
+        For paying an order already placed: its vouchers were checked against the
+        payment method chosen then, and the customer may now pay with another.
+        """
+        from vouchers.models import payment_method_names
+
+        context = {
+            "payment_method": payment_method_names(payment_provider)
+            if payment_provider.takes_payments
+            else []
+        }
+        for applied in cart.applied_vouchers.select_related("voucher"):
+            if not applied.discount_amount.amount:
+                continue
+            for restriction in applied.voucher.restrictions.filter(
+                restriction_type="payment_method"
+            ):
+                try:
+                    passes = restriction.evaluate(context)
+                except Exception:
+                    import logging
+
+                    logging.getLogger(__name__).exception(
+                        "Voucher restriction %s could not be checked", restriction.pk
+                    )
+                    passes = False
+                if not passes:
+                    return _("The voucher %(code)s can't be used on this order. %(reason)s") % {
+                        "code": applied.voucher.code,
+                        "reason": restriction.refusal(),
+                    }
+        return None
+
+    # How long placing an order waits for a voucher another checkout holds. The
+    # lock is kept until that checkout has asked its payment provider and
+    # committed, so a popular code would otherwise queue every order behind it.
+    VOUCHER_LOCK_TIMEOUT = "5s"
+
+    @staticmethod
+    def _lock_vouchers(voucher_model, voucher_ids) -> dict:
+        """
+        Lock these vouchers, by id, waiting at most VOUCHER_LOCK_TIMEOUT.
+
+        Raises:
+            VoucherNoLongerValid: another checkout held one too long. The order
+                is refused and can be tried again.
+        """
+        from django.db import OperationalError, connection
+
+        if not voucher_ids:
+            return {}
+        postgres = connection.vendor == "postgresql"
+        try:
+            # A savepoint, so that a timeout leaves the order's transaction usable
+            with transaction.atomic():
+                if postgres:
+                    with connection.cursor() as cursor:
+                        cursor.execute("SHOW lock_timeout")
+                        previous = cursor.fetchone()[0]
+                        cursor.execute(
+                            "SELECT set_config('lock_timeout', %s, true)",
+                            [CheckoutService.VOUCHER_LOCK_TIMEOUT],
+                        )
+                locked = {
+                    voucher.pk: voucher
+                    for voucher in voucher_model.objects.select_for_update()
+                    .filter(pk__in=voucher_ids)
+                    .order_by("pk")
+                }
+                if postgres:
+                    # Only these locks wait less; the rest of the order as before
+                    with connection.cursor() as cursor:
+                        cursor.execute("SELECT set_config('lock_timeout', %s, true)", [previous])
+        except OperationalError as exc:
+            raise VoucherNoLongerValid(
+                _(
+                    "A voucher in your cart is being used in another checkout right now. "
+                    "Please try again in a moment."
+                )
+            ) from exc
+        return locked
+
+    @staticmethod
+    def _process_voucher_usage(cart, order, context=None):
         """
         Process applied vouchers for an order.
 
         Increments voucher usage counters atomically and creates VoucherUsage
-        records for audit trail and per-customer limit enforcement.
+        records for audit trail and per-customer limit enforcement. Checks every
+        voucher rule again first, against the order as placed.
 
         Args:
             cart: Cart instance with applied vouchers
             order: Order instance created from cart
+            context: What voucher restrictions are checked against, see voucher_context.
+                Restrictions it doesn't cover are skipped.
+
+        Raises:
+            VoucherNoLongerValid: a voucher can't be used on this order. Nothing is
+                charged: the customer agreed to a price with it.
         """
         import logging
 
         from django.db.models import F
 
-        from vouchers.models import VoucherCode, VoucherUsage
+        from vouchers.models import NOT_FOR_THIS_ORDER, VoucherCode, VoucherUsage
 
         logger = logging.getLogger(__name__)
 
-        for applied_voucher in cart.applied_vouchers.select_related("voucher").all():
+        applied_vouchers = list(
+            cart.applied_vouchers.select_related("voucher").order_by("applied_at", "pk")
+        )
+
+        # Lock every voucher before checking any, always in the same order (by id).
+        # Locked one at a time in the cart's order, two checkouts sharing two codes
+        # could each hold the one the other waits for. Only voucher rows are locked
+        # here, never stock.
+        locked_vouchers = CheckoutService._lock_vouchers(
+            VoucherCode, [applied.voucher_id for applied in applied_vouchers]
+        )
+
+        for applied_voucher in applied_vouchers:
             voucher = applied_voucher.voucher
 
             # Lock, re-check, THEN increment.
@@ -1604,7 +2009,7 @@ class CheckoutService:
             # expiry or per-customer limits at checkout either.
             #
             # Same shape as LedgerService.record_redemption, fixed in R1.
-            locked = VoucherCode.objects.select_for_update().get(pk=voucher.pk)
+            locked = locked_vouchers[voucher.pk]
 
             if locked.max_uses_total is not None and (locked.current_uses >= locked.max_uses_total):
                 # Refuse the order rather than silently dropping the voucher and
@@ -1630,11 +2035,20 @@ class CheckoutService:
             # A use by an earlier, unpaid order still counts. It is given back only
             # when that order is cancelled and its provider has confirmed that it can
             # no longer be paid (release_unpaid_order). Otherwise both could be paid.
+            #
+            # A first-orders-only code is counted the same way, as once per
+            # customer: an order placed with it and not paid yet is not a paid
+            # order, so the paid-order rule below lets a second checkout through.
             customer = order.user
-            if locked.max_uses_per_customer and customer is not None:
-                if locked.count_uses_by(customer) >= locked.max_uses_per_customer:
+            per_customer = locked.max_uses_per_customer
+            if locked.first_time_customers_only:
+                per_customer = 1
+            if per_customer and customer is not None:
+                if locked.count_uses_for_order(customer, order.email) >= per_customer:
+                    # Not saying why: it would tell whoever types an email at
+                    # checkout whether that address has used the code
                     raise VoucherNoLongerValid(
-                        _("You have reached the usage limit for the voucher %(code)s.")
+                        _("The voucher %(code)s can't be used on this order.")
                         % {"code": locked.code}
                     )
 
@@ -1645,6 +2059,30 @@ class CheckoutService:
 
             if not applied_voucher.discount_amount.amount:
                 continue  # The customer pays the full price, so they keep the code
+
+            # Every other rule, against the order as it is placed: the cart, who the
+            # customer turned out to be, where it goes and how it is paid. They were
+            # checked when the voucher was applied, but much can change before this.
+            # Never drop the voucher and charge more: the customer agreed to this price.
+            reason = locked.check_rules(
+                cart=cart,
+                customer=order.user,
+                context=context,
+                others=[
+                    other.voucher
+                    for other in applied_vouchers
+                    if other.pk != applied_voucher.pk and other.discount_amount.amount
+                ],
+            )
+            if reason is NOT_FOR_THIS_ORDER:
+                raise VoucherNoLongerValid(
+                    _("The voucher %(code)s can't be used on this order.") % {"code": locked.code}
+                )
+            if reason:
+                raise VoucherNoLongerValid(
+                    _("The voucher %(code)s can't be used on this order. %(reason)s")
+                    % {"code": locked.code, "reason": reason}
+                )
 
             locked.current_uses = F("current_uses") + 1
             locked.save(update_fields=["current_uses"])

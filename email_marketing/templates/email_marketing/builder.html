@@ -7,6 +7,9 @@
   <link rel="stylesheet" href="{% static 'core/admin/css/themes/light.css' %}">
   <link rel="stylesheet" href="{% static 'core/admin/css/themes/dark.css' %}">
   <link rel="stylesheet" href="{% static 'core/admin/css/admin-base.css' %}">
+  <!-- Admin dialogs and toasts (AdminModal), which this page's scripts use -->
+  <link rel="stylesheet" href="{% static 'core/admin/css/admin-toast.css' %}">
+  <script src="{% static 'core/admin/js/admin-modal.js' %}"></script>
   <link rel="stylesheet" href="{% static 'core/vendor/fontawesome/css/all.min.css' %}">
   {% for css_file in utility_css_files %}
   <link rel="stylesheet" href="{% static css_file %}">

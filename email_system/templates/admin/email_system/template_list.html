@@ -226,6 +226,11 @@
                                 <i class="fas fa-check-circle"></i> {% trans "Active" %}
                             </span>
                             {% endif %}
+                            {% if template.template_type in owner_only_types %}
+                            <span class="badge badge-system" title="{% trans 'Only the store owner can change this template: its emails carry a sign-in link, an invitation or a key, which a changed template could send elsewhere.' %}">
+                                <i class="fas fa-lock"></i> {% trans "Owner only" %}
+                            </span>
+                            {% endif %}
                             {% if template.is_system %}
                             <span class="badge badge-system">
                                 <i class="fas fa-box"></i> {% trans "System" %}
@@ -258,7 +263,21 @@
 
                         <!-- Actions -->
                         <div class="template-actions">
-                            {% if show_deleted %}
+                            {% if template.template_type in owner_only_types %}
+                                <!-- Only the owner may change it: look, don't touch -->
+                                <a href="{% url 'email_system:template_preview' template.id %}"
+                                class="action-btn"
+                                title="{% trans 'Preview' %}">
+                                    <i class="fas fa-eye"></i>
+                                </a>
+                                {% if not show_deleted %}
+                                <a href="{% url 'email_system:template_edit' template.id %}"
+                                class="action-btn"
+                                title="{% trans 'View' %}">
+                                    <i class="fas fa-lock"></i>
+                                </a>
+                                {% endif %}
+                            {% elif show_deleted %}
                                 <!-- Deleted template actions - only show restore -->
                                 <form method="post" action="{% url 'email_system:restore_template' template.id %}" class="inline-form">
                                     {% csrf_token %}

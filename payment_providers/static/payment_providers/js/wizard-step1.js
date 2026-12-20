@@ -25,7 +25,8 @@
         const originalLabel = btn.innerHTML;
         btn.disabled = true;
         btn.innerHTML =
-          '<i class="fas fa-spinner fa-spin"></i> ' + (btn.dataset.busyLabel || 'Reinstalling…');
+          '<i class="fas fa-spinner fa-spin"></i> ' +
+          AdminUtils.escapeHtml(btn.dataset.busyLabel || 'Reinstalling…');
 
         const csrf =
           (document.querySelector('input[name="csrfmiddlewaretoken"]') || {}).value || '';

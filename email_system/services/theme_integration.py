@@ -13,6 +13,8 @@ import logging
 
 from django.core.cache import cache
 
+from design.services.token_validation import safe_token_value
+
 logger = logging.getLogger(__name__)
 
 
@@ -65,6 +67,19 @@ EMAIL_SPACE_DEFAULTS = {
     "6": "1.5rem",
     "8": "2rem",
 }
+
+
+def _css_variable_kind(name: str) -> str:
+    """The kind of CSS value one of the email's theme variables holds."""
+    if name.endswith("_color"):
+        return "colour"
+    if name in ("font_family", "heading_font"):
+        return "font"
+    return "size"
+
+
+# The kind of value in each group of the email's theme context
+_CONTEXT_KINDS = {"color": "colour", "font": "font", "radius": "size", "space": "size"}
 
 
 class ThemeIntegrationService:
@@ -176,7 +191,7 @@ class ThemeIntegrationService:
         Priority: branding > theme > defaults
         """
         # Default values (Spwig brand colors)
-        defaults = {
+        defaults = base_defaults = {
             "primary_color": "#1a73e8",
             "secondary_color": "#34a853",
             "accent_color": "#fbbc04",
@@ -197,6 +212,8 @@ class ThemeIntegrationService:
             "spacing_medium": "16px",
             "spacing_large": "24px",
         }
+
+        defaults = dict(base_defaults)
 
         # Merge with theme
         if theme:
@@ -259,10 +276,12 @@ class ThemeIntegrationService:
                 )
                 defaults["spacing_large"] = branding["spacing"].get("6", defaults["spacing_large"])
 
-        # Generate CSS string
+        # Generate CSS string. Only a plain CSS value of the right kind is written: a stored
+        # token that could end the declaration (or the stylesheet) gives way to the default.
         css_lines = []
         for key, value in defaults.items():
             css_var_name = key.replace("_", "-")
+            value = safe_token_value(value, _css_variable_kind(key), base_defaults[key])
             css_lines.append(f"  --{css_var_name}: {value};")
 
         css = "/* Theme and Branding Variables */\n* {\n" + "\n".join(css_lines) + "\n}"
@@ -438,6 +457,19 @@ class ThemeIntegrationService:
             for key in EMAIL_SPACE_DEFAULTS:
                 context["space"][key] = EMAIL_SPACE_DEFAULTS[key]
             logger.info("Using fallback defaults for email theme context")
+
+        # Only plain CSS values of the right kind reach a template: the rest give way to
+        # the defaults
+        defaults = {
+            "color": EMAIL_COLOR_DEFAULTS,
+            "font": EMAIL_FONT_DEFAULTS,
+            "radius": EMAIL_RADIUS_DEFAULTS,
+            "space": EMAIL_SPACE_DEFAULTS,
+        }
+        for group, values in context.items():
+            for key, value in values.items():
+                default = defaults[group].get(key, defaults[group].get(key.replace("_", "-"), ""))
+                values[key] = safe_token_value(value, _CONTEXT_KINDS[group], default)
 
         # Cache the result
         cache.set(self.CONTEXT_CACHE_KEY, context, self.CACHE_TIMEOUT)

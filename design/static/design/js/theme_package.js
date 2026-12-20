@@ -137,7 +137,7 @@
       document.getElementById('theme-info-name').textContent = data.theme_info.display_name;
       document.getElementById('theme-info-version').textContent = `v${data.theme_info.version}`;
       document.getElementById('theme-info-author').innerHTML =
-        `<i class="fas fa-user"></i> ${data.theme_info.author}`;
+        `<i class="fas fa-user"></i> ${AdminUtils.escapeHtml(data.theme_info.author)}`;
       document.getElementById('theme-info-description').textContent = data.theme_info.description;
     }
 
@@ -157,7 +157,7 @@
       errorsList.innerHTML = '';
       data.errors.forEach(error => {
         const li = document.createElement('li');
-        li.innerHTML = `<i class="fas fa-times-circle"></i> <span>${error}</span>`;
+        li.innerHTML = `<i class="fas fa-times-circle"></i> <span>${AdminUtils.escapeHtml(error)}</span>`;
         errorsList.appendChild(li);
       });
     } else {
@@ -174,7 +174,7 @@
       warningsList.innerHTML = '';
       data.warnings.forEach(warning => {
         const li = document.createElement('li');
-        li.innerHTML = `<i class="fas fa-exclamation-triangle"></i> <span>${warning}</span>`;
+        li.innerHTML = `<i class="fas fa-exclamation-triangle"></i> <span>${AdminUtils.escapeHtml(warning)}</span>`;
         warningsList.appendChild(li);
       });
     } else {

@@ -8,6 +8,11 @@ from django.core.files.base import ContentFile
 
 logger = logging.getLogger(__name__)
 
+# Input option for every ffmpeg/ffprobe call: read local files only. An
+# uploaded "video" can be a playlist (HLS, concat) that names network URLs,
+# which ffmpeg would otherwise fetch from the server.
+LOCAL_FILES_ONLY = ["-protocol_whitelist", "file"]
+
 
 class VideoProcessor:
     """Service for processing videos - conversion, optimization, and thumbnail generation"""
@@ -39,6 +44,7 @@ class VideoProcessor:
                 "json",
                 "-show_format",
                 "-show_streams",
+                *LOCAL_FILES_ONLY,
                 video_path,
             ]
 
@@ -109,6 +115,7 @@ class VideoProcessor:
                 "ffmpeg",
                 "-ss",
                 str(timestamp),
+                *LOCAL_FILES_ONLY,
                 "-i",
                 video_path,
                 "-vframes",
@@ -167,6 +174,7 @@ class VideoProcessor:
 
             cmd = [
                 "ffmpeg",
+                *LOCAL_FILES_ONLY,
                 "-i",
                 video_path,
                 "-c:v",
@@ -253,6 +261,7 @@ class VideoProcessor:
 
             cmd = [
                 "ffmpeg",
+                *LOCAL_FILES_ONLY,
                 "-i",
                 video_path,
                 "-c:v",
@@ -338,6 +347,7 @@ class VideoProcessor:
 
             cmd = [
                 "ffmpeg",
+                *LOCAL_FILES_ONLY,
                 "-i",
                 video_path,
                 "-c:v",
@@ -419,6 +429,7 @@ class VideoProcessor:
 
             cmd = [
                 "ffmpeg",
+                *LOCAL_FILES_ONLY,
                 "-i",
                 video_path,
                 "-c:v",
@@ -480,6 +491,7 @@ class VideoProcessor:
 
                 cmd = [
                     "ffmpeg",
+                    *LOCAL_FILES_ONLY,
                     "-i",
                     video_path,
                     "-c:v",
@@ -541,6 +553,7 @@ class VideoProcessor:
 
             cmd = [
                 "ffmpeg",
+                *LOCAL_FILES_ONLY,
                 "-i",
                 video_path,
                 "-c:v",

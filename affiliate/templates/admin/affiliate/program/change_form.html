@@ -239,6 +239,16 @@
                             <p class="help">{% trans "Automatically approve affiliate applications to this program" %}</p>
                         </div>
                     </div>
+                    <div class="form-row">
+                        <div class="form-field full-width">
+                            <label for="id_allowed_destination_hosts">{% trans "Partner sites links may lead to" %}</label>
+                            {{ adminform.form.allowed_destination_hosts }}
+                            {% if adminform.form.allowed_destination_hosts.errors %}
+                            <span class="field-error">{{ adminform.form.allowed_destination_hosts.errors.0 }}</span>
+                            {% endif %}
+                            <p class="help">{{ adminform.form.allowed_destination_hosts.help_text }}</p>
+                        </div>
+                    </div>
                 </div>
             </div>
 

@@ -17,6 +17,7 @@ from django.db.models import Count, Q
 
 from core.utils import get_default_currency
 
+from ..cache import current_generation
 from ..models import (
     SearchEngine,
     SearchQuery,
@@ -66,7 +67,7 @@ class SearchService:
             if v is not None:
                 key_data += f":{k}={v}"
         key_hash = hashlib.md5(key_data.encode()).hexdigest()[:16]
-        return f"search:{prefix}:{engine}:{language}:{key_hash}"
+        return f"search:{current_generation()}:{prefix}:{engine}:{language}:{key_hash}"
 
     def _build_translation_query(self, field: str, query: str, language: str) -> Q:
         """
@@ -128,10 +129,13 @@ class SearchService:
                     pass
 
             if matched:
+                if not redirect.safe_url:
+                    # Saved before targets were checked; never send a javascript: link.
+                    continue
                 # Increment hit count asynchronously
                 redirect.increment_hit_count()
                 return {
-                    "url": redirect.redirect_url,
+                    "url": redirect.safe_url,
                     "type": redirect.redirect_type,
                     "matched_term": redirect.term,
                 }

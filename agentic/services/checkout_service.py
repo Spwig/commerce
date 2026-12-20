@@ -23,12 +23,17 @@ binding stays a thin HTTP shell over these functions.
 
 from __future__ import annotations
 
+import logging
 import uuid
+from contextlib import contextmanager
+from dataclasses import dataclass
 from decimal import Decimal
 from typing import Any
 
 from agentic.services import catalog_service
 from agentic.services.catalog_service import money_to_ucp
+
+logger = logging.getLogger(__name__)
 
 SESSION_KEY_PREFIX = "agentic:"
 
@@ -37,6 +42,12 @@ SESSION_KEY_PREFIX = "agentic:"
 # a subsequent read reports `canceled` rather than silently reverting to
 # not-ready — and update/complete refuse to act on it.
 CANCELED_METADATA_KEY = "agentic_canceled_at"
+
+# The placing agent's trust state when the order was placed (None: no
+# signature). The store-wide cap counts an order by this, not by the agent's
+# trust now, so promoting or demoting an assistant later in the day doesn't
+# move its earlier orders in or out of the day's total.
+AGENT_TRUST_METADATA_KEY = "agent_trust_state"
 
 # UCP checkout session statuses (the subset the store can be in).
 STATUS_NOT_READY = "not_ready_for_payment"
@@ -93,7 +104,9 @@ def load_session(checkout_id: str, agent):
     Return the `CheckoutSession` for a UCP checkout id, or None.
 
     Enforces ownership: a session stamped with a different agent identity is
-    treated as not found (never a 403 that would confirm its existence).
+    treated as not found (never a 403 that would confirm its existence). That
+    includes moving between signed and unsigned in either direction: a session
+    opened without a signature belongs to unsigned callers only.
     """
     from cart.models import Cart
 
@@ -109,9 +122,12 @@ def load_session(checkout_id: str, agent):
     # If the session is owned by a specific agent, ONLY that agent may touch it —
     # including when the caller is anonymous (allow_unverified_checkout). Skipping
     # this for agent=None would turn the checkout id into an unscoped bearer token
-    # for someone else's money-moving session.
+    # for someone else's money-moving session. And a session opened WITHOUT a
+    # signature stays unsigned: a signed agent completing it would be checked
+    # against its own limits while the order is stamped unsigned, so the order
+    # would count against neither that agent's daily cap nor the unsigned one.
     owner = (session.metadata or {}).get("agent_identity_id")
-    if owner is not None and owner != _agent_id(agent):
+    if owner != _agent_id(agent):
         return None
     return session
 
@@ -185,6 +201,433 @@ def _autoselect_provider(session) -> None:
 
 
 # --------------------------------------------------------------------------- #
+# Agent policy (caps, digital goods)
+# --------------------------------------------------------------------------- #
+
+
+@dataclass(frozen=True)
+class _Limits:
+    """The spending limits one checkout is held to (a None cap means no cap)."""
+
+    max_order: Any
+    daily_cap: Any
+    allow_digital_goods: bool
+    # Shared by every non-verified assistant and unsigned checkout (AgenticSettings).
+    store_daily_cap: Any = None
+
+
+# Serialises completions whose daily cap is counted across more than one agent
+# identity (orders placed without a signature, counted together, and the
+# store-wide cap for all assistants). A Postgres
+# advisory lock rather than a row lock on AgenticSettings: that row is the
+# AgentEvent chain mutex every signed request appends through, and this lock is
+# held while the payment provider creates the intent.
+_STORE_AGENT_SPEND_LOCK = "agentic:store-agent-spend"
+
+
+# How long a completion waits for the lock of a spending cap it shares with
+# another completion, which may be waiting on its payment provider meanwhile.
+# Past this it is refused with a 409 to retry, rather than hanging.
+CAP_LOCK_WAIT = "10s"
+
+
+def _is_lock_timeout(exc) -> bool:
+    """Whether a database error is Postgres giving up on a lock (lock_not_available)."""
+    cause = exc.__cause__
+    return "55P03" in (getattr(cause, "sqlstate", None), getattr(cause, "pgcode", None))
+
+
+@contextmanager
+def _bounded_lock_wait():
+    """
+    Wait at most CAP_LOCK_WAIT for the locks taken inside; refuse with a 409 past it.
+
+    Sets Postgres' lock_timeout for the statements inside only, then puts back
+    what it was, so the order placement that follows waits as it always has.
+    It is put back on the way out whatever happened, unless a database error
+    has failed the transaction: then nothing more can run in it, and the
+    setting (local to the transaction) ends with its rollback.
+    """
+    from django.db import DatabaseError, OperationalError, connection
+
+    with connection.cursor() as cursor:
+        cursor.execute("SELECT current_setting('lock_timeout')")
+        previous = cursor.fetchone()[0]
+        cursor.execute("SELECT set_config('lock_timeout', %s, true)", [CAP_LOCK_WAIT])
+    transaction_failed = False
+    try:
+        yield
+    except DatabaseError as exc:
+        transaction_failed = True
+        if isinstance(exc, OperationalError) and _is_lock_timeout(exc):
+            raise CheckoutError(
+                "limit_busy",
+                "Another order is being placed under the same spending limit; "
+                "try again in a moment.",
+                status=409,
+            ) from exc
+        raise
+    finally:
+        if not transaction_failed:
+            with connection.cursor() as cursor:
+                cursor.execute("SELECT set_config('lock_timeout', %s, true)", [previous])
+
+
+def _lock_store_agent_spend() -> None:
+    """Take the store-wide agent-spend lock until the current transaction ends."""
+    from django.db import connection
+
+    with connection.cursor() as cursor:
+        cursor.execute("SELECT pg_advisory_xact_lock(hashtext(%s))", [_STORE_AGENT_SPEND_LOCK])
+
+
+def _own_or_default(own, default):
+    """An assistant's own cap, or the store's default when its own is blank."""
+    return own if own is not None else default
+
+
+def _limits_for(agent, *, lock: bool = False) -> _Limits | None:
+    """
+    The limits this caller's checkout is held to, or None for a verified agent.
+
+    A signed agent is held to its own AgentPolicy, where a blank cap means the
+    store's default cap as it is now. A caller without a signature, possible
+    only when the merchant allows unverified checkout, is held to the store's
+    defaults, so leaving the signature off never gets round them. A verified
+    agent's promotion is the merchant's deliberate removal of limits.
+
+    Every non-verified caller is also held to the store-wide daily cap for all
+    assistants, if the merchant set one.
+
+    With `lock`, completions that share a daily cap are serialised until the
+    transaction ends (the agent's policy row first, then, when a cap counts
+    orders store-wide, the store-wide agent-spend lock), so the caller must be
+    inside `transaction.atomic()`.
+    """
+    from agentic.models import AgenticSettings, AgentIdentity, AgentPolicy
+
+    if agent is not None and agent.trust_state == AgentIdentity.TRUST_VERIFIED:
+        return None
+    store = AgenticSettings.get_settings()
+    if agent is None:
+        limits = _Limits(
+            max_order=store.default_max_order_amount,
+            daily_cap=store.default_daily_spend_cap,
+            allow_digital_goods=store.default_allow_digital_goods,
+            store_daily_cap=store.store_daily_spend_cap,
+        )
+        counted_store_wide = limits.daily_cap is not None or limits.store_daily_cap is not None
+    else:
+        policy = AgentPolicy.for_agent(agent)
+        if lock:
+            # Serialise this agent's completions; read the caps as they are now.
+            policy = AgentPolicy.objects.select_for_update().get(pk=policy.pk)
+        limits = _Limits(
+            max_order=_own_or_default(policy.max_order_amount, store.default_max_order_amount),
+            daily_cap=_own_or_default(policy.daily_spend_cap, store.default_daily_spend_cap),
+            allow_digital_goods=policy.allow_digital_goods,
+            store_daily_cap=store.store_daily_spend_cap,
+        )
+        counted_store_wide = limits.store_daily_cap is not None
+    if lock and counted_store_wide:
+        _lock_store_agent_spend()
+    return limits
+
+
+def _digital_goods_refused() -> CheckoutError:
+    return CheckoutError(
+        "digital_goods_not_allowed",
+        "This assistant is not allowed to buy digital products from this store.",
+        status=403,
+    )
+
+
+def _requests_digital_goods(line_items: list) -> bool:
+    """
+    Whether any requested sellable product is digital or is a bundle holding one.
+
+    Only products an agent may see are looked at, so a hidden or draft product
+    is answered "not available" (404) by the line-item checks, never "not
+    allowed" (403), which would tell the agent it exists.
+    """
+    from django.db.models import Q
+
+    product_ids = set()
+    for li in line_items:
+        try:
+            product_ids.add(int(li["product_id"]))
+        except (KeyError, TypeError, ValueError):
+            continue  # the line-item loop reports a malformed line
+    if not product_ids:
+        return False
+    return (
+        catalog_service.sellable_products()
+        .filter(pk__in=product_ids)
+        .filter(Q(is_digital=True) | Q(bundle_items__component_product__is_digital=True))
+        .exists()
+    )
+
+
+def _start_of_store_day():
+    """Midnight today in the store's time zone (SiteSettings.default_timezone)."""
+    from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
+
+    from django.utils import timezone
+
+    from core.utils import get_site_settings
+
+    try:
+        tz = ZoneInfo(get_site_settings().default_timezone or "UTC")
+    except (ZoneInfoNotFoundError, ValueError):
+        tz = ZoneInfo("UTC")
+    return timezone.now().astimezone(tz).replace(hour=0, minute=0, second=0, microsecond=0)
+
+
+def _currency_mismatch(agent, detail: str) -> CheckoutError:
+    # Fail closed: comparing amounts in two currencies would need an exchange
+    # rate, and a stale or marked-up rate could let an order through a cap.
+    logger.warning("Agent %s refused: %s", agent.pk if agent else "(unsigned)", detail)
+    return CheckoutError(
+        "limit_currency_mismatch",
+        "This assistant's spending limit is set in another currency, so the store "
+        "can't check this order against it.",
+        status=403,
+    )
+
+
+# PaymentIntent statuses in which a payment is still under way: a provider can
+# still turn it into money.
+_OPEN_INTENT_STATUSES = (
+    "created",
+    "requires_payment_method",
+    "requires_confirmation",
+    "requires_action",
+    "processing",
+)
+
+
+def _orders_using_allowance(orders):
+    """
+    Narrow agent orders to those that use up spending allowance: all but cancelled ones.
+
+    A cancelled order still counts while its provider may collect a payment for
+    it: a payment still under way, or one the provider could not close (marked
+    `still_payable`). Payment status "failed" is no way out: such an order is
+    awaiting payment and can still be paid.
+    """
+    from django.db.models import Exists, OuterRef, Q
+
+    from payment_providers.models import PaymentIntent
+
+    collectable = PaymentIntent.objects.filter(order=OuterRef("pk")).filter(
+        Q(status__in=_OPEN_INTENT_STATUSES) | Q(metadata__still_payable=True)
+    )
+    return orders.exclude(Q(status="cancelled") & ~Exists(collectable))
+
+
+def _close_declined_attempt(order, session) -> bool:
+    """
+    Cancel the order of a declined agent payment once its provider has closed the payment.
+
+    A decline does not end a payment everywhere: a Stripe payment goes back to
+    waiting for another card, and a PayPal approval stays valid for hours. So
+    the payment is closed at the provider first, as for a customer who pays
+    again. Only if the provider confirms is the order cancelled, its stock
+    going back to the checkout's cart, which the agent may complete again.
+    Otherwise the order stays and keeps counting against the spending caps.
+    Returns whether the order was cancelled.
+    """
+    from django.db import transaction
+
+    from payment_providers.services.checkout_attempts import (
+        Closing,
+        cancel_unpaid_order,
+        close_order_payments,
+        lock_checkout_of,
+    )
+
+    with transaction.atomic():
+        lock_checkout_of(order)
+        if close_order_payments(order) is not Closing.CLOSED:
+            return False
+        return cancel_unpaid_order(order, payment_closed=True, cart=session.cart)
+
+
+def _todays_agent_orders(*, checkout_id: str, placed_order_id=None):
+    """
+    Agent orders placed today that use up allowance, the one being checked left out.
+
+    Today is since midnight in the store's time zone. Cancelled orders are left
+    out (see `_orders_using_allowance`). Once this completion has placed its
+    order (`placed_order_id`), only that order is left out: it is the amount
+    being checked. Before then, this checkout's orders that aren't cancelled
+    are left out, as this completion reuses or closes them; a cancelled one it
+    could not close (still collectable) counts.
+    """
+    from django.db.models import Q
+
+    from orders.models import Order
+
+    orders = _orders_using_allowance(
+        Order.objects.filter(channel="agent", created_at__gte=_start_of_store_day())
+    )
+    if placed_order_id is not None:
+        return orders.exclude(pk=placed_order_id)
+    return orders.filter(
+        Q(metadata__ucp_checkout_id__isnull=True)
+        | ~Q(metadata__ucp_checkout_id=checkout_id)
+        | Q(status="cancelled")
+    )
+
+
+def _sum_in_currency(orders, currency: str) -> Decimal | None:
+    """The orders' totals added up in the database, or None if any is in another currency."""
+    from django.db.models import Sum
+
+    if orders.exclude(total_amount_currency=currency).exists():
+        return None
+    total = orders.aggregate(total=Sum("total_amount"))["total"]
+    return Decimal(getattr(total, "amount", total) or 0)
+
+
+def _today_agent_spend(
+    agent, *, currency: str, checkout_id: str, placed_order_id=None
+) -> Decimal | None:
+    """
+    What the agent's orders placed today add up to, or None if any is in another currency.
+
+    Counts every agent order stamped with this agent's id, paid or not yet
+    paid (see `_todays_agent_orders` for which). For `agent=None` it counts
+    every agent order placed without a signature, together, store-wide.
+    """
+    from django.db.models import Q
+
+    orders = _todays_agent_orders(checkout_id=checkout_id, placed_order_id=placed_order_id)
+    if agent is not None:
+        orders = orders.filter(metadata__agent_identity_id=_agent_id(agent))
+    else:
+        orders = orders.filter(
+            Q(metadata__agent_identity_id=None) | Q(metadata__agent_identity_id__isnull=True)
+        )
+    return _sum_in_currency(orders, currency)
+
+
+def _today_store_agent_spend(
+    *, currency: str, checkout_id: str, placed_order_id=None
+) -> Decimal | None:
+    """
+    What all agent orders today add up to, verified assistants' left out; None if mixed currency.
+
+    The orders counted under the store-wide cap for all assistants: every agent
+    order except those placed by an assistant that was verified when it placed
+    them (recorded on the order, see AGENT_TRUST_METADATA_KEY). An order with
+    no recorded trust, placed before it was recorded, counts. Same day and
+    exclusions as `_todays_agent_orders`.
+    """
+    from django.db.models import Q
+
+    from agentic.models import AgentIdentity
+
+    orders = _todays_agent_orders(checkout_id=checkout_id, placed_order_id=placed_order_id).filter(
+        Q(**{f"metadata__{AGENT_TRUST_METADATA_KEY}__isnull": True})
+        | ~Q(**{f"metadata__{AGENT_TRUST_METADATA_KEY}": AgentIdentity.TRUST_VERIFIED})
+    )
+    return _sum_in_currency(orders, currency)
+
+
+def _check_spend(limits: _Limits, agent, amount, *, checkout_id: str, placed_order_id=None) -> None:
+    """
+    Refuse `amount` (Money) if it breaks the max order value or a daily cap.
+
+    `placed_order_id` is the order `amount` is the total of, once placed (see
+    `_todays_agent_orders` for what that changes).
+    """
+    currency = str(amount.currency)
+
+    cap = limits.max_order
+    if cap is not None:
+        if str(cap.currency) != currency:
+            raise _currency_mismatch(
+                agent, f"its max order value is in {cap.currency}, the order in {currency}"
+            )
+        if amount.amount > cap.amount:
+            raise CheckoutError(
+                "order_limit_exceeded",
+                "This order is above the largest order this assistant may place.",
+                status=403,
+            )
+
+    daily = limits.daily_cap
+    if daily is not None:
+        if str(daily.currency) != currency:
+            raise _currency_mismatch(
+                agent, f"its daily spend cap is in {daily.currency}, the order in {currency}"
+            )
+        spent = _today_agent_spend(
+            agent, currency=currency, checkout_id=checkout_id, placed_order_id=placed_order_id
+        )
+        if spent is None:
+            raise _currency_mismatch(
+                agent, f"it has orders today in a currency other than {currency}"
+            )
+        if spent + amount.amount > daily.amount:
+            raise CheckoutError(
+                "daily_limit_exceeded",
+                "This order would take this assistant over its daily spending limit.",
+                status=403,
+            )
+
+    store_cap = limits.store_daily_cap
+    if store_cap is not None:
+        if str(store_cap.currency) != currency:
+            raise _currency_mismatch(
+                agent,
+                f"the daily cap for all assistants is in {store_cap.currency}, "
+                f"the order in {currency}",
+            )
+        spent = _today_store_agent_spend(
+            currency=currency, checkout_id=checkout_id, placed_order_id=placed_order_id
+        )
+        if spent is None:
+            raise _currency_mismatch(
+                agent, f"assistants have orders today in a currency other than {currency}"
+            )
+        if spent + amount.amount > store_cap.amount:
+            raise CheckoutError(
+                "store_daily_limit_exceeded",
+                "This order would take AI assistant orders over this store's daily limit.",
+                status=403,
+            )
+
+
+def _enforce_agent_policy(agent, session, *, checkout_id: str) -> _Limits | None:
+    """
+    Refuse a checkout the caller's limits do not allow; raises CheckoutError (403).
+
+    Checks digital goods, the single-order cap, the daily spend cap and the
+    store-wide daily cap for all assistants (see `_limits_for` for whose limits
+    apply). It locks what the daily caps are counted under, so the caller must
+    be inside `transaction.atomic()` and keep it open until the order has been
+    placed: a second completion counted under the same cap then waits here and
+    counts this order. A cap in a currency
+    other than the order's refuses the order. Waiting for that lock is bounded
+    (409 `limit_busy` past CAP_LOCK_WAIT). Returns the limits applied, or None
+    for a verified agent.
+    """
+    with _bounded_lock_wait():
+        limits = _limits_for(agent, lock=True)
+    if limits is None:
+        return None
+    if (
+        not limits.allow_digital_goods
+        and session.cart.items.filter(product__is_digital=True).exists()
+    ):
+        raise _digital_goods_refused()
+    _check_spend(limits, agent, session.total_amount, checkout_id=checkout_id)
+    return limits
+
+
+# --------------------------------------------------------------------------- #
 # Create / update
 # --------------------------------------------------------------------------- #
 
@@ -195,6 +638,8 @@ def create_checkout_session(*, agent, line_items: list[dict], buyer: dict | None
 
     `line_items` is `[{"product_id": int, "quantity": int, "variant_id"?: int}]`.
     Only agent-visible/sellable products are accepted (via catalog_service).
+    Digital products are refused (403) when the caller's limits don't allow them
+    (an agent's policy, or the store defaults for a caller without a signature).
     """
     from cart.services.cart_service import CartService
     from cart.services.checkout_service import CheckoutService
@@ -203,6 +648,13 @@ def create_checkout_session(*, agent, line_items: list[dict], buyer: dict | None
         raise CheckoutError("empty_cart", "A non-empty line_items list is required.")
     if buyer is not None and not isinstance(buyer, dict):
         raise CheckoutError("invalid_buyer", "buyer must be an object.")
+
+    # Refuse digital goods the agent may not buy before anything is put in a
+    # cart (adding reserves stock). Completion checks the cart again.
+    limits = _limits_for(agent)
+    if limits is not None and not limits.allow_digital_goods:
+        if _requests_digital_goods(line_items):
+            raise _digital_goods_refused()
 
     checkout_id = uuid.uuid4().hex
     cart = CartService.get_or_create_cart(session_key=_session_key(checkout_id))
@@ -350,8 +802,10 @@ def cancel_checkout_session(checkout_id: str, agent) -> dict[str, Any]:
             # attempt) holds a stock allocation and belongs to the order lifecycle,
             # not a checkout-session metadata stamp — stamping `canceled` here would
             # both mislead and strand that allocation. The agent manages the order.
+            # A cancelled order (a declined payment closed at its provider) holds
+            # nothing and stands in no one's way.
             existing_order = find_completed_order(checkout_id, agent)
-            if existing_order is not None:
+            if existing_order is not None and existing_order.status != "cancelled":
                 if getattr(existing_order, "payment_status", "") == "paid":
                     raise CheckoutError(
                         "already_completed",
@@ -522,7 +976,8 @@ def find_completed_order(checkout_id: str, agent):
 
     After a successful charge the CheckoutSession is deleted, so a later GET
     resolves through the Order instead (matched on the ucp_checkout_id stamped
-    into its metadata, scoped to the owning agent).
+    into its metadata, scoped to the owning agent, or to unsigned callers for an
+    order placed without a signature, as in `load_session`).
     """
     from orders.models import Order
 
@@ -534,7 +989,7 @@ def find_completed_order(checkout_id: str, agent):
     if order is None:
         return None
     owner = (order.metadata or {}).get("agent_identity_id")
-    if owner is not None and owner != _agent_id(agent):
+    if owner != _agent_id(agent):
         return None
     return order
 
@@ -675,10 +1130,19 @@ def complete_checkout_session(
     a mismatch against the freshly-priced total refuses with `price_changed`
     (the agent must re-read and re-confirm) — this is the checkout-time price
     lock. The drift gate inside place_order remains the deeper backstop.
+    Unless the agent is verified, its limits (its AgentPolicy, or the store's
+    defaults for a caller without a signature) are enforced before any order
+    is placed: digital goods, the max order value and the daily spend cap
+    (403 `digital_goods_not_allowed` / `order_limit_exceeded` /
+    `daily_limit_exceeded` / `store_daily_limit_exceeded` /
+    `limit_currency_mismatch`). The caps are checked
+    again against the placed order's own total in the same transaction, and
+    the order is rolled back if it breaks them.
 
     Returns a UCP checkout-session body. Raises CheckoutError on refusal.
     """
     from django.core.cache import cache
+    from django.db import transaction
     from djmoney.money import Money
 
     from cart.services.checkout_service import CheckoutService
@@ -745,14 +1209,38 @@ def complete_checkout_session(
             )
 
         try:
-            ok, intent, msg = PaymentOrchestrationService.create_payment_intent(
-                checkout_session=session,
-                provider_account=session.payment_provider,
-                return_url=return_url or continue_url or "",
-                cancel_url=cancel_url or continue_url or "",
-                metadata={"channel": "agent", "ucp_checkout_id": checkout_id},
-                expected_total=expected_total,
-            )
+            # One transaction around the policy check and the order placement:
+            # the check locks the agent's policy row, and the lock is released
+            # only when the order it allowed is committed, so the agent's next
+            # completion counts it against the daily cap. create_payment_intent
+            # is itself atomic; inside this block it runs as a savepoint, so its
+            # own rollbacks on failure behave as before.
+            with transaction.atomic():
+                limits = _enforce_agent_policy(agent, session, checkout_id=checkout_id)
+                ok, intent, msg = PaymentOrchestrationService.create_payment_intent(
+                    checkout_session=session,
+                    provider_account=session.payment_provider,
+                    return_url=return_url or continue_url or "",
+                    cancel_url=cancel_url or continue_url or "",
+                    metadata={
+                        "channel": "agent",
+                        "ucp_checkout_id": checkout_id,
+                        AGENT_TRUST_METADATA_KEY: agent.trust_state if agent else None,
+                    },
+                    expected_total=expected_total,
+                )
+                if limits is not None and ok and intent is not None and intent.order is not None:
+                    # Placing the order prices the cart again. Hold the caps to
+                    # what the order itself costs; a refusal here rolls the order
+                    # and its intent back before anything is charged (the
+                    # provider-side intent is left unconfirmed and expires).
+                    _check_spend(
+                        limits,
+                        agent,
+                        intent.order.total_amount,
+                        checkout_id=checkout_id,
+                        placed_order_id=intent.order.pk,
+                    )
         except QuoteDriftError as exc:
             # The attested price no longer matches the freshly-priced cart.
             raise CheckoutError(
@@ -768,6 +1256,12 @@ def complete_checkout_session(
         ok, msg = PaymentOrchestrationService.confirm_payment_intent(
             intent, confirmation_data=payment
         )
+        if not ok:
+            intent.refresh_from_db()
+            if intent.status == "failed" and intent.order_id:
+                # A definite decline: close it at the provider, so that the
+                # order can stop counting against the caps (see the function).
+                _close_declined_attempt(intent.order, session)
     finally:
         cache.delete(lock_key)
     intent.refresh_from_db()

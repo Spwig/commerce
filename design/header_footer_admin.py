@@ -3,7 +3,7 @@ Admin interfaces for header, footer, and menu management
 """
 
 from django import forms
-from django.contrib import admin
+from django.contrib import admin, messages
 from django.db.models import Count
 from django.urls import reverse
 from django.utils.html import format_html
@@ -20,6 +20,7 @@ from .header_footer_models import (
     Widget,
     WidgetPlacement,
 )
+from .services.custom_widgets import CUSTOM_WIDGET_TYPE, can_edit_custom_widgets
 
 
 class WidgetPlacementInline(admin.TabularInline):
@@ -169,6 +170,22 @@ class FooterTemplateAdmin(admin.ModelAdmin):
 class WidgetAdminForm(forms.ModelForm):
     """Custom form for widget admin with JSON field widgets"""
 
+    # Set by WidgetAdmin.get_form: the user saving the form.
+    request_user = None
+
+    def clean(self):
+        cleaned = super().clean()
+        widget_type = cleaned.get("widget_type") or getattr(self.instance, "widget_type", "")
+        is_custom = CUSTOM_WIDGET_TYPE in (widget_type, self.instance.widget_type)
+        if is_custom and not can_edit_custom_widgets(self.request_user):
+            raise forms.ValidationError(
+                _(
+                    "Only the store owner (a superuser) can create or change a custom "
+                    "widget, because its code runs on every storefront page."
+                )
+            )
+        return cleaned
+
     class Meta:
         model = Widget
         fields = "__all__"
@@ -219,6 +236,42 @@ class WidgetAdmin(admin.ModelAdmin):
         (_("Performance"), {"fields": ("cache_duration",), "classes": ("collapse",)}),
         (_("Status"), {"fields": ("is_active",)}),
     )
+
+    def get_form(self, request, obj=None, **kwargs):
+        form = super().get_form(request, obj, **kwargs)
+        form.request_user = request.user
+        return form
+
+    def has_change_permission(self, request, obj=None):
+        """A custom widget's code runs on the storefront: only a superuser may change it."""
+        if obj is not None and obj.widget_type == CUSTOM_WIDGET_TYPE:
+            if not can_edit_custom_widgets(request.user):
+                return False
+        return super().has_change_permission(request, obj)
+
+    def has_delete_permission(self, request, obj=None):
+        if obj is not None and obj.widget_type == CUSTOM_WIDGET_TYPE:
+            if not can_edit_custom_widgets(request.user):
+                return False
+        return super().has_delete_permission(request, obj)
+
+    def change_view(self, request, object_id, form_url="", extra_context=None):
+        obj = self.get_object(request, object_id)
+        if (
+            request.method == "GET"
+            and obj is not None
+            and obj.widget_type == CUSTOM_WIDGET_TYPE
+            and can_edit_custom_widgets(request.user)
+        ):
+            messages.warning(
+                request,
+                _(
+                    "This custom widget's HTML and JavaScript run on every storefront page "
+                    "that shows it, for every visitor and for you. Only add code you wrote "
+                    "or fully trust."
+                ),
+            )
+        return super().change_view(request, object_id, form_url, extra_context)
 
     def visibility_summary(self, obj):
         """Show device visibility summary with Font Awesome icons"""

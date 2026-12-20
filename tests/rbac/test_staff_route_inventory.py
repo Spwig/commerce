@@ -40,6 +40,7 @@ from rest_framework.views import APIView
 from admin_api.permissions import IsStaffOrReadOnly, IsStaffUser, IsStaffWithWritePermission
 from blog.models import BlogPost
 from staff_roles.categories import PERMISSION_CATEGORIES
+from staff_roles.permissions import IsStaffMember
 from staff_roles.services import has_category_access
 
 pytestmark = [
@@ -67,6 +68,10 @@ OPEN_TO_ALL_STAFF = {
     "admin:accounts_update_name",
     "admin:accounts_update_pin",
     "admin_switch_theme",
+    # Single sign-on hand-over of the signed-in staff member to the Spwig community
+    # forum and other Spwig services (the Community link is in every staff header).
+    "community_redirect",
+    "sso_redirect",
     # Looking at media: every admin form has a media picker.
     "admin:media_library_gallery",
     "admin:media_library_api_search",
@@ -130,9 +135,6 @@ CHECKED_IN_THE_VIEW = {
 NOT_STAFF_PAGES = {
     # Second sign-in step: the caller is not fully signed in yet.
     "admin:mfa_verify",
-    # Single sign-on hand-over to Spwig services for the signed-in user.
-    "community_redirect",
-    "sso_redirect",
     # Called by providers and verified by signature; public liveness probe.
     "payment_providers:webhook",
     "shipping:provider_webhook",
@@ -474,6 +476,7 @@ def test_no_model_admin_grants_anything_to_a_role_without_permissions(rf, staff_
 # IsStaffUser is not one of them: it also asks for a role with POS access.
 IS_STAFF_AND_NOTHING_MORE = (
     IsAdminUser,
+    IsStaffMember,
     IsStaffUser,
     IsStaffOrReadOnly,
     IsStaffWithWritePermission,

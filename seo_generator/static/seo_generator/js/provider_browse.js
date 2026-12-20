@@ -162,10 +162,9 @@
     AdminModal.toast(message, type || 'info');
   }
 
+  // Escapes quotes too, so the result is safe inside attribute values.
   function escapeHTML(str) {
     if (!str) return '';
-    const div = document.createElement('div');
-    div.textContent = str;
-    return div.innerHTML;
+    return AdminUtils.escapeHtml(str);
   }
 })();

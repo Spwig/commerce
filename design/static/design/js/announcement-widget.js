@@ -289,6 +289,7 @@
    */
   function buildModalContent(data) {
     let html = '';
+    const linkUrl = safeUrl(data.link_url);
 
     // Image
     if (data.image_url) {
@@ -300,14 +301,14 @@
           data.image_overlay_opacity +
           '">';
         html += '<div class="announcement-modal-overlay-content">';
-        html += '<div class="announcement-modal-title">' + data.title + '</div>';
+        html += '<div class="announcement-modal-title">' + sanitizeBasicHtml(data.title) + '</div>';
         if (data.body) {
-          html += '<div class="announcement-modal-body">' + data.body + '</div>';
+          html += '<div class="announcement-modal-body">' + sanitizeBasicHtml(data.body) + '</div>';
         }
-        if (data.link_url && data.link_text) {
+        if (linkUrl && data.link_text) {
           html +=
             '<a href="' +
-            escapeAttr(data.link_url) +
+            escapeAttr(linkUrl) +
             '" class="announcement-modal-link-btn">' +
             escapeHtml(data.link_text) +
             '</a>';
@@ -324,14 +325,14 @@
 
     // Text content (for banner or no-image mode)
     html += '<div class="announcement-modal-text-content">';
-    html += '<div class="announcement-modal-title">' + data.title + '</div>';
+    html += '<div class="announcement-modal-title">' + sanitizeBasicHtml(data.title) + '</div>';
     if (data.body) {
-      html += '<div class="announcement-modal-body">' + data.body + '</div>';
+      html += '<div class="announcement-modal-body">' + sanitizeBasicHtml(data.body) + '</div>';
     }
-    if (data.link_url && data.link_text) {
+    if (linkUrl && data.link_text) {
       html +=
         '<a href="' +
-        escapeAttr(data.link_url) +
+        escapeAttr(linkUrl) +
         '" class="announcement-modal-link-btn">' +
         escapeHtml(data.link_text) +
         '</a>';
@@ -346,6 +347,76 @@
     const div = document.createElement('div');
     div.textContent = str;
     return div.innerHTML;
+  }
+
+  // Title and body come from the "announcement_basic" editor (bold, italic,
+  // font colour). Keep only that markup: other elements are unwrapped (or
+  // dropped with their content) and every attribute except a plain colour
+  // style is removed. DOMParser documents are inert, so nothing runs here.
+  const BASIC_TAGS = ['P', 'BR', 'STRONG', 'B', 'EM', 'I', 'U', 'S', 'SPAN'];
+  const DROP_TAGS = [
+    'SCRIPT',
+    'STYLE',
+    'IFRAME',
+    'FRAME',
+    'OBJECT',
+    'EMBED',
+    'TEMPLATE',
+    'NOSCRIPT',
+    'TEXTAREA',
+    'TITLE',
+    'XMP',
+    'NOEMBED',
+    'NOFRAMES',
+    'SELECT',
+  ];
+  const COLOR_STYLE = /^\s*color\s*:\s*[#a-z0-9.,%\s()-]+;?\s*$/i;
+
+  function sanitizeBasicHtml(html) {
+    if (!html) return '';
+    const doc = new DOMParser().parseFromString(String(html), 'text/html');
+    cleanChildren(doc.body);
+    return doc.body.innerHTML;
+  }
+
+  function cleanChildren(parent) {
+    Array.from(parent.childNodes).forEach(function (node) {
+      if (node.nodeType === 3) return; // text
+      if (node.nodeType !== 1) {
+        node.remove();
+        return;
+      }
+      const tag = node.nodeName.toUpperCase();
+      if (DROP_TAGS.indexOf(tag) !== -1) {
+        node.remove();
+        return;
+      }
+      cleanChildren(node);
+      if (BASIC_TAGS.indexOf(tag) === -1 || node.namespaceURI !== 'http://www.w3.org/1999/xhtml') {
+        node.replaceWith.apply(node, Array.from(node.childNodes));
+        return;
+      }
+      const style = node.getAttribute('style');
+      Array.from(node.attributes).forEach(function (attr) {
+        node.removeAttribute(attr.name);
+      });
+      if (style && COLOR_STYLE.test(style)) {
+        node.setAttribute('style', style);
+      }
+    });
+  }
+
+  // Only http(s), mailto, tel and relative / same-origin links.
+  function safeUrl(url) {
+    if (!url) return '';
+    const value = String(url).trim();
+    try {
+      const parsed = new URL(value, window.location.href);
+      if (['http:', 'https:', 'mailto:', 'tel:'].indexOf(parsed.protocol) === -1) return '';
+    } catch (e) {
+      return '';
+    }
+    return value;
   }
 
   function escapeAttr(str) {

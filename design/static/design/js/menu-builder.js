@@ -399,11 +399,11 @@ class MenuBuilder {
                     : '<div class="item-expand-placeholder"></div>'
                 }
                 <div class="item-icon">
-                    <i class="fas ${itemIcon}"></i>
+                    <i class="fas ${this.escapeHtml(itemIcon)}"></i>
                 </div>
                 <div class="item-title">${this.escapeHtml(itemTitle)}</div>
                 ${dynamicHint}
-                <span class="item-type-badge ${isDynamic ? 'dynamic' : ''}">${typeLabel}</span>
+                <span class="item-type-badge ${isDynamic ? 'dynamic' : ''}">${this.escapeHtml(typeLabel)}</span>
                 <div class="item-actions">
                     <button class="item-action-btn add-child" title="Add child">
                         <i class="fas fa-plus"></i>
@@ -1540,7 +1540,7 @@ class MenuBuilder {
     const typeOptions = Object.entries(this.config.itemTypeLabels || {})
       .map(
         ([value, label]) =>
-          `<option value="${value}" ${item.item_type === value ? 'selected' : ''}>${label}</option>`
+          `<option value="${this.escapeHtml(value)}" ${item.item_type === value ? 'selected' : ''}>${this.escapeHtml(label)}</option>`
       )
       .join('');
 
@@ -1555,7 +1555,7 @@ class MenuBuilder {
                 <div class="form-group">
                     <label for="prop-page-search">Page</label>
                     <div class="searchable-select" id="page-searchable-select">
-                        <input type="hidden" id="prop-page-reference" value="${item.page_reference_id || ''}">
+                        <input type="hidden" id="prop-page-reference" value="${this.escapeHtml(item.page_reference_id || '')}">
                         <div class="searchable-select-input-wrapper">
                             <input type="text"
                                    id="prop-page-search"
@@ -1582,7 +1582,7 @@ class MenuBuilder {
                 <div class="form-group">
                     <label for="prop-category-search">Category</label>
                     <div class="searchable-select" id="category-searchable-select">
-                        <input type="hidden" id="prop-category-reference" value="${item.category_reference_id || ''}">
+                        <input type="hidden" id="prop-category-reference" value="${this.escapeHtml(item.category_reference_id || '')}">
                         <div class="searchable-select-input-wrapper">
                             <input type="text"
                                    id="prop-category-search"
@@ -1627,7 +1627,7 @@ class MenuBuilder {
       const categoryOptions = this.availableCategories
         .map(
           c =>
-            `<option value="${c.id}" ${treeConfig.root_category_id === c.id ? 'selected' : ''}>${c.name}</option>`
+            `<option value="${this.escapeHtml(c.id)}" ${treeConfig.root_category_id === c.id ? 'selected' : ''}>${this.escapeHtml(c.name)}</option>`
         )
         .join('');
 
@@ -1735,9 +1735,9 @@ class MenuBuilder {
                     <label>Icon</label>
                     <button class="icon-picker-btn" id="prop-icon-btn">
                         <div class="icon-preview">
-                            <i class="fas ${item.icon || 'fa-icons'}"></i>
+                            <i class="fas ${this.escapeHtml(item.icon || 'fa-icons')}"></i>
                         </div>
-                        <span class="icon-text">${item.icon || 'No icon selected'}</span>
+                        <span class="icon-text">${this.escapeHtml(item.icon || 'No icon selected')}</span>
                     </button>
                 </div>
 
@@ -1749,8 +1749,8 @@ class MenuBuilder {
                 <div class="form-group">
                     <label for="prop-badge-color">Badge Color</label>
                     <div class="color-picker-wrapper">
-                        <input type="color" class="color-swatch" id="prop-badge-color-picker" value="${item.badge_color || '#888888'}">
-                        <input type="text" id="prop-badge-color" class="form-control color-input" value="${item.badge_color || ''}" placeholder="Theme default">
+                        <input type="color" class="color-swatch" id="prop-badge-color-picker" value="${this.escapeHtml(item.badge_color || '#888888')}">
+                        <input type="text" id="prop-badge-color" class="form-control color-input" value="${this.escapeHtml(item.badge_color || '')}" placeholder="Theme default">
                     </div>
                 </div>
             </div>
@@ -1796,24 +1796,24 @@ class MenuBuilder {
                 <div class="form-group">
                     <label for="style-text-color">Text Color</label>
                     <div class="color-picker-wrapper">
-                        <input type="color" class="color-swatch" id="style-text-color-picker" value="${styleConfig.text_color || '#888888'}">
-                        <input type="text" id="style-text-color" class="form-control color-input" value="${styleConfig.text_color || ''}" placeholder="Theme default">
+                        <input type="color" class="color-swatch" id="style-text-color-picker" value="${this.escapeHtml(styleConfig.text_color || '#888888')}">
+                        <input type="text" id="style-text-color" class="form-control color-input" value="${this.escapeHtml(styleConfig.text_color || '')}" placeholder="Theme default">
                     </div>
                 </div>
 
                 <div class="form-group">
                     <label for="style-hover-color">Hover Color</label>
                     <div class="color-picker-wrapper">
-                        <input type="color" class="color-swatch" id="style-hover-color-picker" value="${styleConfig.hover_color || '#888888'}">
-                        <input type="text" id="style-hover-color" class="form-control color-input" value="${styleConfig.hover_color || ''}" placeholder="Theme default">
+                        <input type="color" class="color-swatch" id="style-hover-color-picker" value="${this.escapeHtml(styleConfig.hover_color || '#888888')}">
+                        <input type="text" id="style-hover-color" class="form-control color-input" value="${this.escapeHtml(styleConfig.hover_color || '')}" placeholder="Theme default">
                     </div>
                 </div>
 
                 <div class="form-group">
                     <label for="style-bg-color">Background Color</label>
                     <div class="color-picker-wrapper">
-                        <input type="color" class="color-swatch" id="style-bg-color-picker" value="${styleConfig.background || '#888888'}">
-                        <input type="text" id="style-bg-color" class="form-control color-input" value="${styleConfig.background || ''}" placeholder="Theme default">
+                        <input type="color" class="color-swatch" id="style-bg-color-picker" value="${this.escapeHtml(styleConfig.background || '#888888')}">
+                        <input type="text" id="style-bg-color" class="form-control color-input" value="${this.escapeHtml(styleConfig.background || '')}" placeholder="Theme default">
                     </div>
                 </div>
             </div>
@@ -1837,7 +1837,7 @@ class MenuBuilder {
 
                 <div class="form-group">
                     <label for="style-font-size">Font Size</label>
-                    <input type="text" id="style-font-size" class="form-control" value="${styleConfig.font_size || ''}" placeholder="inherit">
+                    <input type="text" id="style-font-size" class="form-control" value="${this.escapeHtml(styleConfig.font_size || '')}" placeholder="inherit">
                 </div>
             </div>
 
@@ -1849,7 +1849,7 @@ class MenuBuilder {
 
                 <div class="form-group">
                     <label for="style-padding">Padding</label>
-                    <input type="text" id="style-padding" class="form-control" value="${styleConfig.padding || ''}" placeholder="e.g., 8px 16px">
+                    <input type="text" id="style-padding" class="form-control" value="${this.escapeHtml(styleConfig.padding || '')}" placeholder="e.g., 8px 16px">
                 </div>
             </div>
         `;
@@ -2431,7 +2431,11 @@ class MenuBuilder {
       if (pageSelect) {
         pageSelect.innerHTML =
           '<option value="">-- Select a page --</option>' +
-          this.availablePages.map(p => `<option value="${p.id}">${p.title}</option>`).join('');
+          this.availablePages
+            .map(
+              p => `<option value="${this.escapeHtml(p.id)}">${this.escapeHtml(p.title)}</option>`
+            )
+            .join('');
       }
     }
 
@@ -2441,7 +2445,11 @@ class MenuBuilder {
       if (categorySelect) {
         categorySelect.innerHTML =
           '<option value="">-- Select a category --</option>' +
-          this.availableCategories.map(c => `<option value="${c.id}">${c.name}</option>`).join('');
+          this.availableCategories
+            .map(
+              c => `<option value="${this.escapeHtml(c.id)}">${this.escapeHtml(c.name)}</option>`
+            )
+            .join('');
       }
     }
   }
@@ -3817,16 +3825,16 @@ class MenuBuilder {
 
     if (item.icon) {
       const iconStyle = item.style_config?.icon_color
-        ? `style="color: ${item.style_config.icon_color}"`
+        ? `style="color: ${this.escapeHtml(item.style_config.icon_color)}"`
         : '';
-      html += `<i class="${item.icon}" aria-hidden="true" ${iconStyle}></i>`;
+      html += `<i class="${this.escapeHtml(item.icon)}" aria-hidden="true" ${iconStyle}></i>`;
     }
 
     html += `<span>${this.escapeHtml(item.title || 'Untitled')}</span>`;
 
     if (item.badge_text) {
       const badgeStyle = item.badge_color ? `background-color: ${item.badge_color}` : '';
-      html += `<span class="menu-badge" style="${badgeStyle}">${this.escapeHtml(item.badge_text)}</span>`;
+      html += `<span class="menu-badge" style="${this.escapeHtml(badgeStyle)}">${this.escapeHtml(item.badge_text)}</span>`;
     }
 
     if (hasChildren) {
@@ -3858,7 +3866,7 @@ class MenuBuilder {
     if (config.hover_color) styles.push(`--item-hover-color: ${config.hover_color}`);
     if (config.hover_background) styles.push(`--item-hover-bg: ${config.hover_background}`);
 
-    return styles.length ? `style="${styles.join('; ')}"` : '';
+    return styles.length ? `style="${this.escapeHtml(styles.join('; '))}"` : '';
   }
 
   /**
@@ -3893,7 +3901,7 @@ class MenuBuilder {
     if (config.hover_color) styles.push(`--item-hover-color: ${config.hover_color}`);
     if (config.background) styles.push(`--item-bg: ${config.background}`);
 
-    return styles.length ? `style="${styles.join('; ')}"` : '';
+    return styles.length ? `style="${this.escapeHtml(styles.join('; '))}"` : '';
   }
 
   /**
@@ -3908,7 +3916,7 @@ class MenuBuilder {
     if (config.font_weight) styles.push(`font-weight: ${config.font_weight}`);
     if (config.font_size) styles.push(`font-size: ${config.font_size}`);
 
-    return styles.length ? `style="${styles.join('; ')}"` : '';
+    return styles.length ? `style="${this.escapeHtml(styles.join('; '))}"` : '';
   }
 
   /**
@@ -4479,10 +4487,16 @@ class MenuBuilder {
     }
   }
 
+  // Escapes quotes too, so the result is safe inside quoted attribute values.
+  // (This standalone page does not load the shared admin helpers.)
   escapeHtml(text) {
-    const div = document.createElement('div');
-    div.textContent = text;
-    return div.innerHTML;
+    if (text === null || text === undefined) return '';
+    return String(text)
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;')
+      .replace(/'/g, '&#39;');
   }
 }
 

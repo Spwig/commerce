@@ -1,5 +1,5 @@
 # Core Django Framework
-Django==5.2.17                  # Main Django framework
+Django==5.2.20                  # Main Django framework
 gunicorn==27.0.1               # WSGI HTTP server for production
 uvicorn[standard]==0.52.4      # ASGI server for Django async support
 daphne==4.2.3                  # ASGI server with WebSocket support (Django Channels)
@@ -58,13 +58,12 @@ dropbox>=12.0.0                # Dropbox API for remote backup storage
 djangorestframework==3.18.3    # Django REST framework
 drf-spectacular==0.28.0        # OpenAPI schema generation for DRF
 django-filter==24.3            # API filtering capabilities
-django-allauth==0.63.6         # Social authentication (OAuth)
-dj-rest-auth==7.2.0            # REST API wrapper for allauth
+django-allauth==65.23.1         # Social authentication (OAuth)
 
 # Authentication & Security
 PyJWT==2.15.1                  # JWT encode/decode for license and API auth
 cryptography==50.0.1           # Encryption/signing for secure integrations
-fido2==2.2.1                   # WebAuthn/FIDO2 for biometric POS unlock
+fido2==2.3.0                   # WebAuthn/FIDO2 for biometric POS unlock
 mozilla-django-oidc==5.0.2     # Enterprise SSO via OpenID Connect (OIDC)
 
 # Development Tools (moved to requirements-dev.txt: ipython, django-debug-toolbar)
@@ -109,8 +108,8 @@ mjml==0.11.1                   # MJML email template rendering
 google-auth==2.57.0            # Google OAuth authentication
 google-auth-oauthlib==1.4.0    # Google OAuth flow helpers
 google-auth-httplib2==0.4.1    # Google API HTTP library integration
-google-api-python-client==2.203.0  # Google APIs (Gmail)
-msal==1.38.0                   # Microsoft Authentication Library (Office 365)
+google-api-python-client==2.204.1  # Google APIs (Gmail)
+msal==1.40.0                   # Microsoft Authentication Library (Office 365)
 aiosmtpd==1.4.6                # Asyncio SMTP server for built-in email sending
 dkimpy==1.1.8                  # DKIM email signing and verification
 

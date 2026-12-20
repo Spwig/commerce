@@ -21,6 +21,8 @@ class PayoutStatus(Enum):
     FAILED = "failed"
     CANCELLED = "cancelled"
     RETURNED = "returned"
+    # Paid, then the money was refunded or reversed: staff decide what is owed
+    REVERSED = "reversed"
 
 
 class PayoutMethod(Enum):
@@ -98,7 +100,21 @@ class BasePayoutProvider(ABC):
 
     All payout provider implementations must inherit from this class
     and implement the required abstract methods.
+
+    A payout is sent under ``PayoutRequest.reference``, which stays the same for
+    every attempt at the same payout: the provider should use it to recognise a
+    payout it already has (an idempotency key) and report that payout rather
+    than pay it again. ``PayoutRequest.metadata["sent_before"]`` says whether an
+    earlier attempt may have reached the provider; treat a missing value as
+    True.
     """
+
+    # True when create_payout returns success=False only when the provider
+    # certainly did not take the payout, and raises whenever the outcome is
+    # unknown (no answer, a server error). Spwig then fails such a payout and
+    # gives its commissions back. For a provider that does not declare it, a
+    # failure is treated as unknown and the payout is held for staff to check.
+    REPORTS_DEFINITE_FAILURES = False
 
     def __init__(self, config: dict[str, Any]):
         """
@@ -218,6 +234,25 @@ class BasePayoutProvider(ABC):
             PayoutResult with current status
         """
         pass
+
+    def find_payout(
+        self, reference: str, request: PayoutRequest | None = None
+    ) -> PayoutResult | None:
+        """
+        Look a payout up by the reference it was sent under (PayoutRequest.reference).
+
+        For a payout whose send was never confirmed, so it has no provider
+        reference. Override if the provider can look payouts up this way.
+        ``request`` is the PayoutRequest the payout would be sent as, when
+        Spwig has it, so the provider can also check that what it finds has the
+        same amount, currency and account; an override may leave it out.
+
+        Returns:
+            PayoutResult with success=True and the provider's reference and
+            status if the provider has it, success=False if it certainly does
+            not, or None if this provider cannot tell.
+        """
+        return None
 
     @abstractmethod
     def cancel_payout(self, provider_reference: str) -> PayoutResult:

@@ -151,6 +151,22 @@ def serialize_cart(cart, currency=None, request=None):
         settings = SiteSettings.objects.first()
         currency = str(settings.default_currency) if settings else "EUR"
 
+    # The price the till charges: manual discounts, vouchers and tax, as checkout works
+    # them out, so what is shown is what is paid
+    from pos_app.services.till_pricing import manual_discount_amount, price_till_cart
+
+    terminal = None
+    if request:
+        try:
+            terminal, _err = get_terminal(request)
+        except Exception:
+            terminal = None
+    price = price_till_cart(
+        cart,
+        list(cart.items.select_related("product", "variant").filter(parent_bundle__isnull=True)),
+        terminal,
+    )
+
     items_data = []
     for item in (
         cart.items.select_related("product", "variant")
@@ -170,10 +186,9 @@ def serialize_cart(cart, currency=None, request=None):
         item_manual_discount = None
         if hasattr(item, "manual_discount_type") and item.manual_discount_type != "none":
             item_line_total = item.unit_price.amount * item.quantity if item.unit_price else 0
-            if item.manual_discount_type == "percentage":
-                calculated_discount = item_line_total * item.manual_discount_value / 100
-            else:
-                calculated_discount = item.manual_discount_value
+            calculated_discount = manual_discount_amount(
+                item.manual_discount_type, item.manual_discount_value, item_line_total
+            )
             item_manual_discount = {
                 "type": item.manual_discount_type,
                 "value": str(item.manual_discount_value),
@@ -191,6 +206,7 @@ def serialize_cart(cart, currency=None, request=None):
                 )
                 if item.manual_discount_approved_by
                 else None,
+                "approved_by_id": item.manual_discount_approved_by_id,
             }
 
         item_dict = {
@@ -277,15 +293,8 @@ def serialize_cart(cart, currency=None, request=None):
     if hasattr(cart, "pos_manual_discount_type") and cart.pos_manual_discount_type != "none":
         from decimal import Decimal
 
-        subtotal_value = (
-            cart.subtotal.amount
-            if hasattr(cart.subtotal, "amount")
-            else Decimal(str(cart.subtotal))
-        )
-        if cart.pos_manual_discount_type == "percentage":
-            calculated_discount = subtotal_value * cart.pos_manual_discount_value / 100
-        else:
-            calculated_discount = cart.pos_manual_discount_value
+        # Of the lines after their own discounts, as charged
+        calculated_discount = price.sale_discount
         cart_manual_discount = {
             "type": cart.pos_manual_discount_type,
             "value": str(cart.pos_manual_discount_value),
@@ -303,62 +312,18 @@ def serialize_cart(cart, currency=None, request=None):
             )
             if cart.pos_manual_discount_approved_by
             else None,
+            "approved_by_id": cart.pos_manual_discount_approved_by_id,
         }
 
-    # Calculate tax using terminal's warehouse location
     from decimal import Decimal
 
-    tax_amount_decimal = Decimal("0")
+    tax_amount_decimal = price.tax
     tax_rate_display = Decimal("0")
-    if request:
-        try:
-            terminal, _err = get_terminal(request)
-            if terminal:
-                warehouse = terminal.warehouse
-                if warehouse and warehouse.country:
-                    from cart.services.tax_service import TaxService
-
-                    tax_items = []
-                    for item in cart.items.select_related("product").filter(
-                        parent_bundle__isnull=True
-                    ):
-                        unit_price = (
-                            item.unit_price.amount
-                            if hasattr(item.unit_price, "amount")
-                            else Decimal(str(item.unit_price))
-                        )
-                        line_total = unit_price * item.quantity
-                        tax_items.append((item.product, item.quantity, line_total))
-                    if tax_items:
-                        tax_amount_decimal, _breakdown = TaxService.calculate_tax(
-                            items=tax_items,
-                            shipping_cost=Decimal("0"),
-                            country=warehouse.country,
-                            state=warehouse.state_province or "",
-                            city=warehouse.city or "",
-                            postal_code=warehouse.postal_code or "",
-                        )
-                        # Derive effective rate for display
-                        subtotal_decimal = (
-                            cart.subtotal.amount
-                            if hasattr(cart.subtotal, "amount")
-                            else Decimal(str(cart.subtotal))
-                        )
-                        if subtotal_decimal > 0:
-                            tax_rate_display = (tax_amount_decimal / subtotal_decimal).quantize(
-                                Decimal("0.0001")
-                            )
-        except Exception:
-            import logging
-
-            logging.getLogger(__name__).warning("POS cart tax calculation failed", exc_info=True)
-
-    # Adjust total to include tax
-    total_decimal = (
-        cart.grand_total.amount
-        if hasattr(cart.grand_total, "amount")
-        else Decimal(str(cart.grand_total))
-    ) + tax_amount_decimal
+    taxed = sum((amount for _product, _quantity, amount in price.taxable), Decimal("0"))
+    if taxed > 0:
+        # Effective rate for display
+        tax_rate_display = (tax_amount_decimal / taxed).quantize(Decimal("0.0001"))
+    total_decimal = price.total
 
     return {
         "id": cart.id,
@@ -368,6 +333,8 @@ def serialize_cart(cart, currency=None, request=None):
         "tax_amount": str(tax_amount_decimal),
         "tax_rate": str(tax_rate_display),
         "discount_amount": discount_amount,
+        # Line and sale manual discounts together, as taken off the total
+        "manual_discount_amount": str(price.manual_discount),
         "total": str(total_decimal),
         "currency": currency,
         "voucher_code": voucher_code,

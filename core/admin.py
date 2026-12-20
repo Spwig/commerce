@@ -19,6 +19,7 @@ from staff_roles.decorators import requires_category
 from .admin_mixins import TranslatableAdminMixin
 from .license import get_license_manager
 from .models import APIToken, BugReport, CookieConsentLog, ErrorReport, LicenseStatus, SiteSettings
+from .spreadsheet_safety import safe_csv_writer
 from .utils.locale_helpers import (
     get_currency_icon,
     get_grouped_currencies,
@@ -28,6 +29,12 @@ from .utils.locale_helpers import (
     get_timezone_icon,
 )
 from .widgets import SearchableSelectWidget, TranslatableFieldWidget
+
+TEST_REDIRECT_HELP = _(
+    "When set, outgoing emails go to this address instead of their recipients, for "
+    "testing. Emails with a sign-in link, an invitation or a key still go to their "
+    "recipients, except in a sandbox store. Only the store owner can change this."
+)
 
 
 class SiteSettingsForm(ModelForm):
@@ -187,6 +194,9 @@ class SiteSettingsForm(ModelForm):
         self.fields["exchange_rate_sync_interval"].required = False
         self.fields["multi_currency_checkout_mode"].required = False
 
+        if "email_test_redirect_address" in self.fields:
+            self.fields["email_test_redirect_address"].help_text = TEST_REDIRECT_HELP
+
     def clean_sandbox_email_whitelist(self):
         """Validate sandbox email whitelist entries."""
         value = self.cleaned_data.get("sandbox_email_whitelist")
@@ -302,6 +312,26 @@ class SiteSettingsAdmin(TranslatableAdminMixin, admin.ModelAdmin):
     )
 
     list_display = ("site_name", "admin_email", "default_currency", "updated_at")
+
+    # Settings that send the store's emails somewhere else. Whoever sets the test redirect
+    # receives every email, so only the owner may.
+    # The same goes for the addresses every credential email links to.
+    OWNER_ONLY_FIELDS = (
+        "email_test_redirect_address",
+        "site_url",
+        "headless_storefront_url",
+        "email_delivery_mode",
+    )
+
+    def get_readonly_fields(self, request, obj=None):
+        """Staff other than the owner see the owner-only settings but can't change them.
+
+        A read-only field is left out of the form, so a value posted for it is ignored.
+        """
+        fields = list(super().get_readonly_fields(request, obj))
+        if not request.user.is_superuser:
+            fields += [f for f in self.OWNER_ONLY_FIELDS if f not in fields]
+        return fields
 
     # Custom method to ensure we redirect to the correct instance
     def changelist_view(self, request, extra_context=None):
@@ -830,6 +860,9 @@ class SiteSettingsAdmin(TranslatableAdminMixin, admin.ModelAdmin):
         # Add field-to-tab mapping for error navigation
         extra_context["field_tab_mapping_json"] = json.dumps(self.get_field_tab_mapping())
 
+        # The template shows these as text to staff other than the owner
+        extra_context["test_redirect_help"] = TEST_REDIRECT_HELP
+
         # Add Domain & SSL configuration context
         try:
             from domain_ssl.models import DomainConfiguration
@@ -908,7 +941,12 @@ class SiteSettingsAdmin(TranslatableAdminMixin, admin.ModelAdmin):
             except Exception:
                 obj.admin_password_login_enabled = True
 
+        from core.services.site_address import record_address_change, snapshot_addresses
+
+        before = snapshot_addresses(SiteSettings.objects.get(pk=obj.pk)) if change else None
         super().save_model(request, obj, form, change)
+        if before is not None:
+            record_address_change(before, snapshot_addresses(obj), user=request.user)
 
     def get_field_tab_mapping(self):
         """Return a mapping of field names to tab IDs for error navigation in the admin form"""
@@ -1021,6 +1059,9 @@ class SiteSettingsAdmin(TranslatableAdminMixin, admin.ModelAdmin):
             "preference_center_enabled": "communications",
             "show_unsubscribe_reasons": "communications",
             "require_sms_verification": "communications",
+            "sms_verification_enabled": "communications",
+            "sms_verification_daily_limit": "communications",
+            "sms_verification_countries": "communications",
             # Cookies tab
             "cookie_consent_enabled": "cookies",
             "cookie_banner_position": "cookies",
@@ -1497,7 +1538,6 @@ admin.site.unregister(Site)
 def send_verification_email(modeladmin, request, queryset):
     """Send verification emails to users who haven't verified their email."""
     from allauth.account.models import EmailAddress
-    from allauth.account.utils import send_email_confirmation
 
     sent_count = 0
     already_verified = 0
@@ -1518,7 +1558,7 @@ def send_verification_email(modeladmin, request, queryset):
             continue
 
         # Send verification email
-        send_email_confirmation(request, user)
+        email_address.send_confirmation(request)
         sent_count += 1
 
     # Build result message
@@ -2120,19 +2160,6 @@ class BugReportAdmin(admin.ModelAdmin):
         )
 
 
-def _csv_safe_cell(value):
-    """Neutralise CSV/formula injection in an externally controlled cell.
-
-    A cell beginning with ``= + - @`` or a control char is executed as a formula
-    by Excel/Sheets. Visitor-supplied fields (user agent, email) are attacker
-    controlled, so prefix such cells with a single quote to keep them inert as
-    text. Non-string values pass through unchanged.
-    """
-    if isinstance(value, str) and value and value[0] in ("=", "+", "-", "@", "\t", "\r", "\n"):
-        return "'" + value
-    return value
-
-
 @admin.register(CookieConsentLog)
 class CookieConsentLogAdmin(admin.ModelAdmin):
     """Read-only audit trail for GDPR Article 7(1) cookie consent compliance."""
@@ -2197,13 +2224,11 @@ class CookieConsentLogAdmin(admin.ModelAdmin):
 
     @admin.action(description=_("Export selected as CSV"), permissions=["view"])
     def export_consent_csv(self, request, queryset):
-        import csv
-
         from django.http import HttpResponse
 
         response = HttpResponse(content_type="text/csv")
         response["Content-Disposition"] = 'attachment; filename="cookie_consent_log.csv"'
-        writer = csv.writer(response)
+        writer = safe_csv_writer(response)
         writer.writerow(
             [
                 "Timestamp",
@@ -2224,8 +2249,8 @@ class CookieConsentLogAdmin(admin.ModelAdmin):
                     log.timestamp.strftime("%Y-%m-%d %H:%M:%S"),
                     log.get_action_display(),
                     log.ip_address or "",
-                    _csv_safe_cell(log.user_agent),
-                    _csv_safe_cell(log.user.email if log.user_id else ""),
+                    log.user_agent,
+                    log.user.email if log.user_id else "",
                     log.session_key,
                     d.get("analytics", False),
                     d.get("marketing", False),

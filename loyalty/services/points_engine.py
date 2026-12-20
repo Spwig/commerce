@@ -22,6 +22,12 @@ from loyalty.services.tiering_service import TieringService
 
 logger = logging.getLogger(__name__)
 
+# An order earns its points once it is paid in full. Unpaid, part paid and pending orders earn
+# nothing yet; refunded ones give theirs back (see loyalty.signals).
+PAID = "paid"
+# A closed order earns nothing, even if it reads paid
+CLOSED_STATUSES = ("cancelled", "refunded")
+
 
 class PointsEngine:
     """
@@ -99,7 +105,41 @@ class PointsEngine:
         self, order, member: LoyaltyMember, admin_user=None
     ) -> LoyaltyTransaction | None:
         """
-        Award points for an order and create transaction.
+        Award the points of a fully paid order to its customer, once per order.
+
+        The order is read again under a row lock, so that awards made at the same moment (the
+        payment, the till, a webhook) wait for each other, and the later ones find the first.
+
+        Args:
+            order: Order model instance
+            member: LoyaltyMember of the order's customer
+            admin_user: Optional admin user for audit
+
+        Returns:
+            The order's earn transaction, the one recorded earlier if the order has already
+            earned, or None if it earns nothing
+        """
+        from orders.models import Order
+
+        with transaction.atomic():
+            order = Order.objects.select_for_update().get(pk=order.pk)
+
+            earned = self.order_earn_transaction(order)
+            if earned is not None:
+                logger.debug(f"Order {order.order_number} has already earned its points")
+                return earned
+
+            if not self.order_can_earn(order) or member.customer_id != order.user_id:
+                logger.info(f"Order {order.order_number} earns no points")
+                return None
+
+            return self._earn_order_points(order, member, admin_user)
+
+    def _earn_order_points(
+        self, order, member: LoyaltyMember, admin_user=None
+    ) -> LoyaltyTransaction | None:
+        """
+        Work out the points of an order and record them. Called with the order locked.
 
         Args:
             order: Order model instance
@@ -160,7 +200,8 @@ class PointsEngine:
             description += f" ({rule_names})"
 
         with transaction.atomic():
-            # Create transaction
+            # Recorded against the order: order_earn_transaction finds it by this, and so does
+            # the reversal when the order is refunded or cancelled
             txn = LoyaltyTransaction.objects.create(
                 member=member,
                 transaction_type=LoyaltyTransaction.TYPE_EARN,
@@ -195,6 +236,31 @@ class PointsEngine:
             )
 
         return txn
+
+    def order_can_earn(self, order) -> bool:
+        """
+        Whether an order earns points now: paid in full, not closed, and bought by a customer.
+
+        A till sale without a customer is recorded under the cashier who rang it up. That is
+        not a purchase of theirs, so it earns them nothing.
+        """
+        if order.payment_status != PAID or order.status in CLOSED_STATUSES:
+            return False
+        if not order.user_id:
+            return False
+        return not (order.channel == "pos" and order.user_id == order.cashier_id)
+
+    def order_earn_transaction(self, order) -> LoyaltyTransaction | None:
+        """Return the transaction an order earned its points with, if it has earned any."""
+        return (
+            LoyaltyTransaction.objects.filter(
+                related_object_type="order",
+                related_object_id=str(order.pk),
+                transaction_type=LoyaltyTransaction.TYPE_EARN,
+            )
+            .order_by("created_at", "pk")
+            .first()
+        )
 
     def award_action_points(
         self, member: LoyaltyMember, action_type: str, metadata: dict = None, admin_user=None
@@ -373,14 +439,19 @@ class PointsEngine:
 
     def _evaluate_rule(self, rule: LoyaltyRule, order, member: LoyaltyMember) -> int:
         """Evaluate a single rule against an order."""
-        # Gift card lines never earn.
+        # Gift card lines and discounts never earn.
         #
         # Buying stored value is not spending: the customer earns when they
         # spend the card on goods, and counting the purchase too pays points
-        # twice for one pound passing through the store. Excluded from the
-        # minimum-order gate as well as the calculation, or a basket only
-        # qualifies because of a gift card it will not earn on.
+        # twice for one pound passing through the store. A discount is money
+        # nobody paid. Excluded from the minimum-order gate as well as the
+        # calculation, or a basket only qualifies because of a gift card or a
+        # price it was not charged.
         earning_base = self._earning_base(order)
+
+        # Nothing paid for the goods, nothing earned: not even under a rule that counts items
+        if earning_base <= 0:
+            return 0
 
         # Check minimum order amount
         if earning_base < rule.min_order_amount:
@@ -410,23 +481,32 @@ class PointsEngine:
 
     def _earning_base(self, order):
         """
-        The part of an order that can earn points.
+        What the customer paid for the goods of an order that earn points.
 
-        ``order.subtotal`` includes gift card lines; this subtracts them. Falls
-        back to the subtotal when the order has no item rows loaded, so a
-        points award never silently becomes zero because of a query shape.
+        The lines (``subtotal``, after any discount on a line) less the gift cards bought and
+        less the order's discounts: vouchers, rewards bought with points, staff discounts.
+        Vouchers never apply to gift card lines (see Cart._calculate_eligible_amount_for_voucher),
+        so all of the discount comes off the goods that earn. Tax and shipping do not earn.
+
+        Paying with a gift card or store credit is paying: the card earned nothing when it was
+        bought, so the goods it pays for earn.
         """
         from decimal import Decimal
 
-        subtotal = order.subtotal.amount
-        gift_card_total = Decimal("0")
+        zero = Decimal("0")
+        gift_card_total = zero
         for item in order.items.select_related("product").all():
+            # The price of a bundle includes its parts
+            if getattr(item, "parent_bundle_id", None):
+                continue
             if getattr(item.product, "product_type", None) == "gift_card":
                 gift_card_total += item.total_price.amount
 
-        if gift_card_total <= 0:
-            return subtotal
-        return max(subtotal - gift_card_total, Decimal("0"))
+        # A preview of the till has no discount on it
+        discount = getattr(order, "discount_amount", None)
+        discount = discount.amount if discount is not None else zero
+
+        return max(order.subtotal.amount - gift_card_total - max(discount, zero), zero)
 
     def _item_matches_scope(self, rule: LoyaltyRule, item) -> bool:
         """Check if an order item matches the rule's scope filters."""

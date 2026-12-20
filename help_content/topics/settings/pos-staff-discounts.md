@@ -53,6 +53,8 @@ Each staff member who uses the POS can have individual discount permissions. By 
 
 5. Click **Save**
 
+Manual discounts given at the till come off the amount the customer is charged. Before 1.9.2 they were recorded on the sale but the customer paid the full price. Check any till sales from earlier versions that used manual discounts.
+
 ### How discount limits work at the POS
 
 When a cashier attempts to apply a discount:

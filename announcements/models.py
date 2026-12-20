@@ -1,8 +1,15 @@
+from django.core.exceptions import ValidationError
 from django.core.validators import MaxValueValidator, MinValueValidator
 from django.db import models
 from django.utils import timezone
 from django.utils.html import strip_tags
 from django.utils.translation import gettext_lazy as _
+
+from core.utils.url_safety import is_safe_link_url, safe_link_url
+
+# Announcement text comes from the "announcement_basic" editor (bold, italic,
+# font colour) and is shown as HTML in the storefront header and modal.
+RICH_FIELDS = ("title", "body")
 
 
 class Announcement(models.Model):
@@ -157,6 +164,32 @@ class Announcement(models.Model):
     def __str__(self):
         return strip_tags(self.title)[:80]
 
+    def clean(self):
+        super().clean()
+        if self.link_type == "custom_url" and not is_safe_link_url(self.custom_url):
+            raise ValidationError(
+                {
+                    "custom_url": _(
+                        "Use a web address (http:// or https://), an email (mailto:), "
+                        "a phone number (tel:) or a path on this store such as /sale/."
+                    )
+                }
+            )
+
+    def save(self, *args, **kwargs):
+        self.sanitize_text()
+        super().save(*args, **kwargs)
+
+    def sanitize_text(self):
+        """Keep only the editor's formatting in the title and body and their translations."""
+        from design.content_sanitizer import sanitize_basic_text, sanitize_translated_fields
+
+        for name in RICH_FIELDS:
+            setattr(self, name, sanitize_basic_text(getattr(self, name)))
+        self.translations = sanitize_translated_fields(
+            self.translations, RICH_FIELDS, sanitize_basic_text
+        )
+
     def is_expired(self):
         """Check if this announcement has expired."""
         if self.expires_at is None:
@@ -166,6 +199,10 @@ class Announcement(models.Model):
     def is_visible(self):
         """Check if this announcement should be displayed (enabled and not expired)."""
         return self.is_enabled and not self.is_expired()
+
+    def get_visibility_rule_groups(self):
+        """The visibility rule groups targeting this announcement (for ``visibility.service``)."""
+        return self.visibility_rules
 
     def get_resolved_url(self):
         """Resolve the link URL based on link_type and references."""
@@ -178,5 +215,6 @@ class Announcement(models.Model):
         elif self.link_type == "page" and self.page_reference:
             return self.page_reference.get_absolute_url()
         elif self.link_type == "custom_url" and self.custom_url:
-            return self.custom_url
+            # Only web, mailto, tel or on-store links, even if an older one was stored.
+            return safe_link_url(self.custom_url) or None
         return None

@@ -147,7 +147,21 @@ class Theme(models.Model):
             return features.get("dark_mode", False)
         return False
 
+    def clean(self):
+        """Refuse a manifest whose tokens aren't plain CSS values."""
+        from design.services.token_validation import validate_theme_tokens
+
+        super().clean()
+        validate_theme_tokens(self.manifest)
+
     def save(self, *args, **kwargs):
+        # The tokens are written into the store's CSS and every email's: plain values only
+        update_fields = kwargs.get("update_fields")
+        if update_fields is None or "manifest" in update_fields:
+            from design.services.token_validation import validate_theme_tokens
+
+            validate_theme_tokens(self.manifest)
+
         # Ensure only one default theme
         if self.is_default:
             Theme.objects.filter(is_default=True).exclude(pk=self.pk).update(is_default=False)
@@ -265,7 +279,7 @@ class Theme(models.Model):
 
         from django.conf import settings
 
-        from .theme_version_manager import ThemeVersionManager
+        from .theme_version_manager import ThemeVersionManager, theme_package_members
 
         logger = logging.getLogger(__name__)
 
@@ -275,9 +289,10 @@ class Theme(models.Model):
                 temp_path = os.path.join(temp_dir, "extracted")
                 os.makedirs(temp_path, exist_ok=True)
 
-                # Extract ZIP to temp
+                # Extract ZIP to temp: the theme's own file types only, and nothing
+                # that names a path outside the folder (refuses the package).
                 with zipfile.ZipFile(self.package_file.path, "r") as zip_ref:
-                    zip_ref.extractall(temp_path)
+                    zip_ref.extractall(temp_path, members=theme_package_members(zip_ref))
 
                 # Use ThemeVersionManager to install version
                 result = ThemeVersionManager.install_theme_version(
@@ -336,10 +351,27 @@ class Theme(models.Model):
                     # 2. Auto-generate tokens.css from tokens.json
                     if tokens_json_path.exists():
                         try:
-                            from design.services.token_css_generator import generate_tokens_css
+                            import json as _json
 
+                            from design.services.token_css_generator import generate_tokens_css
+                            from design.services.token_validation import (
+                                remove_unsafe_theme_tokens,
+                            )
+
+                            # Only plain CSS values reach the stylesheet, whatever the
+                            # package's tokens.json says
+                            safe_tokens, removed = remove_unsafe_theme_tokens(
+                                _json.loads(tokens_json_path.read_text())
+                            )
+                            if removed:
+                                logger.warning(
+                                    "Left %d unsafe token(s) out of theme %s: %s",
+                                    len(removed),
+                                    self.slug,
+                                    ", ".join(removed),
+                                )
                             tokens_css_content = generate_tokens_css(
-                                tokens_json_path,
+                                safe_tokens,
                                 self.name,
                                 dark_mode_enabled=self.supports_dark_mode,
                             )
@@ -540,6 +572,25 @@ class ThemeBranding(models.Model):
         if self.theme:
             return f"Branding for {self.theme.name}"
         return "Default Branding"
+
+    def clean(self):
+        """Refuse tokens that aren't plain CSS values."""
+        from design.services.token_validation import validate_branding_tokens
+
+        super().clean()
+        validate_branding_tokens(self)
+
+    def save(self, *args, **kwargs):
+        # The tokens are written into the store's CSS and every email's: plain values only
+        from design.services.token_validation import (
+            BRANDING_TOKEN_FIELDS,
+            validate_branding_tokens,
+        )
+
+        update_fields = kwargs.get("update_fields")
+        if update_fields is None or set(update_fields) & set(BRANDING_TOKEN_FIELDS):
+            validate_branding_tokens(self)
+        super().save(*args, **kwargs)
 
     # CSS prefix mapping for token fields
     # Maps field_name (without _tokens suffix) to CSS prefix
@@ -749,7 +800,11 @@ class ThemeBranding(models.Model):
 
         self.generated_css = "\n".join(css_parts)
         self.css_hash = hashlib.md5(self.generated_css.encode()).hexdigest()[:8]
-        self.save()
+        if self._state.adding:
+            self.save()
+        else:
+            # Only the CSS changed: the tokens it was made from were checked when saved
+            self.save(update_fields=["generated_css", "css_hash", "updated_at"])
 
         return self.generated_css
 

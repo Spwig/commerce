@@ -16,13 +16,13 @@ Usage in your admin change_form.html:
 {% endcomment %}
 
 {% if has_translation_support and translation_object_id %}
-{% load i18n static %}
+{% load i18n static script_json %}
 <script type="application/json" id="translation-editor-init-config" nonce="{{ request.csp_nonce }}">
 {
     "modelType": "{{ translation_model_type|escapejs }}",
     "objectId": {{ translation_object_id }},
-    "availableLanguages": {{ available_languages_json|safe }},
-    "translatableFields": {{ translatable_fields|safe }},
+    "availableLanguages": {{ available_languages_json|script_json }},
+    "translatableFields": {{ translatable_fields|script_json }},
     "lockEndpoint": "{% url 'translations_api:toggle_lock' %}",
     "i18n": {
         "saved": "{% trans 'Saved' %}",

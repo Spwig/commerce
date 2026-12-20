@@ -17,8 +17,9 @@ resolve the same key for a dual-audience signature.
 
 Private keys are stored Fernet-encrypted with a key derived from Django's
 SECRET_KEY, matching payment_providers/utils/encryption.py. Caveat, same as
-payment credentials: rotating SECRET_KEY orphans the private keys — rotate keys
-(agentic_rotate_keys, later) rather than the platform secret.
+payment credentials: changing SECRET_KEY orphans the private keys unless they are
+re-encrypted with manage.py rotate_secret_key — rotate keys (agentic_rotate_keys,
+later) rather than the platform secret.
 """
 
 from __future__ import annotations

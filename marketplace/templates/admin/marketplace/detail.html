@@ -1,5 +1,5 @@
 {% extends "admin/base_site.html" %}
-{% load i18n static %}
+{% load i18n static script_json %}
 
 {% block title %}{{ component.name }} | {{ site_title|default:_('Site Admin') }} | Spwig{% endblock %}
 
@@ -340,7 +340,7 @@
     "detailBaseUrl": "/{{ LANGUAGE_CODE }}/admin/marketplace/",
     "csrfToken": "{{ csrf_token }}",
     "componentSlug": "{{ component.slug|escapejs }}",
-    "reviewsSummary": {{ component.reviews_summary_json|safe }},
+    "reviewsSummary": {{ component.reviews_summary_json|script_json }},
     "ratingCount": {{ component.rating_count|default:"0" }}
 }
 </script>

@@ -107,6 +107,20 @@ Rules define how customers earn points:
    - **Points Expire Days** — Number of days after earning before points expire (leave blank for no expiry)
    - **Start / End Date** — Restrict the rule to a date range
 
+#### When purchases earn points
+
+Spend and Item rules award points once an order is **paid in full**: online when the payment goes through, at the till when the sale is completed, and for orders paid by bank transfer or cash on delivery when you mark them as paid. An order that is unpaid, partly paid or still waiting for its payment earns nothing yet.
+
+Points are worked out on what the customer paid for the goods: the item prices less the order's discounts, such as vouchers and rewards. Tax, shipping and gift cards bought in the order don't earn points. A gift card earns when it is spent, so paying with a gift card or store credit earns like any other payment.
+
+An order earns its points once, however often it is marked as paid. Refunding it in full or cancelling it takes the points back. A till sale made without choosing a customer earns nothing, not even for the cashier.
+
+#### When points expire
+
+Points expire as the **Points Expire Days** of the rule that earned them say. Each lot of points expires on its own, and only the part that is still unspent expires. Expiry reminders follow the same rules.
+
+Expiry only applies from the 1.9.2 upgrade onwards. After upgrading, run `expiry_backlog` from your Spwig folder with `docker compose exec shop python manage.py expiry_backlog` to see what would expire first, then `expiry_backlog --apply` to let it happen.
+
 ### Step 3: Set Up Rewards
 
 Rewards are what customers can redeem their points for:
@@ -169,6 +183,10 @@ You can manually add or deduct points for any member:
 5. Click **Save**
 
 The adjustment is recorded as a transaction and is visible in the member's transaction history.
+
+### Cancelling a redemption
+
+Open **Redemptions**, select the redemptions, and choose **Cancel selected redemptions**. The member's points are refunded and the redemption is cancelled. For a reward with a fixed store-credit value, the credit is also taken back off the member's wallet and shown as a reversal in their wallet history (before Spwig 1.9.2, cancelling or expiring these rewards did nothing). A credit the member has already spent blocks the cancel, because it can't be taken back. The redemption records which staff member cancelled it. A redemption that expires is reversed the same way.
 
 ## Campaigns
 

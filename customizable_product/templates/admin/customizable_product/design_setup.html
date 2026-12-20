@@ -1,5 +1,5 @@
 {% extends "admin/base_site.html" %}
-{% load i18n static %}
+{% load i18n static script_json %}
 
 {% block title %}{% trans "Design Editor Setup" %} | {{ product.name }} | Spwig{% endblock %}
 
@@ -427,7 +427,7 @@
 
 <!-- Embedded data for JS -->
 <script type="application/json" id="design-setup-data">
-{{ setup_data_json|safe }}
+{{ setup_data_json|script_json }}
 </script>
 
 <script src="{% static 'media_library/js/upload-queue.js' %}" defer></script>

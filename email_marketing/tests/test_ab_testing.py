@@ -1,6 +1,7 @@
 """A/B testing engine: deterministic bucketing, variant sends, winner decision."""
 
 from datetime import timedelta
+from unittest import mock
 
 from django.utils import timezone
 
@@ -104,7 +105,16 @@ class StartTests(_ABBase):
         test = self._test(segment=seg, sample_percent=20)  # 20% of 2 ≈ 0 in test
         self._variant(test, "A", "A")
         self._variant(test, "B", "B")
-        self.assertEqual(ab_testing.start_ab_test(test).get("error"), "audience_too_small")
+        # Bucketing hashes the test's id and each subscriber's random UUID, so with only two
+        # subscribers both could land in the test band now and then and the start succeed.
+        # Fixed values make it deterministic: one goes to variant A, the other to the
+        # holdout, so variant B has nobody.
+        first, second = seg.members.order_by("email")
+        values = {first.pk: 0.05, second.pk: 0.9}
+        with mock.patch.object(
+            ab_testing, "_bucket_value", side_effect=lambda _test_id, sub_id: values[sub_id]
+        ):
+            self.assertEqual(ab_testing.start_ab_test(test).get("error"), "audience_too_small")
 
     def test_refuses_with_fewer_than_two_variants(self):
         seg = self._segment_with(20)

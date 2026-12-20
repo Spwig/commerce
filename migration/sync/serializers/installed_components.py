@@ -21,6 +21,16 @@ from pathlib import Path
 from django.conf import settings
 from django.db import transaction
 
+from design import theme_version_manager as tvm
+from design.theme_version_manager import (
+    THEME_SLUG_RE,
+    InvalidThemePackage,
+    InvalidThemeVersion,
+    is_theme_file_allowed,
+    is_valid_theme_version,
+    theme_package_members,
+)
+
 from .base import CollectionSyncSerializer
 
 logger = logging.getLogger(__name__)
@@ -72,6 +82,56 @@ DEPENDENCY_FIELDS = [
 # Max inline package size (50MB for themes, most are ~2-5MB)
 MAX_PACKAGE_SIZE = 50 * 1024 * 1024
 
+# Most a synced package may unpack to (guards against ZIP bombs).
+MAX_EXTRACTED_SIZE = 200 * 1024 * 1024
+
+# Provider integrations are Python code that the store imports and runs.
+INTEGRATION_TYPES = (
+    "shipping_provider",
+    "email_provider",
+    "sms_provider",
+    "exchange_rate_provider",
+    "payment_provider",
+    "product_feed_provider",
+    "terminal_provider",
+    "seo_generator_provider",
+    "translation_provider",
+)
+
+
+class UnsafeComponentPackage(ValueError):
+    """A synced component or package that is refused (bad name, version or contents)."""
+
+
+def _is_template_file(name) -> bool:
+    """A utility's template files are HTML templates only."""
+    return Path(str(name)).suffix.lower() == ".html"
+
+
+def _theme_version_dir(slug, version) -> Path:
+    """The theme version folder (the theme rules: plain slug, SemVer, inside the theme)."""
+    try:
+        _theme_dir, version_dir = tvm.theme_version_dir(slug, version)
+    except InvalidThemeVersion as error:
+        raise UnsafeComponentPackage(str(error)) from error
+    return version_dir
+
+
+def check_synced_component_identity(ctype, slug, version=None):
+    """Refuse a synced component whose type, slug or version could not name a folder safely.
+
+    The type must be a known component type, the slug a plain name and the
+    version (when a package is installed) SemVer: they become folder names.
+    """
+    from component_updates.models import ComponentRegistry
+
+    if ctype not in dict(ComponentRegistry.COMPONENT_TYPES):
+        raise UnsafeComponentPackage(f"Unknown component type {ctype!r}")
+    if not isinstance(slug, str) or THEME_SLUG_RE.fullmatch(slug) is None:
+        raise UnsafeComponentPackage(f"Invalid component name {slug!r}")
+    if version is not None and not is_valid_theme_version(version):
+        raise UnsafeComponentPackage(f"Invalid component version {version!r}")
+
 
 def _get_components_data_root():
     return Path(settings.BASE_DIR) / "components_data"
@@ -90,13 +150,38 @@ def _zip_directory(dir_path):
     return buffer.read()
 
 
-def _extract_zip_to(zip_data, target_dir):
-    """Extract zip bytes into target directory."""
+def _resolves_within(path: Path, root: Path) -> bool:
+    try:
+        return path.resolve().is_relative_to(root.resolve())
+    except (OSError, RuntimeError):
+        return False
+
+
+def _extract_zip_to(zip_data, target_dir, allowed=is_theme_file_allowed, root=None):
+    """Extract a synced package into ``target_dir``, keeping only allowed file types.
+
+    Uses the theme package rules: the whole package is refused if a member has an
+    absolute path, a drive letter, a ".." part or is a link; members whose names
+    ``allowed`` rejects are left out. ``target_dir`` must stay inside ``root``
+    (links followed), and the package may not unpack to more than MAX_EXTRACTED_SIZE.
+    """
     target = Path(target_dir)
-    target.mkdir(parents=True, exist_ok=True)
-    buffer = io.BytesIO(zip_data)
-    with zipfile.ZipFile(buffer, "r") as zf:
-        zf.extractall(target)
+    root = Path(root) if root is not None else target
+    try:
+        with zipfile.ZipFile(io.BytesIO(zip_data), "r") as zf:
+            members = theme_package_members(zf, allowed=allowed)
+            if sum(info.file_size for info in members) > MAX_EXTRACTED_SIZE:
+                raise UnsafeComponentPackage("Package unpacks to more than the size limit")
+            if target.is_symlink():
+                target.unlink()
+            if not _resolves_within(target, root):
+                raise UnsafeComponentPackage("Package folder is outside the components folder")
+            target.mkdir(parents=True, exist_ok=True)
+            zf.extractall(target, members=members)
+    except InvalidThemePackage as error:
+        raise UnsafeComponentPackage(str(error)) from error
+    except zipfile.BadZipFile as error:
+        raise UnsafeComponentPackage("Package is not a valid ZIP file") from error
 
 
 class InstalledComponentsSerializer(CollectionSyncSerializer):
@@ -242,18 +327,7 @@ class InstalledComponentsSerializer(CollectionSyncSerializer):
             return None
 
         # Integration providers
-        integration_types = [
-            "shipping_provider",
-            "email_provider",
-            "sms_provider",
-            "exchange_rate_provider",
-            "payment_provider",
-            "product_feed_provider",
-            "terminal_provider",
-            "seo_generator_provider",
-            "translation_provider",
-        ]
-        if ctype in integration_types:
+        if ctype in INTEGRATION_TYPES:
             int_dir = components_root / "integrations" / ctype / slug / "current"
             if int_dir.exists():
                 resolved = int_dir.resolve()
@@ -354,6 +428,7 @@ class InstalledComponentsSerializer(CollectionSyncSerializer):
 
         ctype = item["component_type"]
         slug = item["slug"]
+        check_synced_component_identity(ctype, slug)
 
         existing = ComponentRegistry.objects.filter(
             component_type=ctype,
@@ -399,16 +474,34 @@ class InstalledComponentsSerializer(CollectionSyncSerializer):
             ver.save()
 
     def _import_package(self, comp, package):
-        """Import filesystem package for a component."""
+        """Install a synced component's files, refusing anything unsafe (UnsafeComponentPackage).
+
+        Themes and utilities are unpacked with the theme package rules (plain
+        relative paths, no links, only their file types, SemVer version folder).
+        Provider integrations are Python code the store would run; a sync carries
+        no signature to check them by, so their code is never copied: the
+        provider is installed from the Marketplace instead.
+        """
         components_root = _get_components_data_root()
         ctype = comp.component_type
         slug = comp.slug
         version = comp.current_version
 
+        if not isinstance(package, dict):
+            raise UnsafeComponentPackage("Invalid package")
         source = package.get("source")
         if source == "too_large":
             logger.warning(f"Skipping large package for {ctype}/{slug}")
             return
+
+        path_type = package.get("path_type") if source == "directory" else None
+        if ctype in INTEGRATION_TYPES or path_type == "integration":
+            raise UnsafeComponentPackage(
+                f"Provider code for {slug} is not copied by a sync; "
+                "install it from the Marketplace on this store"
+            )
+
+        check_synced_component_identity(ctype, slug, version)
 
         if source == "package_file" and ctype == "theme":
             # Theme with stored package: save as package_file then extract
@@ -417,37 +510,37 @@ class InstalledComponentsSerializer(CollectionSyncSerializer):
             return
 
         if source == "directory":
-            path_type = package.get("path_type")
-
-            if path_type == "theme":
+            if path_type == "theme" and ctype == "theme":
                 raw = base64.b64decode(package["data"])
-                target = components_root / "static" / "design" / "themes" / slug / version
-                _extract_zip_to(raw, str(target))
+                target = _theme_version_dir(slug, version)
+                _extract_zip_to(raw, str(target), root=tvm.THEMES_STATIC)
                 self._create_symlink(target.parent / "current", target)
 
-            elif path_type == "integration":
-                raw = base64.b64decode(package["data"])
-                int_ctype = package.get("component_type", ctype)
-                target = components_root / "integrations" / int_ctype / slug / f"v{version}"
-                _extract_zip_to(raw, str(target))
-                self._create_symlink(target.parent / "current", target)
-
-            elif path_type == "utility":
+            elif path_type == "utility" and ctype in ("widget", "utility", "element"):
                 # Static files
                 static_data = package.get("static")
                 if static_data:
                     raw = base64.b64decode(static_data)
-                    target = components_root / "static" / "utilities" / slug / f"v{version}"
-                    _extract_zip_to(raw, str(target))
+                    static_root = components_root / "static" / "utilities"
+                    target = static_root / slug / f"v{version}"
+                    _extract_zip_to(raw, str(target), root=static_root)
                     self._create_symlink(target.parent / "current", target)
 
                 # Template files
                 tmpl_data = package.get("templates")
                 if tmpl_data:
                     raw = base64.b64decode(tmpl_data)
-                    target = components_root / "templates" / "utilities" / slug / f"v{version}"
-                    _extract_zip_to(raw, str(target))
+                    templates_root = components_root / "templates" / "utilities"
+                    target = templates_root / slug / f"v{version}"
+                    _extract_zip_to(
+                        raw, str(target), allowed=_is_template_file, root=templates_root
+                    )
                     self._create_symlink(target.parent / "current", target)
+
+            elif path_type is not None:
+                raise UnsafeComponentPackage(
+                    f"A {path_type!r} package does not belong to a {ctype!r} component"
+                )
 
     def _install_theme_package(self, comp, raw_zip, components_root, version):
         """Install a theme from its package file ZIP."""
@@ -456,15 +549,17 @@ class InstalledComponentsSerializer(CollectionSyncSerializer):
         # Save as package_file on the Theme model if it exists
         if comp.theme:
             theme = comp.theme
+
+            # Extract to theme directory (theme package rules, inside the themes
+            # folder) first: a refused package is not kept either.
+            target = _theme_version_dir(comp.slug, version)
+            _extract_zip_to(raw_zip, str(target), root=tvm.THEMES_STATIC)
+
             theme.package_file.save(
                 f"{comp.slug}-{version}.zip",
                 ContentFile(raw_zip),
                 save=False,
             )
-
-            # Extract to theme directory
-            target = components_root / "static" / "design" / "themes" / comp.slug / version
-            _extract_zip_to(raw_zip, str(target))
             self._create_symlink(target.parent / "current", target)
 
             # Update extracted_path
@@ -473,9 +568,15 @@ class InstalledComponentsSerializer(CollectionSyncSerializer):
 
     @staticmethod
     def _create_symlink(link_path, target_path):
-        """Create or replace a symlink atomically."""
+        """Point ``link_path`` (e.g. "current") at a sibling version folder, atomically.
+
+        The link is relative (just the version folder's name), so it can only
+        lead to a folder next to it, wherever the components folder is mounted.
+        """
         link = Path(link_path)
         target = Path(target_path)
+        if target.parent != link.parent:
+            raise UnsafeComponentPackage("A component link may only point at a sibling version")
 
         link.parent.mkdir(parents=True, exist_ok=True)
 
@@ -484,7 +585,7 @@ class InstalledComponentsSerializer(CollectionSyncSerializer):
         try:
             if temp_link.is_symlink() or temp_link.exists():
                 temp_link.unlink()
-            temp_link.symlink_to(target)
+            temp_link.symlink_to(target.name)
             temp_link.replace(link)
         except Exception:
             if temp_link.is_symlink() or temp_link.exists():

@@ -20,6 +20,8 @@
   const result = document.getElementById('gc-result');
   const amount = document.getElementById('gc-amount');
   const meta = document.getElementById('gc-meta');
+  const reserved = document.getElementById('gc-reserved');
+  const reservedAmount = document.getElementById('gc-reserved-amount');
   const error = document.getElementById('gc-error');
 
   function getCsrfToken() {
@@ -37,6 +39,7 @@
     if (!code) return;
 
     result.hidden = true;
+    reserved.hidden = true;
     error.hidden = true;
 
     try {
@@ -57,8 +60,14 @@
       }
 
       const card = data.gift_card || data;
-      const balance = card.current_balance || {};
+      // What can be spent: the balance less what an order being paid holds on it
+      const balance = card.available_balance || card.current_balance || {};
       amount.textContent = `${balance.amount ?? ''} ${balance.currency ?? ''}`.trim();
+      const held = card.held_amount || {};
+      if (Number(held.amount) > 0) {
+        reservedAmount.textContent = `${held.amount} ${held.currency ?? ''}`.trim();
+        reserved.hidden = false;
+      }
       meta.textContent = card.expires_at ? new Date(card.expires_at).toLocaleDateString() : '';
       result.hidden = false;
     } catch (err) {

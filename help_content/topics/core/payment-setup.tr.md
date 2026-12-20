@@ -1,133 +1,151 @@
 ---
-title: Ödeme Ayarları
+title: Ödeme Kurulumu
 ---
 
-Ödeme sağlayıcıları, mağazanızı ödeme ağ geçitlerine bağlayarak, müşterilerinizin ödeme sırasında kredi kartlarını, dijital cüzdanları ve diğer ödeme yöntemlerini kabul edebilmesini sağlar. Spwig, birden fazla sağlayıcıyı aynı anda destekleyerek müşterilerinize esnek ödeme seçenekleri sunar.
+Ödeme sağlayıcıları, mağazanızı ödeme ağ geçitlerine bağlayarak ödeme sırasında kredi kartları, dijital cüzdanlar ve diğer ödeme yöntemlerini kabul etmenizi sağlar. Spwig, aynı anda birden fazla sağlayıcıyı destekleyerek müşterilerinize esnek ödeme seçenekleri sunar.
 
 ![Ödeme sağlayıcıları](/static/core/admin/img/help/payment-setup/payment-dashboard.webp)
 
-## Mevcut Sağlayıcılar
+## Kullanılabilir Sağlayıcılar
 
 | Sağlayıcı | Açıklama |
 |----------|-------------|
-| **Stripe** | Kredi kartları, Apple Pay, Google Pay ve 135+ döviz |
-| **PayPal** | PayPal bakiyesi, kredi/borc kartları ve Daha Sonra Öde seçenekleri |
-| **Airwallex** | Çarşaf ticaretine yönelik optimize edilmiş çok dövizli ödemeler |
-| **Square** | Entegre POS desteğiyle yüz yüze ve çevrimiçi ödemeler |
-| **Revolut** | Rekabetçi FX oranlarıyla hızlı Avrupa ödemeleri |
+| **Stripe** | Kredi kartları, Apple Pay, Google Pay ve 135+ para birimi |
+| **PayPal** | PayPal bakiyesi, kredi/banka kartları ve Sonra Öde seçenekleri |
+| **Airwallex** | Sınır ötesi ticaret için optimize edilmiş çoklu para birimi ödemeleri |
+| **Square** | Entegre POS desteği ile yüz yüze ve çevrimiçi ödemeler |
+| **Revolut** | Rekabetçi döviz kurlarıyla hızlı Avrupa ödemeleri |
 
-## Sağlayıcıyı Bağlama
+## Bir Sağlayıcıyı Bağlama
 
-**Ayarlar > Ödeme Sağlayıcıları**'na gidin ve **Sağlayıcıyı Bağla**'ya tıklayarak kurulum asistanını başlatın.
+**Ayarlar > Ödeme Sağlayıcıları** bölümüne gidin ve kurulum sihirbazını başlatmak için **Sağlayıcı Bağla**'ya tıklayın.
 
-### Adım 1: Sağlayıcı Seçin
+### Adım 1: Sağlayıcı Seçimi
 
-Mevcut ödeme sağlayıcılarından birini seçin. Her kart, sağlayıcının desteklediği özellikler ve bölgeleri gösterir.
+Kullanılabilir ödeme sağlayıcılarından birini seçin. Her kart, sağlayıcının desteklediği özellikleri ve bölgeleri gösterir.
 
 ### Adım 2: Kurulum Talimatları
 
 Sağlayıcıya özel kurulum kılavuzunu inceleyin. Bu şunları içerir:
-- Sağlayıcı ile bir hesap oluşturmak (eğer yoksa)
-- Sağlayıcının paneline girerek API kimlik bilgilerinizi nerede bulabileceğinizi
-- Herhangi bir önkoşul (örneğin, iş doğrulaması)
+- Sağlayıcıyla hesap oluşturma (eğer hesabınız yoksa)
+- API kimlik bilgilerinizi sağlayıcının panelinde nerede bulacağınız
+- Ön koşullar (ör. iş doğrulaması)
 
-### Adım 3: Kimlik Bilgilerini Girin
+### Adım 3: Kimlik Bilgilerini Girme
 
 API kimlik bilgilerinizi girin:
-- **API Anahtarı / Gizli Anahtar** — Sağlayıcının paninden alınan kimlik bilgileriniz
-- **Ödeme Modu** — Müşterilerin ödeme formuyla nasıl etkileşime geçeceği:
+- **API Anahtarı / Gizli Anahtar** — Sağlayıcının panelinden aldığınız kimlik doğrulama bilgileriniz
+- **Ödeme Modu** — Müşterilerin ödeme formuyla nasıl etkileşime gireceğini seçin:
 
 | Mod | Açıklama |
 |------|-------------|
-| **Barındırılmış** | Müşteriler, sağlayıcının ödeme sayfasına yönlendirilir (örneğin, Stripe Checkout). En basit kurulum, sağlayıcı tarafından PCI uygunluğu yönetilir. |
-| **Entegre** | Ödeme formu, ödeme sayfasına doğrudan entegre edilir. Daha akıcı deneyim, ancak sağlayıcının JavaScript SDK'sı gereklidir. |
+| **Hosted** | Müşteriler sağlayıcının ödeme sayfasına yönlendirilir (ör. Stripe Checkout). En basit kurulum, PCI uyumluluğu sağlayıcı tarafından yönetilir. |
+| **Integrated** | Ödeme formu doğrudan ödeme sayfanıza gömülür. Sorunsuz deneyim, ancak sağlayıcının JavaScript SDK'sı gerektirir. |
 
-- **Deneme / Yaşam Modu** — Test için deneme modunda başlayın, hazırsanız canlı moduna geçin
+- **Test Modu** — Test anahtarlarıyla başlayın veya test modunu kapatıp canlı anahtarlarınızı girin. Yalnızca açık olan mod için anahtarlara ihtiyacınız vardır.
+- **Webhook Gizli Anahtarı** — Burada isteğe bağlıdır. Daha sonra ekleyebilirsiniz, bkz. [Webhooks](#webhooks).
 
-### Adım 4: Bağlantıyı Test Et
+### Adım 4: Bağlantıyı Test Etme
 
-**Bağlantıyı Test Et**'e tıklayarak kimlik bilgilerinizin geçerli olup olmadığını doğrulayın. Asistan şu şeyleri kontrol eder:
+Kimlik bilgilerinizin geçerli olduğunu doğrulamak için **Bağlantıyı Test Et**'e tıklayın. Sihirbaz şunları kontrol eder:
 - API anahtarı kimlik doğrulaması
 - Hesap izinleri
-- Webhook uç noktası erişilebilirliği
 
-### Adım 5: Ayarla ve Kaydet
+### Adım 5: Yapılandırma ve Kaydetme
 
 Sağlayıcı ayarlarını tamamlayın:
 - **Aktif** — Sağlayıcıyı etkinleştirin veya devre dışı bırakın
-- **Varsayılan Sağlayıcı** — Ödeme sırasında ana ödeme yöntemi olarak ayarlayın
-- **Gösterilecek Ad** — Müşterilere ödeme sırasında gösterilecek ad
-- **Sıra Numarası** — Ödeme sağlayıcılarının ödeme sırasında görünüm sırasını kontrol eder (düşük numaralar önce görünür)
+- **Varsayılan Sağlayıcı** — Ödeme sırasında birincil ödeme yöntemi olarak ayarlayın
+- **Görünen Ad** — Müşterilere ödeme sırasında gösterilen ad
+- **Sıralama Sırası** — Sağlayıcıların ödeme sırasında göründüğü sırayı kontrol eder (düşük sayılar önce görünür)
 
-## Ödeme Panosu
+## Bir Hesabın Anahtarlarını Değiştirme
 
-**Ayarlar > Ödeme Panosu**'na gidin ve ödeme faaliyetlerinizin genel bir görünümü alın:
+Bağlı bir sağlayıcıyı istediğiniz zaman değiştirebilirsiniz, örneğin bir anahtarı yenilemek, bir webhook gizli anahtarı eklemek veya testten canlı ödemelere geçmek için:
 
-### Yapılacak İşler
+1. **Ayarlar > Ödeme Sağlayıcıları** bölümüne gidin ve hesabı açın
+2. **Kimlik Bilgilerini Yeniden Yapılandır**'a tıklayın
+3. Değişen bilgileri girin. Kaydedilmiş anahtarlar gösterilmez. Kaydedilmiş anahtarı korumak için bir alanı boş bırakın.
+4. **Devam Et**'e tıklayın, bağlantıyı test edin ve değişikliklerinizi kaydedin
+
+Siparişler, iadeler ve seçtiğiniz ödeme yöntemleri hesapla birlikte kalır.
+
+> **Not:** Yalnızca aynı sağlayıcı hesabının anahtarlarını kullanın. Farklı bir hesaba geçmek için onu yeni bir sağlayıcı olarak bağlayın ve eski olanı kapatın. Daha sonra eski siparişleri hâlâ iade edebilirsiniz.
+
+## Ödeme Paneli
+
+Ödeme etkinliğinizin genel görünümü için **Ayarlar > Ödeme Paneli** bölümüne gidin:
+
+### Gerekli İşlemler
 
 Üstteki uyarı kartları, dikkat gerektiren sorunları vurgular:
-- **Başarısız İşlemler** — İşlem yapılamayan ödemeler
-- **Bekleyen Yakalama** — Yakalanmayı bekleyen onaylanmış ödemeler
+- **Başarısız İşlemler** — İşlenemeyen ödemeler
+- **Bekleyen Yakalamalar** — Yakalama bekleyen onaylanmış ödemeler
 - **Bağlantı Hataları** — Bağlantı sorunları olan sağlayıcılar
 
 ### Gelir Analitiği
 
-- **Gelir Grafiği** — Zaman içinde ödeme hacminin görsel analizi, gün, hafta veya ay bazında gruplandırılmış
+- **Gelir Grafiği** — Zamanla ödeme miktarının görsel analizi, gün, hafta veya ay olarak gruplandırılır
 - **Performans Metrikleri** — Toplam gelir, başarı oranı, ortalama işlem değeri ve iade oranı
-- **Sağlayıcı Karşılaştırması** — Bağlantılı her sağlayıcı için yan yana performans kartları
+- **Sağlayıcı Karşılaştırması** — Her bir bağlı sağlayıcı için yan yana performans kartları
 
-### İşlem Ayrıştırması
+### İşlem Açıklaması
 
-- **Durum Dağılımı** — Tamamlanmış, bekleyen, başarısız ve iade edilen işlem sayıları
-- **Ödeme Yöntemi Karışımı** — Müşterilerin en çok kullandığı ödeme yöntemleri (kredi kartı, PayPal, dijital cüzdanlar)
+- **Durum Dağılımı** — Tamamlanan, bekleyen, başarısız ve iade edilen işlem sayıları
+- **Ödeme Yöntemi Karışımı** — Müşterilerin en çok kullandığı ödeme yöntemleri (kredi kartı, PayPal, dijital cüzdan)
 
 ## Ödeme Yöntemlerini Yönetme
 
-Her sağlayıcı farklı ödeme yöntemlerini destekler. Ülkeye göre belirli yöntemleri etkinleştirebilir ya da devre dışı bırakabilirsiniz:
+Her bir sağlayıcı farklı ödeme yöntemlerini destekler. Ülke bazında belirli yöntemleri etkinleştirebilir ya da devre dışı bırakabilirsiniz:
 
 1. Bir sağlayıcının yapılandırma sayfasına gidin
-2. **Ödeme Yöntemleri** bölümüne kaydırın
-3. Bireysel yöntemleri açıp kapatın
-4. Ülkeye göre kontrolleri kullanarak yöntemleri belirli pazarlara sınırlayın
+2. **Ödeme Yöntemleri** bölümünü bulun ve aşağıya doğru kaydırın
+3. Bireysel yöntemleri açıp kapatabilirsiniz
+4. Yöntemleri belirli pazarlara sınırlamak için ülke düzeyi kontrolleri kullanın
 
-Bir ödeme yöntemi bir bölgede popüler ama başka bir bölgede değilse bu çok yararlıdır (örneğin, Hollanda'da iDEAL, Belçika'da Bancontact).
+Bu, bir ödeme yöntemini bir bölgede popüler hale getirirken diğerinde popüler hale getirmemek için yararlıdır (örneğin, Hollanda'da iDEAL, Belçika'da Bancontact).
 
 ## Webhook'lar
 
-Webhooks, mağazanızı ödeme sağlayıcısıyla gerçek zamanlı olarak senkronize tutar.
-
-Aşağıdaki olayları işler:
+Webhook'lar, ödeme sağlayıcınızla mağazanızızı gerçek zamanlı senkronize eder. Aşağıdaki olayları işler:
 - Ödeme tamamlandı veya başarısız oldu
-- İadeler işlendi
-- Dispute ve chargeback açıldı
-- Abonelik yenilenmeleri
+- İade işlemlerinin yapılması
+- Müzakere ve geri ödeme açıldı
+- Abonelik yenilemeleri
 
-### Otomatik Ayar
+### Webhook Kurulumu
 
-Bir sağlayıcıyı bağladığınızda, Spwig otomatik olarak bir webhook uç noktasını sağlayıcıyla kaydeder. Webhook URL'si sağlayıcının yapılandırma sayfasında referans olarak görüntülenir.
+Webhook'u sağlayıcınızın dashboardsında kurarız:
+
+1. Kurulum sihirbazının son adımının gösterdiği **webhook URL**'sini kopyalayın
+2. Sağlayıcınızın dashboardsında bir webhook oluşturun ve URL'yi yapıştırın
+3. Sağlayıcınız bir imza anahtarı verdiyse, onu kopyalayın
+4. **Ayarlar > Ödeme Sağlayıcıları** altındaki hesapta, **Güvenlik Anahtarını Yeniden Yapılandır**'a tıklayıp, **webhook anahtarını** olarak girin
+
+Test modu ve canlı ödemeler için ayrı ayrı webhook'lar gerekir.
 
 ### Webhook İzleme
 
-Her gelen webhook, aşağıdaki bilgilerle birlikte kaydedilir:
+Her bir gelen webhook aşağıdaki bilgilerle kaydedilir:
 - **Olay türü** (örneğin, payment_intent.succeeded)
 - **Zaman damgası** ve işleme durumu
-- **Payload**, hata ayıklama için
+- Hata ayıklaması için **veri**
 
-Bir webhook işleme başarısız olursa, hata olarak kaydedilir ve bunu inceleyebilirsiniz.
+Eğer bir webhook işlenemezse, hata olarak kaydedilir ve inceleyebilirsiniz.
 
 ## Birden Fazla Sağlayıcı Kullanma
 
-Aynı anda birden fazla ödeme sağlayıcısını bağlayabilirsiniz:
+Birden fazla ödeme sağlayıcısını aynı anda bağlayabilirsiniz:
 
-- **Varsayılan Sağlayıcı** — Ödeme sırasında varsayılan olarak seçilen sağlayıcı. Sağlayıcının yapılandırmasında bir sağlayıcıyı varsayılan olarak işaretleyin.
-- **Sıra Numarası** — Ödeme sırasında görüntülenme sırasını kontrol eder. Müşteriler tüm aktif sağlayıcıları görür ve tercih ettiklerini seçebilir.
-- **Yedekleme** — Bir sağlayıcıda kesinti yaşanırsa, müşteriler hâlâ alternatif bir sağlayıcı kullanarak ödeme yapabilir.
+- **Varsayılan Sağlayıcı** — Ödeme sırasında varsayılan olarak seçilen sağlayıcı. Yapılandırmasında bir sağlayıcıyı varsayılan olarak belirleyin.
+- **Sıralama Sırası** — Ödeme sırasında görüntülenme sırasını kontrol eder. Müşteriler tüm aktif sağlayıcıları görür ve tercih edilenini seçebilir.
+- **Yedekleme** — Bir sağlayıcı arızaya uğradığında, müşteriler alternatif bir sağlayıcı ile ödeme yapmaya devam edebilir.
 
 ## İpuçları
 
-- Başlamak için **Stripe** veya **PayPal** kullanın — bunlar en geniş ödeme yöntemlerini ve bölgelerini kapsar.
-- **Test ortamı** kullanarak canlıya geçmeden önce test işlemleri yapın. Her sağlayıcı belgelerinde test kart numaraları vardır.
-- **Birden fazla sağlayıcıyı** etkinleştirin, böylece bir sağlayıcıda sorun yaşanırsa müşterilere alternatif ödeme seçeneği sunulur.
-- Tercih ettiğiniz sağlayıcının **düşük bir sıralama numarası** ayarlayın, böylece ödeme sırasında ilk olarak görünecektir.
-- Haftada bir **Ödeme Panelini** izleyin, başarısız işlemleri ve bağlantı sorunlarını erken tespit edin.
-- API kimlik bilgilerinizi güvenli tutun — veritabanında şifrelenerek saklanırlar ancak hiçbir zaman paylaşilmemelidir.
+- **Stripe** veya **PayPal** ile başlayın — en geniş ödeme yöntemleri ve bölgelerini kapsar.
+- Canlıya geçmeden önce test işlemlerini işlemek için **sandbox/test modu**'nu kullanın. Her bir sağlayıcının dokümantasyonunda test kart numaraları vardır.
+- Müşterilerin bir sağlayıcı sorun olduğunda alternatif bir ödeme seçeneği olmak üzere **birden fazla sağlayıcı** etkinleştirin.
+- Tercih edilen sağlayıcınız için **düşük sıralama sırası** ayarlayın, böylece ödeme sırasında ilk sırada görünür.
+- Başarısız işlemleri ve bağlantı sorunlarını erken yakalamak için ödeme dashboardsunu haftada bir kez izleyin.
+- API kimlik bilgilerinizi güvenli tutun — veritabanında şifrelenmiştir ancak asla paylaşılmamalıdır.

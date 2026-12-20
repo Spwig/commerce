@@ -57,6 +57,7 @@ COMM_PREF_FIELDS = [
     "email_verified_at",
     "sms_verified",
     "sms_verified_at",
+    "sms_verified_phone",
     "consent_source",
     "consent_ip",
     "consent_user_agent",
@@ -383,6 +384,12 @@ class CustomersSerializer(CollectionSyncSerializer):
         for field in COMM_PREF_FIELDS:
             if field in item:
                 setattr(pref, field, item[field])
+
+        # A store before 1.9.2 exports no verified number. As when such a store upgrades
+        # (accounts migration 0004), a verified customer stays verified for the number on
+        # their profile, which was imported before this.
+        if pref.sms_verified and "sms_verified_phone" not in item:
+            pref.sms_verified_phone = pref.current_sms_number()
 
         # Do NOT set unsubscribe_token — auto-generated on save, must be unique
         pref.save()

@@ -5,8 +5,43 @@ Renders widgets server-side for the header/footer builder preview.
 Uses the same templates as the storefront to ensure visual consistency.
 """
 
+import logging
+
 from django.contrib.auth.models import AnonymousUser
 from django.template.loader import render_to_string
+from django.utils.html import format_html
+from django.utils.translation import gettext as _
+
+logger = logging.getLogger(__name__)
+
+# Config keys that hold HTML in widget templates (text/custom content, map embeds).
+_HTML_CONFIG_KEYS = ("text", "content", "map_embed")
+
+
+def widget_types() -> frozenset:
+    """The widget types the storefront can render."""
+    from design.header_footer_models import Widget
+
+    return frozenset(key for key, _label in Widget.WIDGET_TYPES)
+
+
+def sanitize_preview_config(config) -> dict:
+    """Clean a widget config for the builder preview the way the storefront does.
+
+    The builder previews placements other staff saved, inside the admin, so HTML
+    in a config is cleaned and a custom widget's script is never included.
+    """
+    from design.content_sanitizer import ContentSanitizer
+
+    config = dict(config) if isinstance(config, dict) else {}
+    sanitizer = ContentSanitizer(tier="C")
+    for key in _HTML_CONFIG_KEYS:
+        if key not in config:
+            continue
+        value = config[key]
+        config[key] = sanitizer.sanitize_html(value) if isinstance(value, str) else ""
+    config.pop("javascript", None)
+    return config
 
 
 class MockWidget:
@@ -32,13 +67,23 @@ class WidgetPreviewRenderer:
         Returns:
             Rendered HTML string
         """
+        if widget_type not in widget_types():
+            return self._error_html()
+
+        config = sanitize_preview_config(config)
         context = self._build_context(widget_type, config, request)
         template_path = f"design/widgets/{widget_type}.html"
 
         try:
             return render_to_string(template_path, context, request=request)
-        except Exception as e:
-            return f'<div class="widget-preview-error">Preview unavailable: {str(e)}</div>'
+        except Exception:
+            # The error text can carry config values: log it, show a fixed message.
+            logger.exception("Widget preview failed for widget type %s", widget_type)
+            return self._error_html()
+
+    @staticmethod
+    def _error_html():
+        return format_html('<div class="widget-preview-error">{}</div>', _("Preview unavailable."))
 
     def _build_context(self, widget_type, config, request):
         """

@@ -1112,6 +1112,7 @@ class CustomerSubscriptionAdmin(admin.ModelAdmin):
         "cancel_subscriptions",
         "pause_subscriptions",
         "resume_subscriptions",
+        "approve_as_grandfathered",
     ]
 
     def subscription_id_short(self, obj):
@@ -1183,6 +1184,11 @@ class CustomerSubscriptionAdmin(admin.ModelAdmin):
 
     total_amount_paid_display.short_description = _("Total Paid")
 
+    # Changes subscriptions: only for staff who may change them (subscriptions "change",
+    # which the payments category grants at "full"), never "view" access
+    @admin.action(
+        permissions=["change"], description=_("Cancel selected subscriptions at period end")
+    )
     def cancel_subscriptions(self, request, queryset):
         """Bulk cancel subscriptions"""
         from .manager import SubscriptionManager
@@ -1209,8 +1215,9 @@ class CustomerSubscriptionAdmin(admin.ModelAdmin):
             level="success",
         )
 
-    cancel_subscriptions.short_description = _("Cancel selected subscriptions at period end")
-
+    # Changes subscriptions: only for staff who may change them (subscriptions "change",
+    # which the payments category grants at "full"), never "view" access
+    @admin.action(permissions=["change"], description=_("Pause selected subscriptions"))
     def pause_subscriptions(self, request, queryset):
         """Bulk pause subscriptions"""
         from .manager import SubscriptionManager
@@ -1233,8 +1240,9 @@ class CustomerSubscriptionAdmin(admin.ModelAdmin):
             request, f"Successfully paused {paused_count} subscription(s)", level="success"
         )
 
-    pause_subscriptions.short_description = _("Pause selected subscriptions")
-
+    # Changes subscriptions: only for staff who may change them (subscriptions "change",
+    # which the payments category grants at "full"), never "view" access
+    @admin.action(permissions=["change"], description=_("Resume selected subscriptions"))
     def resume_subscriptions(self, request, queryset):
         """Bulk resume subscriptions"""
         from .manager import SubscriptionManager
@@ -1257,7 +1265,52 @@ class CustomerSubscriptionAdmin(admin.ModelAdmin):
             request, f"Successfully resumed {resumed_count} subscription(s)", level="success"
         )
 
-    resume_subscriptions.short_description = _("Resume selected subscriptions")
+    @admin.action(
+        permissions=["change"],
+        description=_("Approve plan and product as grandfathered"),
+    )
+    def approve_as_grandfathered(self, request, queryset):
+        """Approve the plan and product of subscriptions held (or marked) for review as
+        grandfathered: they renew on that pairing, and a hold is lifted. Each approval is
+        recorded in the admin history."""
+        import logging
+
+        from .manager import SubscriptionManager
+
+        approved = 0
+        for subscription in queryset.select_related("plan", "product"):
+            try:
+                manager = SubscriptionManager(subscription.payment_provider_account)
+                if not manager.approve_grandfathered_pairing(subscription, request.user):
+                    continue
+            except Exception:
+                logging.getLogger(__name__).exception(
+                    f"Approving subscription {subscription.subscription_id} failed"
+                )
+                self.message_user(
+                    request,
+                    _("Could not approve subscription %(id)s.")
+                    % {"id": str(subscription.subscription_id)[:8]},
+                    level=messages.ERROR,
+                )
+                continue
+            approved += 1
+            self.log_change(
+                request,
+                subscription,
+                str(
+                    _("Approved plan %(plan)s with product %(product)s as grandfathered")
+                    % {
+                        "plan": subscription.plan.name,
+                        "product": subscription.product.name if subscription.product else "-",
+                    }
+                ),
+            )
+        self.message_user(
+            request,
+            _("%(count)d subscription(s) approved as grandfathered.") % {"count": approved},
+            level=messages.SUCCESS,
+        )
 
     def change_view(self, request, object_id, form_url="", extra_context=None):
         """Override to pass dashboard stats to template"""

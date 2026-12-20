@@ -23,6 +23,13 @@ def _detail_url(customer_id):
     return f"/api/pos/customers/{customer_id}/"
 
 
+def _confirm_email(user):
+    """The customer confirmed their address: the till lists only such accounts."""
+    from allauth.account.models import EmailAddress
+
+    EmailAddress.objects.create(user=user, email=user.email, primary=True, verified=True)
+
+
 # ============================================================
 # TestCustomerSearch
 # ============================================================
@@ -39,6 +46,7 @@ class TestCustomerSearch:
             last_name="Doe",
             is_staff=False,
         )
+        _confirm_email(customer)
         response = pos_client.get(SEARCH_URL, {"q": "jane.doe@example"})
         data = assert_pos_success(response)
 
@@ -53,6 +61,7 @@ class TestCustomerSearch:
             last_name="Montoya",
             is_staff=False,
         )
+        _confirm_email(customer)
         response = pos_client.get(SEARCH_URL, {"q": "Alejandro"})
         data = assert_pos_success(response)
 
@@ -73,6 +82,7 @@ class TestCustomerSearch:
             last_name="User",
             is_staff=False,
         )
+        _confirm_email(customer)
         CustomerProfile.objects.update_or_create(
             user=customer, defaults={"phone": "+1-555-987-6543"}
         )
@@ -120,11 +130,17 @@ class TestCustomerCreate:
 
     def test_email_dedup(self, pos_client, site_settings):
         """Creating with an existing email returns the existing customer (200, not 201)."""
+        from allauth.account.models import EmailAddress
+
         existing = UserFactory(
             email="dedup@example.com",
             first_name="Existing",
             last_name="Customer",
             is_staff=False,
+        )
+        # Only an account that confirmed the address gets the walk-in's sales.
+        EmailAddress.objects.create(
+            user=existing, email=existing.email, primary=True, verified=True
         )
         response = pos_client.post(
             CREATE_URL,

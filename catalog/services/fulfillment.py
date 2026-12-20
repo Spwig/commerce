@@ -833,14 +833,20 @@ class FulfillmentService:
             return cached if cached != "NONE" else None
 
         try:
-            from address_autocomplete.services import AutocompleteClient
+            from address_autocomplete.services import INTERNAL_TIER, AutocompleteClient
 
             client = AutocompleteClient()
             result = client.autocomplete(
                 query=address_string,
                 country_bias=order.shipping_country,
                 limit=1,
+                user_tier=INTERNAL_TIER,
             )
+
+            if result.get("error"):
+                # No answer this time (busy, over the limit, unreachable): don't remember it
+                # as an address that can't be found
+                return None
 
             if result.get("suggestions"):
                 centroid = result["suggestions"][0].get("centroid")

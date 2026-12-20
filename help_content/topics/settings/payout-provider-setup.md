@@ -233,6 +233,10 @@ When you process a payout, Spwig automatically selects the appropriate provider 
 
 You can configure multiple accounts for the same provider (e.g., two PayPal accounts for different regions). Spwig selects the first active account that matches the payment method. To control which account is used, reorder them in the admin list or set only one as active.
 
+### Removing a provider account
+
+An account that has sent payouts or received webhook events can't be deleted, because Spwig needs it to look up and refund those payouts. Switch it off instead. A payout that was sent before is only ever sent again through the same account.
+
 ## Testing Payout Integration
 
 Always test your provider integration before processing live payments to affiliates.
