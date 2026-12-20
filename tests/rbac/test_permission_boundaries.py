@@ -20,6 +20,7 @@ from django.test import Client
 from django.urls import reverse
 from rest_framework.test import APIClient
 
+from accounts.services.email_ownership import confirm_email
 from design.models import DesignToken, Menu
 from loyalty.models import (
     LoyaltyBadge,
@@ -38,6 +39,7 @@ from tests.factories import (
     OrderFactory,
     PageFactory,
     POSStaffDiscountFactory,
+    POSTerminalFactory,
     ProductFactory,
     UserFactory,
     VoucherFactory,
@@ -77,8 +79,15 @@ def _customer_sync(client):
     return response.status_code, CUSTOMER_EMAIL in response.content.decode()
 
 
+def _till_customer():
+    """A customer the till lists: the till shows only customers who confirmed their email."""
+    customer = UserFactory(username="jane", email=CUSTOMER_EMAIL)
+    confirm_email(customer)
+    return customer
+
+
 def test_the_pos_api_needs_a_role_with_pos_access(content_staff, staff_with_role, owner):
-    UserFactory(username="jane", email=CUSTOMER_EMAIL)
+    _till_customer()
     everything_but_pos = staff_with_role("manager", dict.fromkeys(PERMISSION_CATEGORIES, "full"))
     cashier = staff_with_role("cashier", {})
     _set_pos_access(cashier, True)
@@ -90,7 +99,7 @@ def test_the_pos_api_needs_a_role_with_pos_access(content_staff, staff_with_role
 
 
 def test_losing_pos_access_takes_effect_without_signing_out(staff_with_role):
-    UserFactory(username="jane", email=CUSTOMER_EMAIL)
+    _till_customer()
     cashier = staff_with_role("cashier", {})
     _set_pos_access(cashier, True)
     client = _token_client(cashier)
@@ -164,17 +173,19 @@ def test_pos_managers_create_limits_for_staff_but_not_for_the_owner(
 
 
 def _authenticate_terminal(user):
-    """What a customer display's WebSocket answers to a terminal signed in as ``user``."""
+    """What a customer display's WebSocket answers to a till signed in as ``user`` on it."""
     answers = []
 
     async def send_json(message):
         answers.append(message["type"])
 
+    terminal = POSTerminalFactory()
     consumer = DisplayConsumer()
-    consumer.terminal_uuid = "test-terminal"
+    consumer.terminal_uuid = str(terminal.uuid)
     consumer.is_terminal = False
     consumer.send_json = send_json
-    token = MobileAuthTokenFactory(user=user).token
+    MobileAuthTokenFactory(user=user, device_id=f"pos-{terminal.uuid}", refresh=True)
+    token = MobileAuthTokenFactory(user=user, device_id=f"pos-{terminal.uuid}").token
     async_to_sync(consumer.receive_json)({"type": "AUTHENTICATE_TERMINAL", "token": token})
     return answers, consumer.is_terminal
 

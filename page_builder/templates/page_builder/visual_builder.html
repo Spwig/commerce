@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-{% load i18n static translation_tags %}
+{% load i18n static translation_tags script_json %}
 {% get_current_language as LANGUAGE_CODE %}
 <html lang="{{ LANGUAGE_CODE|default:'en' }}" data-theme="{{ admin_theme|default:'light' }}">
 <head>
@@ -23,6 +23,9 @@
 
     <!-- Admin Base Styles (contains shared components like tabs) -->
     <link rel="stylesheet" href="{% static 'core/admin/css/admin-base.css' %}">
+    <!-- Admin dialogs and toasts (AdminModal), which this page's scripts use -->
+    <link rel="stylesheet" href="{% static 'core/admin/css/admin-toast.css' %}">
+    <script src="{% static 'core/admin/js/admin-modal.js' %}"></script>
 
     <!-- Page Builder Admin Styles (Applied globally) -->
     <link rel="stylesheet" href="{% static 'page_builder/css/visual-builder.css' %}">
@@ -477,7 +480,7 @@
     {
         "csrfToken": "{{ csrf_token }}",
         "adminTheme": "{{ admin_theme|default:'light' }}",
-        "pageData": {{ page_data_json|safe }},
+        "pageData": {{ page_data_json|script_json }},
         "colorPickerTranslations": {
             "selectColor": "{% trans 'Select Color' %}",
             "presets": "{% trans 'Presets' %}",
@@ -495,12 +498,12 @@
             "brandCss": "{{ brand_css_url|default:'' }}",
             "formBuilderCss": "{% static 'form_builder/css/form_frontend.css' %}"
         },
-        "allElementsData": {{ all_elements_data_json|safe }},
-        "elementMetadata": {{ element_metadata_json|safe }},
+        "allElementsData": {{ all_elements_data_json|script_json }},
+        "elementMetadata": {{ element_metadata_json|script_json }},
         "adminPrefix": "{{ admin_pb_prefix }}"
     }
     </script>
-    {% if icon_registry_json %}<script type="application/json" id="icon-picker-registry">{{ icon_registry_json|safe }}</script>{% endif %}
+    {% if icon_registry_json %}<script type="application/json" id="icon-picker-registry">{{ icon_registry_json|script_json }}</script>{% endif %}
     <script src="{% static 'page_builder/js/builder-init.js' %}"></script>
 </body>
 </html>

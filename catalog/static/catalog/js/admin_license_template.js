@@ -18,12 +18,19 @@
       if (!pattern) return;
 
       // Simple client-side preview (actual generation happens server-side)
-      let previewText = pattern;
+      // Field values are escaped before any markup is added around them.
+      let previewText = AdminUtils.escapeHtml(pattern);
       if (prefix) {
-        previewText = previewText.replace(/{PREFIX}/g, '<strong>' + prefix + '</strong>');
+        previewText = previewText.replace(
+          /{PREFIX}/g,
+          () => '<strong>' + AdminUtils.escapeHtml(prefix) + '</strong>'
+        );
       }
       if (suffix) {
-        previewText = previewText.replace(/{SUFFIX}/g, '<strong>' + suffix + '</strong>');
+        previewText = previewText.replace(
+          /{SUFFIX}/g,
+          () => '<strong>' + AdminUtils.escapeHtml(suffix) + '</strong>'
+        );
       }
 
       // Highlight placeholders

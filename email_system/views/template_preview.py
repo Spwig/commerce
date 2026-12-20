@@ -10,13 +10,19 @@ from django.contrib.admin.views.decorators import staff_member_required
 from django.http import HttpResponse, JsonResponse
 from django.shortcuts import get_object_or_404, render
 from django.utils.encoding import force_str
+from django.utils.html import escape
 from django.utils.translation import gettext as _
 from django.views.decorators.http import require_http_methods
 
+from core.decorators import MONACO_EDITOR_CSP, allow_csp_sources
 from email_system.models import EmailTemplate, EmailTemplateTranslation
 from email_system.services.email_sender import EmailSendingService
 from email_system.services.sample_data import SampleDataProvider
-from email_system.views.access import marketing_only_newsletters
+from email_system.views.access import (
+    marketing_only_newsletters,
+    may_change_template,
+    owner_changes_credential_templates,
+)
 from staff_roles.decorators import requires_category_access
 from translations.models import SiteLanguage
 
@@ -30,7 +36,7 @@ def _inject_spwig_footer(html_body: str, context: dict = None) -> str:
     This footer is injected programmatically after MJML compilation so that
     merchants cannot remove it by editing templates.
     """
-    shop_url = context.get("shop_url", "") if context else ""
+    shop_url_escaped = escape(context.get("shop_url", "") if context else "")
 
     footer_html = f'''
     <!-- Spwig Branding Footer - Programmatically Injected -->
@@ -39,7 +45,7 @@ def _inject_spwig_footer(html_body: str, context: dict = None) -> str:
         <td style="padding:15px 0 10px 0;text-align:center;">
           <hr style="border:none;border-top:1px solid #e5e7eb;margin:0 0 12px 0;" />
           <a href="https://spwig.com" style="color:#6b7280;text-decoration:none;font-size:11px;font-family:system-ui,-apple-system,BlinkMacSystemFont,sans-serif;" target="_blank">
-            <img src="{shop_url}/static/email_system/img/spwig-favicon.png" alt="Spwig" width="12" height="12" style="vertical-align:middle;margin-right:4px;" />
+            <img src="{shop_url_escaped}/static/email_system/img/spwig-favicon.png" alt="Spwig" width="12" height="12" style="vertical-align:middle;margin-right:4px;" />
             Powered by Spwig
           </a>
         </td>
@@ -53,6 +59,7 @@ def _inject_spwig_footer(html_body: str, context: dict = None) -> str:
         return html_body + footer_html
 
 
+@allow_csp_sources(MONACO_EDITOR_CSP)
 @staff_member_required
 @requires_category_access("email", "marketing")
 @marketing_only_newsletters
@@ -94,8 +101,9 @@ def template_preview(request, template_id):
 
     # Render template directly
     from django.template import Context, Template
-    from mjml.mjml2html import mjml_to_html
 
+    from email_system.services.mjml_compiler import compile_mjml
+    from email_system.services.template_renderer import inject_theme_css
     from email_system.services.theme_integration import ThemeIntegrationService
 
     error = None
@@ -116,27 +124,12 @@ def template_preview(request, template_id):
         theme_context = theme_service.get_email_context()
         sample_data["theme"] = theme_context
 
-        # Inject theme CSS into MJML
-        mjml_content = template.html_content
-        if "<mj-head>" in mjml_content:
-            mjml_content = mjml_content.replace(
-                "</mj-head>", f"  <mj-style>\n{theme_css}\n  </mj-style>\n</mj-head>"
-            )
-        else:
-            mj_head = f"""  <mj-head>
-    <mj-style>
-{theme_css}
-    </mj-style>
-  </mj-head>
-"""
-            mjml_content = mjml_content.replace("<mjml>", f"<mjml>\n{mj_head}")
-
-        # Apply variables
-        mjml_template = Template(mjml_content)
-        mjml_rendered = mjml_template.render(Context(sample_data))
+        # Apply variables, then add the theme's CSS: it is never read as template code
+        mjml_template = Template(template.html_content)
+        mjml_rendered = inject_theme_css(mjml_template.render(Context(sample_data)), theme_css)
 
         # Convert MJML to HTML
-        result = mjml_to_html(mjml_rendered)
+        result = compile_mjml(mjml_rendered)
         if result.get("errors"):
             error_messages = [f"{err.get('line')}:{err.get('message')}" for err in result["errors"]]
             raise ValueError(f"MJML validation errors: {'; '.join(error_messages)}")
@@ -229,9 +222,22 @@ def template_preview(request, template_id):
         "available_variables": available_variables,
         "viewing_translation": viewing_translation,
         "translation_exists": translation_exists,
+        # Staff other than the owner can't change a template whose emails carry credentials
+        "owner_only": not may_change_template(request.user, base_template.template_type),
     }
 
     return render(request, "admin/email_system/template_preview.html", context)
+
+
+def _sandbox_preview(response):
+    """Let the admin frame a template preview, and stop anything in it from running.
+
+    Staff write template HTML, and the preview is served from the admin's own
+    origin: the sandbox gives it an opaque origin with no scripts, forms or popups.
+    """
+    policy = {"frame-ancestors": ["'self'"], "sandbox": [True]}
+    response._csp_replace = policy
+    response._csp_replace_ro = policy
 
 
 @staff_member_required
@@ -276,8 +282,9 @@ def template_preview_html(request, template_id):
 
     # Render template directly
     from django.template import Context, Template
-    from mjml.mjml2html import mjml_to_html
 
+    from email_system.services.mjml_compiler import compile_mjml
+    from email_system.services.template_renderer import inject_theme_css
     from email_system.services.theme_integration import ThemeIntegrationService
 
     try:
@@ -289,27 +296,12 @@ def template_preview_html(request, template_id):
         theme_context = theme_service.get_email_context()
         sample_data["theme"] = theme_context
 
-        # Inject theme CSS into MJML
-        mjml_content = template.html_content
-        if "<mj-head>" in mjml_content:
-            mjml_content = mjml_content.replace(
-                "</mj-head>", f"  <mj-style>\n{theme_css}\n  </mj-style>\n</mj-head>"
-            )
-        else:
-            mj_head = f"""  <mj-head>
-    <mj-style>
-{theme_css}
-    </mj-style>
-  </mj-head>
-"""
-            mjml_content = mjml_content.replace("<mjml>", f"<mjml>\n{mj_head}")
-
-        # Apply variables
-        mjml_template = Template(mjml_content)
-        mjml_rendered = mjml_template.render(Context(sample_data))
+        # Apply variables, then add the theme's CSS: it is never read as template code
+        mjml_template = Template(template.html_content)
+        mjml_rendered = inject_theme_css(mjml_template.render(Context(sample_data)), theme_css)
 
         # Convert MJML to HTML
-        result = mjml_to_html(mjml_rendered)
+        result = compile_mjml(mjml_rendered)
         if result.get("errors"):
             error_messages = [f"{err.get('line')}:{err.get('message')}" for err in result["errors"]]
             raise ValueError(f"MJML validation errors: {'; '.join(error_messages)}")
@@ -321,21 +313,18 @@ def template_preview_html(request, template_id):
         response = HttpResponse(html_body, content_type="text/html")
         # Remove X-Frame-Options to allow iframe display
         response.xframe_options_exempt = True
-        # Override CSP frame-ancestors to allow same-origin iframe embedding
-        response._csp_replace = {"frame-ancestors": ["'self'"]}
-        response._csp_replace_ro = {"frame-ancestors": ["'self'"]}
+        _sandbox_preview(response)
         return response
 
     except Exception as e:
         logger.error(f"Template HTML preview error: {e}", exc_info=True)
         response = HttpResponse(
-            f'<div style="padding: 20px; color: red;">Error: {str(e)}</div>',
+            f'<div style="padding: 20px; color: red;">Error: {escape(str(e))}</div>',
             content_type="text/html",
             status=500,
         )
         response.xframe_options_exempt = True
-        response._csp_replace = {"frame-ancestors": ["'self'"]}
-        response._csp_replace_ro = {"frame-ancestors": ["'self'"]}
+        _sandbox_preview(response)
         return response
 
 
@@ -441,6 +430,7 @@ def template_variables(request, template_id):
 @staff_member_required
 @requires_category_access("email", "marketing")
 @marketing_only_newsletters
+@owner_changes_credential_templates
 @require_http_methods(["GET", "POST"])
 def edit_translation(request, template_id, language_code):
     """

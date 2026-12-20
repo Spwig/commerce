@@ -8,18 +8,41 @@ Run with: python manage.py check --deploy
 from django.conf import settings
 from django.core.checks import Error, Tags, Warning, register
 
+from core.secret_key import is_published_email_encryption_key, is_published_secret_key
+
+NEW_KEY_COMMAND = "python -c 'import secrets; print(secrets.token_urlsafe(50))'"
+
 
 @register(Tags.security, deploy=True)
 def check_secret_key(app_configs, **kwargs):
-    """Verify SECRET_KEY is not using default insecure value"""
+    """Report a SECRET_KEY that is published in Spwig's source code, or short."""
     errors = []
 
-    if "spwig-insecure" in settings.SECRET_KEY:
+    # Settings refuse these with DEBUG off already; this covers a DEBUG run, too.
+    if is_published_secret_key(settings.SECRET_KEY):
         errors.append(
             Error(
-                "SECRET_KEY uses default insecure value",
-                hint="Set SPWIG_SECRET_KEY environment variable to a strong random value",
+                "SECRET_KEY is a value published in Spwig's source code, so anyone can "
+                "sign links and read saved passwords with it",
+                hint=(
+                    f"Set SPWIG_SECRET_KEY to a random value ({NEW_KEY_COMMAND}). A store "
+                    "that already has data must move it to the new key with "
+                    "manage.py rotate_secret_key."
+                ),
                 id="spwig.security.E001",
+            )
+        )
+
+    if is_published_email_encryption_key(getattr(settings, "EMAIL_ENCRYPTION_KEY", None)):
+        errors.append(
+            Error(
+                "EMAIL_ENCRYPTION_KEY is a value published in Spwig's source code, so anyone "
+                "can read the passwords it protects",
+                hint=(
+                    "Set a new EMAIL_ENCRYPTION_KEY, then enter the email, SMS and social "
+                    "account passwords and SSO client secrets again in the admin."
+                ),
+                id="spwig.security.E002",
             )
         )
 
@@ -27,7 +50,7 @@ def check_secret_key(app_configs, **kwargs):
         errors.append(
             Warning(
                 f"SECRET_KEY is too short ({len(settings.SECRET_KEY)} chars, recommended 50+)",
-                hint='Generate a longer key: python -c "from django.core.management.utils import get_random_secret_key; print(get_random_secret_key())"',
+                hint=f"Generate a longer key: {NEW_KEY_COMMAND}",
                 id="spwig.security.W001",
             )
         )

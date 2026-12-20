@@ -440,7 +440,7 @@ class ComponentStoreAdmin(admin.ModelAdmin):
 
         signed_count = 0
         failed_count = 0
-        get_component_signer()
+        get_component_signer(create_keys=True)
 
         for component in queryset:
             # Only sign approved components
@@ -863,7 +863,8 @@ class ThemeAssetInline(admin.TabularInline):
 
     model = ThemeAsset
     extra = 0
-    readonly_fields = ["asset_type", "path", "size", "mime_type"]
+    # The file comes from the installed theme package; it isn't replaced here.
+    readonly_fields = ["asset_type", "path", "file", "size", "mime_type"]
     can_delete = False
 
     def has_add_permission(self, request, obj=None):
@@ -934,6 +935,18 @@ class ThemeAdmin(admin.ModelAdmin):
     )
 
     inlines = [ThemeAssetInline]
+
+    def get_readonly_fields(self, request, obj=None):
+        """Only a superuser may upload or replace a theme package.
+
+        Packages come from the signed marketplace. Activating a theme publishes its
+        files as static files on the store's domain, so the design category (which
+        may edit themes) must not be able to swap the package for one of its own.
+        """
+        readonly = list(super().get_readonly_fields(request, obj))
+        if not request.user.is_superuser:
+            readonly.append("package_file")
+        return readonly
 
     @admin.action(description=_("Sync design tokens for selected themes"))
     def sync_tokens_for_selected(self, request, queryset):
@@ -1034,7 +1047,8 @@ class ThemeAssetAdmin(admin.ModelAdmin):
     list_display = ["path", "theme", "asset_type", "size", "is_critical", "route", "created_at"]
     list_filter = ["asset_type", "is_critical", "theme"]
     search_fields = ["path", "theme__name"]
-    readonly_fields = ["size", "checksum", "mime_type", "created_at"]
+    # The file comes from the installed theme package; it isn't replaced here.
+    readonly_fields = ["file", "size", "checksum", "mime_type", "created_at"]
 
     def has_add_permission(self, request):
         """Assets are auto-created during theme installation"""

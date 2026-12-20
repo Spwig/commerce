@@ -1,142 +1,142 @@
 # Spwig Features
 
-> 280 features · 20 categories. Every entry is derived from real, code-verified capabilities. Auto-generated from the Spwig source code.
+> 270 features · 20 categories. Every entry is derived from real, code-verified capabilities. Auto-generated from the Spwig source code.
 
 ## Categories
 
 - [Product Catalog](#product-catalog) (18)
-- [3D Product Configurator](#3d-product-configurator) (2)
-- [Cart & Checkout](#cart-checkout) (17)
+- [3D Product Configurator](#3d-product-configurator) (3)
+- [Cart & Checkout](#cart-checkout) (19)
 - [Payments](#payments) (13)
 - [Orders & Returns](#orders-returns) (8)
 - [Shipping & Fulfillment](#shipping-fulfillment) (10)
-- [Point of Sale](#point-of-sale) (24)
+- [Point of Sale](#point-of-sale) (21)
 - [Subscriptions & Recurring](#subscriptions-recurring) (7)
 - [Customer Analytics](#customer-analytics) (13)
 - [Marketing & Growth](#marketing-growth) (42)
-- [Email & Communications](#email-communications) (12)
+- [Email & Communications](#email-communications) (10)
 - [Blog & Content](#blog-content) (12)
 - [Design & Storefront](#design-storefront) (16)
 - [Page Builder](#page-builder) (10)
 - [Media Library](#media-library) (5)
 - [Search & Discovery](#search-discovery) (6)
-- [Internationalization](#internationalization) (17)
-- [Agentic Commerce](#agentic-commerce) (8)
+- [Internationalization](#internationalization) (12)
+- [Agentic Commerce](#agentic-commerce) (6)
 - [Enterprise & Security](#enterprise-security) (7)
-- [Platform & Administration](#platform-administration) (33)
+- [Platform & Administration](#platform-administration) (32)
 
 ## Product Catalog
 
-- **Back-in-Stock Alerts** — Customers subscribe to out-of-stock items and are notified once when the item is restocked.
-- **Booking Products** — Sell appointments, classes, rentals, and events with availability checks, slot reservations, rescheduling, cancellations, status transitions, and waitlists.
-- **Custom Designs in Cart & Checkout** — A validated design draft carries its calculated price into the cart and expires automatically if it is not purchased.
+- **Back-in-Stock Alerts** — Customers subscribe to out-of-stock items and are notified once when the product is restocked.
+- **Booking Products** — Sell appointments, classes, rentals, and events with availability checks, slot reservations, confirmations, rescheduling, cancellations, waitlists, and calendar invites.
 - **Custom Fields** — Define and organize extra data fields, grouped per record type, on products, categories, orders, and customer profiles.
-- **Custom Product Setup** — Staff configure which products are customizable, their print surfaces, editor options, starting templates, and design-fee rates.
-- **Design Fee Pricing** — Per-design fees are calculated automatically from the surfaces used, uploaded images, clipart, and text objects.
-- **Digital Downloads** — Deliver purchased digital files through time-limited signed download links.
-- **Gift Cards** — Sell, redeem, and refund funded gift cards with balance lookups and checkout tender.
-- **License Key Management** — Issue license keys, manage device activations against a limit, fire license webhooks, and sync licenses with external providers.
-- **Multi-Warehouse Inventory** — Track and move stock across warehouses with allocation, fulfillment, transfers, damage write-offs, and physical recounts.
-- **Print-Ready Fulfillment Files** — On order, each custom design is locked to an immutable snapshot and composited into print-ready files for production.
-- **Product Dependencies** — Require that a customer already owns or is buying a prerequisite product before a dependent product can be purchased.
-- **Product Design Editor** — Customers personalize products in a canvas editor using text, uploaded images, clipart, and fonts across multiple surfaces.
+- **Customization Setup** — Merchants mark products as customizable and define their print surfaces, dimensions, templates, clipart, fonts, and editor toggles.
+- **Design Fee Pricing** — Design cost is calculated from surfaces used, image uploads, clipart, and text, and carried into the cart price.
+- **Digital Products** — Deliver purchased files through signed URLs with ownership, expiry, rate, and download-count checks, keeping paid assets in private storage.
+- **Gift Cards** — Issue funded gift cards on purchase, redeem them against orders, use them as tender at checkout, and refund unused balances when an order is refunded.
+- **License Key Management** — Generate and bulk-provision license keys, enforce device activation limits and expiry, mirror state to external providers, and dispatch license webhooks.
+- **Multi-Warehouse Fulfillment Routing** — Assign each order line to one or more warehouses by region, priority, proximity, and available stock.
+- **Multi-Warehouse Inventory** — Track and adjust stock across multiple warehouses with allocation, fulfillment, transfers, damage write-offs, recounts, and returns to saleable stock.
+- **Online Design Studio** — Customers personalise products in a storefront canvas editor using text, uploaded images, clipart, and fonts across configured surfaces.
+- **Print-Ready Fulfillment Files** — Each order's design is locked into an immutable snapshot and rendered into print-ready artwork for production, with bulk re-rendering for any that were missed.
+- **Product Dependencies & Gating** — Block purchase of a product until the buyer owns a required prerequisite via a paid purchase, active license, or current cart.
 - **Recycle Bin & Restore** — Deleted fields and groups move to a recycle bin where they can be restored, or permanently removed when no longer needed.
-- **Saved Designs** — Signed-in customers save, reload, update, and delete their own product designs with per-surface thumbnails.
-- **Stock Reservation** — Temporary cart-level stock holds prevent overselling between add-to-cart and checkout.
+- **Saved Designs & Cart Drafts** — Customers save their own designs and carry a validated seven-day draft from the editor into the cart.
+- **Stock Reservation** — Hold stock temporarily from add-to-cart through checkout so items are not oversold while a customer is buying.
 - **Storefront Field Display** — Show selected custom fields to shoppers, grouped and display-formatted, with per-group and per-field storefront visibility control.
 - **Validated Field Entry** — Entered values are coerced and checked against each field's type and rules, with the definition's default applied when no value is set.
 
 ## 3D Product Configurator
 
-- **3D Product Viewer** — Shoppers see a product as an interactive 3D model with the merchant's chosen camera angle, lighting, background, exposure, auto-rotate, and augmented-reality view.
-- **Live 3D Configurator** — As a shopper picks configuration options, the 3D model updates to show the chosen base colors, material finish, textures, swapped parts, and shown or hidden components.
+- **3D Model & Texture Assets** — Upload and manage alternate 3D model files and texture images and bind them to a product's configuration options.
+- **3D Product Viewer** — Show a product as an interactive 3D model with set camera, lighting, environment, shadows, auto-rotate, and augmented-reality viewing.
+- **Live 3D Product Configurator** — Shoppers pick configuration options and the 3D model updates in real time — colors, materials, surface finish, swapped parts, and shown/hidden parts.
 
 ## Cart & Checkout
 
-- **Booking Checkout** — Converts booking cart items into confirmed booking records against the order when the order is placed.
-- **Cart Recommendations** — An empty or active cart shows labelled, deduplicated recommendation sections including recently viewed, related, on-sale, trending, and featured products.
-- **Checkout & Order Placement** — Customers enter shipping and billing addresses, choose shipping and payment, and a validated cart is converted into an order with final totals.
-- **Checkout & Order Placement** — Turns a validated cart into a placed order, capturing shipping and billing addresses, checking readiness, and re-pricing the total at placement before committing the order.
-- **Gift Card & Split-Tender Payment** — Gift card and wallet balances are applied against the order total so only the remaining amount is charged to the payment provider.
-- **Gift Card & Store Credit Payment** — Buyers can pay with gift-card balance or wallet credit as held tenders, combine them with a gateway charge for the remainder, and have fully-covered orders settle without a card charge.
-- **Guest & Account Checkout** — Buyers can check out as a guest or create an account during checkout, and guests can still view their own order confirmation afterward.
-- **Payment Method Selection** — Shows payment providers available for the buyer's resolved country and currency and records the selected provider for the checkout.
-- **Session & User Carts** — Shoppers build a cart as a guest or logged-in user, with items, quantities, and currency kept consistent and anonymous carts merged into the account on login.
-- **Shipping & Pickup Selection** — Shows the shipping methods and in-store pickup options available for the destination with rule-adjusted rates and delivery estimates, and records the buyer's choice.
-- **Shipping Calculation** — The cart returns the shipping methods available for the destination with rule-adjusted costs and estimated delivery dates, ready to select at checkout.
-- **Subscription Checkout** — Creates recurring subscriptions from subscription cart lines when the order is placed, linked to the originating order.
-- **Tax & Order Totals** — Calculates the order subtotal, voucher discount, shipping cost, and address-based jurisdictional tax into a final total stored on the cart.
-- **Tax Calculation** — Carts compute destination-based tax per line and on shipping, with one-click regional presets like EU VAT.
-- **Voucher & Discount Codes** — Applies discount vouchers to the cart and re-validates each one with usage tracking when the order is placed, aborting the order if any voucher is no longer valid.
-- **Voucher Application** — Customers apply or remove discount codes at checkout, with currency, usage-limit, combination, sale-item, and minimum-order rules enforced.
-- **Wishlists** — Customers keep multiple named wishlists with notes and priority, share them via public link, and move saved items into the cart.
+- **Agent-Channel Checkout (UCP)** — An external agent can open and cancel a verified checkout session from supplied line items and buyer data.
+- **Booking Checkout** — Booking-product cart lines become confirmed booking records when the order is placed.
+- **Cart Recommendations & Recently Viewed** — An empty cart shows labelled recommendation sections — recently viewed, related, on-sale, trending, and featured fallbacks.
+- **Checkout** — A checkout session captures addresses, shipping, and payment, recalculates totals, verifies order-readiness, and converts the cart into an order under lock.
+- **Checkout & Order Placement** — Shoppers move from cart to a placed order with re-priced totals, stock allocation under lock, and automatic retry or cleanup of unpaid attempts.
+- **Gift Card & Wallet Payment** — Gift-card and wallet tenders are held against the checkout and offset the amount due, and payment providers are filtered to those valid for the destination, currency, and amount.
+- **Gift Card & Wallet Payment** — Gift-card and store-credit balances are held against the amount due and settle the order without a gateway charge when they cover the total.
+- **Guest Checkout** — Customers can check out without an account using temporary shipping and billing addresses stored on the session.
+- **Guest Checkout** — Buyers can complete a purchase without an account, optionally create one during checkout, and still view their own order confirmation.
+- **Payment Method Selection** — Only payment providers valid for the buyer's country, currency, and amount are offered, and the chosen one is saved to the checkout.
+- **Session & User Carts** — Anonymous carts merge into the customer's account on login, with duplicate carts healed and lines repriced when the operating currency changes.
+- **Shipping at Checkout** — Customers enter a delivery address and pick from available shipping methods with rule-adjusted rates and delivery estimates.
+- **Shipping Calculation** — Eligible shipping methods are listed for the cart and destination, with rule- and promotion-adjusted costs and estimated delivery dates.
+- **Shopping Cart** — Customers can add, update, and remove any product type — including bundles, configurables, bookings, gift cards, and subscriptions — and emptying or editing lines releases the held stock.
+- **Tax & Order Totals** — The order shows a jurisdiction-based tax breakdown and a correct running total for the billing destination.
+- **Tax Calculation** — Tax is computed per line and on shipping by destination geography and priority, with compound rates and one-click regional presets like EU VAT.
+- **Voucher Application** — Customers can apply and remove discount codes, with currency, per-customer limits, combination, sale-item, and minimum-order rules enforced.
+- **Voucher Redemption** — Applied discount codes are re-validated against usage caps and per-customer limits at order creation, with usage counted atomically.
+- **Wishlists** — Customers keep multiple named wishlists with priority, notes, and availability alerts, share public ones via URL, and move items into the cart.
 
 ## Payments
 
-- **3DS / Strong Customer Authentication** — Collect the 3DS/SCA second factor and transition the payment once the customer completes the required action.
-- **Customer Store Credit Wallet** — Each customer gets a single-currency wallet they can top up, view, and track transaction-by-transaction.
-- **Hosted & Integrated Checkout** — Build a provider-neutral checkout, create a payment for the amount due, confirm it, and mark the order paid.
-- **Immutable Wallet Ledger & Reconciliation** — Every wallet entry is immutable and each balance is reconciled against its ledger sum to detect and report drift.
-- **Pay with Wallet at Checkout** — Customers spend their wallet balance at checkout, with holds reserving funds during the session and settling when the order is paid.
-- **Payment Analytics** — Report date-filtered transaction, provider, revenue, payment-method, webhook, and refund metrics with previous-period comparison.
-- **Payment Providers** — Connect provider accounts, test credentials, set a default, and offer eligible providers at checkout by shipping country.
-- **Payment Reconciliation & Recovery** — Poll providers to reconcile diverging payment states, record failures for later retry, cancel stale intents, and alert admins to SDK load failures.
-- **Per-Country Payment Methods** — Sync available payment methods per country from the provider and enable or disable each one globally or by country.
-- **Refund to Store Credit** — Refunds can be returned to the customer's wallet as a distinct, reversible credit kept separate from other balance top-ups.
-- **Transaction Lifecycle** — Settle charges and run full or partial refunds, cancellations, and pre-capture voids with linked records.
-- **Wallet Administration** — Staff can search and inspect customer wallets, apply manual balance corrections, and freeze a wallet to block money movement.
-- **Webhook Verification** — Ingest provider webhooks with signature verification and idempotent processing, and retry events that failed.
+- **3DS / Strong Customer Authentication** — Complete 3DS/SCA customer-action flows and transition the payment to its final state.
+- **Abandoned Order Cleanup** — Automatically cancel unpaid abandoned orders once the provider confirms closure and release held stock and tender authorizations.
+- **Hosted & Integrated Checkout** — Build a provider-neutral checkout, start payments on the chosen provider, and report SDK load failures to the merchant.
+- **Pay with Wallet at Checkout** — Customers can apply their wallet balance during checkout, with holds reserving funds until the order is paid and releasing them if the checkout is abandoned.
+- **Payment Analytics** — View date-filtered payment performance with per-provider metrics, revenue over time, and status and method breakdowns.
+- **Payment Providers** — Connect provider accounts, verify credentials, and offer eligible providers at checkout by shipping country.
+- **Per-Country Payment Methods** — Sync available payment methods per country from the provider and selectively enable or disable them.
+- **Refunds to Wallet** — Captured order and wallet payments can be returned to the customer's wallet as store credit, and mistaken credits can be reversed.
+- **Staff Wallet Management** — Payments-authorized staff can search customer wallets, view ledgers, apply manual balance corrections, and freeze wallets to block all activity.
+- **Store Credit Wallet** — Each customer gets a per-currency store credit balance they can view and spend, with a full history of their own transactions.
+- **Transaction Lifecycle** — Settle, reconcile, refund, void, cancel, and record failures for payments with a full charge audit trail.
+- **Wallet Ledger & Reconciliation** — Every wallet change is recorded in an append-only ledger that is reconciled against stored balances to detect and report drift.
+- **Webhook Verification** — Ingest provider events with cryptographic signature verification, idempotent de-duplication, and retry of failed events.
 
 ## Orders & Returns
 
-- **Multi-Currency Orders** — Orders and refunds store base-currency equivalents computed from the order's locked exchange rate for consistent reporting.
-- **One-Click Reorder** — Customers rebuild a cart from a past order, with each product and variant re-checked for existence and available or backorderable stock.
-- **Order & Sales Insights** — Summarize a customer's order count, base-currency spend, average order value, and status mix, and keep per-product sales counts current from paid orders.
-- **Order Lifecycle** — Staff move orders through validated statuses with tracking numbers and audit notes, and cancel eligible orders within the customer window while releasing reserved stock.
-- **Order Notes** — Attach internal or customer-visible notes to an order, attributed to the authoring user.
-- **Refund Workflow** — Issue refunds that are planned across the original payment tenders (gift card/wallet before gateway), executed once per order under lock, and recorded in base currency.
-- **Returns (RMA)** — Customers request returns on delivered orders, and staff approve or reject them, inspect received items with condition grades and restocking fees, and track return shipments from label to warehouse receipt.
-- **Versioned Addresses** — Customers keep reusable shipping and billing addresses with a single default per type; edits create new versions so past orders still reference the address they shipped to.
+- **Multi-Currency Orders** — Each order stores base-currency equivalents of its monetary fields at a locked exchange rate alongside the customer's currency.
+- **Order Lifecycle & Management** — Staff place, edit, re-status, cancel, and set payment state on orders through their full lifecycle, with unpaid cancellations automatically reversed.
+- **Order Stock & Fulfillment** — Stock is reserved for open orders, deducted on shipment, and released or re-reserved as orders are cancelled, refunded, or reopened.
+- **Product Sales Tracking** — Paid order quantities increment per-product sales counts for bestseller ranking, excluding bundle components and test orders.
+- **Quick Reorder** — Customers rebuild a cart from a past order, with each item re-checked for current availability, stock, and backorder status.
+- **Refund Workflow** — Full or partial refunds are calculated, allocated across captured tenders, executed, settled with the provider, or recorded when paid out by hand.
+- **Returns & RMA** — Customers request returns on delivered orders and staff approve, reject, inspect, refund, and track the return shipment end to end.
+- **Versioned Customer Addresses** — Customers save reusable shipping and billing addresses with a default per type; edits create new versions so past orders keep their original address.
 
 ## Shipping & Fulfillment
 
-- **In-Store Pickup** — Offer pickup at active locations with 30-minute slots bounded by operating hours, capacity, and preparation time.
-- **Live Carrier Rates & Labels** — Fetch live rates from connected carrier accounts and buy shipping labels with tracking numbers and recorded carrier cost.
-- **Local Delivery** — Determine whether a delivery address falls within a location's configured radius using great-circle distance.
-- **Multi-Warehouse Fulfillment** — Pick the ship-from warehouse per destination country using a primary source with priority-ordered fallbacks.
-- **Rate Tables** — Charge tiered shipping prices from lookup tables based on cart weight, subtotal, or item count.
-- **Return Labels** — Produce an RMA return-label PDF listing returned items and return instructions for the customer.
-- **Shipment Tracking** — Keep shipment and order tracking in sync and advance order status as carrier webhooks and polling report milestones through to delivery.
-- **Shipping Documents** — Generate packing slips plus commercial invoices and CN22/CN23 customs forms for international shipments as PDFs.
-- **Shipping Rules & Discounts** — Adjust shipping cost with prioritized rules that apply free shipping, discounts, overrides, or surcharges per cart, address, method, and customer.
-- **Shipping Zones** — Match destinations to geographic zones by country, state, and postal-code pattern, keeping checkout payment options in sync.
+- **Carrier Accounts & Live Rates** — Connect carrier accounts to fetch live shipping rates and buy prepaid labels, with connection testing.
+- **In-Store Pickup** — Offer pickup at physical locations with bookable time slots bound by operating hours and daily capacity.
+- **Local Delivery** — Offer delivery only to addresses within a configured distance of a dispatch location.
+- **Multi-Warehouse Fulfillment** — Ship from the correct warehouse per destination country using a priority-based fallback chain.
+- **Rate Tables** — Charge tiered shipping prices selected by the cart's weight, subtotal, or quantity.
+- **Return Labels** — Generate RMA return-label PDFs for return requests.
+- **Shipment Tracking** — Track shipments via carrier polling and webhooks, keeping order status and tracking numbers in sync.
+- **Shipping Documents** — Generate packing slips, commercial invoices, and CN22/CN23 customs forms for shipments.
+- **Shipping Promotions** — Adjust shipping cost with free shipping, discounts, overrides, or surcharges applied by priority-ordered rules.
+- **Shipping Zones** — Define geographic shipping zones by country, state, and postal-code pattern, and keep checkout payment-method filtering in sync with them.
 
 ## Point of Sale
 
-- **Card Reader Integration** — Connect Stripe Terminal readers and push correctly sized branded splash screens generated from the store logo to each reader type.
-- **Card Reader Payments** — Take card-present payments through a connected Stripe Terminal reader, including capture and cancellation.
-- **Checkout & Payment Tenders** — Complete a POS sale with cash, card, gift card, or multiple tenders split across one sale, with change and over-tender handling.
-- **Checkout & Split-Tender Payments** — Ring up items by catalog browse or barcode scan, apply vouchers and gift cards, and take payment across cash, card, and gift card in one sale.
-- **Customer Management at the Till** — Search customers with order and loyalty history, or create a walk-in customer during a sale.
-- **Customer-Facing Display** — Pair a secondary screen to a terminal using a time-limited single-use 6-digit code to show customers the transaction.
-- **Digital & Public Receipts** — Send receipts by email, SMS, or WhatsApp and give customers a tokenized public receipt page they can view without logging in.
-- **Loyalty at the Till** — Preview points earned for an amount and award loyalty points to the member on a completed sale.
-- **Offline Mode & Sync** — Keep selling and adjusting stock while offline, then sync queued sales and adjustments back idempotently on reconnect.
-- **Order Lookup & Digital Receipts** — Look up POS orders and receipt data and send receipts by email, SMS, or WhatsApp.
-- **Parked Carts** — Save an in-progress cart and restore it later to serve another customer.
-- **Parked Carts** — Save a mid-transaction cart and restore it later to serve another customer, with automatic expiry of abandoned parked carts.
-- **Refunds & Voids** — Process full or partial refunds and void orders, reversing payments and updating shift totals.
-- **Refunds & Voids** — Issue full or partial refunds against POS or web orders and void same-shift sales, reversing shift totals and provider charges.
-- **Sales Reporting** — Aggregate a terminal's daily sales and refund totals, transaction count, average transaction value, and per-payment-method breakdown.
-- **Shift & Cash Management** — Open and close shifts on a terminal and record cash-in and cash-out movements against the open shift.
-- **Shift Management & Cash Reconciliation** — Open and close cashier shifts with opening float, cash in/out movements, and expected-vs-counted cash reconciliation.
-- **Staff Discount Controls** — Cashiers apply item or cart discounts within their limit, and over-limit discounts require a manager PIN approval.
-- **Staff Discount Controls** — Apply staff discounts within per-user limits and require a manager PIN to authorize discounts that exceed those limits.
-- **Store Inventory & Stock Adjustments** — View terminal and cross-location stock levels and record receive, damage, recount, and return adjustments with an audit trail.
-- **Terminal Management** — Pair a device to a POS terminal and load its warehouse and configuration, with heartbeat tracking.
-- **Terminal Management & Pairing** — Register and pair tablets or registers to a store, then auto-discover and sync their connected card readers.
-- **Terminal Unlock & Biometric Security** — Staff sign in and unlock terminals by PIN, swipe card, or biometric, with manager-only unlock after repeated failures.
-- **Terminal Unlock & Security** — Unlock terminals by PIN, staff card, or biometrics, with manager escalation and lockout after three failed attempts.
+- **Card Reader Integration** — Take card payments through an integrated reader, including capture and cancellation.
+- **Card Reader Integration** — Stripe card readers pair to a terminal, show a branded splash screen, and report a tested connection status.
+- **Checkout & Sales** — Cashiers browse the catalog, scan barcodes, build a cart, attach a customer, and complete a paid sale.
+- **Customer-Facing Display** — Pair a secondary customer-facing screen to a terminal using single-use pairing codes.
+- **Customer-Facing Display** — A secondary screen pairs to a terminal with a short-lived 6-digit code to show customers their transaction and promotions.
+- **Digital Receipts** — Customers receive a POS receipt by email, SMS, or WhatsApp and can view it at a public receipt URL without an account.
+- **End-of-Day Sales Reporting** — Generate a terminal's daily sales totals with payment-method breakdown and top products by revenue.
+- **In-Store Inventory & Stock Control** — View per-warehouse stock levels and movement history, and record receive, damage, recount, and return adjustments.
+- **Offline Mode** — Cache catalog, customers, and orders for offline use and replay queued offline sales once reconnected, deduplicated by local id.
+- **Parked Carts** — Park a mid-transaction cart and restore it later to serve multiple customers at once.
+- **Parked Carts** — Cashiers save an in-progress cart to serve another customer and restore it later, with stale parked carts expiring automatically.
+- **Receipts & Order Lookup** — Look up POS orders, print thermal receipts, and send digital receipts by email, SMS, or WhatsApp.
+- **Refunds & Voids** — Process full or partial refunds to the original method or gift card, and void current-shift cash sales while returning stock.
+- **Shift & Cash Management** — Open and close cashier shifts with cash-in/out movements and expected-vs-actual drawer reconciliation.
+- **Shift Management & Cash Reconciliation** — Cashiers open and close shifts with an opening float, log cash in/out, and reconcile counted versus expected cash at close.
+- **Split-Tender Payments** — A single sale can be paid across cash, card, gift card, or multiple tenders.
+- **Staff Discount Controls** — Staff apply vouchers and manual discounts within set limits, with manager-PIN override for over-limit amounts.
+- **Staff Discount Controls** — Manual discounts are checked against per-cashier limits and require a manager PIN when they exceed those limits.
+- **Staff Login & Terminal Unlock** — Staff authenticate and unlock a terminal via PIN, ID card, or WebAuthn biometrics, escalating to manager after repeated failures.
+- **Terminal Lock & Staff Unlock** — Locked terminals are unlocked by PIN, swipe card, or biometric, with lockout on repeated failures and a full audit trail of lock events.
+- **Terminal Management** — Pair a POS device to a terminal via pairing code, load its warehouse and config, and track heartbeats.
 
 ## Subscriptions & Recurring
 
@@ -168,30 +168,30 @@
 
 - **Achievement Badges** — Members automatically earn badges for behaviors like order counts, spend, reviews, and streaks, with optional point rewards.
 - **Affiliate Payouts** — Approved commissions above a minimum threshold are batched into payouts that affiliates can request and staff process through PayPal or Airwallex, with full status tracking.
-- **Affiliate Payouts** — Pay affiliates individually or in batches through the right provider account, with cancellation of unclaimed or unfunded payouts.
+- **Affiliate Payouts** — Pay affiliate commissions through connected providers individually or in native batches, with fee and arrival estimates and cancellation of in-flight payouts.
 - **Affiliate Programs** — Create and run multiple affiliate programs with percentage or fixed commissions, moving each between active, paused, and archived states.
 - **Affiliate Signup & Approval** — Affiliates register and apply to programs, and staff approve, reject, suspend, or reactivate them with automatic notifications.
 - **Attribution Review & Approval** — Pending referral attributions are validated against eligibility rules and approved, rejected, or auto-expired before rewards are released.
 - **Automated Feed Sync** — Regenerate and deliver feeds on an hourly, daily, or weekly schedule, push updates to providers that support it, and clear out stale cached feed files.
 - **Automatic & Bulk SEO Fill** — Fills missing meta titles and descriptions automatically on save or in bulk across chosen content types without overwriting existing values.
 - **Automatic Enrollment** — New customers are enrolled as loyalty members at signup and granted the configured signup bonus.
-- **Bulk Voucher Management** — Generate up to 1,000 codes at once and activate, deactivate, or clone vouchers in bulk from the admin.
+- **Bulk Voucher Import & Export** — Merchants import, validate, preview, and export large voucher sets as CSV or XLSX with round-trip-safe columns and skip/overwrite/fail handling.
 - **Commission Management** — Commissions are calculated on eligible orders, approved or rejected by staff, and automatically reversed on refund or cancellation, with the affiliate emailed at each step.
-- **Customer Share Activity** — A signed-in customer can view their own total shares, per-platform breakdown, and most recent share events.
 - **Double-Sided Rewards** — Referrer and referee rewards (store credit, coupons, or perks) are created, issued, redeemed, and expired, with status emails and automatic reversal on cancelled or refunded orders.
 - **Feed Provider Accounts** — Connect multiple marketplace feed accounts per store with tested, encrypted credentials, a designated primary account, and enable/disable or delete controls.
-- **Gift Card Balance & Redemption** — Look up a gift card's remaining and original balance and redeem against it until the balance reaches zero.
+- **Gift Cards** — Legacy voucher-backed gift cards report their remaining and original balance and deduct against purchases until spent.
 - **Installable Feed Providers** — Install and update marketplace feed provider components from the Spwig update server.
-- **Installable Payout Providers** — Install and update payout-provider integrations as packaged components from the Spwig update server.
 - **Loyalty Campaigns** — Event-triggered, multi-step loyalty campaigns run targeted actions by segment and tier with cooldowns, step branching, and A/B holdout control groups.
 - **Loyalty Points** — Members earn, hold, and lose points on an immutable ledger covering order and action earning, bonuses, admin adjustments, expiry, pending release, and reversals.
 - **Loyalty Tiers** — Members are automatically promoted or demoted between tiers based on their spend, order count, and lifetime points.
 - **Marketplace Feed Generation** — Convert your published catalog into standardized product feeds in XML, CSV, or JSON for Google Shopping, Facebook, and other marketplaces, with preview and download.
 - **Member Segments** — Members are grouped into dynamic, rule-based segments from tier, points, order, spend, recency, and redemption criteria for targeting.
 - **Monthly Affiliate Reports** — Each active affiliate receives a scheduled monthly report of their prior-month commissions, top orders, and pending balance.
-- **Payout Provider Accounts** — Connect, test, enable, and remove multiple payout-provider accounts with encrypted credentials and one default account per provider type.
-- **Payout Status Tracking** — Track each payout to a terminal state via signature-verified provider webhooks and scheduled status syncs.
+- **Payout Provider Accounts** — Connect, test, and manage one or more payout-provider accounts with encrypted credentials and one default account per provider type.
+- **Payout Provider Installation & Updates** — Install payout-provider packages from the component server and keep them updated to their latest version.
+- **Payout Status Tracking** — Keep payout records current through signature-verified provider webhooks and scheduled status synchronization.
 - **Program Performance Dashboard** — Date-bounded dashboard metrics cover the referral funnel, conversion rates, pending workload, risk, reward values, and top referrers, with old low-value events pruned on a retention schedule.
+- **Redemption Limits & Usage Tracking** — Vouchers enforce total and per-customer usage caps atomically at order time, and release their usage when an unpaid order is cancelled.
 - **Referral Fraud Detection** — Each referral is scored for risk from shared IPs, devices, velocity, and eligibility checks, and high-risk cases are re-reviewed and auto-rejected.
 - **Referral Funnel Tracking** — Clicks, signups, and first orders from each referral link are recorded and rolled up into per-referrer counts.
 - **Referral Links & Invitations** — Each customer gets a unique referral link they can share as a URL, QR code, or personalised invitation email.
@@ -199,45 +199,43 @@
 - **SEO Content Generator** — Generates meta titles, meta descriptions, and keywords for a product, category, or other content object from its existing fields.
 - **SEO Coverage Dashboard** — Shows site-wide SEO completeness, per-item status flags, and which objects are still missing metadata, with links to edit them.
 - **SEO Provider Setup** — Connect, test, install, and update SEO generation providers with encrypted credentials, falling back to a built-in provider.
-- **Share Tracking & Counts** — Every share by a logged-in or guest shopper is validated and recorded, with per-platform totals maintained and exposed publicly on the storefront.
-- **Share-to-Earn Rewards** — Loyalty members automatically earn achievement badges when they share, via the social_share badge criteria.
-- **Sharing Analytics** — Staff get a dashboard of share totals, trends, platform distribution, top content and sharers, with filterable share-count and share-event reports.
-- **Social Share Buttons** — Shoppers can share products, categories, blog posts, and pages to social platforms or email from configurable, placement-controlled buttons shown only where the merchant enables them.
+- **Share Rewards & Member History** — Loyalty members earn social-share badges for sharing and can view their own share totals, platform breakdown, and recent share history.
+- **Share Tracking & Counts** — Every share by guests and logged-in customers is recorded and rolled up into public per-platform and total share counts shown on content.
+- **Social Share Buttons** — Shoppers get share buttons on products, categories, blog posts, and pages, with the merchant controlling which platforms, placement, and appearance.
+- **Social Sharing Analytics** — Staff see share totals, trends, platform breakdowns, top content and top sharers, with filterable share event and count reports.
 - **Tracking Links & Attribution** — Affiliates generate unique tracking links, and clicks are recorded with a program-scoped cookie to attribute completed orders back to the referring affiliate.
-- **Voucher Application at Checkout** — Customers apply an eligible voucher to their cart and see the discount calculated and recorded on the order.
-- **Voucher Import & Export** — Import and export vouchers as CSV or XLSX for round-trip bulk editing with validation on upload.
-- **Voucher Usage Reporting** — View total uses, distinct customers, discount totals, remaining capacity, and recent redemptions per voucher.
-- **Vouchers & Coupons** — Create percentage, fixed-value, or gift-card discount codes with validity windows, usage limits, and advanced restrictions.
+- **Voucher Application at Checkout** — Shoppers apply and remove discount codes on their cart, with the discount validated and recorded against the order.
+- **Voucher Campaign Attribution** — When a redeemed voucher is tied to a campaign, the order credits that campaign as a revenue touch-point.
+- **Voucher Restrictions & Eligibility** — Merchants control who can redeem a code and when, using validity windows plus advanced rules like user group, email domain, country, payment method, and day/time.
+- **Vouchers & Coupons** — Merchants create percentage, fixed-value, or gift-card discount codes with per-code discount rules and a single issued currency.
 
 ## Email & Communications
 
 - **AI Email Template Translation** — Translate email templates into target languages using AI translation jobs that write results back to the template.
 - **Delivery & Engagement Tracking** — Track opens, clicks, bounces, and complaints via tracking pixel, click redirects, UTM link tagging, and verified provider webhooks.
+- **Delivery Status & Sandbox Testing** — Record delivery status on sent messages and route non-whitelisted recipients to a logged, non-sending path in sandbox mode.
 - **DNS & Email Authentication** — Get recommended SPF/DMARC records, validate MX/SPF/DKIM/DMARC across resolvers, and DKIM-sign outbound mail for authenticated delivery.
 - **Email Queue & Delivery** — Queue, send, retry, release held, and schedule outbound emails with stuck-message recovery and marketing send throttling.
 - **Email Template Editing & Versioning** — Customize, clone, and version transactional and marketing email templates, with rendered MJML output and revert to prior versions.
-- **Message Outbox & Delivery Log** — Review recent messages in a searchable staff outbox filtered by text, status, and type, with per-message delivery states.
-- **Messaging Preferences & Sandbox** — Honor each customer's communication preferences and restrict sends to a whitelist while testing in sandbox mode.
-- **Provider Components & Updates** — Install SMS and WhatsApp provider components from the update server and upgrade them when newer versions are available.
+- **Opt-Out & Message Privacy** — Skip sends to customers who have disabled that message type and redact sign-in/verification codes when viewing sent messages.
 - **Sending Accounts & Routing** — Route mail to the right sending account by transactional or marketing purpose, test account connectivity, and prevent removal of the last transactional sender.
-- **SMS & WhatsApp Provider Accounts** — Connect gateway accounts with encrypted credentials, test connectivity, and set one default provider per channel.
-- **SMS Messaging** — Send SMS to customers using reusable templates with variable substitution, tracked from send to sent or failed.
-- **WhatsApp Messaging** — Send pre-approved WhatsApp template messages with parameters through a connected WhatsApp provider.
+- **SMS & WhatsApp Messaging** — Send transactional SMS and pre-approved WhatsApp template messages to customers, with variable substitution and a default account per channel.
+- **SMS Provider Setup & Management** — Install SMS/WhatsApp provider components, store encrypted credentials, test the connection, and keep providers updated.
 
 ## Blog & Content
 
-- **Announcement Links** — Link an announcement to a product, category, blog post, page, or custom URL as a clickable destination.
-- **Announcement Management & Scheduling** — Staff create, edit, search, prioritize, enable, and set expiry on announcements, and can attach visibility-rule groups.
-- **Announcement Pop-ups** — Open a modal announcement with full body content and an image shown as a banner or an overlaid background.
+- **Announcement Links** — Point an announcement at a product, category, blog post, page, or custom URL as a clickable destination.
+- **Announcement Pop-ups** — Open a selected announcement as a modal with banner or background imagery, body text, and a call-to-action link.
 - **Blog Discovery & Search** — Readers can browse, paginate, text-search, and filter published posts by category, tag, and featured selection.
 - **Email Subscribers** — Readers subscribe with double opt-in and receive immediate, weekly, or monthly new-post emails filtered by category, with self-service preference and unsubscribe management.
-- **Multilingual Announcements** — Serve per-language translations of announcement title, body, and link text based on the visitor's language.
 - **Post Authoring & Publishing** — Staff can create, edit, permanently delete, publish, and revert posts to draft, while public readers see only published content.
 - **Reader Engagement Metrics** — Each post records a session-deduplicated view count and shows an estimated reading time.
 - **RSS Feed** — A configurable RSS feed publishes recent posts as full content or excerpts with author and taxonomy metadata.
+- **Scheduled Announcements** — Set an optional expiry date so an announcement stops showing automatically once it passes.
 - **Scheduled Publishing** — A post can be assigned a validated future publication time and is published automatically when due.
 - **Social Auto-Sharing** — Connected social accounts auto-publish each new post with campaign-tagged links, and shares are token-refreshed and retried on failure.
-- **Store Announcements** — Show enabled announcements in the storefront, ordered by priority, with scroll/cycle/fade rotation and per-session dismissal.
+- **Store Announcement Bar** — Show active announcements in the storefront header notification zone, with rotation and shopper dismissal that persists for the session.
+- **Translated Announcements** — Display an announcement's title, body, and link text in the visitor's language when a translation exists.
 
 ## Design & Storefront
 
@@ -290,34 +288,27 @@
 
 ## Internationalization
 
-- **AI Content Translation** — Automatically translates product, page, and email content into your active languages using AI translation jobs.
-- **Automatic Rate Updates** — Rates refresh on a schedule from active providers in priority order, with sync status recorded and stale cached rates cleaned up.
-- **Currency Conversion** — Convert amounts using a resolved rate with optional percentage markup and per-currency rounding, falling back through manual, provider, and cached rates.
-- **Exchange Rate Providers** — Connect one or more live exchange-rate feeds, test their credentials, pick a primary, and enable, disable, or remove them.
-- **Geo Business Rules** — Trigger storefront actions such as setting currency, showing a banner, or redirecting based on visitor country, region, device, or VPN status.
-- **GeoIP Detection & Auto-Localization** — Detects each visitor's country, region, and city from their IP and automatically sets their currency and language, with manual override and visitor-reported corrections.
-- **GeoIP Provider Management** — Configure, test, prioritize, and enable or disable multiple geolocation providers from a staff admin console.
-- **Language Management** — Activate, deactivate, reorder, and set the default site language.
-- **Locked Order Exchange Rates** — Each order stores an immutable snapshot of the rate used and its source, so historical orders always reflect the rate applied at purchase.
-- **Manual Exchange Rates** — Set, edit, bulk-import, activate, or delete your own currency-pair rates, including locking chosen rates against provider overwrites.
-- **Per-Country Configuration** — Maintain per-country defaults — default and accepted currencies, default and supported languages, and EU membership — that drive localization.
-- **Rate Provider Add-ons** — Install new exchange-rate provider components from the marketplace and update them to the latest version.
-- **Storefront Text Overrides** — Customize and translate any storefront UI string per language, with downloadable import/export packs and render-time resolution.
-- **Translation Coverage Reporting** — See aggregate and per-language translation coverage across content, email templates, and storefront UI strings.
-- **Translation Providers** — Connect, test, and enable external translation provider accounts with encrypted credentials.
-- **Translation Queue & Progress** — Monitor translation job progress and retry, cancel, or estimate the size of a translate-all run.
-- **Visitor & Traffic Analytics** — Staff dashboard of visitor traffic with KPIs, bounce rate, trends, and top/landing pages, including campaign attribution, bot and device classification, daily rollups, and data retention.
+- **AI Content Translation** — Translate product, page, and email content into your active languages using AI, on demand or in bulk, with a coverage view showing what's left.
+- **Exchange Rate Providers** — Connect external rate providers, test their credentials, pick a primary, and auto-sync rates with a priority fallback chain.
+- **Geo Business Rules** — Runs merchant-defined rules that set currency, show a banner, or redirect based on a visitor's country, region, device type, or VPN status.
+- **GeoIP Detection** — Detects a visitor's country, region, and city from their IP and auto-sets their currency and language, with provider configuration, live testing, accuracy correction, and a manual visitor override.
+- **Locked Order Exchange Rates** — Record the exact rate, currency pair, and source used at order placement for an auditable historical trail.
+- **Manual Rate Overrides** — Set your own fixed rates per currency pair that take precedence over providers, and lock them so auto-sync won't overwrite them.
+- **Multi-Currency Conversion** — Convert amounts between currencies with a configurable markup and target-currency rounding, resolved through cache, manual, and provider rates.
+- **Storefront Languages** — Turn storefront languages on or off and set the default; activating a language automatically queues translation of UI strings.
+- **Storefront UI String Translation** — Translate and override every storefront interface string per language, import translation packs, and lock specific keys from auto-translation.
+- **Translation Editor & Field Locking** — Edit source and translated field values per language and lock individual fields so automatic translation won't overwrite manual wording.
+- **Translation Providers** — Connect external machine-translation provider accounts with stored credentials and test the connection before use.
+- **Visitor & Traffic Analytics** — Records page views and reports traffic trends, top and landing pages, UTM campaign attribution, and referrers over a chosen date range, with automatic data retention.
 
 ## Agentic Commerce
 
-- **Agent Activity Audit Trail** — Records every agent action in a tamper-evident, append-only log the merchant can verify.
-- **Agent Checkout & Orders** — AI agents can create, update, complete, cancel, and retrieve checkouts, with signed order mandates attached to paid orders.
-- **Agent Commerce Enablement** — Turn AI-agent shopping on or off for the store, with a kill switch and a live readiness verdict covering payment, shipping, and key setup.
-- **Agent Discovery & Protocol Endpoints** — Publishes the store's discovery document, capability set, and public keys so AI agents can find the store and its protocol endpoints.
-- **Agent Identity & Trust** — Identifies calling agents by signed request, promotes trusted agents to verified, and blocks or unblocks agents by hand.
-- **Agent Spending & Permission Controls** — Set per-agent limits on spend, payment tender, allowed goods, and request rate.
-- **Agent-Visible Catalog** — Lets AI agents search, look up, and receive a push feed of the store's sellable products in a standard shape.
-- **Signing Key Management** — Generates, pre-publishes, rotates, and retires the store's signing keys so agent trust stays valid across rotations.
+- **Agent Identity & Spend Controls** — Each calling agent is identified and authenticated, with per-agent spend caps, allowed tenders, and rate limits you can verify or block.
+- **Agent-Facing Catalog & Discovery** — AI shopping agents can discover your store and browse, search, and view products in a standard format.
+- **Agentic Checkout & Orders** — AI agents can build a cart, set address and shipping, pay, and place an order, with a signed record of what was authorized.
+- **Agentic Commerce Controls & Readiness** — Turn agent commerce on or off per protocol, use an emergency kill switch, and see a single readiness verdict for the store.
+- **Merchant Signing Keys** — The store manages the cryptographic keys that sign agent transactions and mandates, with rotation, retirement, and a published public key set.
+- **Tamper-Evident Agent Audit Log** — Every agent action is written to an append-only, hash-chained log that cannot be altered or deleted.
 
 ## Enterprise & Security
 
@@ -331,36 +322,35 @@
 
 ## Platform & Administration
 
+- **Admin API Access Tokens** — Create, authenticate, and revoke bearer tokens for admin-API access with per-token expiry, IP allowlisting, and least-privilege scoping.
 - **Advanced Product Type Import** — Imports complex WooCommerce product types — bundles, composites, add-ons, gift cards, bookings, and subscriptions — resolving cross-product references after the first pass.
-- **API Access & Tokens** — Issue scoped, expiring API tokens for integrations and track each token's usage.
-- **Automatic HTTPS & SSL** — Get a free Let's Encrypt certificate that is installed and auto-renewed so the store serves over HTTPS.
 - **Automatic Retries & Endpoint Health** — Failed deliveries retry with exponential backoff, repeatedly failing endpoints are auto-disabled, and you can reset and re-enable them from a health view.
-- **Bring Your Own Certificate** — Upload your own PEM certificate and key, or use an externally managed certificate, instead of auto-issued SSL.
-- **Component Installation** — Merchants install free or licensed components directly from the marketplace at a chosen version.
-- **Component Marketplace** — Browse the component catalog and install themes, utilities, providers, and language packs with checksum verification.
-- **Component Marketplace Browsing** — Merchants can browse, filter by type, and inspect marketplace components with their local install status shown.
-- **Component Ratings & Reviews** — Merchants read component reviews and post their own store-attributed 1–5 star ratings.
-- **Component Updates & Rollback** — Check installed components for updates, update and health-check them after install, and roll back or remove a version.
-- **Consent & License Audit Records** — Keep GDPR cookie-consent and software-license acceptance audit trails with versioning.
+- **Component Marketplace** — Browse the update server's catalog of themes, widgets, and provider components with search and filters, then install any item and view its version history.
+- **Component Marketplace** — Merchants can browse, filter, and search themes, widgets, and provider components with full details before installing.
+- **Component Reviews & Ratings** — Merchants read ratings and reviews from other stores and submit their own rating and feedback on installed components.
+- **Component Updates & Rollback** — Keep installed themes, widgets, and provider components current with checksum-verified downloads, dependency checks, post-install health status, and one-click rollback to a prior version.
 - **Content & Link Rewriting** — After import, downloads embedded images and finds old-site links so they can be reviewed and repointed at the new store.
-- **Custom Domain Setup** — Point your own domain at the store, with DNS checks and automatic web-server configuration.
+- **Cookie Consent Management** — Visitor cookie choices across necessary, analytics, marketing, and functional categories are recorded as a GDPR Article 7(1) consent audit trail.
+- **Custom Domain Setup** — Point your own domain at the store, with DNS resolution validated and the web server configured and reloaded to serve it.
 - **Delivery Logs & Monitoring** — Browse and inspect every delivery attempt with payload, status, response, and timing, see 24-hour endpoint stats, and have old records auto-pruned.
-- **Error Reporting & Telemetry** — Capture and batch-send deduplicated error reports, bug reports, and opt-out anonymous usage telemetry to the update server.
-- **Help Center & Contextual Help** — Searchable multilingual help topics with vector and keyword search, in-page suggestions, view tracking, and feedback.
-- **Hotfix Management** — Apply numbered platform hotfixes between full releases and roll them back when needed.
+- **Error & Bug Reporting** — Python and browser errors are captured, deduplicated, and batched to the Spwig update server, and staff can submit detailed bug reports from a guided wizard.
+- **Hotfixes & Patches** — See which numbered platform hotfixes are missing, apply them, and roll them back if needed.
 - **Import Rollback & Recovery** — Cancel, retry, or fully undo an import — down to individual failed items — and recover jobs left running by a dead worker.
-- **Language Pack Installation** — Install language packs that add locale files, UI string overrides, help content, and email template translations.
-- **Licensing & Activation** — Self-register the installation to obtain credentials and keep signed licenses and service secrets refreshed.
-- **Managed Domains for Hosted Stores** — On Spwig-hosted plans, attach, verify, and remove a custom domain through the hosting control server.
+- **In-App Help Center** — Customers and staff get semantic search over published help topics, contextual suggestions by page, popularity ranking, and a helpful/not-helpful feedback loop.
+- **Language Packs** — Install a ready-made language pack that adds locale files, UI string overrides, help content, and translated email templates for a new site language.
+- **License & Installation Registration** — Register the installation with the update server and keep its license current through signature-verified refreshes.
+- **Licensing & Installation Integrity** — Software license acceptance is recorded and auditable, installation dates are tamper-checked, and platform credentials are kept refreshed against the licence server.
+- **Live Sales Activity Feed** — Sales, refunds, and developer-signup events are appended to an append-only activity feed with amount, currency, product, and identity detail.
+- **Managed Custom Domains (Hosted)** — On Spwig-hosted plans, staff can add, verify, inspect, and remove a custom domain through the hosting control server.
+- **One-Click Component Install** — Merchants install free or licensed components directly into their store at a chosen version.
 - **Outgoing Webhooks** — Register endpoints that receive JSON events when orders, products, stock, customers, shipments, subscriptions, or payments change.
-- **Paid Component Purchasing & Entitlements** — Merchants see which paid components their license covers and get a purchase link to buy and install the rest.
-- **Platform Integrity & Licensing** — Detect installation tampering via a signed fingerprint and keep platform license secrets refreshed.
-- **Platform Updates** — Upgrade the platform to a new release with staged download, prechecks, and blue-green cutover that can roll back.
-- **Sales Activity Feed** — Log sale, refund, and developer-signup events with amount, currency, and product to an HQ event feed.
+- **Paid Components & Licensing** — Merchants purchase premium components and have their installation's entitlements recognized for install access.
+- **Platform Upgrades** — Upgrade the store platform to a new release on a chosen channel via a managed blue-green process, with live progress, release notes, cancellation, and rollback.
 - **Signed & Secured Delivery** — Each event is HMAC-signed with a per-endpoint secret and delivered only to validated HTTPS targets, so receivers can verify authenticity and internal addresses are blocked.
-- **Soft Delete & Recovery** — Deleted records are hidden but recoverable, with restore and an explicit permanent-delete option.
 - **Spwig-to-Spwig Migration & Sync** — Migrate or synchronize a full store between two Spwig instances with a diff preview before changes and batched media transfer.
-- **SSL Monitoring** — See the current domain, SSL mode, certificate expiry, validity, and whether renewal is due.
+- **SSL & HTTPS** — Serve the store over HTTPS using a free Let's Encrypt certificate, your own uploaded certificate, an externally managed certificate, or a self-signed one.
+- **SSL Monitoring & Auto-Renewal** — Certificate expiry, validity, and renewal status are tracked, and eligible Let's Encrypt certificates renew automatically before they lapse.
 - **Store Import Wizard** — Import a catalog, customers, and orders from WooCommerce, Shopify, Magento, or CSV with pre-flight checks, field mapping, and image transfer.
 - **Testing & Sandbox Mode** — Send a live test event to check an endpoint is reachable, and run in sandbox mode where external deliveries are recorded but not dispatched.
-- **Trusted Devices for 2FA** — Let staff mark a device as trusted to skip 2FA for a set period, with revoke and auto-expiry.
+- **Trash & Restore** — Deleted records are soft-deleted and hidden from normal views instead of being removed, and can be restored intact later.
+- **Two-Factor Authentication & Trusted Devices** — Staff sign-ins are protected by a second factor, with the option to trust a browser or mobile device so it can skip 2FA until the trust expires or is revoked.

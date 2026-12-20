@@ -1205,7 +1205,28 @@ class ProductReviewSerializer(serializers.ModelSerializer):
             "created_at",
             "updated_at",
         ]
-        read_only_fields = ["user", "is_verified_purchase", "is_approved", "helpful_count"]
+        # Everything a customer must not set. created_at has a default rather than
+        # auto_now_add, so without this DRF would let an author back- or
+        # forward-date a review and move it in the newest-first listing.
+        read_only_fields = [
+            "user",
+            "is_verified_purchase",
+            "is_approved",
+            "helpful_count",
+            "created_at",
+            "updated_at",
+        ]
+
+    def to_representation(self, instance):
+        """Only image links the storefront would show go out: headless storefronts
+        render this list as it is."""
+        from .services.review_moderation import shown_review_images
+
+        data = super().to_representation(instance)
+        if "images" in data:
+            # Media locations are looked up once per request, not per review.
+            data["images"] = shown_review_images(instance, request=self.context.get("request"))
+        return data
 
     def validate_rating(self, value):
         """Validate rating is between 1 and 5"""
@@ -1230,6 +1251,47 @@ class ProductReviewSerializer(serializers.ModelSerializer):
 
         return strip_tags(value or "").strip()
 
+    def validate_images(self, value):
+        """Image links on a review: up to five http(s) links to pictures in the store's media.
+
+        Links already on the review (for example from an import) may be sent back
+        unchanged or removed; only new ones are checked. A list that is already over
+        the limit may shrink but not grow.
+        """
+        from .services.review_moderation import (
+            MAX_REVIEW_IMAGES,
+            is_store_media_url,
+            store_media_locations,
+        )
+
+        if not isinstance(value, list):
+            raise serializers.ValidationError(_("Images must be a list of links."))
+        existing = list(self.instance.images or []) if self.instance is not None else []
+        if len(value) > max(MAX_REVIEW_IMAGES, len(existing)):
+            raise serializers.ValidationError(
+                _("A review can have at most %(count)d images.") % {"count": MAX_REVIEW_IMAGES}
+            )
+        locations = None
+        for item in value:
+            if item in existing:
+                continue
+            locations = locations or store_media_locations(self.context.get("request"))
+            if not is_store_media_url(item, locations):
+                raise serializers.ValidationError(
+                    _("Each image must be an http(s) link to a picture in this store's media.")
+                )
+        return value
+
+    def validate_product(self, value):
+        """A review stays on the product it was written for.
+
+        Moving it would carry its approval, and an imported review's verified-purchase
+        badge, onto a product the customer may never have bought.
+        """
+        if self.instance is not None and value.pk != self.instance.product_id:
+            raise serializers.ValidationError(_("A review cannot be moved to another product."))
+        return value
+
     def validate(self, data):
         """Validate that user hasn't already reviewed this product"""
         request = self.context.get("request")
@@ -1243,6 +1305,8 @@ class ProductReviewSerializer(serializers.ModelSerializer):
 
     def create(self, validated_data):
         """Create review with current user"""
+        from .services.review_moderation import reviews_are_auto_approved
+
         request = self.context.get("request")
         validated_data["user"] = request.user
 
@@ -1250,6 +1314,9 @@ class ProductReviewSerializer(serializers.ModelSerializer):
         # This will be implemented when Orders app is ready
         # For now, set to False
         validated_data["is_verified_purchase"] = False
+
+        # Pending until the merchant approves it, unless the store auto-approves reviews.
+        validated_data["is_approved"] = reviews_are_auto_approved()
 
         return super().create(validated_data)
 

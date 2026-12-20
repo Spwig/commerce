@@ -126,18 +126,12 @@
         </div>
 
         <div class="list-row-card-actions">
-            {% if commission.status == 'pending' %}
-                <a href="{% url 'admin:affiliate_commission_change' commission.pk %}"
-                   class="list-row-card-action action-success"
-                   title="{% trans 'Approve commission' %}">
-                    <i class="fas fa-check"></i>
-                </a>
-                <a href="{% url 'admin:affiliate_commission_change' commission.pk %}"
-                   class="list-row-card-action action-error"
-                   title="{% trans 'Reject commission' %}">
-                    <i class="fas fa-times"></i>
-                </a>
-            {% elif commission.status == 'approved' %}
+            {% comment %}
+                Approving and rejecting go through the "Approve" and "Reject" actions
+                above the list (tick the card, pick the action), which check that no
+                payout covers the commission.
+            {% endcomment %}
+            {% if commission.status == 'approved' %}
                 <a href="{% url 'admin:affiliate_payout_add' %}?commissions={{ commission.pk }}"
                    class="list-row-card-action action-success"
                    title="{% trans 'Create payout' %}">

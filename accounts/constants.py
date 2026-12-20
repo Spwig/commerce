@@ -8,6 +8,7 @@ used for permission checking and preference management.
 # Transactional emails (always on, not user-controllable)
 # These are essential for account and order management
 TRANSACTIONAL_EMAIL_TYPES = [
+    "security_notice",
     "account_invitation",
     # Membership invitations and approval/decline notices are direct replies to
     # the recipient's own action (an invite addressed to them, or a decision on

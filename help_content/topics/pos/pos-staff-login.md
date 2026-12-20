@@ -157,6 +157,7 @@ This removes all enrolled WebAuthn credentials for that staff member across ever
 
 - **Credentials are hardware-bound.** The private key never leaves the device's secure element. If a tablet is stolen, an attacker cannot extract the biometric key — they would still need to bypass the device's own lock screen before the browser would release the key.
 - **Losing a device does not leak a password.** WebAuthn replaces the password for that device; the staff member's password is separate and unaffected.
+- **A password change signs the till out.** When a staff member's password is changed or reset, their till sign-ins stop working, and they sign in again with the new password.
 - **Revoke promptly when staff leave.** Remove biometric credentials and deactivate the staff account in the same session when offboarding a staff member.
 - **The biometric itself is never transmitted.** The fingerprint or face scan is processed entirely by the device hardware. Spwig only receives a signed challenge response, not any biometric data.
 

@@ -11,6 +11,7 @@ keys off a User row), and ``queue_email`` re-checks registered users.
 """
 
 import logging
+from functools import lru_cache
 
 from django.contrib.sites.models import Site
 from django.db import IntegrityError, transaction
@@ -23,9 +24,9 @@ logger = logging.getLogger("email_marketing")
 
 def _render_mjml(mjml_source: str) -> str:
     """Compile MJML to email-safe HTML once (merge tags pass through untouched)."""
-    from mjml.mjml2html import mjml_to_html
+    from email_system.services.mjml_compiler import compile_mjml
 
-    result = mjml_to_html(mjml_source)
+    result = compile_mjml(mjml_source)
     if result.get("errors"):
         messages = [f"{e.get('line')}:{e.get('message')}" for e in result["errors"]]
         raise ValueError(f"MJML validation errors: {'; '.join(messages)}")
@@ -158,6 +159,10 @@ def _queue_for_subscriber(campaign, sub, site, account, body_template, base_subj
     # failure) so attribution can never block a send.
     attribution_slug = ensure_attribution_campaign(campaign) or ""
 
+    # The sites the campaign itself links to, before any subscriber's values are in: only
+    # links to these (and to the store) are counted, and so signed to open where they point
+    offsite_hosts = _campaign_link_hosts(body_template.source)
+
     outbox = EmailSendingService.queue_email(
         to_email=sub.email,
         subject=subject,
@@ -180,11 +185,19 @@ def _queue_for_subscriber(campaign, sub, site, account, body_template, base_subj
         # yields SMTP headroom to transactional mail under the per-account budget.
         priority=EmailOutbox.PRIORITY_MARKETING,
     )
-    _add_open_click_tracking(outbox)
+    _add_open_click_tracking(outbox, offsite_hosts=offsite_hosts)
     return outbox
 
 
-def _add_open_click_tracking(outbox) -> None:
+@lru_cache(maxsize=8)
+def _campaign_link_hosts(compiled_html: str) -> frozenset:
+    """The other sites a campaign's own links point to (once per campaign, not per email)."""
+    from email_system.services.tracking_service import literal_link_hosts
+
+    return literal_link_hosts(compiled_html)
+
+
+def _add_open_click_tracking(outbox, offsite_hosts=frozenset()) -> None:
     """Inject the open pixel + click-tracking into a queued campaign email.
 
     The campaign path renders its own HTML and calls ``queue_email`` directly,
@@ -196,9 +209,18 @@ def _add_open_click_tracking(outbox) -> None:
     if not outbox or getattr(outbox, "status", None) != "queued":
         return
     try:
+        from email_system.confidential import may_count_clicks
         from email_system.services.tracking_service import TrackingService
 
-        tracked = TrackingService().add_tracking(outbox.html_body, str(outbox.id))
+        tracked = TrackingService().add_tracking(
+            outbox.html_body,
+            str(outbox.id),
+            count_clicks=may_count_clicks(getattr(outbox, "template_type", "")),
+            # A subscriber's own values are in by now, and one inside a link could point it
+            # anywhere: only links to the store and to the sites the campaign itself links
+            # to are counted
+            offsite_hosts=offsite_hosts,
+        )
         if tracked and tracked != outbox.html_body:
             outbox.html_body = tracked
             outbox.save(update_fields=["html_body"])

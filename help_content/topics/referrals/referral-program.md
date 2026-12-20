@@ -111,6 +111,10 @@ The **Timing Configuration** field controls when rewards are issued after a qual
 
 Using `post_refund` is the most cautious approach — it waits until the return window has passed before issuing rewards, reducing the risk of rewarding orders that are later refunded.
 
+### Expiry of referral credit
+
+Referral credit expires the same way loyalty points do: each reward expires on its own date and only the part that is unspent expires, and reminders follow the same rules. This applies from the 1.9.2 upgrade onwards. Run `expiry_backlog` first to see what would expire, then `expiry_backlog --apply` (both with `docker compose exec shop python manage.py`, from your Spwig folder).
+
 ### Caps and limits
 
 Prevent a single referrer from earning unlimited rewards by setting caps in the **Caps & Limits** field:

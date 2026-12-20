@@ -22,7 +22,6 @@ class SpwigProvider(GeoIPProviderBase):
     - 98% accuracy with BGP routing data
     - 458K+ IP ranges from RIR registries
     - 135K+ BGP prefixes from 13K+ ASNs
-    - JWT authentication with shared platform secret
     - No setup required - works out of the box
     """
 
@@ -34,11 +33,6 @@ class SpwigProvider(GeoIPProviderBase):
 
         # Get configuration from settings or use defaults
         self.base_url = getattr(settings, "GEOIP_SERVICE_URL", "https://geoip.spwig.com")
-        self.jwt_secret = getattr(settings, "GEOIP_JWT_SECRET_KEY", None)
-
-        # Get JWT secret from geocoder if not explicitly set
-        if not self.jwt_secret:
-            self.jwt_secret = getattr(settings, "GEOCODER_JWT_SECRET", None)
 
     def initialize(self) -> bool:
         """
@@ -51,9 +45,8 @@ class SpwigProvider(GeoIPProviderBase):
             # Initialize the GeoIP client
             self.client = GeoIPClient(
                 base_url=self.base_url,
-                jwt_secret=self.jwt_secret,
                 jwt_issuer="spwig-platform",
-                timeout=10,
+                timeout=3,  # The visitor's page waits for it
                 cache_prefix="spwig_geoip:",
             )
 

@@ -74,7 +74,12 @@
               testDetailsBody.innerHTML = '';
               Object.entries(result.details).forEach(function (entry) {
                 const row = document.createElement('tr');
-                row.innerHTML = '<th>' + entry[0] + '</th><td>' + entry[1] + '</td>';
+                row.innerHTML =
+                  '<th>' +
+                  AdminUtils.escapeHtml(entry[0]) +
+                  '</th><td>' +
+                  AdminUtils.escapeHtml(entry[1]) +
+                  '</td>';
                 testDetailsBody.appendChild(row);
               });
             }

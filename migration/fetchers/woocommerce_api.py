@@ -9,6 +9,8 @@ from collections.abc import Callable
 import requests
 from requests.auth import HTTPBasicAuth
 
+from migration.utils.outbound import migration_http_session
+
 logger = logging.getLogger(__name__)
 
 
@@ -37,7 +39,10 @@ class WooCommerceAPIClient:
         self.base_url = f"{self.store_url}/wp-json/wc/v3"
         self.auth = HTTPBasicAuth(consumer_key, consumer_secret)
         self.timeout = timeout
-        self.session = requests.Session()
+        # Public addresses only (unless the store allows private hosts), pinned
+        # to the checked address, redirects re-checked, responses capped.
+        # It carries the store's API credentials: redirects stay on the same host.
+        self.session = migration_http_session(credentialed=True)
         self.session.auth = self.auth
 
         # Rate limiting

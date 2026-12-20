@@ -110,7 +110,7 @@ class TranslationManager {
         warning => `
             <div class="translation-warning">
                 <i class="fas fa-exclamation-triangle"></i>
-                <span>${warning}</span>
+                <span>${this.escapeHtml(warning)}</span>
             </div>
         `
       )
@@ -248,10 +248,10 @@ class TranslationManager {
                 </div>
                 <p>This translation job is large and may impact performance. We recommend scheduling it for background processing.</p>
                 <div class="modal-actions">
-                    <button class="btn btn-secondary" onclick="window.translationManager.proceedWithTranslation('${elementId}', ${JSON.stringify(languages)}, ${JSON.stringify(fields)})">
+                    <button class="btn btn-secondary" onclick="window.translationManager.proceedWithTranslation(${this.escapeHtml(JSON.stringify(String(elementId)))}, ${this.escapeHtml(JSON.stringify(languages))}, ${this.escapeHtml(JSON.stringify(fields))})">
                         Translate Now
                     </button>
-                    <button class="btn btn-primary" onclick="window.translationManager.scheduleTranslation('${elementId}', ${JSON.stringify(languages)}, ${JSON.stringify(fields)})">
+                    <button class="btn btn-primary" onclick="window.translationManager.scheduleTranslation(${this.escapeHtml(JSON.stringify(String(elementId)))}, ${this.escapeHtml(JSON.stringify(languages))}, ${this.escapeHtml(JSON.stringify(fields))})">
                         Schedule Translation
                     </button>
                 </div>
@@ -478,7 +478,7 @@ class TranslationManager {
     overlay.className = 'translation-progress-overlay';
     overlay.innerHTML = `
             <div class="progress-spinner"></div>
-            <span>${message}</span>
+            <span>${this.escapeHtml(message)}</span>
         `;
     element.style.position = 'relative';
     element.appendChild(overlay);
@@ -509,7 +509,7 @@ class TranslationManager {
     notification.className = `notification notification-${type}`;
     notification.innerHTML = `
             <i class="fas fa-${this.getNotificationIcon(type)}"></i>
-            <span>${message}</span>
+            <span>${this.escapeHtml(message)}</span>
             <button onclick="this.parentElement.remove()">×</button>
         `;
 
@@ -529,6 +529,17 @@ class TranslationManager {
       info: 'info-circle',
     };
     return icons[type] || icons.info;
+  }
+
+  // Escape text for HTML markup or a quoted attribute value.
+  escapeHtml(value) {
+    if (value === null || value === undefined) return '';
+    return String(value)
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;')
+      .replace(/'/g, '&#39;');
   }
 
   getCSRFToken() {

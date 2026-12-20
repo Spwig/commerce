@@ -46,6 +46,29 @@ mkdir -p "$BACKUP_DIR"
 chown spwig:spwig "$BACKUP_DIR" 2>/dev/null || true
 chmod 700 "$BACKUP_DIR" 2>/dev/null || true
 
+# Component signing keys, and uploads that must never be served (developers'
+# packages on Spwig's marketplace), go beside the backups on the same private
+# volume, never in the public media folder. core/settings.py picks the same
+# folders (COMPONENT_SIGNING_DIR, PRIVATE_UPLOADS_DIR): keep the two in step. The
+# volume's root belongs to root, so the app (spwig) can't create them itself.
+if mountpoint -q /app/backups; then
+    PRIVATE_VOLUME_DIR=/app/backups
+elif mountpoint -q /app/logs; then
+    PRIVATE_VOLUME_DIR=/app/logs
+else
+    PRIVATE_VOLUME_DIR=/app/backups
+fi
+COMPONENT_SIGNING_DIR="${COMPONENT_SIGNING_DIR:-$PRIVATE_VOLUME_DIR/component-signing}"
+PRIVATE_UPLOADS_DIR="${PRIVATE_UPLOADS_DIR:-$PRIVATE_VOLUME_DIR/private-uploads}"
+for private_dir in "$COMPONENT_SIGNING_DIR" "$PRIVATE_UPLOADS_DIR"; do
+    mkdir -p "$private_dir"
+    chown -R spwig:spwig "$private_dir" 2>/dev/null || true
+    chmod 700 "$private_dir" 2>/dev/null || true
+done
+if [ -f "$COMPONENT_SIGNING_DIR/private_key.pem" ]; then
+    chmod 600 "$COMPONENT_SIGNING_DIR/private_key.pem" 2>/dev/null || true
+fi
+
 # Database dumps used to be written to the public media folder. Close the folder to
 # the web server, then move them out, but only to a place that outlives this container.
 if [ -d /app/media/backups ]; then
@@ -62,7 +85,9 @@ fi
 # Ensure license directory exists and is writable
 echo "Ensuring license directory exists and is writable..."
 mkdir -p /opt/shop-platform/license
-chown -R spwig:spwig /opt/shop-platform 2>/dev/null || true
+# Not recursive over /opt/shop-platform: the secrets volume there belongs to root.
+chown spwig:spwig /opt/shop-platform 2>/dev/null || true
+chown -R spwig:spwig /opt/shop-platform/license 2>/dev/null || true
 
 # Verify the spwig user can actually write to the media directory
 # (entrypoint runs as root, so we must test as spwig explicitly)
@@ -138,6 +163,188 @@ if echo "$@" | grep -q "celery"; then
     echo "Running as Celery worker - skipping web-only setup steps"
 fi
 
+# Two keys protect what the store saves: the secret key signs links and sessions and encrypts
+# saved passwords, and the email encryption key encrypts email, SMS and social account
+# passwords and SSO client secrets. Each comes from the environment when it is set
+# (SPWIG_SECRET_KEY or DJANGO_SECRET_KEY; EMAIL_ENCRYPTION_KEY). Otherwise the web container
+# makes it on first start and keeps it in a file on a volume, where core/settings.py reads
+# it. Before 1.9.2, docker-compose.yml put a published secret key here and no email key, so
+# the first start of an existing store also moves its data off the published key and
+# encrypts secrets that were saved in plain text.
+SECRET_KEY_FILE="${SPWIG_SECRET_KEY_FILE:-/opt/shop-platform/secrets/secret_key}"
+EMAIL_KEY_FILE="${SPWIG_EMAIL_ENCRYPTION_KEY_FILE:-/opt/shop-platform/secrets/email_encryption_key}"
+SECRETS_DIR="$(dirname "$SECRET_KEY_FILE")"
+PUBLISHED_ROTATED="$SECRETS_DIR/.published_rotated"
+PLAINTEXT_ENCRYPTED="$(dirname "$EMAIL_KEY_FILE")/.plaintext_encrypted"
+NEW_SECRET_KEY='import secrets; print(secrets.token_urlsafe(64))'
+NEW_EMAIL_KEY='from cryptography.fernet import Fernet; print(Fernet.generate_key().decode())'
+
+on_volume() {
+    mkdir -p "$1" 2>/dev/null || true
+    [ -d "$1" ] && [ "$(df --output=target "$1" | tail -1)" != "/" ]
+}
+
+own_key_file() {  # <file>: root writes it, the store (group spwig) reads it
+    chown -h root:spwig "$1" 2>/dev/null || true
+    chmod 0640 "$1"
+}
+
+secure_dir() {  # <dir>: only root writes keys; the store (group spwig) reads them
+    chown -h root:spwig "$1" 2>/dev/null || true
+    chmod 0750 "$1"
+    for kept in "$SECRET_KEY_FILE" "$EMAIL_KEY_FILE"; do
+        if [ -f "$kept" ] && [ ! -L "$kept" ]; then own_key_file "$kept"; fi
+    done
+}
+
+warn_if_other_key() {  # <key from env> <file> <name>
+    if [ -s "$2" ] && [ "$1" != "$(cat "$2")" ]; then
+        echo "WARNING: $3 is not the key this store made on first start ($2)."
+        echo "What the store encrypted with that key can't be read with this one."
+    fi
+}
+
+wait_for_key() {  # <file>
+    echo "Waiting for the web container to make $(basename "$1")..."
+    waited=0
+    until [ -s "$1" ]; do
+        if [ "$waited" -ge 600 ]; then
+            echo "ERROR: no key in $1. Is the same volume mounted in the web container?"
+            exit 1
+        fi
+        sleep 2
+        waited=$((waited + 2))
+    done
+}
+
+keep_key() {  # <pending> <key file>: gives the pending key its name, never replacing a key
+    if ln "$1" "$2" 2>/dev/null; then
+        rm -f "$1"
+    elif [ ! -e "$2" ] && [ ! -L "$2" ]; then
+        mv "$1" "$2"  # the volume has no hard links; the lock keeps others out meanwhile
+    elif cmp -s "$1" "$2"; then
+        rm -f "$1"
+    else
+        echo "ERROR: $2 already holds a different key, and is not replaced. Remove $1 if"
+        echo "that key is the right one."
+        exit 1
+    fi
+    sync -f "$2"
+}
+
+# make_key <file> <python code that prints a new key> <settings variable naming the file>
+#          <manage.py command and arguments to run with the new key before it is kept>
+make_key() {
+    key_file=$1; new_key=$2; file_variable=$3; shift 3
+    key_dir=$(dirname "$key_file")
+    pending="$key_file.new"
+    secure_dir "$key_dir"
+    # Empty files never held a key that was used: a crash while one was being written.
+    [ -s "$key_file" ] || rm -f "$key_file"
+    [ -s "$pending" ] || rm -f "$pending"
+
+    # The key must be on disk before anything is encrypted with it. An unfinished earlier
+    # start leaves its key in $pending: use that one, never a second one.
+    if [ ! -e "$pending" ]; then
+        echo "Making this store's $(basename "$key_file")..."
+        tmp=$(mktemp "$key_dir/.new_key.XXXXXX")
+        python -c "$new_key" > "$tmp"
+        if [ ! -s "$tmp" ]; then
+            rm -f "$tmp"
+            echo "ERROR: could not make $(basename "$key_file")."
+            exit 1
+        fi
+        own_key_file "$tmp"
+        sync "$tmp"
+        ln "$tmp" "$pending" 2>/dev/null || mv "$tmp" "$pending"
+        rm -f "$tmp"
+        sync -f "$pending"
+    fi
+    if [ ! -s "$pending" ]; then
+        echo "ERROR: $pending is empty; nothing was changed."
+        exit 1
+    fi
+
+    # Safe to repeat: what is already done is left alone. Does nothing on a new store.
+    if ! env "$file_variable=$pending" python manage.py "$@"; then
+        echo "ERROR: manage.py $1 failed. Nothing was changed; the next start tries again"
+        echo "with the same key."
+        exit 1
+    fi
+    keep_key "$pending" "$key_file"
+    echo "✓ Key kept in $key_file"
+}
+
+# One web container at a time makes keys and moves data: every check below runs with the
+# lock held, so a second start sees what the first one did. Images without the secrets
+# volume (installer, hosted) have their keys in the environment and nothing to lock.
+KEYS_LOCKED=false
+if [ "$IS_CELERY" = false ] && on_volume "$SECRETS_DIR"; then
+    secure_dir "$SECRETS_DIR"
+    if [ -L "$SECRETS_DIR/.lock" ]; then rm -f "$SECRETS_DIR/.lock"; fi
+    exec 9>>"$SECRETS_DIR/.lock"
+    if ! flock -w 600 9; then
+        echo "ERROR: another start has been making the keys for 10 minutes."
+        exit 1
+    fi
+    KEYS_LOCKED=true
+fi
+
+if [ -n "${SPWIG_SECRET_KEY:-}${DJANGO_SECRET_KEY:-}" ]; then
+    warn_if_other_key "${SPWIG_SECRET_KEY:-$DJANGO_SECRET_KEY}" "$SECRET_KEY_FILE" SPWIG_SECRET_KEY
+    # A store that ran on the published key and was then given a key in .env: move its data
+    # to that key once. Only values the published key can read are moved. The mark on the
+    # volume records it was done; images without the volume (installer, hosted) skip this.
+    if [ "$KEYS_LOCKED" = true ] && [ ! -e "$PUBLISHED_ROTATED" ]; then
+        if python manage.py rotate_secret_key --from-published --resign; then
+            touch "$PUBLISHED_ROTATED"
+        else
+            echo "WARNING: could not move data off the published key; it stays as it was."
+            echo "The next start tries again, or run: docker compose exec web ./manage.py rotate_secret_key --from-published --resign"
+        fi
+    fi
+elif [ ! -s "$SECRET_KEY_FILE" ]; then
+    if ! on_volume "$SECRETS_DIR"; then
+        echo "ERROR: there is no secret key, and no volume at $SECRETS_DIR to keep one in."
+        echo "Set SPWIG_SECRET_KEY in .env, or mount a volume there."
+        exit 1
+    elif [ "$IS_CELERY" = true ]; then
+        wait_for_key "$SECRET_KEY_FILE"
+    else
+        make_key "$SECRET_KEY_FILE" "$NEW_SECRET_KEY" SPWIG_SECRET_KEY_FILE \
+            rotate_secret_key --from-published --resign
+        touch "$PUBLISHED_ROTATED"
+    fi
+fi
+
+if [ -n "${EMAIL_ENCRYPTION_KEY:-}" ]; then
+    warn_if_other_key "$EMAIL_ENCRYPTION_KEY" "$EMAIL_KEY_FILE" EMAIL_ENCRYPTION_KEY
+    # Docker didn't pass a key from .env before 1.9.2, so secrets saved then are in plain
+    # text. Encrypt them once with this key; the mark on the volume records it was done.
+    if [ "$KEYS_LOCKED" = true ] && [ ! -e "$PLAINTEXT_ENCRYPTED" ]; then
+        if python manage.py encrypt_plaintext_secrets; then
+            touch "$PLAINTEXT_ENCRYPTED"
+        else
+            echo "WARNING: could not encrypt secrets saved in plain text; the next start tries again."
+        fi
+    fi
+elif [ ! -s "$EMAIL_KEY_FILE" ]; then
+    if ! on_volume "$(dirname "$EMAIL_KEY_FILE")"; then
+        echo "WARNING: there is no EMAIL_ENCRYPTION_KEY, so email, SMS and social accounts and"
+        echo "SSO client secrets can't be saved. Set it in .env."
+    elif [ "$IS_CELERY" = true ]; then
+        wait_for_key "$EMAIL_KEY_FILE"
+    else
+        make_key "$EMAIL_KEY_FILE" "$NEW_EMAIL_KEY" SPWIG_EMAIL_ENCRYPTION_KEY_FILE \
+            encrypt_plaintext_secrets
+    fi
+fi
+
+if [ "$KEYS_LOCKED" = true ]; then
+    flock -u 9
+    exec 9>&-
+fi
+
 # Run migrations (web server only - celery should not race with migrations)
 if [ "$IS_CELERY" = false ]; then
     echo "Running migrations..."
@@ -158,6 +365,26 @@ if [ "$IS_CELERY" = false ]; then
     # Individual seeds skip automatically if already at current version.
     echo "Setting up system defaults..."
     python manage.py seed
+
+    # Uploads (/media/): keep the web server's rules for them current, and include
+    # them in this store's nginx config if it doesn't yet (core/nginx_media.py).
+    python manage.py ensure_media_rules || echo "WARNING: could not check the web server's rules for /media/"
+
+    # Media stored by earlier versions: re-sanitise SVGs in place and move a signing
+    # key out of the media folder. Anything that needs review is left for
+    # "python manage.py sanitize_stored_media" (a report) and its --apply.
+    python manage.py sanitize_stored_media --boot || echo "WARNING: could not check stored media"
+
+    # Rich text stored by earlier versions: report only (nothing is written; text is
+    # cleaned whenever it is shown). Runs once per Spwig version. To rewrite it by
+    # hand, with the originals saved first: manage.py sanitize_stored_rich_text --apply
+    python manage.py sanitize_stored_rich_text --once-per-version || echo "WARNING: could not check stored rich text"
+
+    # Theme links that lead outside their theme, and files a theme may not publish
+    # (both left by earlier versions), are removed before static files are
+    # collected, which follows links. Run as the app user, which owns those folders:
+    # root must not act on a tree the app can rearrange.
+    su -s /bin/sh spwig -c "python manage.py check_theme_links" || echo "WARNING: could not check theme links"
 
     # Collect static files
     if [ -f /app/staticfiles/.prebaked ]; then

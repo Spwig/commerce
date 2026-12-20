@@ -248,11 +248,15 @@ class WalletTransaction(models.Model):
             # confirm_redemption can be re-entered (a retried campaign task,
             # an admin re-confirm, two racing requests); "check then credit"
             # is a race two workers both win, a unique index is not. Partial:
-            # only loyalty rows carry this meaning, and older sources
-            # (referral, manual) have no uniqueness contract to retrofit.
+            # only loyalty CREDIT rows carry this meaning. Older sources
+            # (referral, manual) have no uniqueness contract to retrofit, and
+            # the reversal written when a redemption is cancelled or expires
+            # shares its credit's source and reference_id on purpose, so it
+            # must not collide with it. A reversed credit keeps its row, so a
+            # second credit stays blocked after a reversal too.
             models.UniqueConstraint(
                 fields=["source", "reference_id"],
-                condition=models.Q(source="loyalty"),
+                condition=models.Q(source="loyalty", transaction_type="credit"),
                 name="wallet_txn_one_credit_per_loyalty_redemption",
             ),
             # amount is documented as "always positive; transaction_type

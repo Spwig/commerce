@@ -1,142 +1,142 @@
 # Spwig Features
 
-> 280 fitur · 20 kategori. Setiap entri berasal dari kemampuan yang diverifikasi melalui kode. Dibuat secara otomatis dari kode sumber Spwig.
+> 270 fitur · 20 kategori. Setiap entri berasal dari kemampuan yang diverifikasi melalui kode. Dibuat secara otomatis dari kode sumber Spwig.
 
 ## Kategori
 
 - [Katalog Produk](#katalog-produk) (18)
-- [Konfigurator Produk 3D](#konfigurator-produk-3d) (2)
-- [Keranjang & Pemesanan](#keranjang-pemesanan) (17)
+- [Konfigurator Produk 3D](#konfigurator-produk-3d) (3)
+- [Keranjang & Pemesanan](#keranjang-pemesanan) (19)
 - [Pembayaran](#pembayaran) (13)
 - [Pesanan & Pengembalian](#pesanan-pengembalian) (8)
 - [Pengiriman & Pemenuhan](#pengiriman-pemenuhan) (10)
-- [Titik Penjualan](#titik-penjualan) (24)
+- [Titik Penjualan](#titik-penjualan) (21)
 - [Langganan & Berulang](#langganan-berulang) (7)
 - [Analisis Pelanggan](#analisis-pelanggan) (13)
 - [Pemasaran & Pertumbuhan](#pemasaran-pertumbuhan) (42)
-- [Email & Komunikasi](#email-komunikasi) (12)
+- [Email & Komunikasi](#email-komunikasi) (10)
 - [Blog & Konten](#blog-konten) (12)
 - [Desain & Toko](#desain-toko) (16)
 - [Pembuat Halaman](#pembuat-halaman) (10)
 - [Perpustakaan Media](#perpustakaan-media) (5)
 - [Pencarian & Penemuan](#pencarian-penemuan) (6)
-- [Internasionalisasi](#internasionalisasi) (17)
-- [Komersial Berbasis Agens](#komersial-berbasis-agens) (8)
+- [Internasionalisasi](#internasionalisasi) (12)
+- [Komersial Berbasis Agens](#komersial-berbasis-agens) (6)
 - [Perusahaan & Keamanan](#perusahaan-keamanan) (7)
-- [Platform & Administrasi](#platform-administrasi) (33)
+- [Platform & Administrasi](#platform-administrasi) (32)
 
 ## Katalog Produk
 
-- **Notifikasi Stok Tersedia** — Pelanggan berlangganan item yang habis dan diberi tahu sekali ketika item tersebut kembali tersedia.
-- **Produk Pemesanan** — Jual janji temu, kelas, sewa, dan acara dengan pemeriksaan ketersediaan, reservasi slot, penjadwalan ulang, pembatalan, transisi status, dan daftar tunggu.
-- **Desain Kustom di Keranjang & Checkout** — Draf desain yang tervalidasi membawa harga yang telah dihitung ke keranjang dan kedaluwarsa secara otomatis jika tidak dibeli.
+- **Notifikasi Stok Tersedia** — Pelanggan berlangganan produk yang habis dan akan diberi tahu sekali saat produk tersebut tersedia kembali.
+- **Produk Reservasi** — Jual janji temu, kelas, sewa, dan acara dengan pemeriksaan ketersediaan, reservasi slot, konfirmasi, penjadwalan ulang, pembatalan, daftar tunggu, dan undangan kalender.
 - **Bidang Kustom** — Definisikan dan atur bidang data tambahan, dikelompokkan per jenis catatan, pada produk, kategori, pesanan, dan profil pelanggan.
-- **Pengaturan Produk Kustom** — Staf mengonfigurasi produk mana yang dapat dikustomisasi, permukaan cetaknya, opsi editor, template awal, dan tarif biaya desain.
-- **Penetapan Harga Biaya Desain** — Biaya per desain dihitung secara otomatis dari permukaan yang digunakan, gambar yang diunggah, clipart, dan objek teks.
-- **Unduhan Digital** — Kirim file digital yang dibeli melalui tautan unduhan bertanda tangan dengan batas waktu.
-- **Kartu Hadiah** — Jual, tebus, dan refund kartu hadiah yang sudah diisi dengan pencarian saldo dan pembayaran di checkout.
-- **Manajemen Kunci Lisensi** — Terbitkan kunci lisensi, kelola aktivasi perangkat terhadap batas, jalankan webhook lisensi, dan sinkronkan lisensi dengan penyedia eksternal.
-- **Inventaris Multi-Gudang** — Lacak dan pindahkan stok antar gudang dengan alokasi, pemenuhan, transfer, penghapusan kerusakan, dan penghitungan ulang fisik.
-- **File Pemenuhan Siap Cetak** — Saat pesanan dibuat, setiap desain kustom dikunci ke snapshot yang tidak dapat diubah dan dikomposit menjadi file siap cetak untuk produksi.
-- **Ketergantungan Produk** — Wajibkan pelanggan sudah memiliki atau sedang membeli produk prasyarat sebelum produk yang bergantung padanya dapat dibeli.
-- **Editor Desain Produk** — Pelanggan mempersonalisasi produk di editor kanvas menggunakan teks, gambar yang diunggah, clipart, dan font di berbagai permukaan.
+- **Pengaturan Kustomisasi** — Penjual menandai produk sebagai dapat dikustomisasi dan mendefinisikan permukaan cetak, dimensi, templat, klipart, font, dan pengaturan editor.
+- **Harga Biaya Desain** — Biaya desain dihitung dari permukaan yang digunakan, unggahan gambar, klipart, dan teks, lalu dimasukkan ke dalam harga keranjang.
+- **Produk Digital** — Kirimkan file yang dibeli melalui URL bertanda tangan dengan pemeriksaan kepemilikan, kedaluwarsa, laju, dan jumlah unduhan, serta simpan aset berbayar di penyimpanan privat.
+- **Kartu Hadiah** — Terbitkan kartu hadiah yang sudah diisi dana saat pembelian, tebus untuk pesanan, gunakan sebagai pembayaran saat checkout, dan kembalikan sisa saldo yang tidak terpakai saat pesanan direfund.
+- **Manajemen Kunci Lisensi** — Buat dan sediakan kunci lisensi secara massal, terapkan batas aktivasi perangkat dan kedaluwarsa, sinkronkan status ke penyedia eksternal, dan kirim webhook lisensi.
+- **Rute Pemenuhan Multi-Gudang** — Tugaskan setiap baris pesanan ke satu atau lebih gudang berdasarkan wilayah, prioritas, kedekatan, dan stok yang tersedia.
+- **Inventaris Multi-Gudang** — Lacak dan sesuaikan stok di beberapa gudang dengan alokasi, pemenuhan, transfer, penghapusan kerusakan, penghitungan ulang, dan pengembalian ke stok yang dapat dijual.
+- **Studio Desain Online** — Pelanggan mempersonalisasi produk di editor kanvas toko menggunakan teks, gambar yang diunggah, klipart, dan font di seluruh permukaan yang dikonfigurasi.
+- **File Pemenuhan Siap Cetak** — Desain setiap pesanan dikunci menjadi snapshot yang tidak dapat diubah dan dirender menjadi karya seni siap cetak untuk produksi, dengan render ulang massal untuk yang terlewat.
+- **Dependensi & Pembatasan Produk** — Cegah pembelian produk hingga pembeli memiliki prasyarat yang diperlukan melalui pembelian berbayar, lisensi aktif, atau keranjang saat ini.
 - **Tong Daur Ulang & Pemulihan** — Bidang dan grup yang dihapus dipindahkan ke tong daur ulang di mana mereka dapat dipulihkan, atau dihapus permanen jika tidak lagi diperlukan.
-- **Desain Tersimpan** — Pelanggan yang masuk menyimpan, memuat ulang, memperbarui, dan menghapus desain produk mereka sendiri dengan thumbnail per permukaan.
-- **Reservasi Stok** — Penahanan stok sementara di tingkat keranjang mencegah penjualan berlebih antara penambahan ke keranjang dan checkout.
+- **Desain Tersimpan & Draf Keranjang** — Pelanggan menyimpan desain mereka sendiri dan membawa draf terverifikasi tujuh hari dari editor ke keranjang.
+- **Reservasi Stok** — Tahan stok sementara dari penambahan ke keranjang hingga checkout agar produk tidak terjual lebih dari stok saat pelanggan sedang membeli.
 - **Tampilan Bidang Storefront** — Tampilkan bidang kustom terpilih kepada pembeli, dikelompokkan dan diformat untuk tampilan, dengan kontrol visibilitas storefront per grup dan per bidang.
 - **Input Bidang Tervalidasi** — Nilai yang dimasukkan dipaksa dan diperiksa terhadap tipe dan aturan masing-masing bidang, dengan nilai default definisi diterapkan jika tidak ada nilai yang disetel.
 
 ## Konfigurator Produk 3D
 
-- **Penampil Produk 3D** — Pembeli melihat produk sebagai model 3D interaktif dengan sudut kamera, pencahayaan, latar belakang, eksposur, rotasi otomatis, dan tampilan realitas-augmented yang dipilih pedagang.
-- **Konfigurator 3D Langsung** — Saat pembeli memilih opsi konfigurasi, model 3D diperbarui untuk menampilkan warna dasar, hasil akhir material, tekstur, bagian yang ditukar, dan komponen yang ditampilkan atau disembunyikan.
+- **Aset Model & Tekstur 3D** — Unggah dan kelola file model 3D alternatif serta gambar tekstur, lalu hubungkan ke opsi konfigurasi produk.
+- **Penampil Produk 3D** — Tampilkan produk sebagai model 3D interaktif dengan kamera, pencahayaan, lingkungan, bayangan, rotasi otomatis, dan tampilan realitas tertambah.
+- **Konfigurator Produk 3D Langsung** — Pembeli memilih opsi konfigurasi dan model 3D diperbarui secara real time — warna, material, permukaan akhir, bagian yang diganti, dan bagian yang ditampilkan/disembunyikan.
 
 ## Keranjang & Pemesanan
 
-- **Checkout Pemesanan** — Mengubah item keranjang pemesanan menjadi catatan pemesanan yang dikonfirmasi terhadap pesanan saat pesanan dibuat.
-- **Rekomendasi Keranjang** — Keranjang kosong atau aktif menampilkan bagian rekomendasi yang diberi label dan dideduplikasi, termasuk produk yang baru dilihat, terkait, diskon, tren, dan unggulan.
-- **Checkout & Penempatan Pesanan** — Pelanggan memasukkan alamat pengiriman dan penagihan, memilih pengiriman dan pembayaran, lalu keranjang yang tervalidasi diubah menjadi pesanan dengan total akhir.
-- **Checkout & Penempatan Pesanan** — Mengubah keranjang yang tervalidasi menjadi pesanan yang ditempatkan, merekam alamat pengiriman dan penagihan, memeriksa kesiapan, dan menghitung ulang total saat penempatan sebelum pesanan dikomit.
-- **Pembayaran Kartu Hadiah & Campuran** — Saldo kartu hadiah dan dompet diterapkan terhadap total pesanan sehingga hanya sisa jumlah yang ditagihkan ke penyedia pembayaran.
-- **Pembayaran Kartu Hadiah & Kredit Toko** — Pembeli dapat membayar dengan saldo kartu hadiah atau kredit dompet sebagai alat pembayaran yang dipegang, menggabungkannya dengan tagihan gateway untuk sisa, dan menyelesaikan pesanan yang sepenuhnya tercakup tanpa tagihan kartu.
-- **Checkout Tamu & Akun** — Pembeli dapat melakukan checkout sebagai tamu atau membuat akun selama checkout, dan tamu masih dapat melihat konfirmasi pesanan mereka sendiri setelahnya.
-- **Pemilihan Metode Pembayaran** — Menampilkan penyedia pembayaran yang tersedia untuk negara dan mata uang pembeli yang ditentukan dan merekam penyedia yang dipilih untuk checkout.
-- **Keranjang Sesi & Pengguna** — Pembeli membangun keranjang sebagai tamu atau pengguna yang masuk, dengan item, kuantitas, dan mata uang yang konsisten, serta keranjang anonim digabungkan ke akun saat login.
-- **Pemilihan Pengiriman & Penjemputan** — Menampilkan metode pengiriman dan opsi penjemputan di toko yang tersedia untuk tujuan dengan tarif yang disesuaikan aturan dan estimasi pengiriman, serta merekam pilihan pembeli.
-- **Perhitungan Pengiriman** — Keranjang mengembalikan metode pengiriman yang tersedia untuk tujuan dengan biaya yang disesuaikan aturan dan perkiraan tanggal pengiriman, siap dipilih saat checkout.
-- **Checkout Langganan** — Membuat langganan berulang dari baris keranjang langganan saat pesanan dibuat, yang terhubung ke pesanan asal.
-- **Pajak & Total Pesanan** — Menghitung subtotal pesanan, diskon voucher, biaya pengiriman, dan pajak yurisdiksi berbasis alamat menjadi total akhir yang disimpan di keranjang.
-- **Perhitungan Pajak** — Keranjang menghitung pajak berbasis tujuan per baris dan untuk pengiriman, dengan preset regional sekali klik seperti PPN UE.
-- **Voucher & Kode Diskon** — Menerapkan voucher diskon ke keranjang dan memvalidasi ulang masing-masing dengan pelacakan penggunaan saat pesanan dibuat, membatalkan pesanan jika ada voucher yang tidak lagi valid.
-- **Penerapan Voucher** — Pelanggan menerapkan atau menghapus kode diskon saat checkout, dengan aturan mata uang, batas penggunaan, kombinasi, item diskon, dan pesanan minimum yang ditegakkan.
-- **Daftar Keinginan** — Pelanggan menyimpan beberapa daftar keinginan bernama dengan catatan dan prioritas, membagikannya melalui tautan publik, dan memindahkan item tersimpan ke keranjang.
+- **Checkout Agen-Kanal (UCP)** — Agen eksternal dapat membuka dan membatalkan sesi checkout yang terverifikasi dari item baris dan data pembeli yang disediakan.
+- **Checkout Pemesanan** — Baris keranjang produk pemesanan menjadi catatan pemesanan yang dikonfirmasi saat pesanan dibuat.
+- **Rekomendasi Keranjang & Baru Dilihat** — Keranjang kosong menampilkan bagian rekomendasi berlabel — baru dilihat, terkait, diskon, tren, dan cadangan unggulan.
+- **Checkout** — Sesi checkout mencatat alamat, pengiriman, dan pembayaran, menghitung ulang total, memverifikasi kesiapan pesanan, dan mengubah keranjang menjadi pesanan di bawah kunci.
+- **Checkout & Penempatan Pesanan** — Pembeli berpindah dari keranjang ke pesanan yang ditempatkan dengan total harga yang diperbarui, alokasi stok di bawah kunci, dan retry atau pembersihan otomatis untuk upaya yang belum dibayar.
+- **Pembayaran Kartu Hadiah & Dompet** — Pembayaran kartu hadiah dan dompet ditahan untuk checkout dan mengurangi jumlah yang harus dibayar, serta penyedia pembayaran difilter menjadi yang valid untuk tujuan, mata uang, dan jumlah.
+- **Pembayaran Kartu Hadiah & Dompet** — Saldo kartu hadiah dan kredit toko ditahan terhadap jumlah yang jatuh tempo dan menyelesaikan pesanan tanpa biaya gerbang jika mencakup total.
+- **Checkout Tamu** — Pelanggan dapat checkout tanpa akun menggunakan alamat pengiriman dan penagihan sementara yang disimpan di sesi.
+- **Checkout Tamu** — Pembeli dapat menyelesaikan pembelian tanpa akun, secara opsional membuat satu selama checkout, dan tetap dapat melihat konfirmasi pesanan mereka sendiri.
+- **Pemilihan Metode Pembayaran** — Hanya penyedia pembayaran yang valid untuk negara, mata uang, dan jumlah pembeli yang ditawarkan, dan yang dipilih disimpan ke checkout.
+- **Keranjang Sesi & Pengguna** — Keranjang anonim digabungkan ke akun pelanggan saat login, dengan keranjang duplikat diperbaiki dan baris harga disesuaikan saat mata uang operasional berubah.
+- **Pengiriman saat Checkout** — Pelanggan memasukkan alamat pengiriman dan memilih dari metode pengiriman yang tersedia dengan tarif yang disesuaikan aturan dan estimasi pengiriman.
+- **Perhitungan Pengiriman** — Metode pengiriman yang memenuhi syarat terdaftar untuk keranjang dan tujuan, dengan biaya yang disesuaikan aturan dan promosi serta perkiraan tanggal pengiriman.
+- **Keranjang Belanja** — Pelanggan dapat menambah, memperbarui, dan menghapus jenis produk apa pun — termasuk bundel, yang dapat dikonfigurasi, reservasi, kartu hadiah, dan langganan — dan mengosongkan atau mengedit baris akan melepaskan stok yang ditahan.
+- **Pajak & Total Pesanan** — Pesanan menampilkan rincian pajak berbasis yurisdiksi dan total berjalan yang benar untuk tujuan penagihan.
+- **Perhitungan Pajak** — Pajak dihitung per baris dan untuk pengiriman berdasarkan geografi tujuan dan prioritas, dengan tarif majemuk dan preset regional sekali klik seperti PPN UE.
+- **Penerapan Voucher** — Pelanggan dapat menerapkan dan menghapus kode diskon, dengan aturan mata uang, batas per pelanggan, kombinasi, item diskon, dan pesanan minimum ditegakkan.
+- **Penebusan Voucher** — Kode diskon yang diterapkan divalidasi ulang terhadap batas penggunaan dan batas per-pelanggan saat pembuatan pesanan, dengan penggunaan dihitung secara atomik.
+- **Daftar Keinginan** — Pelanggan menyimpan beberapa daftar keinginan bernama dengan prioritas, catatan, dan notifikasi ketersediaan, membagikan yang publik melalui URL, dan memindahkan item ke keranjang.
 
 ## Pembayaran
 
-- **3DS / Autentikasi Pelanggan Kuat** — Mengumpulkan faktor kedua 3DS/SCA dan mentransisikan pembayaran setelah pelanggan menyelesaikan tindakan yang diperlukan.
-- **Dompet Kredit Toko Pelanggan** — Setiap pelanggan memiliki dompet mata uang tunggal yang dapat diisi ulang, dilihat, dan dilacak per transaksi.
-- **Checkout Terhosting & Terintegrasi** — Membangun checkout yang netral terhadap penyedia, membuat pembayaran untuk jumlah yang jatuh tempo, mengonfirmasinya, dan menandai pesanan sebagai sudah dibayar.
-- **Buku Besar Dompet Imutabel & Rekonsiliasi** — Setiap entri dompet bersifat imutabel dan setiap saldo direkonsiliasi dengan jumlah buku besarnya untuk mendeteksi dan melaporkan penyimpangan.
-- **Bayar dengan Dompet saat Checkout** — Pelanggan menggunakan saldo dompet mereka saat checkout, dengan penahanan dana yang mengunci dana selama sesi dan diselesaikan saat pesanan dibayar.
-- **Analitik Pembayaran** — Melaporkan metrik transaksi, penyedia, pendapatan, metode pembayaran, webhook, dan pengembalian dana yang difilter berdasarkan tanggal dengan perbandingan periode sebelumnya.
-- **Penyedia Pembayaran** — Menghubungkan akun penyedia, menguji kredensial, mengatur default, dan menawarkan penyedia yang memenuhi syarat saat checkout berdasarkan negara pengiriman.
-- **Rekonsiliasi & Pemulihan Pembayaran** — Mempoling penyedia untuk merekonsiliasi status pembayaran yang menyimpang, merekam kegagalan untuk percobaan ulang kemudian, membatalkan intent yang kedaluwarsa, dan memberi tahu admin tentang kegagalan pemuatan SDK.
-- **Metode Pembayaran per Negara** — Menyinkronkan metode pembayaran yang tersedia per negara dari penyedia dan mengaktifkan atau menonaktifkan masing-masing secara global atau per negara.
-- **Pengembalian ke Kredit Toko** — Pengembalian dana dapat dikembalikan ke dompet pelanggan sebagai kredit terpisah yang dapat dibatalkan, dan dipisahkan dari pengisian saldo lainnya.
-- **Siklus Hidup Transaksi** — Menyelesaikan tagihan dan menjalankan pengembalian dana penuh atau sebagian, pembatalan, dan pembatalan pra-pengambilan dengan catatan yang terhubung.
-- **Administrasi Dompet** — Staf dapat mencari dan memeriksa dompet pelanggan, menerapkan koreksi saldo manual, dan membekukan dompet untuk memblokir pergerakan dana.
-- **Verifikasi Webhook** — Menerima webhook penyedia dengan verifikasi tanda tangan dan pemrosesan idempoten, serta mengulang peristiwa yang gagal.
+- **3DS / Autentikasi Pelanggan Kuat** — Selesaikan alur tindakan pelanggan 3DS/SCA dan transisikan pembayaran ke status akhirnya.
+- **Pembersihan Pesanan Ditinggalkan** — Secara otomatis membatalkan pesanan ditinggalkan yang belum dibayar setelah penyedia mengonfirmasi penutupan dan melepaskan stok yang ditahan serta otorisasi pembayaran.
+- **Checkout Terhosting & Terintegrasi** — Bangun checkout yang netral terhadap penyedia, mulai pembayaran di penyedia yang dipilih, dan laporkan kegagalan pemuatan SDK ke pedagang.
+- **Bayar dengan Dompet saat Checkout** — Pelanggan dapat menggunakan saldo dompet mereka saat checkout, dengan penahanan dana yang menahan dana hingga pesanan dibayar dan melepaskannya jika checkout ditinggalkan.
+- **Analitik Pembayaran** — Lihat kinerja pembayaran yang difilter berdasarkan tanggal dengan metrik per-penyedia, pendapatan seiring waktu, dan rincian status dan metode.
+- **Penyedia Pembayaran** — Hubungkan akun penyedia, verifikasi kredensial, dan tawarkan penyedia yang memenuhi syarat saat checkout berdasarkan negara pengiriman.
+- **Metode Pembayaran per Negara** — Sinkronkan metode pembayaran yang tersedia per negara dari penyedia dan secara selektif mengaktifkan atau menonaktifkannya.
+- **Pengembalian ke Dompet** — Pembayaran pesanan dan dompet yang telah ditangkap dapat dikembalikan ke dompet pelanggan sebagai kredit toko, dan kredit yang keliru dapat dibatalkan.
+- **Manajemen Dompet Staf** — Staf yang berwenang atas pembayaran dapat mencari dompet pelanggan, melihat buku besar, menerapkan koreksi saldo manual, dan membekukan dompet untuk memblokir semua aktivitas.
+- **Dompet Kredit Toko** — Setiap pelanggan memiliki saldo kredit toko per mata uang yang dapat mereka lihat dan gunakan, dengan riwayat lengkap transaksi mereka sendiri.
+- **Siklus Hidup Transaksi** — Setel, rekonsiliasi, refund, void, batalkan, dan catat kegagalan untuk pembayaran dengan jejak audit tagihan lengkap.
+- **Buku Besar & Rekonsiliasi Dompet** — Setiap perubahan dompet dicatat dalam buku besar yang hanya dapat ditambahkan, yang direkonsiliasi dengan saldo tersimpan untuk mendeteksi dan melaporkan penyimpangan.
+- **Verifikasi Webhook** — Serap peristiwa penyedia dengan verifikasi tanda tangan kriptografis, deduplikasi idempoten, dan retry peristiwa yang gagal.
 
 ## Pesanan & Pengembalian
 
-- **Pesanan Multi-Mata Uang** — Pesanan dan refund menyimpan ekuivalen mata uang dasar yang dihitung dari kurs terkunci pesanan untuk pelaporan yang konsisten.
-- **Pemesanan Ulang Sekali Klik** — Pelanggan membangun ulang keranjang dari pesanan sebelumnya, dengan setiap produk dan varian diperiksa kembali untuk keberadaan dan stok yang tersedia atau dapat dipesan ulang.
-- **Wawasan Pesanan & Penjualan** — Merangkum jumlah pesanan pelanggan, pengeluaran mata uang dasar, nilai rata-rata pesanan, dan komposisi status, serta menjaga jumlah penjualan per produk tetap mutakhir dari pesanan yang dibayar.
-- **Siklus Hidup Pesanan** — Staf memindahkan pesanan melalui status yang tervalidasi dengan nomor pelacakan dan catatan audit, serta membatalkan pesanan yang memenuhi syarat dalam jendela pelanggan sambil melepaskan stok yang direservasi.
-- **Catatan Pesanan** — Lampirkan catatan internal atau yang terlihat oleh pelanggan ke pesanan, yang dikaitkan dengan pengguna yang membuatnya.
-- **Alur Kerja Refund** — Terbitkan refund yang direncanakan di atas pembayaran asli (kartu hadiah/dompet sebelum gerbang), dieksekusi sekali per pesanan di bawah kunci, dan dicatat dalam mata uang dasar.
-- **Pengembalian (RMA)** — Pelanggan meminta pengembalian pada pesanan yang telah dikirim, dan staf menyetujui atau menolaknya, memeriksa item yang diterima dengan tingkat kondisi dan biaya restocking, serta melacak pengiriman pengembalian dari label hingga penerimaan gudang.
-- **Alamat Berversi** — Pelanggan menyimpan alamat pengiriman dan penagihan yang dapat digunakan kembali dengan satu default per jenis; edit membuat versi baru sehingga pesanan masa lalu masih merujuk ke alamat yang dikirim.
+- **Pesanan Multi-Mata Uang** — Setiap pesanan menyimpan ekuivalen mata uang dasar dari field moneternya pada kurs terkunci di samping mata uang pelanggan.
+- **Siklus Hidup & Manajemen Pesanan** — Staf membuat, mengedit, mengubah status, membatalkan, dan mengatur status pembayaran pada pesanan melalui siklus hidupnya, dengan pembatalan yang belum dibayar dibalik secara otomatis.
+- **Stok & Pemenuhan Pesanan** — Stok direservasi untuk pesanan terbuka, dikurangi saat pengiriman, dan dilepaskan atau direservasi ulang saat pesanan dibatalkan, direfund, atau dibuka kembali.
+- **Pelacakan Penjualan Produk** — Jumlah pesanan berbayar meningkatkan jumlah penjualan per produk untuk peringkat terlaris, mengecualikan komponen bundel dan pesanan uji.
+- **Pemesanan Ulang Cepat** — Pelanggan membangun ulang keranjang dari pesanan sebelumnya, dengan setiap item diperiksa kembali untuk ketersediaan, stok, dan status backorder saat ini.
+- **Alur Kerja Refund** — Refund penuh atau parsial dihitung, dialokasikan di seluruh pembayaran yang ditangkap, dieksekusi, diselesaikan dengan penyedia, atau dicatat saat dibayar secara manual.
+- **Pengembalian & RMA** — Pelanggan mengajukan pengembalian untuk pesanan yang telah dikirim, dan staf menyetujui, menolak, memeriksa, memproses pengembalian dana, serta melacak pengiriman barang yang dikembalikan dari awal hingga akhir.
+- **Alamat Pelanggan Versi** — Pelanggan menyimpan alamat pengiriman dan penagihan yang dapat digunakan ulang dengan alamat default per jenis; pengeditan membuat versi baru sehingga pesanan lama tetap mempertahankan alamat aslinya.
 
 ## Pengiriman & Pemenuhan
 
-- **Ambil di Toko** — Tawarkan pengambilan di lokasi aktif dengan slot 30 menit yang dibatasi oleh jam operasional, kapasitas, dan waktu persiapan.
-- **Tarif & Label Pengiriman Langsung** — Ambil tarif langsung dari akun kurir yang terhubung dan beli label pengiriman dengan nomor pelacakan serta biaya kurir yang tercatat.
-- **Pengiriman Lokal** — Tentukan apakah alamat pengiriman berada dalam radius yang dikonfigurasi untuk suatu lokasi menggunakan jarak lingkaran besar.
-- **Pemenuhan Multi-Gudang** — Pilih gudang asal pengiriman per negara tujuan menggunakan sumber utama dengan cadangan yang diurutkan berdasarkan prioritas.
-- **Tabel Tarif** — Berikan harga pengiriman bertingkat dari tabel pencarian berdasarkan berat keranjang, subtotal, atau jumlah item.
-- **Label Pengembalian** — Hasilkan PDF label pengembalian RMA yang mencantumkan item yang dikembalikan dan instruksi pengembalian untuk pelanggan.
-- **Pelacakan Pengiriman** — Jaga sinkronisasi pelacakan pengiriman dan pesanan, serta majukan status pesanan saat webhook kurir dan polling melaporkan tonggak hingga pengiriman selesai.
-- **Dokumen Pengiriman** — Buat slip pengemasan serta faktur komersial dan formulir bea cukai CN22/CN23 untuk pengiriman internasional sebagai PDF.
-- **Aturan & Diskon Pengiriman** — Sesuaikan biaya pengiriman dengan aturan berprioritas yang menerapkan pengiriman gratis, diskon, penimpaan, atau biaya tambahan per keranjang, alamat, metode, dan pelanggan.
-- **Zona Pengiriman** — Cocokkan tujuan ke zona geografis berdasarkan negara, provinsi, dan pola kode pos, sambil menjaga opsi pembayaran checkout tetap sinkron.
+- **Akun Kurir & Tarif Langsung** — Hubungkan akun kurir untuk mengambil tarif pengiriman langsung dan membeli label prabayar, dengan pengujian koneksi.
+- **Ambil di Toko** — Tawarkan pengambilan di lokasi fisik dengan slot waktu yang dapat dipesan, terikat oleh jam operasional dan kapasitas harian.
+- **Pengiriman Lokal** — Tawarkan pengiriman hanya ke alamat dalam jarak yang dikonfigurasi dari lokasi pengiriman.
+- **Pemenuhan Multi-Gudang** — Kirim dari gudang yang benar sesuai negara tujuan menggunakan rantai fallback berbasis prioritas.
+- **Tabel Tarif** — Tarik harga pengiriman bertingkat yang dipilih berdasarkan berat, subtotal, atau kuantitas keranjang.
+- **Label Pengembalian** — Buat PDF label pengembalian RMA untuk permintaan pengembalian.
+- **Pelacakan Pengiriman** — Lacak pengiriman melalui polling kurir dan webhook, menjaga status pesanan dan nomor pelacakan tetap sinkron.
+- **Dokumen Pengiriman** — Buat slip pengemasan, faktur komersial, dan formulir bea cukai CN22/CN23 untuk pengiriman.
+- **Promo Pengiriman** — Sesuaikan biaya pengiriman dengan pengiriman gratis, diskon, penimpaan, atau biaya tambahan yang diterapkan oleh aturan yang diurutkan berdasarkan prioritas.
+- **Zona Pengiriman** — Definisikan zona pengiriman geografis berdasarkan negara, negara bagian, dan pola kode pos, serta jaga penyaringan metode pembayaran checkout tetap sinkron dengan zona tersebut.
 
 ## Titik Penjualan
 
-- **Integrasi Pembaca Kartu** — Hubungkan pembaca Stripe Terminal dan kirimkan layar pembuka bermerek dengan ukuran yang tepat, yang dihasilkan dari logo toko, ke setiap jenis pembaca.
-- **Pembayaran Pembaca Kartu** — Lakukan pembayaran kartu fisik melalui pembaca Stripe Terminal yang terhubung, termasuk penangkapan dan pembatalan.
-- **Checkout & Metode Pembayaran** — Selesaikan penjualan POS dengan tunai, kartu, kartu hadiah, atau beberapa metode pembayaran yang dibagi dalam satu penjualan, dengan penanganan kembalian dan pembayaran berlebih.
-- **Checkout & Pembayaran Campuran** — Catat barang melalui penelusuran katalog atau pemindaian barcode, terapkan voucher dan kartu hadiah, serta terima pembayaran tunai, kartu, dan kartu hadiah dalam satu penjualan.
-- **Manajemen Pelanggan di Kasir** — Cari pelanggan dengan riwayat pesanan dan loyalitas, atau buat pelanggan walk-in selama penjualan.
-- **Layar Pelanggan** — Pasangkan layar sekunder ke terminal menggunakan kode 6 digit sekali pakai yang terbatas waktu untuk menampilkan transaksi kepada pelanggan.
-- **Struk Digital & Publik** — Kirim struk melalui email, SMS, atau WhatsApp dan berikan pelanggan halaman struk publik yang ditokenisasi yang dapat dilihat tanpa masuk.
-- **Loyalitas di Kasir** — Lihat pratinjau poin yang diperoleh untuk jumlah tertentu dan berikan poin loyalitas kepada anggota pada penjualan yang selesai.
-- **Mode Offline & Sinkronisasi** — Lanjutkan penjualan dan penyesuaian stok saat offline, lalu sinkronkan penjualan dan penyesuaian yang antre secara idempoten saat terhubung kembali.
-- **Pencarian Pesanan & Struk Digital** — Cari data pesanan dan struk POS serta kirim struk melalui email, SMS, atau WhatsApp.
-- **Keranjang Ditahan** — Simpan keranjang yang sedang diproses dan pulihkan kembali nanti untuk melayani pelanggan lain.
-- **Keranjang Ditahan** — Simpan keranjang di tengah transaksi dan pulihkan kembali nanti untuk melayani pelanggan lain, dengan kedaluwarsa otomatis untuk keranjang yang ditinggalkan.
-- **Pengembalian & Pembatalan** — Proses pengembalian dana penuh atau sebagian dan batalkan pesanan, membalikkan pembayaran dan memperbarui total shift.
-- **Pengembalian & Pembatalan** — Keluarkan pengembalian dana penuh atau sebagian untuk pesanan POS atau web dan batalkan penjualan shift yang sama, membalikkan total shift dan biaya penyedia.
-- **Laporan Penjualan** — Agregasi total penjualan dan pengembalian harian terminal, jumlah transaksi, nilai rata-rata transaksi, dan rincian per metode pembayaran.
-- **Manajemen Shift & Tunai** — Buka dan tutup shift di terminal serta catat pergerakan uang masuk dan keluar terhadap shift yang sedang berjalan.
-- **Manajemen Shift & Rekonsiliasi Tunai** — Buka dan tutup shift kasir dengan uang muka, pergerakan uang masuk/keluar, dan rekonsiliasi tunai yang diharapkan vs dihitung.
-- **Kendali Diskon Staf** — Kasir menerapkan diskon item atau keranjang dalam batas mereka, dan diskon melebihi batas memerlukan persetujuan PIN manajer.
-- **Kendali Diskon Staf** — Terapkan diskon staf dalam batas per pengguna dan memerlukan PIN manajer untuk mengotorisasi diskon yang melebihi batas tersebut.
-- **Inventaris & Penyesuaian Stok Toko** — Lihat tingkat stok terminal dan lintas lokasi serta catat penyesuaian penerimaan, kerusakan, hitung ulang, dan pengembalian dengan jejak audit.
-- **Manajemen Terminal** — Pasangkan perangkat ke terminal POS dan muat gudang serta konfigurasinya, dengan pelacakan heartbeat.
-- **Manajemen & Pemasangan Terminal** — Daftarkan dan pasangkan tablet atau register ke toko, lalu deteksi dan sinkronkan pembaca kartu yang terhubung secara otomatis.
-- **Buka Kunci Terminal & Keamanan Biometrik** — Staf masuk dan membuka kunci terminal dengan PIN, gesek kartu, atau biometrik, dengan buka kunci khusus manajer setelah kegagalan berulang.
-- **Buka Kunci Terminal & Keamanan** — Buka kunci terminal dengan PIN, kartu staf, atau biometrik, dengan eskalasi manajer dan penguncian setelah tiga percobaan gagal.
+- **Integrasi Pembaca Kartu** — Terima pembayaran kartu melalui pembaca terintegrasi, termasuk penangkapan dan pembatalan transaksi.
+- **Integrasi Pembaca Kartu** — Pembaca kartu Stripe dipasangkan ke terminal, menampilkan layar pembuka bermerek, dan melaporkan status koneksi yang telah diuji.
+- **Checkout & Penjualan** — Kasir menelusuri katalog, memindai kode batang, menyusun keranjang, melampirkan pelanggan, dan menyelesaikan penjualan berbayar.
+- **Layar Pelanggan** — Pasangkan layar sekunder yang menghadap pelanggan ke terminal menggunakan kode pasangan sekali pakai.
+- **Layar Pelanggan** — Layar sekunder dipasangkan ke terminal dengan kode 6 digit berumur pendek untuk menampilkan transaksi dan promosi kepada pelanggan.
+- **Struk Digital** — Pelanggan menerima struk POS melalui email, SMS, atau WhatsApp dan dapat melihatnya di URL struk publik tanpa akun.
+- **Laporan Penjualan Akhir Hari** — Buat total penjualan harian terminal dengan rincian metode pembayaran dan produk teratas berdasarkan pendapatan.
+- **Inventaris & Pengendalian Stok Toko** — Lihat tingkat stok dan riwayat pergerakan per gudang, serta catat penyesuaian penerimaan, kerusakan, hitung ulang, dan pengembalian.
+- **Mode Offline** — Simpan katalog, pelanggan, dan pesanan untuk penggunaan offline dan putar ulang penjualan offline yang antre setelah terhubung kembali, dideduplikasi berdasarkan id lokal.
+- **Keranjang Ditahan** — Tahan keranjang di tengah transaksi dan pulihkan kembali nanti untuk melayani beberapa pelanggan sekaligus.
+- **Keranjang Ditahan** — Kasir menyimpan keranjang yang sedang berjalan untuk melayani pelanggan lain dan memulihkannya nanti, dengan keranjang ditahan yang kedaluwarsa berakhir secara otomatis.
+- **Struk & Pencarian Pesanan** — Cari pesanan POS, cetak struk termal, dan kirim struk digital melalui email, SMS, atau WhatsApp.
+- **Pengembalian Dana & Pembatalan** — Proses pengembalian dana penuh atau sebagian ke metode asli atau kartu hadiah, dan batalkan penjualan tunai shift saat ini sambil mengembalikan stok.
+- **Manajemen Shift & Kas** — Buka dan tutup shift kasir dengan pergerakan kas masuk/keluar dan rekonsiliasi laci kas yang diharapkan vs aktual.
+- **Manajemen Shift & Rekonsiliasi Kas** — Kasir membuka dan menutup shift dengan uang muka, mencatat kas masuk/keluar, dan merekonsiliasi kas yang dihitung vs yang diharapkan saat penutupan.
+- **Pembayaran Campuran** — Satu penjualan dapat dibayar melalui tunai, kartu, kartu hadiah, atau beberapa metode pembayaran.
+- **Kendali Diskon Karyawan** — Karyawan menerapkan voucher dan diskon manual dalam batas yang ditetapkan, dengan override PIN manajer untuk jumlah melebihi batas.
+- **Kendali Diskon Karyawan** — Diskon manual diperiksa terhadap batas per kasir dan memerlukan PIN manajer jika melebihi batas tersebut.
+- **Login Karyawan & Buka Kunci Terminal** — Karyawan melakukan autentikasi dan membuka kunci terminal melalui PIN, kartu ID, atau biometrik WebAuthn, dengan eskalasi ke manajer setelah kegagalan berulang.
+- **Kunci Terminal & Buka Kunci Karyawan** — Terminal terkunci dibuka melalui PIN, kartu gesek, atau biometrik, dengan penguncian pada kegagalan berulang dan jejak audit lengkap dari peristiwa penguncian.
+- **Manajemen Terminal** — Pasangkan perangkat POS ke terminal melalui kode pasangan, muat gudang dan konfigurasinya, dan lacak detak jantung.
 
 ## Langganan & Berulang
 
@@ -168,30 +168,30 @@
 
 - **Lencana Pencapaian** — Anggota secara otomatis memperoleh lencana untuk perilaku seperti jumlah pesanan, pengeluaran, ulasan, dan streak, dengan imbalan poin opsional.
 - **Pembayaran Afiliasi** — Komisi yang disetujui di atas ambang batas minimum dibundel menjadi pembayaran yang dapat diminta oleh afiliasi dan diproses oleh staf melalui PayPal atau Airwallex, dengan pelacakan status lengkap.
-- **Pembayaran Afiliasi** — Membayar afiliasi secara individual atau dalam batch melalui akun penyedia yang tepat, dengan pembatalan pembayaran yang tidak diklaim atau tidak didanai.
+- **Pembayaran Afiliasi** — Bayar komisi afiliasi melalui penyedia yang terhubung secara individual atau dalam batch native, dengan estimasi biaya dan kedatangan serta pembatalan pembayaran yang sedang berlangsung.
 - **Program Afiliasi** — Buat dan jalankan beberapa program afiliasi dengan komisi persentase atau tetap, serta pindahkan status masing-masing program antara aktif, dijeda, dan diarsipkan.
 - **Pendaftaran & Persetujuan Afiliasi** — Afiliasi mendaftar dan melamar program, dan staf menyetujui, menolak, menangguhkan, atau mengaktifkan kembali mereka dengan notifikasi otomatis.
 - **Tinjauan & Persetujuan Atribusi** — Atribusi rujukan yang tertunda divalidasi terhadap aturan kelayakan dan disetujui, ditolak, atau kedaluwarsa secara otomatis sebelum imbalan dirilis.
 - **Sinkronisasi Feed Otomatis** — Membuat ulang dan mengirimkan feed berdasarkan jadwal jam, harian, atau mingguan, mendorong pembaruan ke penyedia yang mendukungnya, dan membersihkan file feed cache yang kedaluwarsa.
 - **Pengisian SEO Otomatis & Massal** — Mengisi meta title dan deskripsi yang hilang secara otomatis saat disimpan atau secara massal di seluruh jenis konten yang dipilih, tanpa menimpa nilai yang sudah ada.
 - **Pendaftaran Otomatis** — Pelanggan baru didaftarkan sebagai anggota loyalitas saat pendaftaran dan diberikan bonus pendaftaran yang dikonfigurasi.
-- **Manajemen Voucher Massal** — Buat hingga 1.000 kode sekaligus dan aktifkan, nonaktifkan, atau gandakan voucher secara massal dari admin.
+- **Impor & Ekspor Voucher Massal** — Penjual mengimpor, memvalidasi, pratinjau, dan mengekspor set voucher besar sebagai CSV atau XLSX dengan kolom yang aman untuk perjalanan bolak-balik dan penanganan lewati/timpa/gagal.
 - **Manajemen Komisi** — Komisi dihitung pada pesanan yang memenuhi syarat, disetujui atau ditolak oleh staf, dan dibalik secara otomatis saat pengembalian dana atau pembatalan, dengan afiliasi menerima email pada setiap langkah.
-- **Aktivitas Berbagi Pelanggan** — Pelanggan yang masuk dapat melihat total berbagi mereka, rincian per platform, dan peristiwa berbagi terbaru.
 - **Imbalan Dua Arah** — Imbalan untuk pemberi rujukan dan penerima rujukan (kredit toko, kupon, atau keuntungan) dibuat, diterbitkan, ditebus, dan kedaluwarsa, dengan email status dan pembalikan otomatis pada pesanan yang dibatalkan atau dikembalikan.
 - **Akun Penyedia Feed** — Menghubungkan beberapa akun feed marketplace per toko dengan kredensial terenkripsi yang telah diuji, akun utama yang ditunjuk, serta kontrol untuk mengaktifkan/menonaktifkan atau menghapus.
-- **Saldo & Penebusan Kartu Hadiah** — Cari tahu sisa dan saldo asli kartu hadiah, lalu tebus terhadapnya hingga saldo mencapai nol.
+- **Kartu Hadiah** — Kartu hadiah berbasis voucher lama melaporkan saldo sisa dan asli mereka serta memotongnya terhadap pembelian hingga habis.
 - **Penyedia Feed yang Dapat Diinstal** — Menginstal dan memperbarui komponen penyedia feed marketplace dari server pembaruan Spwig.
-- **Penyedia Pembayaran yang Dapat Diinstal** — Menginstal dan memperbarui integrasi penyedia pembayaran sebagai komponen terbungkus dari server pembaruan Spwig.
 - **Kampanye Loyalitas** — Kampanye loyalitas multi-langkah yang dipicu oleh acara menjalankan tindakan yang ditargetkan berdasarkan segmen dan tier dengan jeda, percabangan langkah, dan kelompok kontrol holdout A/B.
 - **Poin Loyalitas** — Anggota memperoleh, menyimpan, dan kehilangan poin dalam buku besar yang tidak dapat diubah, mencakup perolehan dari pesanan dan tindakan, bonus, penyesuaian admin, kedaluwarsa, rilis tertunda, dan pembalikan.
 - **Tier Loyalitas** — Anggota secara otomatis dipromosikan atau diturunkan antar tier berdasarkan pengeluaran, jumlah pesanan, dan poin seumur hidup mereka.
 - **Pembuatan Feed Marketplace** — Mengubah katalog yang dipublikasikan menjadi feed produk standar dalam format XML, CSV, atau JSON untuk Google Shopping, Facebook, dan marketplace lainnya, dengan pratinjau dan unduhan.
 - **Segmen Anggota** — Anggota dikelompokkan ke dalam segmen dinamis berbasis aturan dari kriteria tier, poin, pesanan, pengeluaran, kebaruan, dan penebusan untuk penargetan.
 - **Laporan Afiliasi Bulanan** — Setiap afiliasi aktif menerima laporan bulanan terjadwal tentang komisi bulan sebelumnya, pesanan teratas, dan saldo tertunda mereka.
-- **Akun Penyedia Pembayaran** — Menghubungkan, menguji, mengaktifkan, dan menghapus beberapa akun penyedia pembayaran dengan kredensial terenkripsi dan satu akun default per jenis penyedia.
-- **Pelacakan Status Pembayaran** — Melacak setiap pembayaran ke status terminal melalui webhook penyedia yang diverifikasi tanda tangan dan sinkronisasi status terjadwal.
+- **Akun Penyedia Pembayaran** — Hubungkan, uji, dan kelola satu atau lebih akun penyedia pembayaran dengan kredensial terenkripsi dan satu akun default per jenis penyedia.
+- **Instalasi & Pembaruan Penyedia Pembayaran** — Instal paket penyedia pembayaran dari server komponen dan pertahankan pembaruannya ke versi terbaru.
+- **Pelacakan Status Pembayaran** — Jaga catatan pembayaran tetap terkini melalui webhook penyedia yang diverifikasi tanda tangan dan sinkronisasi status terjadwal.
 - **Dasbor Kinerja Program** — Metrik dasbor dengan batasan tanggal mencakup corong rujukan, tingkat konversi, beban kerja tertunda, risiko, nilai imbalan, dan pemberi rujukan teratas, dengan pemangkasan event bernilai rendah lama sesuai jadwal retensi.
+- **Batas Penebusan & Pelacakan Penggunaan** — Voucher menerapkan batas penggunaan total dan per pelanggan secara atomik saat pemesanan, dan melepaskan penggunaan mereka ketika pesanan yang belum dibayar dibatalkan.
 - **Deteksi Penipuan Rujukan** — Setiap rujukan diberi skor risiko dari IP bersama, perangkat, kecepatan, dan pemeriksaan kelayakan, dan kasus berisiko tinggi ditinjau ulang dan ditolak secara otomatis.
 - **Pelacakan Corong Rujukan** — Klik, pendaftaran, dan pesanan pertama dari setiap tautan rujukan dicatat dan dirangkum menjadi jumlah per pemberi rujukan.
 - **Tautan & Undangan Rujukan** — Setiap pelanggan mendapatkan tautan rujukan unik yang dapat dibagikan sebagai URL, kode QR, atau email undangan yang dipersonalisasi.
@@ -199,45 +199,43 @@
 - **Generator Konten SEO** — Membuat meta title, meta deskripsi, dan kata kunci untuk produk, kategori, atau objek konten lainnya berdasarkan bidang yang sudah ada.
 - **Dasbor Cakupan SEO** — Menampilkan kelengkapan SEO situs secara keseluruhan, status per item, dan objek mana yang masih kekurangan metadata, dengan tautan untuk mengeditnya.
 - **Pengaturan Penyedia SEO** — Menghubungkan, menguji, menginstal, dan memperbarui penyedia generasi SEO dengan kredensial terenkripsi, dengan fallback ke penyedia bawaan.
-- **Pelacakan & Jumlah Berbagi** — Setiap berbagi oleh pembeli yang masuk atau tamu divalidasi dan dicatat, dengan total per platform dipertahankan dan ditampilkan secara publik di etalase.
-- **Hadiah Berbagi untuk Mendapat** — Anggota loyalitas secara otomatis mendapatkan lencana pencapaian ketika mereka berbagi, melalui kriteria lencana social_share.
-- **Analitik Berbagi** — Staf mendapatkan dasbor total berbagi, tren, distribusi platform, konten dan penerbag teratas, dengan laporan jumlah berbagi dan peristiwa berbagi yang dapat difilter.
-- **Tombol Berbagi Sosial** — Pembeli dapat berbagi produk, kategori, posting blog, dan halaman ke platform sosial atau email melalui tombol yang dapat dikonfigurasi dan dikendalikan penempatannya, hanya ditampilkan di mana pedagang mengaktifkannya.
+- **Hadiah Berbagi & Riwayat Anggota** — Anggota loyalitas mendapatkan lencana berbagi sosial untuk berbagi dan dapat melihat total berbagi mereka sendiri, rincian platform, dan riwayat berbagi terbaru.
+- **Pelacakan & Jumlah Berbagi** — Setiap berbagi oleh tamu dan pelanggan yang masuk dicatat dan dirangkum menjadi jumlah berbagi per platform dan total yang ditampilkan di konten.
+- **Tombol Berbagi Sosial** — Pembeli mendapatkan tombol berbagi di produk, kategori, artikel blog, dan halaman, dengan pedagang mengontrol platform, penempatan, dan tampilan.
+- **Analitik Berbagi Sosial** — Staf melihat total berbagi, tren, rincian platform, konten teratas, dan penerbag teratas, dengan laporan peristiwa dan jumlah berbagi yang dapat difilter.
 - **Tautan Pelacakan & Atribusi** — Afiliasi menghasilkan tautan pelacakan unik, dan klik dicatat dengan cookie yang di-cakop program untuk mengatribusikan pesanan yang selesai kembali ke afiliasi yang merujuk.
-- **Penerapan Voucher saat Checkout** — Pelanggan menerapkan voucher yang memenuhi syarat ke keranjang mereka dan melihat diskon yang dihitung dan dicatat pada pesanan.
-- **Impor & Ekspor Voucher** — Impor dan ekspor voucher sebagai CSV atau XLSX untuk pengeditan massal bolak-balik dengan validasi saat unggah.
-- **Laporan Penggunaan Voucher** — Lihat total penggunaan, pelanggan unik, total diskon, kapasitas tersisa, dan penebusan terbaru per voucher.
-- **Voucher & Kupon** — Buat kode diskon persentase, nilai tetap, atau kartu hadiah dengan jendela validitas, batas penggunaan, dan pembatasan lanjutan.
+- **Penerapan Voucher saat Checkout** — Pembeli menerapkan dan menghapus kode diskon di keranjang mereka, dengan diskon yang divalidasi dan dicatat terhadap pesanan.
+- **Atribusi Kampanye Voucher** — Ketika voucher yang ditebus terkait dengan kampanye, pesanan mengkredit kampanye tersebut sebagai titik sentuh pendapatan.
+- **Batasan & Kelayakan Voucher** — Penjual mengontrol siapa yang dapat menebus kode dan kapan, menggunakan jendela validitas plus aturan lanjutan seperti grup pengguna, domain email, negara, metode pembayaran, dan hari/waktu.
+- **Voucher & Kupon** — Penjual membuat kode diskon persentase, nilai tetap, atau kartu hadiah dengan aturan diskon per kode dan satu mata uang yang diterbitkan.
 
 ## Email & Komunikasi
 
 - **Terjemahan Template Email AI** — Menerjemahkan template email ke bahasa target menggunakan tugas terjemahan AI yang menulis hasil kembali ke template.
 - **Pelacakan Pengiriman & Interaksi** — Melacak pembukaan, klik, pantulan, dan keluhan melalui piksel pelacakan, pengalihan klik, penandaan tautan UTM, dan webhook penyedia yang diverifikasi.
+- **Status Pengiriman & Pengujian Sandbox** — Catat status pengiriman pada pesan terkirim dan arahkan penerima yang tidak terdaftar di whitelist ke jalur pencatatan log tanpa pengiriman dalam mode sandbox.
 - **DNS & Autentikasi Email** — Mendapatkan rekaman SPF/DMARC yang direkomendasikan, memvalidasi MX/SPF/DKIM/DMARC di berbagai resolver, dan menandatangani email keluar dengan DKIM untuk pengiriman yang terautentikasi.
 - **Antrean & Pengiriman Email** — Mengantrekan, mengirim, mengulang, melepaskan yang ditahan, dan menjadwalkan email keluar dengan pemulihan pesan macet dan pembatasan pengiriman pemasaran.
 - **Penyuntingan & Versi Template Email** — Menyesuaikan, menyalin, dan memversikan template email transaksional dan pemasaran, dengan output MJML yang dirender dan kemampuan kembali ke versi sebelumnya.
-- **Daftar Pesan Keluar & Riwayat Pengiriman** — Tinjau pesan-pesan terbaru dalam kotak keluar yang dapat dicari, yang difilter berdasarkan teks, status, dan jenis, dengan status pengiriman per pesan.
-- **Pengaturan Komunikasi & Mode Sandbox** — Hormati preferensi komunikasi pelanggan masing-masing dan batasi pengiriman ke daftar putih sambil menguji dalam mode sandbox.
-- **Komponen Penyedia & Pembaruan** — Pasang komponen penyedia SMS dan WhatsApp dari server pembaruan dan tingkatkan ke versi terbaru ketika tersedia.
+- **Opt-Out & Privasi Pesan** — Lewati pengiriman ke pelanggan yang telah menonaktifkan jenis pesan tersebut dan sembunyikan kode masuk/verifikasi saat melihat pesan terkirim.
 - **Akun Pengiriman & Perutean** — Merutekan email ke akun pengiriman yang tepat berdasarkan tujuan transaksional atau pemasaran, menguji konektivitas akun, dan mencegah penghapusan pengirim transaksional terakhir.
-- **Akun Penyedia SMS & WhatsApp** — Hubungkan akun gateway dengan kredensial yang dienkripsi, uji ketersediaan koneksi, dan tetapkan satu penyedia default per saluran.
-- **Pengiriman SMS** — Kirim SMS ke pelanggan menggunakan template yang dapat digunakan kembali dengan substitusi variabel, yang dilacak dari pengiriman hingga berhasil atau gagal.
-- **Pengiriman WhatsApp** — Kirim pesan template WhatsApp yang telah disetujui dengan parameter melalui penyedia WhatsApp yang terhubung.
+- **Pesan SMS & WhatsApp** — Kirim pesan SMS transaksional dan pesan template WhatsApp yang telah disetujui ke pelanggan, dengan substitusi variabel dan akun default per kanal.
+- **Pengaturan & Manajemen Penyedia SMS** — Instal komponen penyedia SMS/WhatsApp, simpan kredensial terenkripsi, uji koneksi, dan pertahankan penyedia tetap diperbarui.
 
 ## Blog & Konten
 
-- **Tautan Pengumuman** — Hubungkan pengumuman ke produk, kategori, posting blog, halaman, atau URL kustom sebagai tujuan yang dapat diklik.
-- **Manajemen & Penjadwalan Pengumuman** — Staf membuat, mengedit, mencari, memprioritaskan, mengaktifkan, dan mengatur kedaluwarsa pada pengumuman, serta dapat melampirkan grup aturan visibilitas.
-- **Pop-up Pengumuman** — Buka pengumuman modal dengan konten tubuh lengkap dan gambar yang ditampilkan sebagai banner atau latar belakang yang ditumpuk.
+- **Tautan Pengumuman** — Arahkan pengumuman ke produk, kategori, artikel blog, halaman, atau URL kustom sebagai tujuan yang dapat diklik.
+- **Muncul Pengumuman** — Buka pengumuman yang dipilih sebagai modal dengan gambar banner atau latar belakang, teks tubuh, dan tautan ajakan bertindak.
 - **Penemuan & Pencarian Blog** — Pembaca dapat menelusuri, mem-paginasi, mencari teks, dan menyaring pos yang diterbitkan berdasarkan kategori, tag, dan pilihan unggulan.
 - **Pelanggan Email** — Pembaca berlangganan dengan double opt-in dan menerima email pos baru secara instan, mingguan, atau bulanan yang disaring berdasarkan kategori, dengan manajemen preferensi dan pembatalan berlangganan mandiri.
-- **Pengumuman Multibahasa** — Sajikan terjemahan per bahasa untuk judul, tubuh, dan teks tautan pengumuman berdasarkan bahasa pengunjung.
 - **Penulisan & Penerbitan Pos** — Staf dapat membuat, mengedit, menghapus permanen, menerbitkan, dan mengembalikan pos ke draf, sementara pembaca publik hanya melihat konten yang diterbitkan.
 - **Metrik Keterlibatan Pembaca** — Setiap pos mencatat jumlah tampilan yang dideduplikasi per sesi dan menampilkan perkiraan waktu baca.
 - **Feed RSS** — Feed RSS yang dapat dikonfigurasi menerbitkan pos terbaru sebagai konten lengkap atau ringkasan dengan metadata penulis dan taksonomi.
+- **Pengumuman Terjadwal** — Atur tanggal kedaluwarsa opsional agar pengumuman berhenti ditampilkan secara otomatis setelah lewat.
 - **Penerbitan Terjadwal** — Sebuah pos dapat ditugaskan waktu penerbitan masa depan yang tervalidasi dan diterbitkan secara otomatis saat jatuh tempo.
 - **Berbagi Otomatis Media Sosial** — Akun media sosial yang terhubung secara otomatis menerbitkan setiap pos baru dengan tautan berlabel kampanye, dan berbagi di-refresh token serta dicoba ulang saat gagal.
-- **Pengumuman Toko** — Tampilkan pengumuman yang diaktifkan di etalase, diurutkan berdasarkan prioritas, dengan rotasi gulir/siklus/pudar dan penutupan per sesi.
+- **Bilah Pengumuman Toko** — Tampilkan pengumuman aktif di zona notifikasi header storefront, dengan rotasi dan penutupan oleh pembeli yang bertahan untuk sesi tersebut.
+- **Pengumuman Terjemahan** — Tampilkan judul, tubuh, dan teks tautan pengumuman dalam bahasa pengunjung jika terjemahan tersedia.
 
 ## Desain & Toko
 
@@ -290,34 +288,27 @@
 
 ## Internasionalisasi
 
-- **Penerjemahan Konten AI** — Terjemahkan otomatis konten produk, halaman, dan email ke bahasa aktif Anda menggunakan pekerjaan penerjemahan AI.
-- **Pembaruan Tingkat Otomatis** — Tingkat diperbarui berdasarkan jadwal dari penyedia aktif dalam urutan prioritas, dengan status sinkron yang dicatat dan tingkat cached yang usang dibersihkan.
-- **Konversi Mata Uang** — Ubah jumlah menggunakan tingkat yang diselesaikan dengan markup persentase opsional dan pembulatan per mata uang, kembali ke tingkat manual, penyedia, atau cached.
-- **Penyedia Tingkat Pertukaran** — Hubungkan satu atau lebih aliran tingkat pertukaran hidup, uji kredensialnya, pilih yang utama, dan aktifkan, nonaktifkan, atau hapus mereka.
-- **Aturan Bisnis Geo** — Picu tindakan storefront seperti mengatur mata uang, menampilkan banner, atau mengalihkan berdasarkan negara, wilayah, perangkat, atau status VPN pengunjung.
-- **Deteksi GeoIP & Lokalisasi Otomatis** — Mendeteksi negara, wilayah, dan kota setiap pengunjung dari IP mereka, lalu secara otomatis mengatur mata uang dan bahasa, dengan opsi penggantian manual dan koreksi yang dilaporkan pengunjung.
-- **Manajemen Penyedia GeoIP** — Konfigurasikan, uji, prioritaskan, serta aktifkan atau nonaktifkan beberapa penyedia geolokasi dari konsol admin staf.
-- **Manajemen Bahasa** — Aktifkan, nonaktifkan, urutkan, dan tetapkan bahasa situs default.
-- **Tingkat Pertukaran Pesanan yang Dikunci** — Setiap pesanan menyimpan gambaran tak terubah dari tingkat yang digunakan dan sumbernya, sehingga pesanan historis selalu mencerminkan tingkat yang diterapkan saat pembelian.
-- **Tingkat Pertukaran Manual** — Atur, sunting, impor massal, aktifkan, atau hapus tingkat pasangan mata uang Anda sendiri, termasuk mengunci tingkat yang dipilih untuk mencegah penimpaan oleh penyedia.
-- **Konfigurasi per Negara** — Kelola nilai bawaan per negara — mata uang bawaan dan yang diterima, bahasa bawaan dan yang didukung, serta keanggotaan Uni Eropa — yang menggerakkan lokalisasi.
-- **Tambahkan Penyedia Tingkat** — Pasang komponen penyedia tingkat pertukaran baru dari pasar dan tingkatkan ke versi terbaru.
-- **Penggantian Teks Toko** — Kustomisasi dan terjemahkan setiap string antarmuka toko per bahasa, dengan paket impor/ekspor yang dapat diunduh dan penyelesaian pada waktu tampil.
-- **Laporan Cakupan Penerjemahan** — Lihat cakupan penerjemahan secara keseluruhan dan per bahasa di seluruh konten, template email, dan string antarmuka toko.
-- **Penyedia Penerjemahan** — Hubungkan, uji, dan aktifkan akun penyedia penerjemahan eksternal dengan kredensial yang dienkripsi.
-- **Antrian Penerjemahan & Progres** — Pantau progres pekerjaan penerjemahan dan ulangi, batalkan, atau perkirakan ukuran lari terjemahan semua.
-- **Analitik Pengunjung & Lalu Lintas** — Dasbor staf untuk lalu lintas pengunjung dengan KPI, tingkat pantulan, tren, dan halaman utama/pendaratan, termasuk atribusi kampanye, klasifikasi bot dan perangkat, ringkasan harian, dan retensi data.
+- **Terjemahan Konten AI** — Terjemahkan konten produk, halaman, dan email ke bahasa aktif Anda menggunakan AI, sesuai permintaan atau massal, dengan tampilan cakupan yang menunjukkan sisa pekerjaan.
+- **Penyedia Kurs** — Hubungkan penyedia kurs eksternal, uji kredensial mereka, pilih penyedia utama, dan sinkronkan kurs secara otomatis dengan rantai fallback prioritas.
+- **Aturan Bisnis Geo** — Menjalankan aturan yang didefinisikan pedagang untuk mengatur mata uang, menampilkan banner, atau mengalihkan berdasarkan negara, wilayah, jenis perangkat, atau status VPN pengunjung.
+- **Deteksi GeoIP** — Mendeteksi negara, wilayah, dan kota pengunjung dari IP mereka dan secara otomatis mengatur mata uang serta bahasa mereka, dengan konfigurasi penyedia, pengujian langsung, koreksi akurasi, dan override manual pengunjung.
+- **Kurs Pesanan Terkunci** — Catat kurs persis, pasangan mata uang, dan sumber yang digunakan saat pesanan dibuat untuk jejak historis yang dapat diaudit.
+- **Penimpaan Kurs Manual** — Tetapkan kurs tetap Anda sendiri per pasangan mata uang yang memiliki prioritas lebih tinggi daripada penyedia, dan kunci agar sinkronisasi otomatis tidak menimpanya.
+- **Konversi Multi-Mata Uang** — Konversi jumlah antar mata uang dengan markup yang dapat dikonfigurasi dan pembulatan mata uang target, yang diselesaikan melalui kurs cache, manual, dan penyedia.
+- **Bahasa Storefront** — Aktifkan atau nonaktifkan bahasa storefront dan atur bahasa default; mengaktifkan bahasa secara otomatis mengantri terjemahan string antarmuka.
+- **Terjemahan String UI Storefront** — Terjemahkan dan timpa setiap string antarmuka storefront per bahasa, impor paket terjemahan, dan kunci kunci tertentu dari terjemahan otomatis.
+- **Editor Terjemahan & Penguncian Bidang** — Sunting nilai bidang sumber dan terjemahan per bahasa dan kunci bidang individual agar terjemahan otomatis tidak menimpa kata-kata manual.
+- **Penyedia Terjemahan** — Hubungkan akun penyedia terjemahan mesin eksternal dengan kredensial tersimpan dan uji koneksi sebelum digunakan.
+- **Analitik Pengunjung & Trafik** — Mencatat tampilan halaman dan melaporkan tren trafik, halaman teratas dan pendaratan, atribusi kampanye UTM, dan pengirim dalam rentang tanggal yang dipilih, dengan retensi data otomatis.
 
 ## Komersial Berbasis Agens
 
-- **Jejak Audit Aktivitas Agen** — Merekam setiap tindakan agen dalam log append-only yang tahan manipulasi dan dapat diverifikasi oleh pedagang.
-- **Checkout & Pesanan Agen** — Agen AI dapat membuat, memperbarui, menyelesaikan, membatalkan, dan mengambil checkout, dengan mandat pesanan bertanda tangan yang terlampir pada pesanan yang sudah dibayar.
-- **Aktivasi Komersial Agen** — Mengaktifkan atau menonaktifkan belanja agen AI untuk toko, dengan saklar mati dan penilaian kesiapan langsung yang mencakup pembayaran, pengiriman, dan pengaturan utama.
-- **Penemuan Agen & Endpoint Protokol** — Menerbitkan dokumen penemuan, set kemampuan, dan kunci publik toko agar agen AI dapat menemukan toko dan endpoint protokolnya.
-- **Identitas & Kepercayaan Agen** — Mengidentifikasi agen pemanggil melalui permintaan bertanda tangan, mempromosikan agen tepercaya menjadi terverifikasi, dan memblokir atau membuka blokir agen secara manual.
-- **Kendali Pengeluaran & Izin Agen** — Menetapkan batas per agen untuk pengeluaran, metode pembayaran, barang yang diizinkan, dan laju permintaan.
-- **Katalog yang Terlihat oleh Agen** — Memungkinkan agen AI untuk mencari, melihat, dan menerima umpan dorong produk yang dapat dijual oleh toko dalam format standar.
-- **Manajemen Kunci Tanda Tangan** — Membuat, menerbitkan sebelumnya, memutar, dan memensiunkan kunci tanda tangan toko agar kepercayaan agen tetap valid selama rotasi.
+- **Identitas & Kontrol Pengeluaran Agen** — Setiap agen yang dipanggil diidentifikasi dan diautentikasi, dengan batas pengeluaran per agen, metode pembayaran yang diizinkan, dan batas laju yang dapat Anda verifikasi atau blokir.
+- **Katalog & Penemuan untuk Agen** — Agen belanja AI dapat menemukan toko Anda dan menelusuri, mencari, serta melihat produk dalam format standar.
+- **Checkout & Pesanan Agen** — Agen AI dapat membuat keranjang, mengatur alamat dan pengiriman, membayar, serta melakukan pemesanan, dengan catatan bertanda tangan tentang apa yang telah diotorisasi.
+- **Kontrol & Kesiapan Komersial Agen** — Aktifkan atau nonaktifkan komersial agen per protokol, gunakan saklar mati darurat, dan lihat satu penilaian kesiapan untuk toko.
+- **Kunci Tanda Tangan Pedagang** — Toko mengelola kunci kriptografis yang menandatangani transaksi dan mandat agen, dengan rotasi, pensiun, dan set kunci publik yang dipublikasikan.
+- **Log Audit Agen yang Tahan Manipulasi** — Setiap tindakan agen ditulis ke log berantai hash yang hanya dapat ditambahkan, sehingga tidak dapat diubah atau dihapus.
 
 ## Perusahaan & Keamanan
 
@@ -331,36 +322,35 @@
 
 ## Platform & Administrasi
 
+- **Token Akses API Admin** — Buat, autentikasi, dan cabut token bearer untuk akses API admin dengan kedaluwarsa per token, daftar izin IP, dan cakupan hak akses minimal.
 - **Impor Jenis Produk Lanjutan** — Mengimpor jenis produk WooCommerce yang kompleks — bundle, komposit, add-on, kartu hadiah, pemesanan, dan langganan — dengan menyelesaikan referensi antar-produk setelah jalur pertama.
-- **Akses API & Token** — Terbitkan token API yang berjangka dan kedaluwarsa untuk integrasi serta lacak penggunaan setiap token.
-- **HTTPS & SSL Otomatis** — Dapatkan sertifikat Let's Encrypt gratis yang dipasang dan diperbarui secara otomatis sehingga toko disajikan melalui HTTPS.
 - **Ulangi Otomatis & Kesehatan Endpoint** — Pengiriman yang gagal akan diulang dengan backoff eksponensial, endpoint yang terus gagal akan dinonaktifkan secara otomatis, dan Anda dapat mereset serta mengaktifkannya kembali dari tampilan kesehatan.
-- **Bawa Sertifikat Anda Sendiri** — Unggah sertifikat dan kunci PEM Anda sendiri, atau gunakan sertifikat yang dikelola secara eksternal, alih-alih SSL yang diterbitkan otomatis.
-- **Instalasi Komponen** — Pedagang menginstal komponen gratis atau berlisensi langsung dari marketplace pada versi yang dipilih.
-- **Marketplace Komponen** — Menjelajahi katalog komponen dan menginstal tema, utilitas, penyedia, dan paket bahasa dengan verifikasi checksum.
-- **Penjelajahan Marketplace Komponen** — Pedagang dapat menjelajahi, memfilter berdasarkan jenis, dan memeriksa komponen marketplace dengan status instalasi lokal yang ditampilkan.
-- **Peringkat & Ulasan Komponen** — Pedagang membaca ulasan komponen dan memposting peringkat bintang 1–5 yang atributnya berasal dari toko mereka sendiri.
-- **Pembaruan & Rollback Komponen** — Memeriksa komponen yang terinstal untuk pembaruan, memperbarui dan melakukan pemeriksaan kesehatan setelah instalasi, serta melakukan rollback atau menghapus versi.
-- **Rekam Jejak Audit Persetujuan & Lisensi** — Simpan jejak audit persetujuan cookie GDPR dan penerimaan lisensi perangkat lunak dengan versioning.
+- **Marketplace Komponen** — Telusuri katalog server pembaruan untuk tema, widget, dan komponen penyedia dengan pencarian dan filter, lalu pasang item apa pun dan lihat riwayat versinya.
+- **Marketplace Komponen** — Pedagang dapat menelusuri, memfilter, dan mencari tema, widget, dan komponen penyedia dengan detail lengkap sebelum memasang.
+- **Ulasan & Penilaian Komponen** — Pedagang membaca penilaian dan ulasan dari toko lain serta mengirimkan penilaian dan umpan balik mereka sendiri untuk komponen yang terpasang.
+- **Pembaruan & Rollback Komponen** — Jaga tema, widget, dan komponen penyedia yang terpasang tetap mutakhir dengan unduhan terverifikasi checksum, pemeriksaan dependensi, status kesehatan pasca-pemasangan, dan rollback satu klik ke versi sebelumnya.
 - **Penulisan Ulang Konten & Tautan** — Setelah impor, mengunduh gambar tertanam dan menemukan tautan situs lama agar dapat ditinjau dan diarahkan ulang ke toko baru.
-- **Pengaturan Domain Kustom** — Arahkan domain Anda sendiri ke toko, dengan pemeriksaan DNS dan konfigurasi server web otomatis.
+- **Manajemen Persetujuan Cookie** — Pilihan cookie pengunjung di kategori yang diperlukan, analitik, pemasaran, dan fungsional dicatat sebagai jejak audit persetujuan Pasal 7(1) GDPR.
+- **Pengaturan Domain Kustom** — Arahkan domain Anda sendiri ke toko, dengan resolusi DNS divalidasi dan server web dikonfigurasi serta dimuat ulang untuk melayaninya.
 - **Log Pengiriman & Pemantauan** — Menelusuri dan memeriksa setiap upaya pengiriman dengan payload, status, respons, dan waktu, melihat statistik endpoint 24 jam, dan memiliki catatan lama yang dipangkas secara otomatis.
-- **Pelaporan Kesalahan & Telemetri** — Tangkap dan kirim secara batch laporan kesalahan, laporan bug, dan telemetri penggunaan anonim yang tidak diikutsertakan ke server pembaruan.
-- **Pusat Bantuan & Bantuan Kontekstual** — Topik bantuan multibahasa yang dapat dicari dengan pencarian vektor dan kata kunci, saran dalam halaman, pelacakan tampilan, dan umpan balik.
-- **Manajemen Hotfix** — Menerapkan hotfix platform bernomor di antara rilis penuh dan melakukan rollback jika diperlukan.
+- **Pelaporan Error & Bug** — Error Python dan browser ditangkap, dideduplikasi, dan dikirim dalam batch ke server pembaruan Spwig, dan staf dapat mengirim laporan bug terperinci dari wizard terpandu.
+- **Hotfix & Patch** — Lihat hotfix platform bernomor mana yang hilang, terapkan, dan kembalikan jika diperlukan.
 - **Pembatalan Impor & Pemulihan** — Membatalkan, mengulang, atau membatalkan sepenuhnya sebuah impor — hingga ke item yang gagal secara individual — dan memulihkan pekerjaan yang masih berjalan oleh worker yang mati.
-- **Instalasi Paket Bahasa** — Menginstal paket bahasa yang menambahkan file locale, penggantian string UI, konten bantuan, dan terjemahan template email.
-- **Lisensi & Aktivasi** — Mendaftarkan instalasi secara mandiri untuk mendapatkan kredensial dan menjaga lisensi bertanda tangan serta rahasia layanan tetap diperbarui.
-- **Domain Terkelola untuk Toko Berhosting** — Pada paket berhosting Spwig, lampirkan, verifikasi, dan hapus domain kustom melalui server kontrol hosting.
+- **Pusat Bantuan Dalam Aplikasi** — Pelanggan dan staf mendapatkan pencarian semantik atas topik bantuan yang diterbitkan, saran kontekstual per halaman, peringkat popularitas, dan umpan balik membantu/tidak membantu.
+- **Paket Bahasa** — Pasang paket bahasa siap pakai yang menambahkan file loka, penggantian string UI, konten bantuan, dan templat email terjemahan untuk bahasa situs baru.
+- **Lisensi & Registrasi Pemasangan** — Daftarkan pemasangan ke server pembaruan dan pertahankan lisensinya tetap mutakhir melalui penyegaran yang diverifikasi tanda tangan.
+- **Integritas Lisensi & Instalasi** — Penerimaan lisensi perangkat lunak dicatat dan dapat diaudit, tanggal instalasi diperiksa dari manipulasi, dan kredensial platform tetap diperbarui terhadap server lisensi.
+- **Umpan Aktivitas Penjualan Langsung** — Peristiwa penjualan, pengembalian dana, dan pendaftaran developer ditambahkan ke umpan aktivitas yang hanya dapat ditambahkan dengan detail jumlah, mata uang, produk, dan identitas.
+- **Domain Kustom Terkelola (Dijaminkan)** — Pada paket yang dijaminkan Spwig, staf dapat menambahkan, memverifikasi, memeriksa, dan menghapus domain kustom melalui server kontrol hosting.
+- **Pemasangan Komponen Satu Klik** — Pedagang memasang komponen gratis atau berlisensi langsung ke toko mereka pada versi yang dipilih.
 - **Webhook Keluar** — Mendaftarkan endpoint yang menerima peristiwa JSON ketika pesanan, produk, stok, pelanggan, pengiriman, langganan, atau pembayaran berubah.
-- **Pembelian & Hak Akses Komponen Berbayar** — Pedagang melihat komponen berbayar mana yang dicakup oleh lisensi mereka dan mendapatkan tautan pembelian untuk membeli dan menginstal sisanya.
-- **Integritas & Lisensi Platform** — Deteksi manipulasi instalasi melalui sidik jari yang ditandatangani dan pertahankan rahasia lisensi platform tetap diperbarui.
-- **Pembaruan Platform** — Memperbarui platform ke rilis baru dengan unduhan bertahap, prapemeriksaan, dan peralihan blue-green yang dapat di-rollback.
-- **Umpan Aktivitas Penjualan** — Catat peristiwa penjualan, pengembalian dana, dan pendaftaran pengembang dengan jumlah, mata uang, dan produk ke umpan peristiwa pusat.
+- **Komponen Berbayar & Lisensi** — Pedagang membeli komponen premium dan hak pemasangan mereka diakui untuk akses pemasangan.
+- **Pembaruan Platform** — Tingkatkan platform toko ke rilis baru pada saluran yang dipilih melalui proses biru-hijau yang dikelola, dengan progres langsung, catatan rilis, pembatalan, dan rollback.
 - **Pengiriman Bertanda Tangan & Aman** — Setiap peristiwa ditandatangani HMAC dengan rahasia per-endpoint dan hanya dikirim ke target HTTPS yang valid, sehingga penerima dapat memverifikasi keaslian dan alamat internal diblokir.
-- **Hapus Lunak & Pemulihan** — Rekam yang dihapus disembunyikan tetapi dapat dipulihkan, dengan opsi pemulihan dan penghapusan permanen yang eksplisit.
 - **Migrasi & Sinkronisasi Spwig-ke-Spwig** — Migrasi atau sinkronisasi toko lengkap antara dua instans Spwig dengan pratinjau diff sebelum perubahan dan transfer media yang di-batch.
-- **Pemantauan SSL** — Lihat domain saat ini, mode SSL, kedaluwarsa sertifikat, validitas, dan apakah pembaruan sudah jatuh tempo.
+- **SSL & HTTPS** — Layani toko melalui HTTPS menggunakan sertifikat Let's Encrypt gratis, sertifikat yang diunggah sendiri, sertifikat yang dikelola secara eksternal, atau sertifikat yang ditandatangani sendiri.
+- **Pemantauan & Perpanjangan Otomatis SSL** — Kedaluwarsa, validitas, dan status perpanjangan sertifikat dilacak, dan sertifikat Let's Encrypt yang memenuhi syarat diperpanjang secara otomatis sebelum kedaluwarsa.
 - **Wizard Impor Toko** — Mengimpor katalog, pelanggan, dan pesanan dari WooCommerce, Shopify, Magento, atau CSV dengan pemeriksaan pra-penerbangan, pemetaan bidang, dan transfer gambar.
 - **Pengujian & Mode Sandbox** — Mengirim peristiwa uji langsung untuk memeriksa apakah endpoint dapat dijangkau, dan berjalan dalam mode sandbox di mana pengiriman eksternal dicatat tetapi tidak dikirim.
-- **Perangkat Terpercaya untuk 2FA** — Izinkan staf menandai perangkat sebagai terpercaya untuk melewati 2FA selama periode tertentu, dengan pencabutan dan kedaluwarsa otomatis.
+- **Sampah & Pemulihan** — Rekam yang dihapus dihapus secara lunak dan disembunyikan dari tampilan normal alih-alih dihapus, dan dapat dipulihkan utuh kemudian.
+- **Autentikasi Dua Faktor & Perangkat Terpercaya** — Masuk staf dilindungi oleh faktor kedua, dengan opsi untuk mempercayai peramban atau perangkat seluler sehingga dapat melewati 2FA hingga kepercayaan kedaluwarsa atau dicabut.

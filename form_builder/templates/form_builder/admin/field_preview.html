@@ -1,4 +1,4 @@
-{% load i18n %}
+{% load i18n rich_text_tags %}
 {# Field Preview Template for Visual Builder #}
 {# Renders a preview of the field based on its type #}
 
@@ -164,7 +164,7 @@
 
 {% elif field.field_type == 'paragraph' %}
 <div class="paragraph-preview">
-    {{ field.label|safe }}
+    {{ field.label|rich_text }}
 </div>
 
 {% elif field.field_type == 'divider' %}

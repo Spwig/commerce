@@ -19,6 +19,26 @@ class CampaignBuilder {
     this.init();
   }
 
+  /**
+   * The emails a campaign may send, as a picker; the server refuses any other
+   */
+  emailTemplateSelect(selected) {
+    const source = document.getElementById('campaign-email-templates');
+    const templates = source ? JSON.parse(source.textContent) : [];
+    const escape = text => {
+      const div = document.createElement('div');
+      div.textContent = text;
+      return div.innerHTML.replace(/"/g, '&quot;');
+    };
+    const options = templates
+      .map(
+        t =>
+          `<option value="${escape(t.value)}" ${t.value === selected ? 'selected' : ''}>${escape(t.label)}</option>`
+      )
+      .join('');
+    return `<select name="template" required><option value="">Select template...</option>${options}</select>`;
+  }
+
   init() {
     // Load existing data
     this.loadData();
@@ -123,8 +143,8 @@ class CampaignBuilder {
             <div class="journey-step-card ${isCollapsed ? 'collapsed' : ''}" data-step-index="${index}">
                 <div class="journey-step-header" data-action="toggle">
                     <div class="journey-step-title">
-                        <span class="step-number">${stepNumber}</span>
-                        <span class="step-name">Step ${stepNumber}</span>
+                        <span class="step-number">${AdminUtils.escapeHtml(stepNumber)}</span>
+                        <span class="step-name">Step ${AdminUtils.escapeHtml(stepNumber)}</span>
                     </div>
                     <div class="step-controls">
                         <button type="button" class="step-control-btn" data-action="toggle">
@@ -163,8 +183,8 @@ class CampaignBuilder {
             <div class="step-section">
                 <h4>🔀 Flow Control</h4>
                 ${hasExitConditions ? '<p>✓ Exit conditions configured</p>' : ''}
-                ${hasBranches ? `<p>✓ ${step.branches.length} branch(es) configured</p>` : ''}
-                ${hasNextDelay ? `<p>⏱️ Delay: ${step.next_step_delay_days} day(s)</p>` : ''}
+                ${hasBranches ? `<p>✓ ${AdminUtils.escapeHtml(step.branches.length)} branch(es) configured</p>` : ''}
+                ${hasNextDelay ? `<p>⏱️ Delay: ${AdminUtils.escapeHtml(step.next_step_delay_days)} day(s)</p>` : ''}
                 ${!hasExitConditions && !hasBranches && !hasNextDelay ? '<p style="color: var(--body-quiet-color); font-size: 13px;">No flow control</p>' : ''}
             </div>
         `;
@@ -187,15 +207,15 @@ class CampaignBuilder {
   getActionSummary(action) {
     switch (action.type) {
       case 'award_points':
-        return `Award ${action.points || 0} points`;
+        return `Award ${AdminUtils.escapeHtml(action.points || 0)} points`;
       case 'send_email':
-        return `Send email: ${action.template || 'No template'}`;
+        return `Send email: ${AdminUtils.escapeHtml(action.template || 'No template')}`;
       case 'issue_reward':
         return 'Issue reward';
       case 'add_to_segment':
         return 'Add to segment';
       default:
-        return action.type;
+        return AdminUtils.escapeHtml(action.type);
     }
   }
 
@@ -311,7 +331,7 @@ class CampaignBuilder {
     return `
             <div class="builder-form-group">
                 <label>Step Number</label>
-                <input type="number" name="step" value="${step.step || 1}" min="1" readonly>
+                <input type="number" name="step" value="${AdminUtils.escapeHtml(step.step || 1)}" min="1" readonly>
             </div>
 
             <div class="builder-form-group">
@@ -322,7 +342,7 @@ class CampaignBuilder {
 
             <div class="builder-form-group">
                 <label>Next Step Delay (days)</label>
-                <input type="number" name="next_step_delay_days" value="${step.next_step_delay_days || 1}" min="0">
+                <input type="number" name="next_step_delay_days" value="${AdminUtils.escapeHtml(step.next_step_delay_days || 1)}" min="0">
                 <span class="help-text">Days to wait before moving to next step</span>
             </div>
 
@@ -389,7 +409,7 @@ class CampaignBuilder {
         return `
                 <div class="action-item" style="display: flex; align-items: center; gap: 8px; padding: 6px 8px; margin-bottom: 4px; background: var(--darkened-bg); border-radius: 4px;">
                     <span>${icon}</span>
-                    <span style="flex: 1;"><strong>${typeName}</strong> - ${details}</span>
+                    <span style="flex: 1;"><strong>${AdminUtils.escapeHtml(typeName)}</strong> - ${details}</span>
                     <button type="button" class="step-control-btn" data-step-action="edit" data-index="${index}" style="cursor: pointer; border: none; background: none;">&#9998;</button>
                     <button type="button" class="step-control-btn delete-btn" data-step-action="delete" data-index="${index}" style="cursor: pointer; border: none; background: none; color: var(--delete-button-bg);">&#128465;</button>
                 </div>
@@ -473,7 +493,7 @@ class CampaignBuilder {
             <div class="action-item" data-action-index="${index}">
                 <div class="action-icon">${icon}</div>
                 <div class="action-content">
-                    <div class="action-type">${typeName}</div>
+                    <div class="action-type">${AdminUtils.escapeHtml(typeName)}</div>
                     <div class="action-details">${details}</div>
                 </div>
                 <div class="action-controls">
@@ -487,13 +507,13 @@ class CampaignBuilder {
   getActionDetails(action) {
     switch (action.type) {
       case 'award_points':
-        return `${action.points || 0} points${action.reason ? ` - ${action.reason}` : ''}`;
+        return `${AdminUtils.escapeHtml(action.points || 0)} points${action.reason ? ` - ${AdminUtils.escapeHtml(action.reason)}` : ''}`;
       case 'send_email':
-        return `Template: ${action.template || 'Not specified'}`;
+        return `Template: ${AdminUtils.escapeHtml(action.template || 'Not specified')}`;
       case 'issue_reward':
-        return `Reward ID: ${action.reward_id || 'Not specified'}`;
+        return `Reward ID: ${AdminUtils.escapeHtml(action.reward_id || 'Not specified')}`;
       case 'add_to_segment':
-        return `Segment ID: ${action.segment_id || 'Not specified'}`;
+        return `Segment ID: ${AdminUtils.escapeHtml(action.segment_id || 'Not specified')}`;
       default:
         return 'No details';
     }
@@ -592,33 +612,33 @@ class CampaignBuilder {
         return `
                     <div class="builder-form-group">
                         <label>Points</label>
-                        <input type="number" name="points" value="${action.points || 0}" min="0" required>
+                        <input type="number" name="points" value="${AdminUtils.escapeHtml(action.points || 0)}" min="0" required>
                     </div>
                     <div class="builder-form-group">
                         <label>Reason (optional)</label>
-                        <input type="text" name="reason" value="${action.reason || ''}" placeholder="e.g., Birthday bonus">
+                        <input type="text" name="reason" value="${AdminUtils.escapeHtml(action.reason || '')}" placeholder="e.g., Birthday bonus">
                     </div>
                 `;
       case 'send_email':
         return `
                     <div class="builder-form-group">
                         <label>Email Template</label>
-                        <input type="text" name="template" value="${action.template || ''}" placeholder="e.g., loyalty_welcome" required>
-                        <span class="help-text">Template code name from email system</span>
+                        ${this.emailTemplateSelect(action.template)}
+                        <span class="help-text">Loyalty and marketing emails only</span>
                     </div>
                 `;
       case 'issue_reward':
         return `
                     <div class="builder-form-group">
                         <label>Reward ID</label>
-                        <input type="number" name="reward_id" value="${action.reward_id || ''}" required>
+                        <input type="number" name="reward_id" value="${AdminUtils.escapeHtml(action.reward_id || '')}" required>
                     </div>
                 `;
       case 'add_to_segment':
         return `
                     <div class="builder-form-group">
                         <label>Segment ID</label>
-                        <input type="number" name="segment_id" value="${action.segment_id || ''}" required>
+                        <input type="number" name="segment_id" value="${AdminUtils.escapeHtml(action.segment_id || '')}" required>
                     </div>
                 `;
       default:
@@ -690,11 +710,11 @@ class CampaignBuilder {
             <div class="condition-item">
                 <div class="condition-icon">⚡</div>
                 <div class="condition-content">
-                    <div class="condition-type">${label}</div>
-                    <div class="condition-details">Value: ${value}</div>
+                    <div class="condition-type">${AdminUtils.escapeHtml(label)}</div>
+                    <div class="condition-details">Value: ${AdminUtils.escapeHtml(value)}</div>
                 </div>
                 <div class="condition-controls">
-                    <button type="button" class="step-control-btn delete-btn" onclick="window.campaignBuilderDeleteCondition('${key}')">🗑️</button>
+                    <button type="button" class="step-control-btn delete-btn" onclick="window.campaignBuilderDeleteCondition(${AdminUtils.escapeHtml(JSON.stringify(key))})">🗑️</button>
                 </div>
             </div>
         `;

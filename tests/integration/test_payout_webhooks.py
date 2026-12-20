@@ -101,9 +101,22 @@ def test_paypal_event_that_cannot_be_checked_is_ignored(client, payout, has_acco
 def test_paypal_decides_whether_an_event_is_genuine(client, payout, answer, expected):
     _account("paypal", client_id="id", client_secret="secret", webhook_id="WEBHOOK")
     reply = {"status_code": 200, "data": {"verification_status": answer}}
-    with patch.object(PayPalPayoutProvider, "_make_request", return_value=reply) as ask_paypal:
+    # A batch event does not say whether the money arrived: the batch is looked
+    # up, and its item decides.
+    batch = {
+        "status_code": 200,
+        "data": {
+            "batch_header": {"payout_batch_id": BATCH, "batch_status": "SUCCESS"},
+            "items": [{"transaction_status": "SUCCESS"}],
+        },
+    }
+
+    def ask(method, endpoint, data=None, params=None):
+        return batch if method == "GET" else reply
+
+    with patch.object(PayPalPayoutProvider, "_make_request", side_effect=ask) as ask_paypal:
         event = _send_paypal(client)
-    assert ask_paypal.call_args.kwargs["data"] == {
+    assert ask_paypal.call_args_list[0].kwargs["data"] == {
         "auth_algo": "SHA256withRSA",
         "cert_url": "https://api.paypal.com/cert",
         "transmission_id": "t-1",

@@ -25,6 +25,56 @@ which this class returns ``None`` and lets the next authenticator handle them.
 from django.utils.translation import gettext_lazy as _
 from rest_framework import authentication, exceptions
 
+from core.client_ip import client_ip
+
+
+class AccountStatusDenied(exceptions.APIException):
+    """403 for a request the hosted account status refuses.
+
+    The body is exactly what ``AccountStatusMiddleware`` sends for a signed-in
+    session (``{"success": false, "error": "account_suspended", ...}``), so the
+    merchant app sees one answer whichever way it authenticated.
+    """
+
+    status_code = 403
+    default_detail = _("Not permitted while the store's subscription is restricted.")
+    default_code = "account_status"
+
+    def __init__(self, restriction):
+        from core.hosted_account_status import api_denial_body
+
+        super().__init__()
+        self.detail = api_denial_body(restriction)
+
+
+def enforce_hosted_account_status(request, user):
+    """Refuse ``request`` for ``user`` if the store's hosted account status forbids it.
+
+    DRF authenticators call this as soon as they have found the request's user,
+    on every path: a token's user is only known inside the view, after
+    AccountStatusMiddleware has run, so the middleware alone let a suspended or
+    cancelled store keep taking writes from the merchant app, the till and API
+    tokens. The decision itself is
+    ``core.hosted_account_status.account_status_restriction``, shared with the
+    middleware and the sync API.
+    """
+    from core.hosted_account_status import account_status_restriction
+
+    restriction = account_status_restriction(user, request.path_info, request.method)
+    if restriction is not None:
+        raise AccountStatusDenied(restriction)
+
+
+class TokenAuthentication(authentication.TokenAuthentication):
+    """DRF's token authentication, plus the hosted account status for the token's user."""
+
+    def authenticate(self, request):
+        result = super().authenticate(request)
+        if result is not None:
+            enforce_hosted_account_status(request, result[0])
+        return result
+
+
 # HTTP header parsing is identical to MobileTokenAuthentication; both use the
 # "Bearer" scheme. This class is registered FIRST so a core.APIToken is matched
 # before MobileTokenAuthentication (which raises on an unknown Bearer token).
@@ -107,6 +157,9 @@ class APITokenAuthentication(authentication.BaseAuthentication):
         user.is_superuser = False
         user._is_scoped_api_token = True
 
+        # The store's subscription status first: a cancelled store refuses every
+        # token, whatever its scopes.
+        enforce_hosted_account_status(request, user)
         self._enforce_scope(row, request)
 
         row.record_usage(ip_address=client_ip)
@@ -131,13 +184,12 @@ class APITokenAuthentication(authentication.BaseAuthentication):
             )
 
     def _get_client_ip(self, request):
-        """Extract client IP (mirrors MobileTokenAuthentication)."""
-        if request is None:
-            return None
-        x_forwarded_for = request.META.get("HTTP_X_FORWARDED_FOR")
-        if x_forwarded_for:
-            return x_forwarded_for.split(",")[0].strip()
-        return request.META.get("REMOTE_ADDR")
+        """
+        The caller's IP address (core.client_ip), for the token's IP allowlist.
+
+        Never X-Forwarded-For: anyone could name an allowed address in it.
+        """
+        return client_ip(request)
 
     def authenticate_header(self, request):
         return self.keyword

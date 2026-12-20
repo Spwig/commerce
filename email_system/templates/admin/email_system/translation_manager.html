@@ -174,6 +174,11 @@
                         </td>
                         {% endfor %}
                         <td class="action-cell">
+                            {% if row.template.template_type in owner_only_types %}
+                            <span class="badge badge-system" title="{% trans 'Only the store owner can change this template.' %}">
+                                <i class="fas fa-lock"></i> {% trans "Owner only" %}
+                            </span>
+                            {% else %}
                             <button
                                 type="button"
                                 class="btn-action"
@@ -185,6 +190,7 @@
                                 <i class="fas fa-language"></i>
                                 {% trans "Translate" %}
                             </button>
+                            {% endif %}
                         </td>
                     </tr>
                     {% endfor %}

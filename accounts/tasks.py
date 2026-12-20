@@ -80,3 +80,45 @@ def cleanup_expired_sms_codes():
     except Exception as e:
         logger.error(f"Error cleaning up SMS codes: {e}", exc_info=True)
         raise
+
+
+@shared_task(name="accounts.notify_sms_verification_limit_reached", ignore_result=True)
+def notify_sms_verification_limit_reached(limit):
+    """Email the store owner that today's SMS verification codes are used up."""
+    from html import escape
+
+    from django.conf import settings
+
+    from core.models import SiteSettings
+
+    owner = SiteSettings.get_settings().admin_email
+    if not owner:
+        logger.warning("SMS verification limit reached; no admin email to tell")
+        return
+
+    subject = "Spwig: today's SMS verification codes are used up"
+    lines = [
+        f"Your store has sent {limit} SMS verification codes today, its daily limit.",
+        "Customers who ask for a code are asked to try again tomorrow.",
+        "",
+        "If that is more than your customers need, someone may be requesting codes to run "
+        "up your SMS costs. You can change the limit, the countries codes go to, or turn "
+        "phone verification off in Site Settings, under Communications.",
+    ]
+    text_body = "\n".join(lines)
+    html_body = "".join(f"<p>{escape(line)}</p>" for line in lines if line)
+    try:
+        from email_system.services.email_sender import EmailSendingService
+
+        result = EmailSendingService.send_immediate(
+            to_email=owner, subject=subject, html_body=html_body, text_body=text_body
+        )
+        if result.get("success"):
+            return
+        logger.warning("SMS verification limit notice not sent: %s", result.get("message"))
+    except Exception as e:
+        logger.warning("SMS verification limit notice: email system failed (%s)", e)
+
+    from django.core.mail import send_mail
+
+    send_mail(subject, text_body, getattr(settings, "DEFAULT_FROM_EMAIL", None), [owner])

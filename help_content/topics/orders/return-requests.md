@@ -40,6 +40,8 @@ Customer submits return request:
 - Optional customer notes
 - Status: `pending`
 
+Once a customer has submitted a return, they can't edit or delete it. This protects your record and the refund linked to it. While the return is still **pending**, the customer can withdraw it themselves, and a cancelled return shows when it was cancelled and by whom. Customers never see your internal merchant notes on a return.
+
 ### 2. Approved/Rejected (Merchant Reviews)
 
 Merchant reviews request:

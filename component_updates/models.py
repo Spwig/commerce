@@ -656,16 +656,40 @@ class UpdateServerConfig(models.Model):
     def __str__(self):
         return f"Update Server: {self.server_url}"
 
+    @staticmethod
+    def configured_server_url() -> str | None:
+        """Return the update server address set by UPGRADE_SERVER_URL, or None while DEBUG lets the admin set it.
+
+        Licence checks, telemetry, marketplace calls and component downloads
+        all go to this address, so outside development a store's staff
+        (merchants are superusers on hosted installs) must not be able to
+        point it at a server of their own.
+        """
+        from django.conf import settings
+
+        if settings.DEBUG:
+            return None
+        return (getattr(settings, "UPGRADE_SERVER_URL", "") or "").rstrip("/") or None
+
     def save(self, *args, **kwargs):
         # Ensure only one instance exists (singleton pattern)
         if not self.pk and UpdateServerConfig.objects.exists():
             raise ValueError("Only one UpdateServerConfig instance is allowed")
+        configured = self.configured_server_url()
+        if configured:
+            self.server_url = configured
         return super().save(*args, **kwargs)
 
     @classmethod
     def get_instance(cls):
-        """Get or create the singleton instance"""
+        """Get or create the singleton instance, its server address kept to the configured one."""
         instance, created = cls.objects.get_or_create(pk=1)
+        configured = cls.configured_server_url()
+        if configured and instance.server_url != configured:
+            # Changed in the admin before the field became read-only, or
+            # written to the database directly: put the configured address back.
+            instance.server_url = configured
+            instance.save(update_fields=["server_url", "updated_at"])
         return instance
 
     def is_jwt_valid(self):

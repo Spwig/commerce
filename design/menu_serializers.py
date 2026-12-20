@@ -314,4 +314,9 @@ class MenuTokensSerializer(serializers.Serializer):
                     _("Token '%(name)s' must be a string, number, or object.")
                     % {"name": token_name}
                 )
+        # Written into the brand CSS: plain CSS values only
+        from design.services.token_validation import token_problems
+
+        if problems := token_problems(value, "menu", "tokens"):
+            raise serializers.ValidationError(problems)
         return value

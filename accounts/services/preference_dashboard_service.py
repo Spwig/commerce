@@ -96,7 +96,8 @@ class PreferenceDashboardService:
             email_verification_rate = email_verified_count / total_users * 100
 
             # SMS verification rate
-            sms_verified_count = CommunicationPreference.objects.filter(sms_verified=True).count()
+            # Customers whose profile number is the number they verified
+            sms_verified_count = CommunicationPreference.count_sms_numbers_verified()
             sms_verification_rate = sms_verified_count / total_users * 100
 
             # Recent changes (last 7 days)

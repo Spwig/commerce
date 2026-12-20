@@ -17,6 +17,8 @@ from django.core.files.base import ContentFile
 from django.utils import timezone
 
 from media_library.models import MediaAsset
+from media_library.upload_validation import check_media_content
+from migration.utils.outbound import fetch_migration_url
 
 logger = logging.getLogger(__name__)
 
@@ -285,17 +287,13 @@ class ContentImageProcessor:
                 logger.debug(f"Found existing asset for {url}")
                 return existing
 
-            # Download the image
-            response = requests.get(url, timeout=self.timeout, stream=True)
+            # Download the image: public addresses only (unless the store allows
+            # private hosts), pinned, redirects re-checked, and refused past
+            # max_file_size whether or not the server declares a length.
+            response = fetch_migration_url(
+                "GET", url, timeout=self.timeout, max_bytes=self.max_file_size
+            )
             response.raise_for_status()
-
-            # Check content length
-            content_length = int(response.headers.get("Content-Length", 0))
-            if content_length > self.max_file_size:
-                logger.warning(f"Image too large ({content_length} bytes): {url}")
-                return None
-
-            # Read content
             content = response.content
 
             # Get filename from URL
@@ -304,10 +302,9 @@ class ContentImageProcessor:
             if not filename or "." not in filename:
                 filename = f"image_{url_hash[:8]}.jpg"
 
-            # Detect mime type
-            content_type = response.headers.get("Content-Type", "image/jpeg")
-            if ";" in content_type:
-                content_type = content_type.split(";")[0].strip()
+            # The type comes from the content, never the URL or the server's
+            # Content-Type; anything the media library doesn't accept is skipped.
+            filename, content, content_type = check_media_content(content, filename)
 
             # Create MediaAsset
             media_asset = MediaAsset.objects.create(

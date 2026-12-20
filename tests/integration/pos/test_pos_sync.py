@@ -28,6 +28,15 @@ SYNC_CUSTOMERS_URL = "/api/pos/sync/customers/"
 SYNC_OFFLINE_URL = "/api/pos/sync/offline-transactions/"
 SYNC_STATUS_URL = "/api/pos/sync/status/"
 SYNC_VERSION_URL = "/api/pos/sync/version/"
+
+
+def _confirm_email(user):
+    """The customer confirmed their address: the till syncs only such accounts."""
+    from allauth.account.models import EmailAddress
+
+    EmailAddress.objects.create(user=user, email=user.email, primary=True, verified=True)
+
+
 SYNC_STOCK_ADJ_URL = "/api/pos/sync/stock-adjustments/"
 SYNC_ORDERS_URL = "/api/pos/sync/orders/"
 
@@ -142,18 +151,23 @@ class TestCustomerSync:
     """GET /api/pos/sync/customers/ -- customer delta sync."""
 
     def test_since_timestamp(self, pos_client, site_settings):
-        """?since= returns only customers joined after that timestamp."""
+        """?since= returns only customers joined, or whose profile changed, after it."""
+        from accounts.models import CustomerProfile
+
         old_customer = UserFactory(
             username="old_customer",
             first_name="Old",
             last_name="Customer",
             is_staff=False,
         )
+        _confirm_email(old_customer)
         past = timezone.now() - timedelta(hours=2)
         from django.contrib.auth import get_user_model
 
         User = get_user_model()
         User.objects.filter(pk=old_customer.pk).update(date_joined=past)
+        # Confirming the email touched the profile; that too was long ago
+        CustomerProfile.objects.filter(user=old_customer).update(updated_at=past)
 
         since = (timezone.now() - timedelta(hours=1)).isoformat()
 
@@ -163,6 +177,7 @@ class TestCustomerSync:
             last_name="Customer",
             is_staff=False,
         )
+        _confirm_email(new_customer)
 
         data = assert_pos_success(pos_client.get(SYNC_CUSTOMERS_URL, {"since": since}))
 
@@ -180,6 +195,7 @@ class TestCustomerSync:
             last_name="Doe",
             is_staff=False,
         )
+        _confirm_email(customer)
 
         data = assert_pos_success(pos_client.get(SYNC_CUSTOMERS_URL))
 

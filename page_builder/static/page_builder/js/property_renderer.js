@@ -335,7 +335,7 @@ class PropertyRenderer {
       tabButton.type = 'button';
       tabButton.className = `admin-tab-btn${isActive ? ' active' : ''}`;
       tabButton.dataset.tab = tabKey;
-      tabButton.innerHTML = `<i class="${tabConfig.icon}"></i> ${tabConfig.label}`;
+      tabButton.innerHTML = `<i class="${this.escapeHtml(tabConfig.icon)}"></i> ${this.escapeHtml(tabConfig.label)}`;
       tabNav.appendChild(tabButton);
 
       // Create tab content
@@ -377,7 +377,7 @@ class PropertyRenderer {
           }
           const header = document.createElement('div');
           header.className = 'property-section-header';
-          header.innerHTML = `<h5>${propConfig.label}</h5>`;
+          header.innerHTML = `<h5>${this.escapeHtml(propConfig.label)}</h5>`;
           propertiesGrid.appendChild(header);
           continue;
         }
@@ -1228,7 +1228,7 @@ class PropertyRenderer {
     previewContainer.className = 'media-library-preview';
     if (value) {
       previewContainer.innerHTML = `
-                <img src="${value}" alt="Preview" class="media-library-preview-img">
+                <img src="${this.escapeHtml(value)}" alt="Preview" class="media-library-preview-img">
             `;
     } else {
       previewContainer.innerHTML = `
@@ -1264,7 +1264,7 @@ class PropertyRenderer {
 
             // Update preview
             previewContainer.innerHTML = `
-                            <img src="${selectedMedia.url}" alt="${selectedMedia.title || 'Preview'}" class="media-library-preview-img">
+                            <img src="${this.escapeHtml(selectedMedia.url)}" alt="${this.escapeHtml(selectedMedia.title || 'Preview')}" class="media-library-preview-img">
                         `;
 
             // Auto-populate alt text and caption from media library (if fields are empty)
@@ -1302,7 +1302,7 @@ class PropertyRenderer {
         if (url) {
           input.value = url;
           previewContainer.innerHTML = `
-                        <img src="${url}" alt="Preview" class="media-library-preview-img">
+                        <img src="${this.escapeHtml(url)}" alt="Preview" class="media-library-preview-img">
                     `;
           input.dispatchEvent(new Event('change', { bubbles: true }));
         }
@@ -1456,7 +1456,7 @@ class PropertyRenderer {
     customWrapper.className = 'aspect-ratio-custom';
     customWrapper.innerHTML = `
             <label class="aspect-ratio-custom-label">
-                <input type="text" class="aspect-ratio-custom-input" placeholder="Custom (e.g., 21/9)" value="${value && !aspectRatios.find(r => r.value === value) ? value : ''}">
+                <input type="text" class="aspect-ratio-custom-input" placeholder="Custom (e.g., 21/9)" value="${this.escapeHtml(value && !aspectRatios.find(r => r.value === value) ? value : '')}">
             </label>
         `;
     const customInput = customWrapper.querySelector('.aspect-ratio-custom-input');
@@ -1760,7 +1760,7 @@ class PropertyRenderer {
         resultItem.className = 'link-selector-result-item';
         resultItem.innerHTML = `
                     <div class="link-result-thumb">
-                        ${item.thumbnail ? `<img src="${item.thumbnail}" alt="">` : '<i class="fas fa-link"></i>'}
+                        ${item.thumbnail ? `<img src="${this.escapeHtml(item.thumbnail)}" alt="">` : '<i class="fas fa-link"></i>'}
                     </div>
                     <div class="link-result-info">
                         <div class="link-result-title">${this.escapeHtml(item.title || item.name)}</div>
@@ -1794,7 +1794,7 @@ class PropertyRenderer {
     preview.innerHTML = `
             <div class="link-preview-content">
                 <div class="link-preview-info">
-                    <span class="link-preview-type">${typeLabels[state.type] || state.type}</span>
+                    <span class="link-preview-type">${this.escapeHtml(typeLabels[state.type] || state.type)}</span>
                     <span class="link-preview-title">${this.escapeHtml(state.title)}</span>
                     <span class="link-preview-url">${this.escapeHtml(state.url)}</span>
                 </div>
@@ -1985,7 +1985,7 @@ class PropertyRenderer {
         item.className = 'product-picker__result-item';
         item.innerHTML = `
                     <div class="product-picker__result-thumb">
-                        ${product.thumbnail ? `<img src="${product.thumbnail}" alt="">` : '<i class="fas fa-box"></i>'}
+                        ${product.thumbnail ? `<img src="${this.escapeHtml(product.thumbnail)}" alt="">` : '<i class="fas fa-box"></i>'}
                     </div>
                     <div class="product-picker__result-info">
                         <div class="product-picker__result-name">${this.escapeHtml(product.name)}</div>
@@ -2038,7 +2038,7 @@ class PropertyRenderer {
                 <i class="fas fa-grip-vertical"></i>
             </div>
             <div class="product-picker__card-thumb">
-                ${product.thumbnail ? `<img src="${product.thumbnail}" alt="">` : '<i class="fas fa-box"></i>'}
+                ${product.thumbnail ? `<img src="${this.escapeHtml(product.thumbnail)}" alt="">` : '<i class="fas fa-box"></i>'}
             </div>
             <div class="product-picker__card-info">
                 <div class="product-picker__card-name">${this.escapeHtml(product.name)}</div>
@@ -2238,7 +2238,7 @@ class PropertyRenderer {
         item.className = 'entity-picker__result-item';
         item.innerHTML = `
                     <div class="entity-picker__result-thumb">
-                        ${entity.thumbnail ? `<img src="${entity.thumbnail}" alt="">` : '<i class="fas fa-folder"></i>'}
+                        ${entity.thumbnail ? `<img src="${this.escapeHtml(entity.thumbnail)}" alt="">` : '<i class="fas fa-folder"></i>'}
                     </div>
                     <div class="entity-picker__result-info">
                         <div class="entity-picker__result-name">${this.escapeHtml(entity.name || entity.title)}</div>
@@ -2287,7 +2287,7 @@ class PropertyRenderer {
     preview.innerHTML = `
             <div class="entity-picker__preview-content">
                 <div class="entity-picker__preview-thumb">
-                    ${entity.thumbnail ? `<img src="${entity.thumbnail}" alt="">` : '<i class="fas fa-folder"></i>'}
+                    ${entity.thumbnail ? `<img src="${this.escapeHtml(entity.thumbnail)}" alt="">` : '<i class="fas fa-folder"></i>'}
                 </div>
                 <div class="entity-picker__preview-name">${this.escapeHtml(entity.name || entity.title)}</div>
                 <button type="button" class="entity-picker__preview-clear" title="Clear">
@@ -2466,7 +2466,7 @@ class PropertyRenderer {
         item.className = 'category-picker__result-item';
         item.innerHTML = `
                     <div class="category-picker__result-thumb">
-                        ${category.thumbnail ? `<img src="${category.thumbnail}" alt="">` : '<i class="fas fa-folder"></i>'}
+                        ${category.thumbnail ? `<img src="${this.escapeHtml(category.thumbnail)}" alt="">` : '<i class="fas fa-folder"></i>'}
                     </div>
                     <div class="category-picker__result-info">
                         <div class="category-picker__result-name">${this.escapeHtml(category.name || category.title)}</div>
@@ -2528,7 +2528,7 @@ class PropertyRenderer {
                 <i class="fas fa-grip-vertical"></i>
             </div>
             <div class="category-picker__card-thumb">
-                ${category.thumbnail ? `<img src="${category.thumbnail}" alt="">` : '<i class="fas fa-folder"></i>'}
+                ${category.thumbnail ? `<img src="${this.escapeHtml(category.thumbnail)}" alt="">` : '<i class="fas fa-folder"></i>'}
             </div>
             <div class="category-picker__card-info">
                 <div class="category-picker__card-name">${this.escapeHtml(category.name || category.title)}</div>
@@ -3068,7 +3068,7 @@ class PropertyRenderer {
                     </div>
                     <div class="modal-body" style="padding: 1.5rem;">
                         <p style="margin: 0 0 1rem; color: var(--body-fg, #e0e0e0); line-height: 1.5;">
-                            This heading has custom typography settings. Changing from <strong>${previousTag.toUpperCase()}</strong> to <strong>${newTag.toUpperCase()}</strong> may affect the appearance.
+                            This heading has custom typography settings. Changing from <strong>${this.escapeHtml(String(previousTag).toUpperCase())}</strong> to <strong>${this.escapeHtml(String(newTag).toUpperCase())}</strong> may affect the appearance.
                         </p>
                         <p style="margin: 0; color: var(--muted-fg, #888); font-size: 0.9rem;">
                             How would you like to proceed?
@@ -3302,7 +3302,7 @@ class PropertyRenderer {
                 }
                 ${
                   availableLanguages.length > 0
-                    ? `<p class="translation-languages">Available: ${availableLanguages.join(', ')}</p>`
+                    ? `<p class="translation-languages">Available: ${this.escapeHtml(availableLanguages.join(', '))}</p>`
                     : ''
                 }
                 <div class="translation-actions">
@@ -3406,7 +3406,7 @@ class PropertyRenderer {
     header.className = 'array-item__header';
     header.innerHTML = `
             <div class="array-item__preview">
-                ${hasImage ? `<img src="${item.image || item.src}" alt="" class="array-item__thumb">` : `<span class="array-item__number">${index + 1}</span>`}
+                ${hasImage ? `<img src="${this.escapeHtml(item.image || item.src)}" alt="" class="array-item__thumb">` : `<span class="array-item__number">${index + 1}</span>`}
                 <span class="array-item__title">${this.escapeHtml(displayTitle)}</span>
             </div>
             <div class="array-item__actions">
@@ -3932,7 +3932,7 @@ class PropertyRenderer {
     previewContainer.className = 'media-library-preview';
     if (value) {
       previewContainer.innerHTML = `
-                <img src="${value}" alt="Preview" class="media-library-preview-img">
+                <img src="${this.escapeHtml(value)}" alt="Preview" class="media-library-preview-img">
             `;
     } else {
       previewContainer.innerHTML = `
@@ -3967,7 +3967,7 @@ class PropertyRenderer {
 
             // Update preview
             previewContainer.innerHTML = `
-                            <img src="${url}" alt="${selectedMedia.title || 'Preview'}" class="media-library-preview-img">
+                            <img src="${this.escapeHtml(url)}" alt="${this.escapeHtml(selectedMedia.title || 'Preview')}" class="media-library-preview-img">
                         `;
 
             // Update the value
@@ -3981,7 +3981,7 @@ class PropertyRenderer {
               if (thumb) {
                 thumb.src = url;
               } else if (number) {
-                number.outerHTML = `<img src="${url}" alt="" class="array-item__thumb">`;
+                number.outerHTML = `<img src="${this.escapeHtml(url)}" alt="" class="array-item__thumb">`;
               }
             }
 
@@ -4001,7 +4001,7 @@ class PropertyRenderer {
         if (url) {
           hiddenInput.value = url;
           previewContainer.innerHTML = `
-                        <img src="${url}" alt="Preview" class="media-library-preview-img">
+                        <img src="${this.escapeHtml(url)}" alt="Preview" class="media-library-preview-img">
                     `;
           this.updateArrayItemValue(arrayKey, index, propKey, url);
 
@@ -4013,7 +4013,7 @@ class PropertyRenderer {
             if (thumb) {
               thumb.src = url;
             } else if (number) {
-              number.outerHTML = `<img src="${url}" alt="" class="array-item__thumb">`;
+              number.outerHTML = `<img src="${this.escapeHtml(url)}" alt="" class="array-item__thumb">`;
             }
           }
 
@@ -4254,12 +4254,15 @@ class PropertyRenderer {
   }
 
   /**
-   * Escape HTML for safe display
+   * Escape HTML for safe display (in text and in quoted attribute values)
    */
   escapeHtml(text) {
-    const div = document.createElement('div');
-    div.textContent = text || '';
-    return div.innerHTML;
+    return String(text || '')
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;')
+      .replace(/'/g, '&#39;');
   }
 
   /**

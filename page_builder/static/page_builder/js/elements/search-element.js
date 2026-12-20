@@ -373,7 +373,7 @@ class SearchElement {
       brand: 'Brand',
       blog_post: 'Blog',
     };
-    html += `<span class="search__results-card-type">${typeLabels[item.type] || item.type}</span>`;
+    html += `<span class="search__results-card-type">${this.escapeHtml(typeLabels[item.type] || item.type)}</span>`;
 
     // Name/title
     const name = item.name || item.title;
@@ -382,7 +382,7 @@ class SearchElement {
     // Type-specific content
     if (item.type === 'product') {
       if (this.config.displaySettings.product_price && item.price) {
-        html += `<span class="search__results-card-price">${item.currency || ''} ${item.price}</span>`;
+        html += `<span class="search__results-card-price">${this.escapeHtml(item.currency || '')} ${this.escapeHtml(item.price)}</span>`;
       }
       if (this.config.displaySettings.product_sku && item.sku) {
         html += `<span class="search__results-card-sku">SKU: ${this.escapeHtml(item.sku)}</span>`;

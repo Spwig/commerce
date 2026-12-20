@@ -1,4 +1,4 @@
-{% load i18n static theme_tags merchant_trans %}
+{% load i18n static theme_tags merchant_trans style_css %}
 {# Dynamic Footer Component - Renders widgets from FooterTemplate #}
 {# Supports page-specific footer selection and hidden state #}
 
@@ -107,7 +107,7 @@
 
     {# Custom CSS #}
     {% if footer.custom_css %}
-    <style>{{ footer.custom_css|safe }}</style>
+    <style>{{ footer.custom_css|style_css }}</style>
     {% endif %}
 </footer>
 {% else %}

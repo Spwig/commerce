@@ -188,13 +188,14 @@ def dependent_models():
     keeps such a customer, which is the right outcome: a rollback should never
     destroy a real balance, and the customer is reported as kept.
     """
+    from affiliate.models import Payout
     from loyalty.models import LoyaltyRedemption, LoyaltyTransaction
     from shipping.models import Shipment
 
-    return (LoyaltyRedemption, LoyaltyTransaction, Shipment)
+    return (LoyaltyRedemption, LoyaltyTransaction, Shipment, Payout)
 
 
-def _dependent_seeds_for(user_ids, order_ids):
+def _dependent_seeds_for(user_ids, order_ids, affiliate_ids=()):
     """Rows that must go because the owner being deleted requires it.
 
     These follow their owner's fate rather than carrying provenance of their own:
@@ -204,12 +205,15 @@ def _dependent_seeds_for(user_ids, order_ids):
       — and left alone for a retained customer, whose points were earned on real
       orders.
     * Shipment PROTECTs Order, so shipments of deleted orders must go first.
+    * Payout PROTECTs Affiliate, so payouts of an affiliate being deleted must go
+      first. An affiliate that is kept keeps its payouts: they record money sent.
 
     Recomputed on every pass of the planning loop. They cannot be derived once
     from a settled plan: the loyalty rows are the very thing that blocks the
     member, so omitting them causes the owner to be withdrawn, which then
     removes the reason to delete them — a cycle in which nothing is deleted.
     """
+    from affiliate.models import Payout
     from loyalty.models import LoyaltyMember, LoyaltyRedemption, LoyaltyTransaction
     from shipping.models import Shipment
 
@@ -232,6 +236,7 @@ def _dependent_seeds_for(user_ids, order_ids):
         LoyaltyRedemption: set(),
         LoyaltyTransaction: set(),
         Shipment: set(),
+        Payout: set(),
     }
 
     if member_ids:
@@ -244,6 +249,11 @@ def _dependent_seeds_for(user_ids, order_ids):
             LoyaltyTransaction._base_manager.filter(member_id__in=member_ids).values_list(
                 "pk", flat=True
             )
+        )
+
+    if affiliate_ids:
+        extra[Payout] = set(
+            Payout._base_manager.filter(affiliate_id__in=affiliate_ids).values_list("pk", flat=True)
         )
 
     if deleted_order_ids:
@@ -265,7 +275,7 @@ def _deletion_order():
     """
     from django.contrib.auth import get_user_model
 
-    from affiliate.models import Affiliate, Program
+    from affiliate.models import Affiliate, Payout, Program
     from blog.models import BlogCategory, BlogPost, BlogTag
     from catalog.models import Category, Product, ProductReview
     from loyalty.models import LoyaltyRedemption, LoyaltyTransaction
@@ -281,6 +291,8 @@ def _deletion_order():
         (LoyaltyTransaction, "loyalty_transactions"),
         # Shipment PROTECTs Order.
         (Shipment, "shipments"),
+        # Payout PROTECTs Affiliate.
+        (Payout, "affiliate_payouts"),
         # Order cascades OrderItem, which PROTECTs Product — so orders must go
         # before products. OrderItem is never deleted directly.
         (Order, "orders"),
@@ -297,7 +309,7 @@ def _deletion_order():
         (Product, "products"),
         # Product.category PROTECTs Category.
         (Category, "categories"),
-        # Cascades memberships, commissions and payouts.
+        # Cascades memberships and commissions; its payouts are removed above.
         (Affiliate, "affiliates"),
         (Program, "affiliate_programs"),
         # Cascades CustomerProfile, Address, LoyaltyMember and Shipment.
@@ -311,6 +323,7 @@ def plan_rollback(job):
     """Work out what a rollback of `job` would do, without changing anything."""
     from django.contrib.auth import get_user_model
 
+    from affiliate.models import Affiliate
     from orders.models import Order
 
     User = get_user_model()
@@ -331,14 +344,16 @@ def plan_rollback(job):
     # Recomputing each pass converges on both.
     deletable = dict(provenance)
     for model, pks in _dependent_seeds_for(
-        provenance.get(User, set()), provenance.get(Order, set())
+        provenance.get(User, set()),
+        provenance.get(Order, set()),
+        provenance.get(Affiliate, set()),
     ).items():
         deletable[model] = set(pks)
 
     plan = build_retention_plan(deletable)
 
     for _ in range(10):
-        wanted = _dependent_seeds_for(plan.pks(User), plan.pks(Order))
+        wanted = _dependent_seeds_for(plan.pks(User), plan.pks(Order), plan.pks(Affiliate))
         current = {model: plan.pks(model) for model in dependent_models()}
         if all(wanted[model] == current[model] for model in dependent_models()):
             return plan

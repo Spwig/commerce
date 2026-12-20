@@ -40,6 +40,8 @@ The **Test connection before proceeding** checkbox is on by default and is your 
 - **Magento 2** — Store URL pointing at the storefront instead of the API root, or an integration token that was created but never activated (**Save > Activate > Allow**).
 - **SSL issues** — an expired, self-signed, or misconfigured certificate fails the connection before credentials are checked, showing as a generic error rather than an authentication one. If credentials look right, check the certificate next.
 
+- **Refused because of the address** — Since Spwig 1.9.2, every request a migration makes (the source store's API and each image or media download) must go to a public internet address. A source on your own network (for example a WooCommerce shop on the office LAN, or `localhost`) is refused, and the error says so. Your server administrator can allow it by adding `SPWIG_MIGRATION_ALLOW_PRIVATE_HOSTS=1` to the store's `.env` file and applying the change (see [Database Backups](database-backups) for how to apply `.env` changes). Turn it off again after the migration is done. It applies to every migration on the store. Cloud metadata and link-local addresses are always refused. Redirects are followed up to five times, and each hop is checked again.
+
 Re-run the connection test after each fix rather than changing several credentials at once — it isolates which one was wrong.
 
 ## Reading the live log at step 5

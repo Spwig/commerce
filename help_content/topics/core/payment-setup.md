@@ -62,14 +62,14 @@ Enter your API credentials:
 | **Hosted** | Customers are redirected to the provider's payment page (e.g., Stripe Checkout). Simplest setup, PCI compliance handled by the provider. |
 | **Integrated** | The payment form is embedded directly in your checkout page. Seamless experience, but requires the provider's JavaScript SDK. |
 
-- **Sandbox / Live Mode** — Start in sandbox mode for testing, then switch to live when ready
+- **Test Mode** — Start with test keys, or switch test mode off and enter your live keys. You only need the keys for the mode that is switched on.
+- **Webhook Secret** — Optional here. You can add it later, see [Webhooks](#webhooks).
 
 ### Step 4: Test Connection
 
 Click **Test Connection** to verify your credentials are valid. The wizard checks:
 - API key authentication
 - Account permissions
-- Webhook endpoint accessibility
 
 ### Step 5: Configure and Save
 
@@ -78,6 +78,19 @@ Finalize the provider settings:
 - **Default Provider** — Set as the primary payment method at checkout
 - **Display Name** — The name shown to customers during checkout
 - **Sort Order** — Controls the order providers appear at checkout (lower numbers appear first)
+
+## Changing the Keys of an Account
+
+You can change a connected provider at any time, for example to renew a key, add a webhook secret or switch from test to live payments:
+
+1. Navigate to **Settings > Payment Providers** and open the account
+2. Click **Reconfigure Credentials**
+3. Enter what has changed. Saved keys are not shown. Leave a field empty to keep the saved key.
+4. Click **Continue**, test the connection, and save your changes
+
+Orders, refunds and the payment methods you have chosen stay with the account.
+
+> **Note:** Only use keys of the same provider account. To move to a different one, connect it as a new provider and switch the old one off. You can then still refund older orders.
 
 ## Payment Dashboard
 
@@ -120,9 +133,16 @@ Webhooks keep your store synchronized with the payment provider in real time. Th
 - Disputes and chargebacks opened
 - Subscription renewals
 
-### Automatic Setup
+### Setting Up the Webhook
 
-When you connect a provider, Spwig automatically registers a webhook endpoint with the provider. The webhook URL is displayed on the provider's configuration page for reference.
+You set up the webhook in your provider's dashboard:
+
+1. Copy the **webhook URL** that the last step of the setup wizard shows
+2. Create a webhook in your provider's dashboard and paste the URL
+3. If the provider gives you a signing secret, copy it
+4. Open the account under **Settings > Payment Providers**, click **Reconfigure Credentials** and enter it as the **webhook secret**
+
+Test mode and live payments each need their own webhook.
 
 ### Webhook Monitoring
 

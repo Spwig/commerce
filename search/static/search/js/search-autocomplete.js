@@ -287,8 +287,8 @@ class SearchAutocomplete {
 
       const data = await response.json();
 
-      // Handle redirect
-      if (data.redirect) {
+      // Handle redirect (merchant-configured URL: only follow http(s)/relative ones)
+      if (data.redirect && this.isSafeUrl(data.redirect.url)) {
         window.location.href = data.redirect.url;
         return;
       }
@@ -422,13 +422,13 @@ class SearchAutocomplete {
 
     // Thumbnail/logo based on type and settings
     if (type === 'product' && ds.product_thumbnail && item.thumbnail) {
-      html += `<img src="${item.thumbnail}" alt="" class="autocomplete-thumbnail" loading="lazy">`;
+      html += `<img src="${this.escapeHtml(item.thumbnail)}" alt="" class="autocomplete-thumbnail" loading="lazy">`;
     } else if (type === 'category' && ds.category_thumbnail && item.thumbnail) {
-      html += `<img src="${item.thumbnail}" alt="" class="autocomplete-thumbnail" loading="lazy">`;
+      html += `<img src="${this.escapeHtml(item.thumbnail)}" alt="" class="autocomplete-thumbnail" loading="lazy">`;
     } else if (type === 'brand' && ds.brand_logo && item.logo) {
-      html += `<img src="${item.logo}" alt="" class="autocomplete-logo" loading="lazy">`;
+      html += `<img src="${this.escapeHtml(item.logo)}" alt="" class="autocomplete-logo" loading="lazy">`;
     } else if (type === 'blog_post' && ds.blog_thumbnail && item.thumbnail) {
-      html += `<img src="${item.thumbnail}" alt="" class="autocomplete-thumbnail" loading="lazy">`;
+      html += `<img src="${this.escapeHtml(item.thumbnail)}" alt="" class="autocomplete-thumbnail" loading="lazy">`;
     }
 
     html += '<div class="autocomplete-content">';
@@ -441,9 +441,9 @@ class SearchAutocomplete {
     if (type === 'product') {
       // Price (effective/sale price, with the regular price struck through on sale)
       if (ds.product_price) {
-        html += `<span class="autocomplete-price">${item.currency} ${item.price}`;
+        html += `<span class="autocomplete-price">${this.escapeHtml(item.currency)} ${this.escapeHtml(item.price)}`;
         if (item.is_on_sale && item.regular_price) {
-          html += `<del class="autocomplete-price-original">${item.currency} ${item.regular_price}</del>`;
+          html += `<del class="autocomplete-price-original">${this.escapeHtml(item.currency)} ${this.escapeHtml(item.regular_price)}</del>`;
         }
         html += '</span>';
       }
@@ -531,7 +531,22 @@ class SearchAutocomplete {
     }
 
     // Navigate
-    window.location.href = url;
+    if (this.isSafeUrl(url)) {
+      window.location.href = url;
+    }
+  }
+
+  /**
+   * True for http(s) and relative URLs; false for javascript:, data: and the like
+   */
+  isSafeUrl(url) {
+    if (!url) return false;
+    try {
+      const parsed = new URL(String(url), window.location.href);
+      return parsed.protocol === 'http:' || parsed.protocol === 'https:';
+    } catch {
+      return false;
+    }
   }
 
   /**
@@ -578,12 +593,16 @@ class SearchAutocomplete {
   }
 
   /**
-   * Escape HTML to prevent XSS
+   * Escape HTML to prevent XSS (safe in text and in quoted attribute values)
    */
   escapeHtml(text) {
-    const div = document.createElement('div');
-    div.textContent = text;
-    return div.innerHTML;
+    if (text === null || text === undefined) return '';
+    return String(text)
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;')
+      .replace(/'/g, '&#39;');
   }
 
   /**

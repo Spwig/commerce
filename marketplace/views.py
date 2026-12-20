@@ -19,12 +19,51 @@ from django.views import View
 from django.views.decorators.http import require_GET, require_POST
 from django_countries import countries as django_countries
 
+from core.utils.url_safety import WEB_SCHEMES, safe_link_url
 from providers_common.utils import get_translated_provider_fields
 from staff_roles.decorators import requires_category_access
 
 from .services import MarketplaceService
 
 logger = logging.getLogger(__name__)
+
+
+# Links and media URLs in a component's details. They come from the update
+# server (and, through it, from component authors), and become href/src values.
+_COMPONENT_URL_KEYS = ("homepage_url", "documentation_url", "support_url", "thumbnail_url")
+_AUTHOR_URL_KEYS = ("homepage", "logo_url")
+
+
+def _web_url(value) -> str:
+    """An absolute http(s) URL, or "" for anything else (javascript:, data:, relative...)."""
+    return safe_link_url(value, schemes=WEB_SCHEMES, allow_relative=False)
+
+
+def clean_component_links(component: dict) -> dict:
+    """Keep only http(s) links and media URLs in marketplace component details."""
+    for key in _COMPONENT_URL_KEYS:
+        if key in component:
+            component[key] = _web_url(component[key])
+    author = component.get("author")
+    if isinstance(author, dict):
+        for key in _AUTHOR_URL_KEYS:
+            if key in author:
+                author[key] = _web_url(author[key])
+    images = component.get("preview_images")
+    if isinstance(images, list):
+        component["preview_images"] = [url for url in map(_web_url, images) if url]
+    elif images is not None:
+        component["preview_images"] = []
+    videos = component.get("preview_videos")
+    if isinstance(videos, list):
+        kept = []
+        for video in videos:
+            if isinstance(video, dict) and _web_url(video.get("url")):
+                kept.append({**video, "url": _web_url(video.get("url"))})
+        component["preview_videos"] = kept
+    elif videos is not None:
+        component["preview_videos"] = []
+    return component
 
 
 def _upgrade_server_origin():
@@ -73,6 +112,8 @@ class DetailView(View):
             from django.http import Http404
 
             raise Http404(_("Component not found"))
+
+        clean_component_links(component)
 
         # Translate provider name/description from manifest translations
         lang = get_language() or "en"

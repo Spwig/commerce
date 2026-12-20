@@ -1,4 +1,3 @@
-import requests
 from django.conf import settings
 from django.contrib import messages
 from django.contrib.admin.views.decorators import staff_member_required
@@ -8,6 +7,7 @@ from django.utils import timezone
 from django.utils.translation import gettext_lazy as _
 from django.views.decorators.http import require_http_methods
 
+from core.outbound_http import fetch_public_url
 from staff_roles.decorators import requires_category_access
 
 from .models import GeoIPProvider
@@ -485,7 +485,9 @@ def update_database(request, provider_id):
                 }
             )
 
-        response = requests.head(provider.database_url, timeout=10, allow_redirects=True)
+        # Public addresses only, pinned to the checked address, every redirect
+        # hop checked again.
+        response = fetch_public_url("HEAD", provider.database_url, timeout=10, max_redirects=5)
         if response.status_code == 200:
             provider.last_update = timezone.now()
             provider.save(update_fields=["last_update", "updated_at"])

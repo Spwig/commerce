@@ -209,6 +209,14 @@
                         </div>
                     </div>
                 </div>
+                <div class="form-row">
+                    <div class="checkbox-row">
+                        {{ adminform.form.idp_verifies_emails }}
+                        <label for="id_idp_verifies_emails">{{ adminform.form.idp_verifies_emails.label }}</label>
+                    </div>
+                    {% if adminform.form.idp_verifies_emails.help_text %}<p class="help">{{ adminform.form.idp_verifies_emails.help_text }}</p>{% endif %}
+                    {% if adminform.form.idp_verifies_emails.errors %}<p class="error">{{ adminform.form.idp_verifies_emails.errors }}</p>{% endif %}
+                </div>
             </div>
 
             {# Role Mapping #}
@@ -227,6 +235,15 @@
                     {% if adminform.form.superuser_groups.help_text %}<p class="help">{{ adminform.form.superuser_groups.help_text }}</p>{% endif %}
                     {% if adminform.form.superuser_groups.errors %}<p class="error">{{ adminform.form.superuser_groups.errors }}</p>{% endif %}
                 </div>
+            </div>
+
+            {# Linked sign-ins #}
+            <div class="form-card">
+                <h2><i class="fas fa-link"></i> {% trans "Linked Sign-ins" %}</h2>
+                <p class="help-text">{% trans "Each person's first single sign-on links them to their account, and later sign-ins use that link. Remove a link to have the person's next sign-in matched to an account again." %}</p>
+                <a href="{% url 'admin:enterprise_sso_ssoidentity_changelist' %}" class="button">
+                    <i class="fas fa-list"></i> {% trans "View linked sign-ins" %}
+                </a>
             </div>
         </div>
 
@@ -263,6 +280,12 @@
                     {% if adminform.form.oidc_end_session_endpoint.help_text %}<p class="help">{{ adminform.form.oidc_end_session_endpoint.help_text }}</p>{% endif %}
                     {% if adminform.form.oidc_end_session_endpoint.errors %}<p class="error">{{ adminform.form.oidc_end_session_endpoint.errors }}</p>{% endif %}
                 </div>
+                <div class="form-row">
+                    {{ adminform.form.oidc_issuer.label_tag }}
+                    {{ adminform.form.oidc_issuer }}
+                    {% if adminform.form.oidc_issuer.help_text %}<p class="help">{{ adminform.form.oidc_issuer.help_text }}</p>{% endif %}
+                    {% if adminform.form.oidc_issuer.errors %}<p class="error">{{ adminform.form.oidc_issuer.errors }}</p>{% endif %}
+                </div>
             </div>
 
             {# Scopes & Behavior #}
@@ -289,17 +312,6 @@
                     {% if adminform.form.restrict_to_staff.help_text %}<p class="help">{{ adminform.form.restrict_to_staff.help_text }}</p>{% endif %}
                 </div>
             </div>
-        </div>
-
-        {# ===== Hidden Admin Fields (ensures all fields are POSTed) ===== #}
-        <div class="d-none">
-            {% for fieldset in adminform %}
-                {% for line in fieldset %}
-                    {% for field in line %}
-                        {{ field.field }}
-                    {% endfor %}
-                {% endfor %}
-            {% endfor %}
         </div>
 
         {# ===== Hidden Submit Row ===== #}

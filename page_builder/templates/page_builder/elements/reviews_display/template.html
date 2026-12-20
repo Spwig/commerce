@@ -136,7 +136,11 @@
                     <button type="submit" class="reviews-display__form-submit">{% mtrans "Submit Review" %}</button>
                 </div>
                 <div class="reviews-display__form-message reviews-display__form-message--success" hidden>
+                    {% if site_settings.auto_approve_reviews %}
+                    {% mtrans "Thank you for your review!" %}
+                    {% else %}
                     {% mtrans "Thank you for your review! It will be visible once approved." %}
+                    {% endif %}
                 </div>
                 <div class="reviews-display__form-message reviews-display__form-message--error" hidden></div>
                 <div class="reviews-display__form-message reviews-display__form-message--login" hidden>

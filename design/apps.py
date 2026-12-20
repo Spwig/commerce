@@ -6,6 +6,25 @@ from django.utils.translation import gettext_lazy as _
 logger = logging.getLogger(__name__)
 
 
+def clear_unsafe_tokens_after_migrate(sender, apps=None, **kwargs):
+    """After each migrate, clear stored theme tokens that aren't plain CSS values.
+
+    Tokens saved before they were checked could hold anything; they are written into the
+    store's CSS and every email's. Runs on each upgrade and finds nothing once clean.
+    """
+    try:
+        theme_model = apps.get_model("design", "Theme")
+        branding_model = apps.get_model("design", "ThemeBranding")
+    except (AttributeError, LookupError):
+        return
+    from design.services.token_validation import clear_unsafe_stored_tokens
+
+    try:
+        clear_unsafe_stored_tokens(theme_model, branding_model)
+    except Exception:  # noqa: BLE001 — a check must never stop an upgrade
+        logger.warning("Could not check the stored theme tokens", exc_info=True)
+
+
 class DesignConfig(AppConfig):
     default_auto_field = "django.db.models.BigAutoField"
     name = "design"
@@ -13,7 +32,15 @@ class DesignConfig(AppConfig):
 
     def ready(self):
         """Import signals when app is ready and auto-populate theme CSS."""
+        from django.db.models.signals import post_migrate
+
         import design.signals  # noqa: F401
+
+        post_migrate.connect(
+            clear_unsafe_tokens_after_migrate,
+            sender=self,
+            dispatch_uid="design.clear_unsafe_tokens_after_migrate",
+        )
 
         # Auto-populate compiled_css for themes that don't have it
         # This ensures themes work after platform updates without manual intervention

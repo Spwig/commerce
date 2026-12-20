@@ -282,8 +282,9 @@ class SubscriptionPlan(models.Model):
         return self.name
 
     def get_default_tier(self):
-        """Get the default pricing tier for this plan"""
-        return self.pricing_tiers.filter(is_default=True).first() or self.pricing_tiers.first()
+        """Get the default pricing tier for this plan (active tiers only)"""
+        active = self.pricing_tiers.filter(is_active=True)
+        return active.filter(is_default=True).first() or active.first()
 
     def get_provider_plan_id(self, provider_key):
         """Get plan ID for specific payment provider"""
@@ -954,9 +955,51 @@ class CustomerSubscription(models.Model):
         return bool(self.scheduled_plan_change)
 
     def cancel_scheduled_plan_change(self):
-        """Cancel any pending scheduled plan change."""
-        self.scheduled_plan_change = {}
-        self.save(update_fields=["scheduled_plan_change", "updated_at"])
+        """Cancel any pending scheduled plan change.
+
+        Raises:
+            ValueError: While a charge priced for that change has no outcome yet. Repeated
+                under the same key, the charge may still go through at the new plan's
+                price; backing out then would leave the customer paying for it. After a
+                definite refusal it can be cancelled, and a retry is re-priced.
+        """
+        from django.db import transaction
+
+        if self.pk is None:
+            self.scheduled_plan_change = {}
+            return
+        # Under the row's lock, the one a retry or dunning takes to re-price a cycle and
+        # mark its charge in flight: the check below can't miss a charge starting now
+        with transaction.atomic():
+            locked = type(self).objects.select_for_update(of=("self",)).get(pk=self.pk)
+            if locked.has_unconfirmed_charge_for_scheduled_change():
+                raise ValueError(
+                    str(_("Your last payment is still being confirmed. Please try again shortly."))
+                )
+            locked.scheduled_plan_change = {}
+            locked.save(update_fields=["scheduled_plan_change", "updated_at"])
+        self.refresh_from_db()
+
+    def has_unconfirmed_charge_for_scheduled_change(self):
+        """Whether a charge priced for the scheduled plan change has no outcome yet."""
+        from django.db.models import Q
+
+        scheduled = self.scheduled_plan_change or {}
+        new_plan_id = scheduled.get("new_plan_id")
+        if not new_plan_id or self.pk is None:
+            return False
+        if scheduled.get("change_id"):  # this request, not an earlier one for the same plan
+            priced_for_it = self.billing_logs.filter(
+                billing_breakdown__plan_change__change_id=scheduled["change_id"]
+            )
+        else:
+            priced_for_it = self.billing_logs.filter(
+                billing_breakdown__plan_change__new_plan_id=new_plan_id
+            )
+        return priced_for_it.filter(
+            Q(status__in=["processing", "retrying"])
+            | Q(status="failed", billing_breakdown__last_attempt__outcome="unknown")
+        ).exists()
 
     def can_reactivate(self):
         """Check if subscription can be reactivated"""
@@ -974,6 +1017,111 @@ class CustomerSubscription(models.Model):
             "total"
         ]
         return total if total else Decimal("0.00")
+
+    # Payment states of an order the customer paid for. A full refund gives the money back.
+    PAID_ORDER_STATUSES = ("paid", "partially_refunded")
+
+    @classmethod
+    def recorded_payment_filter(cls):
+        """Match subscriptions that money has been taken for, in a queryset filter.
+
+        Any of: the order that started it was paid, a billing cycle was charged, or (native
+        mode) the provider told us by webhook that it took a payment.
+        """
+        from django.db.models import Exists, OuterRef, Q
+
+        from .events import SubscriptionEventType
+
+        charged_cycle = BillingCycleLog.objects.filter(
+            subscription=OuterRef("pk"), status="successful"
+        )
+        provider_payment = SubscriptionWebhookEvent.objects.filter(
+            subscription=OuterRef("pk"),
+            source="webhook",
+            event_type=SubscriptionEventType.PAYMENT_SUCCEEDED.value,
+            status="processed",
+        )
+        return (
+            Q(originating_order__payment_status__in=cls.PAID_ORDER_STATUSES)
+            | Q(Exists(charged_cycle))
+            | Q(Exists(provider_payment), provider_mode="native")
+        )
+
+    @classmethod
+    def unoffered_plan_filter(cls):
+        """Match subscriptions whose plan isn't on offer with their product, in a filter.
+
+        Any of: no product any more, the product isn't sold as a subscription, the plan
+        isn't one the product is sold with, or the plan isn't public. Up to 1.9.1 the API
+        let customers pair any plan with any product, and renewals are priced from the
+        product, so these are the subscriptions for merchants to review.
+        """
+        from django.db.models import Exists, OuterRef, Q
+
+        from catalog.models import Product
+
+        offered = Product.subscription_plans.through.objects.filter(
+            product_id=OuterRef("product_id"), subscriptionplan_id=OuterRef("plan_id")
+        )
+        return (
+            Q(product__isnull=True)
+            | Q(product__is_subscription_enabled=False)
+            | Q(plan__is_public=False)
+            | ~Q(Exists(offered))
+        )
+
+    # Why a subscription is marked for review (metadata["offer_review"]["reason"]): set by
+    # migration 0004 on subscriptions moved by the 1.9.1 plan change, which checked
+    # neither the product's plans nor whether the plan was public
+    OFFER_REVIEW_PLAN_CHANGED = "plan_changed_up_to_1_9_1"
+
+    @classmethod
+    def offer_review_filter(cls):
+        """Match subscriptions to hold for review at renewal and recovery, in a filter.
+
+        Marked by a migration and still on a pairing the store doesn't sell:
+
+        - migration 0003: started without a checkout order up to 1.9.1, and on a plan
+          the product isn't sold with (or no product, or one not sold as a
+          subscription). A plan that is offered but unlisted is not held: staff may use
+          one.
+        - migration 0004: moved to another plan by the 1.9.1 plan change, and on a plan
+          the product isn't sold with, or one the store doesn't show (non-public).
+
+        Approved by staff as grandfathered, the mark is removed. Subscriptions created
+        since are not marked.
+        """
+        from django.db.models import Exists, OuterRef, Q
+
+        from catalog.models import Product
+
+        offered = Product.subscription_plans.through.objects.filter(
+            product_id=OuterRef("product_id"), subscriptionplan_id=OuterRef("plan_id")
+        )
+        not_offered = (
+            Q(product__isnull=True)
+            | Q(product__is_subscription_enabled=False)
+            | ~Q(Exists(offered))
+        )
+        return Q(metadata__has_key="offer_review") & (
+            (Q(originating_order__isnull=True) & not_offered)
+            | (
+                Q(metadata__offer_review__reason=cls.OFFER_REVIEW_PLAN_CHANGED)
+                & (not_offered | Q(plan__is_public=False))
+            )
+        )
+
+    def needs_offer_review(self):
+        """Whether this subscription must be held for review at renewal."""
+        if self.pk is None or "offer_review" not in (self.metadata or {}):
+            return False
+        return type(self).objects.filter(pk=self.pk).filter(self.offer_review_filter()).exists()
+
+    def has_recorded_payment(self):
+        """Whether money has been taken for this subscription."""
+        if self.pk is None:
+            return False
+        return type(self).objects.filter(pk=self.pk).filter(self.recorded_payment_filter()).exists()
 
 
 class CustomerSubscriptionAddon(models.Model):

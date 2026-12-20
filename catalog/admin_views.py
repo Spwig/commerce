@@ -22,6 +22,12 @@ from django.views.decorators.http import require_GET, require_http_methods, requ
 from core.utils import get_default_currency
 from staff_roles.decorators import requires_category, requires_category_access, requires_permission
 
+from .input_validation import (
+    is_valid_color_hex,
+    parse_days_of_week,
+    parse_reminder_hours,
+    parse_specific_dates,
+)
 from .models import (
     AttributeValue,
     Booking,
@@ -1673,12 +1679,13 @@ def update_attribute_color(request, value_id):
     except json.JSONDecodeError:
         return JsonResponse({"success": False, "error": "Invalid JSON"}, status=400)
 
-    color_hex = data.get("color_hex", "").strip()
+    color_hex = data.get("color_hex", "") if isinstance(data, dict) else None
+    color_hex = color_hex.strip() if isinstance(color_hex, str) else None
 
-    # Basic validation
-    if color_hex and not (color_hex.startswith("#") and len(color_hex) == 7):
+    # The colour goes into style attributes: only #RGB or #RRGGBB (or empty).
+    if color_hex is None or (color_hex and not is_valid_color_hex(color_hex)):
         return JsonResponse(
-            {"success": False, "error": gettext("Invalid color hex format. Use #RRGGBB.")},
+            {"success": False, "error": gettext("Invalid color hex format. Use #RGB or #RRGGBB.")},
             status=400,
         )
 
@@ -3195,6 +3202,23 @@ def _safe_int(val, default=None):
         return default
 
 
+def _parse_rule_inputs(rule_type, scope, days_of_week, specific_dates):
+    """Check an availability rule's type, scope, weekdays and dates (ValueError if invalid).
+
+    None means "not sent" and is returned as None (an update leaves it as stored).
+    """
+    if rule_type is not None and rule_type not in dict(BookingAvailabilityRule.RULE_TYPES):
+        raise ValueError(gettext("Unknown rule type"))
+    if scope is not None and scope not in dict(BookingAvailabilityRule.SCOPE_TYPES):
+        raise ValueError(gettext("Unknown rule scope"))
+    return (
+        rule_type,
+        scope,
+        None if days_of_week is None else parse_days_of_week(days_of_week),
+        None if specific_dates is None else parse_specific_dates(specific_dates),
+    )
+
+
 # --- BookingConfig (singleton) ---
 
 
@@ -3291,14 +3315,10 @@ def booking_config_save(request, product_id):
 
     # JSON fields
     if "reminder_hours_before" in data:
-        val = data["reminder_hours_before"]
-        if isinstance(val, list):
-            config.reminder_hours_before = val
-        elif isinstance(val, str):
-            try:
-                config.reminder_hours_before = json.loads(val)
-            except json.JSONDecodeError:
-                config.reminder_hours_before = []
+        try:
+            config.reminder_hours_before = parse_reminder_hours(data["reminder_hours_before"])
+        except ValueError as error:
+            return JsonResponse({"success": False, "error": str(error)}, status=400)
 
     config.save()
     return JsonResponse(
@@ -3633,17 +3653,27 @@ def create_booking_availability_rule(request, product_id):
         except (InvalidOperation, ValueError):
             pass
 
+    try:
+        rule_type, scope, days_of_week, specific_dates = _parse_rule_inputs(
+            data.get("rule_type") or "available",
+            data.get("scope") or "all_dates",
+            data.get("days_of_week") or [],
+            data.get("specific_dates") or [],
+        )
+    except ValueError as error:
+        return JsonResponse({"success": False, "error": str(error)}, status=400)
+
     rule = BookingAvailabilityRule.objects.create(
         product=product_obj,
         resource=resource,
-        rule_type=data.get("rule_type", "available"),
-        scope=data.get("scope", "all_dates"),
+        rule_type=rule_type,
+        scope=scope,
         start_date=_parse_date(data.get("start_date")),
         end_date=_parse_date(data.get("end_date")),
         start_time=_parse_time(data.get("start_time")),
         end_time=_parse_time(data.get("end_time")),
-        days_of_week=data.get("days_of_week", []),
-        specific_dates=data.get("specific_dates", []),
+        days_of_week=days_of_week,
+        specific_dates=specific_dates,
         cost_override=cost_override,
         cost_adjustment=cost_adjustment,
         cost_adjustment_type=cost_adjustment_type,
@@ -3692,9 +3722,20 @@ def update_booking_availability_rule(request, rule_id):
         else:
             rule.resource = None
 
-    for field in ["rule_type", "scope"]:
-        if field in data:
-            setattr(rule, field, data[field])
+    # Only the submitted values are checked, so an update never fails on old data.
+    try:
+        rule_type, scope, days_of_week, specific_dates = _parse_rule_inputs(
+            data.get("rule_type"),
+            data.get("scope"),
+            data.get("days_of_week"),
+            data.get("specific_dates"),
+        )
+    except ValueError as error:
+        return JsonResponse({"success": False, "error": str(error)}, status=400)
+    if rule_type is not None:
+        rule.rule_type = rule_type
+    if scope is not None:
+        rule.scope = scope
 
     if "start_date" in data:
         rule.start_date = _parse_date(data["start_date"])
@@ -3705,11 +3746,9 @@ def update_booking_availability_rule(request, rule_id):
     if "end_time" in data:
         rule.end_time = _parse_time(data["end_time"])
     if "days_of_week" in data:
-        rule.days_of_week = data["days_of_week"] if isinstance(data["days_of_week"], list) else []
+        rule.days_of_week = days_of_week or []
     if "specific_dates" in data:
-        rule.specific_dates = (
-            data["specific_dates"] if isinstance(data["specific_dates"], list) else []
-        )
+        rule.specific_dates = specific_dates or []
 
     if "cost_override" in data:
         if data["cost_override"] not in (None, ""):

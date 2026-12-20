@@ -9,10 +9,8 @@ Handles secure file streaming for digital product downloads with:
 - File streaming from MinIO
 """
 
-import ipaddress
 import logging
 
-from django.conf import settings
 from django.core.cache import cache
 from django.core.signing import BadSignature, SignatureExpired, TimestampSigner
 from django.db import transaction
@@ -21,6 +19,7 @@ from django.views.decorators.cache import never_cache
 from django.views.decorators.http import require_http_methods
 
 from catalog.models import DigitalAsset, DigitalDownload
+from core.client_ip import client_ip
 from orders.models import OrderItem
 
 logger = logging.getLogger(__name__)
@@ -106,46 +105,12 @@ def check_rate_limit(ip_address: str, asset_id: int) -> bool:
 
 
 def get_client_ip(request) -> str:
-    """Extract the client IP address used for rate limiting.
+    """The visitor's IP address (core.client_ip) used for rate limiting.
 
-    REMOTE_ADDR is set by the server from the socket peer and cannot be
-    forged by the client, so it is the trustworthy default. The
-    X-Forwarded-For header is client-controllable and is only honoured when
-    the direct peer is a configured trusted proxy (``settings.TRUSTED_PROXIES``,
-    empty by default). Whatever address is selected is validated with the
-    ``ipaddress`` module so a spoofed/overlong value can't skip the rate
-    limit or overflow the GenericIPAddressField when persisted.
+    No header a visitor writes is read, and the address is a valid one (a scoped
+    or overlong value can't overflow the GenericIPAddressField when persisted).
     """
-
-    def normalise(value):
-        # Returns the canonical string form of a valid IP, or None. Scoped
-        # IPv6 (e.g. "fe80::1%scope") is rejected: the scope id is meaningless
-        # for rate limiting and can push the string past the 39-char limit of
-        # GenericIPAddressField, causing a 500 on persistence.
-        try:
-            parsed = ipaddress.ip_address(value)
-        except ValueError:
-            return None
-        if getattr(parsed, "scope_id", None):
-            return None
-        return str(parsed)
-
-    remote_addr = request.META.get("REMOTE_ADDR", "")
-    trusted_proxies = getattr(settings, "TRUSTED_PROXIES", ())
-
-    if remote_addr in trusted_proxies:
-        forwarded = request.META.get("HTTP_X_FORWARDED_FOR", "")
-        if forwarded:
-            candidate = forwarded.split(",")[0].strip()
-            normalised = normalise(candidate)
-            if normalised is not None:
-                return normalised
-            logger.warning("Ignoring malformed X-Forwarded-For value: %r", candidate)
-
-    normalised = normalise(remote_addr)
-    if normalised is not None:
-        return normalised
-    return "0.0.0.0"
+    return client_ip(request) or "0.0.0.0"
 
 
 def file_iterator(file_handle, chunk_size=8192):

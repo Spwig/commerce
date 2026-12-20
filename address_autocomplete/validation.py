@@ -32,7 +32,7 @@ from typing import Any
 
 from django.core.cache import cache
 
-from .services import AutocompleteClient
+from .services import INTERNAL_TIER, AutocompleteClient
 
 logger = logging.getLogger(__name__)
 
@@ -230,7 +230,7 @@ class AddressValidator:
         if include_autocomplete:
             query = f"{user_input.get('address1', '')}, {user_input.get('city', '')}"
             autocomplete_result = self.autocomplete.autocomplete(
-                query=query, country_bias="au", limit=1
+                query=query, country_bias="au", limit=1, user_tier=INTERNAL_TIER
             )
 
             if autocomplete_result.get("suggestions"):
@@ -365,7 +365,9 @@ class AddressValidator:
         query = ", ".join(filter(None, query_parts))
 
         # Get autocomplete suggestions
-        autocomplete_result = self.autocomplete.autocomplete(query=query, limit=3)
+        autocomplete_result = self.autocomplete.autocomplete(
+            query=query, limit=3, user_tier=INTERNAL_TIER
+        )
 
         suggestions = []
         if autocomplete_result.get("suggestions"):

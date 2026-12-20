@@ -1,5 +1,5 @@
 {% extends "admin/base_site.html" %}
-{% load i18n static %}
+{% load i18n static script_json %}
 
 {% block title %}{% trans "Referral Program Dashboard" %} | {{ site_settings.site_name|default:_('Site Admin') }} | Spwig{% endblock %}
 
@@ -451,9 +451,9 @@
 
 <script type="application/json" id="referrals-dashboard-data">
 {
-    "referralsTrendData": {{ referrals_trend_json|safe }},
-    "funnelData": {{ funnel_data_json|safe }},
-    "rewardDistributionData": {{ reward_distribution_json|safe }},
+    "referralsTrendData": {{ referrals_trend_json|script_json }},
+    "funnelData": {{ funnel_data_json|script_json }},
+    "rewardDistributionData": {{ reward_distribution_json|script_json }},
     "i18n": {
         "referrals": "{% trans "Referrals" %}",
         "referral_singular": "{% trans "referral" %}",

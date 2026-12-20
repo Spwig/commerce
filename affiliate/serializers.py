@@ -7,7 +7,6 @@ from datetime import timedelta
 from decimal import Decimal
 
 from django.contrib.auth import get_user_model
-from django.db import transaction
 from django.db.models import Count, DecimalField, OuterRef, Subquery, Sum, Value
 from django.db.models.functions import Coalesce
 from django.utils import timezone
@@ -17,6 +16,8 @@ from rest_framework import serializers
 from staff_roles.permissions import staff_has_category
 
 from .models import Affiliate, AffiliateProgramMembership, Click, Commission, Link, Payout, Program
+from .services.destinations import destination_error, is_allowed_destination
+from .services.payouts import PayoutRequestError, request_payout
 
 User = get_user_model()
 
@@ -458,7 +459,20 @@ class LinkListSerializer(serializers.ModelSerializer):
         return obj.get_tracking_url()
 
 
-class LinkDetailSerializer(serializers.ModelSerializer):
+class LinkDestinationMixin:
+    """A link leads to the store's own pages, or to a partner site its program allows."""
+
+    def validate(self, attrs):
+        attrs = super().validate(attrs)
+        if "destination_url" in attrs:
+            # An existing link keeps its program; see LinkViewSet.perform_update.
+            program = self.instance.program if self.instance else attrs.get("program")
+            if not is_allowed_destination(attrs["destination_url"], program):
+                raise serializers.ValidationError({"destination_url": destination_error()})
+        return attrs
+
+
+class LinkDetailSerializer(LinkDestinationMixin, serializers.ModelSerializer):
     """Serializer for link detail view with statistics"""
 
     affiliate_code = serializers.CharField(source="affiliate.affiliate_code", read_only=True)
@@ -512,11 +526,12 @@ class LinkDetailSerializer(serializers.ModelSerializer):
         }
 
 
-class LinkCreateSerializer(serializers.ModelSerializer):
+class LinkCreateSerializer(LinkDestinationMixin, serializers.ModelSerializer):
     """Serializer for creating tracking links.
 
     The affiliate field is read-only and auto-assigned from the
-    authenticated user in LinkViewSet.perform_create().
+    authenticated user in LinkViewSet.perform_create(). The destination must be
+    one of the store's own pages, or a partner site the program allows.
     """
 
     class Meta:
@@ -620,6 +635,15 @@ class CommissionDetailSerializer(serializers.ModelSerializer):
         ]
         read_only_fields = ["created_at", "approved_at", "paid_at"]
 
+    def to_representation(self, instance):
+        """Staff notes on a commission are for staff: an affiliate does not see them."""
+        data = super().to_representation(instance)
+        request = self.context.get("request")
+        user = getattr(request, "user", None)
+        if not (user and staff_has_category(user, "marketing")):
+            data.pop("notes", None)
+        return data
+
     def get_affiliate_name(self, obj) -> str:
         """Get affiliate user name"""
         if obj.affiliate.user.first_name and obj.affiliate.user.last_name:
@@ -688,7 +712,17 @@ class PayoutDetailSerializer(serializers.ModelSerializer):
             "processed_at",
             "completed_at",
         ]
-        read_only_fields = ["created_at", "processed_at", "completed_at"]
+        # A payout's amount is what its commissions come to, and its status moves
+        # through Payout.mark_as_completed / mark_as_failed / cancel, which pay or
+        # give back those commissions. Neither is changed by editing the record.
+        read_only_fields = [
+            "affiliate",
+            "amount",
+            "status",
+            "created_at",
+            "processed_at",
+            "completed_at",
+        ]
 
     def get_affiliate_name(self, obj) -> str:
         """Get affiliate user name"""
@@ -698,15 +732,39 @@ class PayoutDetailSerializer(serializers.ModelSerializer):
 
 
 class PayoutRequestSerializer(serializers.Serializer):
-    """Serializer for requesting a payout"""
+    """Serializer for requesting a payout.
 
+    A payout pays for whole commissions, oldest first. ``amount`` is the most to
+    pay out; the payout is for the commissions that fit within it, so the amount
+    in the response can be lower than the one asked for.
+    """
+
+    id = serializers.IntegerField(read_only=True)
     affiliate_id = serializers.IntegerField(required=False)
-    amount = serializers.DecimalField(max_digits=10, decimal_places=2, required=True)
+    amount = serializers.DecimalField(
+        max_digits=10,
+        decimal_places=2,
+        required=False,
+        help_text=_(
+            "The most to pay out. Leave it out to pay out every approved commission. "
+            "The response gives the amount of the payout: the whole commissions that fit."
+        ),
+    )
+    requested_amount = serializers.DecimalField(
+        max_digits=10,
+        decimal_places=2,
+        read_only=True,
+        allow_null=True,
+        help_text=_("The amount asked for, or null when every approved commission was asked for"),
+    )
+    currency = serializers.CharField(read_only=True)
+    commission_count = serializers.IntegerField(read_only=True)
     method = serializers.CharField(max_length=50, default="paypal")
+    status = serializers.CharField(read_only=True)
 
     def validate_amount(self, value):
         """Validate amount is positive"""
-        if value <= 0:
+        if value is not None and value <= 0:
             raise serializers.ValidationError(_("Amount must be greater than zero"))
         return value
 
@@ -715,8 +773,9 @@ class PayoutRequestSerializer(serializers.Serializer):
 
         The affiliate is derived from the authenticated user's profile; a
         supplied ``affiliate_id`` is honoured only for staff, so a caller cannot
-        request a payout for another affiliate. The authoritative balance check
-        happens under lock in ``create()`` to prevent over-committing funds.
+        request a payout for another affiliate. Which commissions the payout pays
+        for, and whether they reach the minimum payout, is decided under lock in
+        ``create()``.
         """
         request = self.context.get("request")
         user = getattr(request, "user", None)
@@ -746,58 +805,19 @@ class PayoutRequestSerializer(serializers.Serializer):
         if affiliate.status != "active":
             raise serializers.ValidationError(_("Affiliate is not active"))
 
-        # Check minimum payout from programs
-        programs = affiliate.programs.filter(affiliateprogrammembership__status="approved")
-        if programs.exists():
-            min_payout = min([p.minimum_payout for p in programs])
-            if data["amount"] < min_payout:
-                raise serializers.ValidationError(
-                    _("Amount is below minimum payout threshold of ${}".format(min_payout))
-                )
-
         data["affiliate"] = affiliate
         return data
 
     def create(self, validated_data):
-        """Create payout request, reserving funds under a row lock.
-
-        Locking the affiliate row serialises concurrent/sequential requests so
-        the available balance (approved commissions minus already pending or
-        processing payouts) is evaluated atomically, preventing two requests
-        from over-committing the same funds.
-        """
-        affiliate = validated_data["affiliate"]
-        amount = validated_data["amount"]
-
-        with transaction.atomic():
-            locked_affiliate = Affiliate.objects.select_for_update().get(pk=affiliate.pk)
-
-            approved_balance = (
-                locked_affiliate.commissions.filter(status="approved").aggregate(Sum("amount"))[
-                    "amount__sum"
-                ]
-                or 0
+        """Create a pending payout for the oldest approved commissions that fit."""
+        amount = validated_data.get("amount")
+        try:
+            payout = request_payout(
+                validated_data["affiliate"], method=validated_data["method"], amount=amount
             )
-            # Reserve funds already committed to in-flight payouts.
-            reserved = (
-                locked_affiliate.payouts.filter(status__in=["pending", "processing"]).aggregate(
-                    Sum("amount")
-                )["amount__sum"]
-                or 0
-            )
-            available = approved_balance - reserved
-
-            if amount > available:
-                raise serializers.ValidationError(
-                    _("Insufficient balance. Available: ${}".format(available))
-                )
-
-            payout = Payout.objects.create(
-                affiliate=locked_affiliate,
-                amount=amount,
-                method=validated_data["method"],
-                status="pending",
-            )
+        except PayoutRequestError as error:
+            raise serializers.ValidationError(str(error)) from error
+        payout.requested_amount = amount
         return payout
 
 

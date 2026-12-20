@@ -1,5 +1,5 @@
 {% extends "page_builder/base.html" %}
-{% load i18n static address_tags merchant_trans %}
+{% load i18n static address_tags merchant_trans script_json %}
 
 {% block title %}{% mtrans 'Checkout' %} - {{ site_settings.site_name|default:'Shop' }}{% endblock %}
 
@@ -69,7 +69,7 @@
     "isAuthenticated": {{ request.user.is_authenticated|yesno:"true,false" }},
     "cartUrl": "{% url 'page_builder:cart' %}",
     "currency": "{{ site_settings.default_currency|escapejs }}",
-    "templateOptions": {{ template_options_json|default:"{}"|safe }},
+    "templateOptions": {{ template_options_json|default:"{}"|script_json }},
     "accountCreationTiming": "{{ account_creation_timing|escapejs }}",
     "showSocialAuth": {{ show_social_auth|yesno:"true,false" }},
     "accountCreationMessage": "{{ account_creation_message|escapejs }}"

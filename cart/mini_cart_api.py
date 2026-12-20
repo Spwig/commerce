@@ -79,6 +79,14 @@ class MiniCartResponseSerializer(serializers.Serializer):
     items = CartItemSerializer(many=True, help_text="List of cart items")
     subtotal = serializers.CharField(help_text="Cart subtotal as string")
     subtotal_formatted = serializers.CharField(help_text="Formatted subtotal (e.g., '$99.99')")
+    voucher_notices = serializers.ListField(
+        child=serializers.CharField(),
+        required=False,
+        help_text=(
+            "After an update or removal: why any voucher the cart no longer qualifies "
+            "for was taken off, each said once"
+        ),
+    )
 
 
 class CartUpdateRequestSerializer(serializers.Serializer):
@@ -511,9 +519,10 @@ def mini_cart_update(request):
                 {"success": False, "message": str(message)}, status=status.HTTP_400_BAD_REQUEST
             )
 
-    # Refresh cart and return updated data
+    # Refresh cart and return updated data, with why any voucher was taken off
     cart.refresh_from_db()
     data = format_cart_for_minicart(cart)
+    data["voucher_notices"] = cart.pop_voucher_notices()
     return Response(data)
 
 
@@ -577,9 +586,10 @@ def mini_cart_remove(request):
 
     CartService.remove_item(cart_item)
 
-    # Refresh cart and return updated data
+    # Refresh cart and return updated data, with why any voucher was taken off
     cart.refresh_from_db()
     data = format_cart_for_minicart(cart)
+    data["voucher_notices"] = cart.pop_voucher_notices()
     return Response(data)
 
 

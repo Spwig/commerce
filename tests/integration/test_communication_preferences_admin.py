@@ -16,7 +16,7 @@ from django.http import HttpResponse
 from django.test import RequestFactory
 
 from accounts.admin import CommunicationPreferenceAdmin
-from accounts.models import CommunicationPreference
+from accounts.models import CommunicationPreference, CustomerProfile
 from core.models import SiteSettings
 from tests.factories import UserFactory
 
@@ -271,8 +271,11 @@ def test_verification_status_display(preference_admin):
     assert check in result
     assert circle in result
 
-    # Both verified — two check marks.
+    # Both verified — two check marks. SMS counts as verified for the number on the profile
+    # that was verified.
+    CustomerProfile.objects.update_or_create(user=user, defaults={"phone": "+12025550101"})
     prefs.sms_verified = True
+    prefs.sms_verified_phone = "+12025550101"
     prefs.save()
     result = preference_admin.verification_status(prefs)
     assert result.count(check) == 2
@@ -537,3 +540,22 @@ def test_bulk_unsubscribe_handles_missing_app_keys(preference_admin, admin_reque
 
     prefs.refresh_from_db()
     assert prefs.email_marketing is False
+
+
+def test_site_settings_page_shows_the_sms_verification_settings(client, site_settings_row):
+    """The store turns phone verification by SMS on, and limits it, under Communications."""
+    from django.urls import reverse
+
+    owner = User.objects.create_superuser("settings-owner", "settings-owner@example.com", "pw")
+    client.force_login(owner, backend="django.contrib.auth.backends.ModelBackend")
+
+    page = client.get(reverse("admin:core_sitesettings_change", args=[site_settings_row.pk]))
+
+    assert page.status_code == 200
+    html = page.content.decode()
+    for field in (
+        "sms_verification_enabled",
+        "sms_verification_daily_limit",
+        "sms_verification_countries",
+    ):
+        assert f'name="{field}"' in html, field

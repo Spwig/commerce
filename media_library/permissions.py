@@ -8,6 +8,7 @@ the store's media.
 from rest_framework import permissions
 
 from staff_roles.permissions import staff_has_category
+from staff_roles.storefront_tokens import acts_as_staff
 
 # Admin areas whose forms upload through the media picker.
 MEDIA_PICKER_CATEGORIES = (
@@ -43,7 +44,7 @@ class MediaLibraryPermission(permissions.BasePermission):
     def has_permission(self, request, view):
         user = request.user
         if request.method in permissions.SAFE_METHODS:
-            return bool(user and user.is_authenticated and user.is_active and user.is_staff)
+            return acts_as_staff(user)
         if getattr(view, "action", None) in _PICKER_ACTIONS:
             return staff_has_category(user, *MEDIA_PICKER_CATEGORIES, level="full")
         return staff_has_category(user, "media", level="full")

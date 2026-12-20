@@ -103,7 +103,10 @@ Navigate to **Marketing > Blog Subscribers** to manage your subscriber list.
 
 1. Visitors subscribe via a form on the blog (email address required)
 2. A **double opt-in** confirmation email is sent
-3. Once confirmed, the subscriber receives notifications when new posts are published
+3. The link in that email opens a page with a **Confirm subscription** button. The subscriber has to click the button, so an email scanner that opens the link can't subscribe them by accident
+4. Once confirmed, the subscriber receives notifications when new posts are published
+
+The confirmation link works for 30 days. If it has expired, the subscriber asks again on the blog form and gets a fresh link. Someone who unsubscribed can't be re-subscribed by the form alone: it only sends a confirmation link, and they are subscribed again only when they click the button. Unsubscribing also cancels any confirmation link that was still waiting.
 
 ### Notification Frequency
 
@@ -123,6 +126,7 @@ Background tasks handle digest compilation and delivery automatically.
 - Export subscriber lists for use in external email marketing tools
 - Remove or unsubscribe individual addresses
 - Each notification email includes a one-click **unsubscribe link**
+- Staff can't see a subscriber's confirmation or unsubscribe tokens, in the list or in search. Only the store owner can
 
 ## Social Media Auto-Sharing
 

@@ -4,12 +4,43 @@ Converts MJML templates to HTML with theme integration and variable substitution
 """
 
 import logging
+import re
 
 from django.template import Context, Template
+from django.utils.html import escape
 from django.utils.translation import get_language
-from mjml.mjml2html import mjml_to_html
+
+from email_system.confidential import may_count_clicks
+from email_system.services.mjml_compiler import (  # noqa: F401  (imported from here)
+    compile_mjml,
+    protect_mjml_attributes,
+)
 
 logger = logging.getLogger(__name__)
+
+# The opening tag of an MJML document, and the end of its head
+_MJML_OPEN_TAG_RE = re.compile(r"<mjml\b[^>]*>", re.IGNORECASE)
+_MJML_HEAD_END_RE = re.compile(r"</mj-head\s*>", re.IGNORECASE)
+
+
+def inject_theme_css(mjml: str, theme_css: str) -> str:
+    """Add the theme's CSS to a rendered MJML document, in an ``<mj-style>`` of its head.
+
+    Call it on MJML whose template variables are already in: the theme's values are the
+    branding's, which other staff than the owner may change, so they must never be read
+    as template code, where they could reach a password reset link. A ``<`` can't end the
+    style either: it is written as the CSS escape for one.
+    """
+    theme_css = (theme_css or "").replace("<", "\\3C ")
+    style = f"  <mj-style>\n{theme_css}\n  </mj-style>\n"
+    head_end = _MJML_HEAD_END_RE.search(mjml)
+    if head_end:
+        return mjml[: head_end.start()] + style + mjml[head_end.start() :]
+    opening = _MJML_OPEN_TAG_RE.search(mjml)
+    if opening:
+        head = f"\n  <mj-head>\n{style}  </mj-head>\n"
+        return mjml[: opening.end()] + head + mjml[opening.end() :]
+    return mjml
 
 
 class TemplateRenderer:
@@ -87,11 +118,9 @@ class TemplateRenderer:
         # Validate required variables
         self._validate_context(template, context)
 
-        # Get theme CSS variables (for CSS injection - legacy approach)
+        # Get theme CSS variables (for CSS injection - legacy approach). They are added to
+        # the MJML after its variables are in, never before (see inject_theme_css).
         theme_css = self.theme_service.generate_theme_css()
-
-        # Inject theme CSS into MJML
-        mjml_with_theme = self._inject_theme_css(template.html_content, theme_css)
 
         # Get theme context for template variables (new approach using TokenResolver)
         # This enables templates to use {{ theme.color.primary }}, {{ theme.font.family_body }}, etc.
@@ -126,8 +155,9 @@ class TemplateRenderer:
         # templates referencing shop_name, current_year, theme_* resolve correctly)
         subject = self._render_subject(template, context)
 
-        # Apply Django template variables to MJML
-        mjml_rendered = self._apply_variables(mjml_with_theme, context)
+        # Apply Django template variables to MJML, then add the theme's CSS
+        mjml_rendered = self._apply_variables(template.html_content, context)
+        mjml_rendered = self._inject_theme_css(mjml_rendered, theme_css)
 
         # Convert MJML to HTML
         html_body = self._mjml_to_html(mjml_rendered)
@@ -136,11 +166,15 @@ class TemplateRenderer:
         html_body = self._inject_spwig_footer(html_body, context)
 
         # Add tracking if enabled
+        # Opens and campaigns are counted for every email; clicks only where no link carries a
+        # token, because a counted link is stored, token and all
         if enable_tracking and email_outbox_id:
             from email_system.services.tracking_service import TrackingService
 
             tracking_service = TrackingService()
-            html_body = tracking_service.add_tracking(html_body, email_outbox_id)
+            html_body = tracking_service.add_tracking(
+                html_body, email_outbox_id, count_clicks=may_count_clicks(template.template_type)
+            )
 
         # Render plain text
         plain_text_body = self._render_plain_text(template, context)
@@ -240,26 +274,8 @@ class TemplateRenderer:
         return subject_template.render(Context(context))
 
     def _inject_theme_css(self, mjml_content: str, theme_css: str) -> str:
-        """
-        Inject theme CSS into MJML <mj-head> section
-
-        If <mj-head> exists, add <mj-style> inside it
-        If not, create <mj-head> after <mjml> opening tag
-        """
-        if "<mj-head>" in mjml_content:
-            # Insert before closing </mj-head>
-            return mjml_content.replace(
-                "</mj-head>", f"  <mj-style>\n{theme_css}\n  </mj-style>\n</mj-head>"
-            )
-        else:
-            # Create <mj-head> section
-            mj_head = f"""  <mj-head>
-    <mj-style>
-{theme_css}
-    </mj-style>
-  </mj-head>
-"""
-            return mjml_content.replace("<mjml>", f"<mjml>\n{mj_head}")
+        """Add the theme's CSS to rendered MJML (see ``inject_theme_css``)."""
+        return inject_theme_css(mjml_content, theme_css)
 
     def _apply_variables(self, mjml_content: str, context: dict) -> str:
         """
@@ -276,7 +292,7 @@ class TemplateRenderer:
             ValueError: If MJML syntax is invalid
         """
         try:
-            result = mjml_to_html(mjml_content)
+            result = compile_mjml(mjml_content)
 
             if result.get("errors"):
                 error_messages = [
@@ -305,7 +321,7 @@ class TemplateRenderer:
         Returns:
             HTML with Spwig branding footer injected before </body>
         """
-        shop_url = context.get("shop_url", "") if context else ""
+        shop_url_escaped = escape(context.get("shop_url", "") if context else "")
 
         footer_html = f'''
     <!-- Spwig Branding Footer - Programmatically Injected -->
@@ -314,7 +330,7 @@ class TemplateRenderer:
         <td style="padding:15px 0 10px 0;text-align:center;">
           <hr style="border:none;border-top:1px solid #e5e7eb;margin:0 0 12px 0;" />
           <a href="https://spwig.com" style="color:#6b7280;text-decoration:none;font-size:11px;font-family:system-ui,-apple-system,BlinkMacSystemFont,sans-serif;" target="_blank">
-            <img src="{shop_url}/static/email_system/img/spwig-favicon.png" alt="Spwig" width="12" height="12" style="vertical-align:middle;margin-right:4px;" />
+            <img src="{shop_url_escaped}/static/email_system/img/spwig-favicon.png" alt="Spwig" width="12" height="12" style="vertical-align:middle;margin-right:4px;" />
             Powered by Spwig
           </a>
         </td>

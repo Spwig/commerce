@@ -6,15 +6,18 @@ Custom throttle classes for rate limiting admin API endpoints.
 
 from rest_framework.throttling import SimpleRateThrottle, UserRateThrottle
 
+from core.api.throttling import ClientIPThrottleMixin
 
-class AdminAuthThrottle(SimpleRateThrottle):
+
+class AdminAuthThrottle(ClientIPThrottleMixin, SimpleRateThrottle):
     """
     Strict rate limiting for admin authentication endpoints.
     Prevents brute-force login attempts.
 
-    Keys on the client IP regardless of authentication state, so callers
-    supplying a valid token/session cannot bypass the limit on these
-    AllowAny endpoints.
+    Keys on the visitor's address (core.client_ip) regardless of authentication
+    state, so callers supplying a valid token/session cannot bypass the limit on
+    these AllowAny endpoints, and a made-up X-Forwarded-For is not a new caller.
+    Wrong passwords are also counted per account (core.services.sign_in_limits).
 
     Rate: 5 requests per minute (configured in settings)
     """

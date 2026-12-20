@@ -2,7 +2,9 @@ import logging
 
 from django import template
 from django.template.loader import get_template
+from django.utils.html import format_html
 from django.utils.safestring import mark_safe
+from django.utils.translation import gettext as _
 
 from ..context_providers import ELEMENT_CONTEXT_PROVIDERS, get_element_context
 from ..element_registry import get_registry
@@ -10,6 +12,42 @@ from ..models import Element
 
 register = template.Library()
 logger = logging.getLogger(__name__)
+
+# The page builder's editing screen (page_builder/admin_urls.py).
+BUILDER_VIEW_NAME = "page_builder_admin:visual_builder"
+
+
+def _is_builder_request(request):
+    """True only inside the page builder's own editing screen.
+
+    Builder mode switches off server-side visibility rules, so the merchant sees
+    every element to edit it. It must not follow from anything a visitor
+    controls: a URL that merely contains a builder-looking path (the maintenance
+    page renders for any path) used to show members-only and other hidden
+    elements to everyone. So the resolved route has to be the builder and the
+    user a staff member with access to page content, as the builder view itself
+    requires.
+    """
+    match = getattr(request, "resolver_match", None)
+    if match is None or match.view_name != BUILDER_VIEW_NAME:
+        return False
+    user = getattr(request, "user", None)
+    if user is None or not user.is_authenticated or not user.is_staff:
+        return False
+    from staff_roles.services import has_category_access
+
+    return has_category_access(user, "content", "view")
+
+
+def _css_number(value):
+    """``value`` as a finite number, or None (for values written into style attributes)."""
+    if value is None or isinstance(value, bool) or value == "":
+        return None
+    try:
+        number = float(value)
+    except (TypeError, ValueError):
+        return None
+    return number if number == number and abs(number) != float("inf") else None
 
 
 @register.inclusion_tag("page_builder/elements/element_wrapper.html", takes_context=True)
@@ -19,11 +57,7 @@ def render_element(context, element):
     Falls back to old templates if modular version doesn't exist.
     """
     request = context.get("request")
-    is_builder = False
-    if request and request.path:
-        is_builder = (
-            "/admin/page_builder/builder/" in request.path or "/visual-builder/" in request.path
-        )
+    is_builder = request is not None and _is_builder_request(request)
 
     # Server-side visibility (storefront only — never in the builder, where the
     # merchant must see every element to edit it). A container short-circuits
@@ -74,24 +108,22 @@ def _render_element_content(context, element, request, is_builder=False):
     registry = get_registry()
     element_config = registry.get_element(element.element_type)
 
-    template_path = None
-    use_modular = False
+    # The type picks the template, so one the builder doesn't know (not a
+    # registered or active custom element) is never used to find one.
+    if element_config is None:
+        logger.warning("Not rendering page element %s: unknown element type", element.pk)
+        return _unrenderable(element, request, is_builder)
 
-    if element_config:
-        # Use modular template
-        if is_builder:
-            template_path = f"page_builder/elements/{element.element_type}/template.html"
-        else:
-            # Try frontend template first, fall back to regular template
-            try:
-                get_template(f"page_builder/elements/{element.element_type}/frontend.html")
-                template_path = f"page_builder/elements/{element.element_type}/frontend.html"
-            except Exception:
-                template_path = f"page_builder/elements/{element.element_type}/template.html"
-        use_modular = True
+    if is_builder:
+        template_path = f"page_builder/elements/{element.element_type}/template.html"
     else:
-        # Fallback to old template structure
-        template_path = f"page_builder/elements/{element.element_type}.html"
+        # Try frontend template first, fall back to regular template
+        try:
+            get_template(f"page_builder/elements/{element.element_type}/frontend.html")
+            template_path = f"page_builder/elements/{element.element_type}/frontend.html"
+        except Exception:
+            template_path = f"page_builder/elements/{element.element_type}/template.html"
+    use_modular = True
 
     # Try to load the template
     try:
@@ -163,20 +195,33 @@ def _render_element_content(context, element, request, is_builder=False):
             "use_modular": use_modular,
             "template_path": template_path,
         }
-    except Exception as e:
-        logger.error(f"Failed to render element {element.element_type}: {str(e)}")
+    except Exception:
+        # The error text stays in the log, never in the page.
+        logger.exception("Failed to render page element %s", element.pk)
+        return _unrenderable(element, request, is_builder)
 
-        # Return error state
-        return {
-            "element": element,
-            "element_config": None,
-            "rendered_content": mark_safe(
-                f'<div class="element-error bg-red-100 border border-red-400 text-red-700 px-4 py-3 rounded">Element "{element.element_type}" failed to render: {str(e)}</div>'
-            ),
-            "use_modular": False,
-            "template_path": template_path,
-            "error": str(e),
-        }
+
+def _unrenderable(element, request, is_builder):
+    """What an element that can't be rendered shows.
+
+    Visitors see nothing. Staff in the builder or a preview see a plain
+    placeholder naming the element type, escaped; never the error itself.
+    """
+    staff_view = is_builder or bool(getattr(request, "_pb_full_visibility", False))
+    if not staff_view:
+        return {"hidden": True}
+    return {
+        "element": element,
+        "element_config": None,
+        "rendered_content": format_html(
+            '<div class="element-error">{} ({})</div>',
+            _("This element could not be shown."),
+            element.element_type,
+        ),
+        "use_modular": False,
+        "template_path": None,
+        "error": _("See the server log."),
+    }
 
 
 def _ancestor_visible(element, request):
@@ -419,17 +464,17 @@ def base_styles(element, exclude=""):
         if box_shadow:
             styles.append(f"box-shadow: {escape(box_shadow)};")
 
-    # Opacity
+    # Opacity (a number: it is written into a style attribute)
     if "opacity" not in excluded:
-        opacity = content.get("opacity")
-        if opacity is not None and opacity != 1 and opacity != "1":
-            styles.append(f"opacity: {opacity};")
+        opacity = _css_number(content.get("opacity"))
+        if opacity is not None and opacity != 1:
+            styles.append(f"opacity: {opacity:g};")
 
-    # Z-Index
+    # Z-Index (a whole number)
     if "z_index" not in excluded:
-        z_index = content.get("z_index")
-        if z_index is not None:
-            styles.append(f"z-index: {z_index};")
+        z_index = _css_number(content.get("z_index"))
+        if z_index is not None and z_index == int(z_index):
+            styles.append(f"z-index: {int(z_index)};")
 
     # Custom styles (raw CSS)
     if "custom_styles" not in excluded:

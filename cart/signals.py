@@ -20,7 +20,7 @@ from django.contrib.auth.signals import user_logged_in
 from django.db import transaction
 from django.dispatch import receiver
 
-from .models import Cart
+from .models import Cart, CheckoutSession
 
 logger = logging.getLogger(__name__)
 
@@ -31,10 +31,19 @@ def merge_guest_cart_on_login(sender, request, user, **kwargs):
     if not cart_id:
         return
     with transaction.atomic():
+        # The checkout before the cart, as every change to a cart takes them
+        # (CartService._lock_checkout): the vouchers checked below may change
+        # the checkout's totals, and the other order deadlocks.
+        list(CheckoutSession.objects.select_for_update(of=("self",)).filter(cart_id=cart_id))
         cart = Cart.objects.select_for_update().filter(id=cart_id, user__isnull=True).first()
         if cart is None or not cart.items.exists():
             return
         cart.user = user
         cart.session_key = None
         cart.save(update_fields=["user", "session_key"])
+        # Vouchers applied as a guest are checked again for the customer now known
+        if cart.recalculate_voucher_discounts(customer=user):
+            from .services.cart_service import CartService
+
+            CartService._sync_checkout_session(cart)
     logger.info("Adopted guest cart %s for user %s at login", cart_id, user.pk)

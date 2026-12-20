@@ -166,7 +166,7 @@
       'padding: 20px; border-bottom: 1px solid var(--hairline-color); display: flex; justify-content: space-between; align-items: center;';
     header.innerHTML =
       '<h3 class="utility-title" style="margin: 0; color: var(--body-fg);"><i class="fas fa-globe"></i> Manage Translations - ' +
-      fieldLabel +
+      AdminUtils.escapeHtml(fieldLabel) +
       '</h3>' +
       '<button type="button" class="utility-close" style="background: none; border: none; font-size: 24px; cursor: pointer; padding: 0; width: 30px; height: 30px; color: var(--body-fg);"><i class="fas fa-times"></i></button>';
 
@@ -223,10 +223,7 @@
             ? 'border-left: 3px solid var(--info-color);'
             : '');
 
-      const escapedTranslation = existingTranslation
-        .replace(/"/g, '&quot;')
-        .replace(/</g, '&lt;')
-        .replace(/>/g, '&gt;');
+      const escapedTranslation = AdminUtils.escapeHtml(existingTranslation);
       const lockBtnStyle =
         'background: ' +
         (isLocked ? '#fce4ec' : 'none') +
@@ -244,7 +241,7 @@
       const savedBadge =
         isTranslated && !isLocked
           ? '<span class="translation-status-badge" data-lang="' +
-            lang.code +
+            AdminUtils.escapeHtml(lang.code) +
             '" style="padding: 2px 8px; border-radius: 3px; font-size: 0.75em; font-weight: bold; background: var(--success-bg, #d4edda); color: var(--success-color, #28a745); border: 1px solid var(--success-color, #28a745);">' +
             TRANS.saved +
             '</span>'
@@ -254,20 +251,20 @@
         if (isRichText) {
           editField =
             '<div class="translation-edit-field-richtext" data-lang="' +
-            lang.code +
+            AdminUtils.escapeHtml(lang.code) +
             '" data-original-value="' +
             escapedTranslation +
             '" id="editor_' +
-            lang.code +
+            AdminUtils.escapeHtml(lang.code) +
             '" style="width: 100%;"></div>';
         } else {
           editField =
             '<textarea class="translation-edit-field" data-lang="' +
-            lang.code +
+            AdminUtils.escapeHtml(lang.code) +
             '" data-original-value="' +
             escapedTranslation +
             '" placeholder="Edit ' +
-            lang.name +
+            AdminUtils.escapeHtml(lang.name) +
             ' translation..." style="width: 100%; padding: 8px; border: 1px solid var(--hairline-color); border-radius: 4px; background: var(--body-bg); color: var(--body-fg); font-family: inherit; font-size: 0.9em; min-height: 60px; resize: vertical;">' +
             escapedTranslation +
             '</textarea>';
@@ -283,21 +280,21 @@
       langItem.innerHTML =
         '<div style="display: flex; align-items: center; gap: 12px;">' +
         '<input type="checkbox" id="lang_' +
-        lang.code +
+        AdminUtils.escapeHtml(lang.code) +
         '" value="' +
-        lang.code +
+        AdminUtils.escapeHtml(lang.code) +
         '" ' +
         checkboxAttrs +
         ' style="width: 18px; height: 18px; flex-shrink: 0;">' +
         '<label for="lang_' +
-        lang.code +
+        AdminUtils.escapeHtml(lang.code) +
         '" style="flex: 1; margin: 0; color: var(--body-fg);"><strong>' +
-        lang.name +
+        AdminUtils.escapeHtml(lang.name) +
         '</strong>' +
         translationStatus +
         '</label>' +
         '<button type="button" class="translation-lock-btn" data-lang="' +
-        lang.code +
+        AdminUtils.escapeHtml(lang.code) +
         '" data-locked="' +
         isLocked +
         '" title="' +
@@ -367,7 +364,7 @@
 
     const sourceTextDisplay = body.querySelector('#source-text-display');
     if (isRichText) {
-      sourceTextDisplay.innerHTML = currentValue;
+      setCleanedHtml(sourceTextDisplay, currentValue);
     } else {
       sourceTextDisplay.textContent = currentValue;
     }
@@ -419,11 +416,11 @@
                 console.error('Error initializing CKEditor for ' + lang.code + ':', error);
                 editorEl.outerHTML =
                   '<textarea class="translation-edit-field" data-lang="' +
-                  lang.code +
+                  AdminUtils.escapeHtml(lang.code) +
                   '" data-original-value="' +
-                  existingTranslation +
+                  AdminUtils.escapeHtml(existingTranslation) +
                   '" style="width: 100%; padding: 8px; border: 1px solid var(--hairline-color); border-radius: 4px; background: var(--body-bg); color: var(--body-fg); font-family: inherit; font-size: 0.9em; min-height: 100px; resize: vertical;">' +
-                  existingTranslation +
+                  AdminUtils.escapeHtml(existingTranslation) +
                   '</textarea>';
               });
           }
@@ -638,9 +635,9 @@
         if (response.status === 202 && result.recommend_schedule) {
           recommendationEl.innerHTML =
             '<div style="padding: 12px; background: var(--blue-subtle); border-left: 3px solid var(--blue-accent); color: var(--body-fg); border-radius: 4px;"><strong><i class="fas fa-clock"></i> Heavy Workload Detected</strong><br>' +
-            result.reason +
+            AdminUtils.escapeHtml(result.reason) +
             '<br><em>Estimated time: ' +
-            result.estimated_time +
+            AdminUtils.escapeHtml(result.estimated_time) +
             '</em><div style="display: flex; gap: 8px; margin-top: 8px;"><button data-action="translate-anyway" style="padding: 6px 12px; background: var(--button-bg); color: var(--button-fg); border: none; border-radius: 4px; cursor: pointer;"><i class="fas fa-bolt"></i> Translate Anyway</button><button data-action="schedule-translation" style="padding: 6px 12px; background: var(--primary); color: #fff; border: none; border-radius: 4px; cursor: pointer;"><i class="fas fa-calendar-plus"></i> Schedule for Later</button></div></div>';
           recommendationEl
             .querySelector('[data-action="translate-anyway"]')
@@ -680,7 +677,7 @@
                 console.error('Schedule error:', err);
                 recommendationEl.innerHTML +=
                   '<div style="padding: 8px; background: var(--error-bg, #f8d7da); color: var(--error-fg, #842029); border-radius: 4px; margin-top: 8px;">Scheduling failed: ' +
-                  err.message +
+                  AdminUtils.escapeHtml(err.message) +
                   '</div>';
                 schedBtn.disabled = false;
                 schedBtn.innerHTML = '<i class="fas fa-calendar-plus"></i> Schedule for Later';
@@ -717,14 +714,11 @@
             langItem.style.cssText =
               'display: flex; flex-direction: column; gap: 8px; padding: 12px; border: 1px solid var(--hairline-color); border-radius: 4px; background: var(--darkened-bg);' +
               (isTranslated ? 'border-left: 3px solid var(--info-color);' : '');
-            const escapedTranslation = translation
-              .replace(/"/g, '&quot;')
-              .replace(/</g, '&lt;')
-              .replace(/>/g, '&gt;');
+            const escapedTranslation = AdminUtils.escapeHtml(translation);
             const isNew = result.successful_languages.includes(lang.code);
             const savedBadge2 = isTranslated
               ? '<span class="translation-status-badge" data-lang="' +
-                lang.code +
+                AdminUtils.escapeHtml(lang.code) +
                 '" style="padding: 2px 8px; border-radius: 3px; font-size: 0.75em; font-weight: bold; background: var(--success-bg, #d4edda); color: var(--success-color, #28a745); border: 1px solid var(--success-color, #28a745);">' +
                 TRANS.saved +
                 '</span>'
@@ -734,20 +728,20 @@
               if (isRichText) {
                 editField2 =
                   '<div class="translation-edit-field-richtext" data-lang="' +
-                  lang.code +
+                  AdminUtils.escapeHtml(lang.code) +
                   '" data-original-value="' +
                   escapedTranslation +
                   '" id="editor_new_' +
-                  lang.code +
+                  AdminUtils.escapeHtml(lang.code) +
                   '" style="width: 100%;"></div>';
               } else {
                 editField2 =
                   '<textarea class="translation-edit-field" data-lang="' +
-                  lang.code +
+                  AdminUtils.escapeHtml(lang.code) +
                   '" data-original-value="' +
                   escapedTranslation +
                   '" placeholder="Edit ' +
-                  lang.name +
+                  AdminUtils.escapeHtml(lang.name) +
                   ' translation..." style="width: 100%; padding: 8px; border: 1px solid var(--hairline-color); border-radius: 4px; background: var(--body-bg); color: var(--body-fg); font-family: inherit; font-size: 0.9em; min-height: 60px; resize: vertical;">' +
                   escapedTranslation +
                   '</textarea>';
@@ -755,15 +749,15 @@
             }
             langItem.innerHTML =
               '<div style="display: flex; align-items: center; gap: 12px;"><input type="checkbox" id="lang_' +
-              lang.code +
+              AdminUtils.escapeHtml(lang.code) +
               '" value="' +
-              lang.code +
+              AdminUtils.escapeHtml(lang.code) +
               '" ' +
               (isTranslated ? '' : 'checked') +
               ' style="width: 18px; height: 18px; flex-shrink: 0;"><label for="lang_' +
-              lang.code +
+              AdminUtils.escapeHtml(lang.code) +
               '" style="flex: 1; margin: 0; color: var(--body-fg);"><strong>' +
-              lang.name +
+              AdminUtils.escapeHtml(lang.name) +
               '</strong>' +
               (isTranslated
                 ? '<span style="color: var(--info-color); margin-left: 8px;"><i class="fas fa-check-circle"></i> Translated' +
@@ -844,7 +838,7 @@
         console.error('Translation error:', error);
         recommendationEl.innerHTML =
           '<div style="color: var(--error-color);"><i class="fas fa-exclamation-triangle"></i> ' +
-          error.message +
+          AdminUtils.escapeHtml(error.message) +
           '</div>';
         AdminModal.alert({ message: 'Translation failed: ' + error.message, type: 'error' });
         applyBtn.disabled = false;
@@ -853,10 +847,52 @@
     });
   }
 
+  // Rich text is stored as typed, so it is cleaned before the preview shows it:
+  // parsed in an inert document, with anything that can run script or load a
+  // page (script/iframe/object/svg elements, on* handlers, srcdoc, style,
+  // form/formaction, javascript:/data: URLs) removed.
+  function setCleanedHtml(container, html) {
+    const doc = new DOMParser().parseFromString(String(html || ''), 'text/html');
+    doc.body
+      .querySelectorAll(
+        'script, style, link, meta, base, iframe, frame, frameset, object, embed, applet, ' +
+          'portal, fencedframe, form, svg, math, template, noscript'
+      )
+      .forEach(function (el) {
+        el.remove();
+      });
+    doc.body.querySelectorAll('*').forEach(function (el) {
+      Array.from(el.attributes).forEach(function (attr) {
+        const name = attr.name.toLowerCase();
+        // URL parsers skip leading control characters and inner tabs/newlines.
+        const value = attr.value
+          .toLowerCase()
+          .replace(/\s+/g, '')
+          .replace(/^[^a-z]+/, '');
+        if (
+          name.indexOf('on') === 0 ||
+          name === 'srcdoc' ||
+          name === 'style' ||
+          name === 'form' ||
+          name === 'formaction' ||
+          /^(javascript|vbscript|data):/.test(value)
+        ) {
+          el.removeAttribute(attr.name);
+        }
+      });
+    });
+    container.replaceChildren.apply(container, Array.from(doc.body.childNodes));
+  }
+
   function showAdminMessage(message, type) {
     const messageDiv = document.createElement('div');
     messageDiv.className = 'messagelist';
-    messageDiv.innerHTML = '<div class="' + type + '">' + message + '</div>';
+    messageDiv.innerHTML =
+      '<div class="' +
+      AdminUtils.escapeHtml(type) +
+      '">' +
+      AdminUtils.escapeHtml(message) +
+      '</div>';
     messageDiv.style.cssText = 'margin: 20px; animation: fadeIn 0.3s;';
     const contentDiv = document.querySelector('.content') || document.querySelector('main');
     if (contentDiv) {

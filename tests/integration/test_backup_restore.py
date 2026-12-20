@@ -9,6 +9,7 @@ import errno
 import io
 import json
 import os
+import re
 import shutil
 import subprocess
 import sys
@@ -457,7 +458,10 @@ def test_payment_recovered_since_the_backup_is_not_collected_again(
     subscription = CustomerSubscriptionFactory(
         status="past_due", grace_period_end_date=timezone.now() + timedelta(days=5)
     )
-    failed = BillingCycleLogFactory(subscription=subscription, cycle_number=1, status="failed")
+    # Refused by the provider (a failure with no known refusal is left for staff)
+    failed = BillingCycleLogFactory(
+        subscription=subscription, cycle_number=1, status="failed", error_code="card_declined"
+    )
     type(failed).objects.update(billing_date=timezone.now() - timedelta(days=3))
     archive = create_archive("db")["path"]
     _in_worker(process_dunning_retries)
@@ -656,8 +660,10 @@ def test_second_and_newer_backup_on_a_new_server_wins():
 @pytest.mark.parametrize("what", ["scheduled", "withdrawn"])
 def test_plan_change_between_two_backups_is_kept_on_a_new_server(what):
     """Otherwise the customer is charged the wrong price at the next renewal."""
-    subscription = CustomerSubscriptionFactory()
     new_tier = PlanPricingTierFactory()
+    # A plan change needs a plan that the product is sold with
+    product = ProductFactory(is_subscription_enabled=True, subscription_plans=[new_tier.plan])
+    subscription = CustomerSubscriptionFactory(product=product)
     manager = SubscriptionManager(subscription.payment_provider_account)
 
     def schedule():
@@ -1622,3 +1628,177 @@ def test_command_restores_a_file_this_store_has_no_record_of():
     assert _names() == {"Rose oil"}
     with pytest.raises(CommandError, match="does not exist"):
         call_command("restore_backup", "/nowhere.tar.gz", "--yes")
+
+
+# --- files kept outside the media folder
+
+
+def _entries(path, tmp_path=None):
+    if path.suffix == ".gpg":
+        opened = tmp_path / "open.tar.gz"
+        backup_service._decrypt(path, opened)
+        path = opened
+    with tarfile.open(path) as tar:
+        return [name.split("/", 1)[1] for name in tar.getnames()]
+
+
+def test_private_uploads_are_backed_up_and_put_back_readable_by_the_app_only(settings, tmp_path):
+    settings.PRIVATE_UPLOADS_DIR = tmp_path / "private"
+    package = settings.PRIVATE_UPLOADS_DIR / "developer-submissions/2026/12/abc.zip"
+    package.parent.mkdir(parents=True)
+    package.write_bytes(b"PK\x03\x04package")
+    archive = create_archive("full")["path"]
+    assert "private_uploads/developer-submissions/2026/12/abc.zip" in _entries(archive)
+    package.unlink()
+
+    _restore(archive)
+
+    assert package.read_bytes() == b"PK\x03\x04package"
+    assert package.stat().st_mode & 0o777 == 0o600
+    assert not (settings.MEDIA_ROOT / "developer-submissions").exists()
+
+
+def test_signing_keys_are_only_in_encrypted_backups_and_come_back_private(settings, tmp_path):
+    keys = Path(settings.COMPONENT_SIGNING_DIR)
+    keys.mkdir(parents=True)
+    (keys / "private_key.pem").write_bytes(b"-----BEGIN PRIVATE KEY-----\nkept\n")
+    (keys / "public_key.pem").write_bytes(b"-----BEGIN PUBLIC KEY-----\nkept\n")
+    settings.BACKUP_PASSPHRASE = "correct horse"
+
+    plain = create_archive("full")["path"]
+    assert not [name for name in _entries(plain) if name.startswith("signing/")]
+    encrypted = create_archive("full", encrypt=True)["path"]
+    assert {"signing/private_key.pem", "signing/public_key.pem"} <= set(
+        _entries(encrypted, tmp_path)
+    )
+
+    for name in ("private_key.pem", "public_key.pem"):
+        (keys / name).unlink()
+    _restore(encrypted)
+
+    restored = keys / "private_key.pem"
+    assert restored.read_bytes().endswith(b"kept\n")
+    assert restored.stat().st_mode & 0o777 == 0o600
+    assert (keys / "public_key.pem").stat().st_mode & 0o777 == 0o600
+
+
+# --- the component signing keys, round trip
+
+
+def _signed_component(name="hero_banner"):
+    """An approved component signed with the store's key (made on first signing)."""
+    from django.core.files.base import ContentFile
+
+    import design.component_signer as signing
+    from design.models import ComponentStore
+
+    signing._signer_instance = None
+    component = ComponentStore.objects.create(
+        component_type=name,
+        display_name="Hero",
+        version="1.0.0",
+        author="Spwig",
+        description="",
+        review_status="approved",
+        render_mode="server",
+    )
+    component.package_file.save(f"{name}.zip", ContentFile(b"package bytes"), save=True)
+    ok, message = component.sign_package()
+    assert ok, message
+    component.save()
+    return component
+
+
+def _verifies(component):
+    import design.component_signer as signing
+
+    signing._signer_instance = None  # as a fresh process would
+    component.refresh_from_db()
+    return component.verify_integrity()[0]
+
+
+def _new_key_pair():
+    """What a store has after losing its keys and signing again: a different pair."""
+    import design.component_signer as signing
+
+    signing._signer_instance = None
+    signing.ComponentSigner(create_keys=True).generate_keypair()
+    signing._signer_instance = None
+
+
+def _archive_bytes(path, tmp_path):
+    """Every member's bytes, from an archive (decrypted first if need be)."""
+    if path.suffix == ".gpg":
+        opened = tmp_path / "opened.tar.gz"
+        backup_service._decrypt(path, opened)
+        path = opened
+    with tarfile.open(path) as tar:
+        return b"".join(tar.extractfile(e).read() for e in tar if e.isfile())
+
+
+def test_an_encrypted_backup_brings_back_the_keys_its_signatures_were_made_with(settings, tmp_path):
+    keys = Path(settings.COMPONENT_SIGNING_DIR)
+    settings.BACKUP_PASSPHRASE = "correct horse battery staple"
+    component = _signed_component()
+    original_private = (keys / "private_key.pem").read_bytes()
+    original_public = (keys / "public_key.pem").read_bytes()
+    encrypted = create_archive("full", encrypt=True)["path"]
+    assert b"PRIVATE KEY" not in encrypted.read_bytes()  # only ever encrypted
+    assert original_private in _archive_bytes(encrypted, tmp_path)
+    _new_key_pair()  # the server lost its keys, and signing made new ones
+    newer_private = (keys / "private_key.pem").read_bytes()
+    assert not _verifies(component)
+
+    _restore(encrypted)
+
+    assert (keys / "private_key.pem").read_bytes() == original_private
+    assert (keys / "public_key.pem").read_bytes() == original_public
+    assert (keys / "private_key.pem").stat().st_mode & 0o777 == 0o600
+    [kept] = list(keys.glob("private_key.pem.replaced-*"))
+    assert kept.read_bytes() == newer_private  # never thrown away
+    assert re.fullmatch(r"private_key\.pem\.replaced-\d{14}", kept.name)
+    assert _verifies(component)
+
+
+def test_a_plain_backup_holds_no_key_and_its_restore_leaves_the_keys_alone(settings, tmp_path):
+    keys = Path(settings.COMPONENT_SIGNING_DIR)
+    _signed_component()
+    plain = create_archive("full")["path"]
+    assert b"PRIVATE KEY" not in _archive_bytes(plain, tmp_path)
+    _new_key_pair()
+    current = {p.name: p.read_bytes() for p in keys.iterdir() if p.is_file()}
+
+    _restore(plain)
+
+    assert {p.name: p.read_bytes() for p in keys.iterdir() if p.is_file()} == current
+    assert not list(keys.glob("*.replaced-*"))
+
+
+def test_restoring_the_same_keys_keeps_no_extra_copy(settings, tmp_path):
+    keys = Path(settings.COMPONENT_SIGNING_DIR)
+    settings.BACKUP_PASSPHRASE = "correct horse battery staple"
+    component = _signed_component()
+    encrypted = create_archive("full", encrypt=True)["path"]
+
+    _restore(encrypted)
+
+    assert not list(keys.glob("*.replaced-*"))
+    assert _verifies(component)
+
+
+def test_a_restore_that_changes_the_signing_keys_asks_for_a_restart(settings, tmp_path):
+    """Running processes keep the key they loaded: a different pair needs a restart."""
+    import design.component_signer as signing
+
+    settings.BACKUP_PASSPHRASE = "correct horse battery staple"
+    component = _signed_component()
+    encrypted = create_archive("full", encrypt=True)["path"]
+
+    assert _restore(encrypted)["restart"] is False  # the same keys, the same version
+
+    _new_key_pair()
+    cached = signing.get_component_signer()  # this process loaded the newer key
+
+    assert _restore(encrypted)["restart"] is True
+    assert signing.get_component_signer() is not cached  # this process reloads it
+    assert _verifies(component)

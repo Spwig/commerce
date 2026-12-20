@@ -176,11 +176,11 @@ def preview_campaign(request, campaign_id):
     substitutes merge fields with sample values so the preview reads naturally.
     The builder renders this inside a Shadow DOM for style isolation.
     """
-    from mjml.mjml2html import mjml_to_html
+    from email_system.services.mjml_compiler import compile_mjml
 
     campaign = get_object_or_404(Campaign, id=campaign_id)
     try:
-        result = mjml_to_html(serialize_campaign(campaign))
+        result = compile_mjml(serialize_campaign(campaign))
         html = result.get("html", "")
     except Exception as exc:  # noqa: BLE001 — surface a friendly error, don't 500
         logger.error("Campaign %s preview failed: %s", campaign_id, exc)

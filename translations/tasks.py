@@ -686,7 +686,11 @@ def auto_translate_ui_strings(self, site_language_id):
     Only translates strings that don't already have a translation.
     """
     from translations.models import SiteLanguage, UITranslationOverride
-    from translations.ui_string_registry import UI_STRING_REGISTRY, get_total_string_count
+    from translations.ui_string_registry import (
+        UI_STRING_REGISTRY,
+        get_total_string_count,
+        is_valid_ui_translation,
+    )
 
     try:
         site_lang = SiteLanguage.objects.get(id=site_language_id)
@@ -755,9 +759,15 @@ def auto_translate_ui_strings(self, site_language_id):
             results = client.translate_batch(batch_items)
 
             for result in results:
-                if result.get("success") and result.get("translated_text"):
+                translated = result.get("translated_text")
+                if (
+                    result.get("success")
+                    and translated
+                    and is_valid_ui_translation(translated)
+                    and result.get("id") in strings_to_translate
+                ):
                     key = result["id"]
-                    existing[key] = result["translated_text"]
+                    existing[key] = translated
                     meta_info[key] = {
                         "auto": True,
                         "verified": False,

@@ -556,10 +556,10 @@ class TestCanBeUsedByCustomer:
 
     # -- first_time_customers_only -----------------------------------------
 
-    def test_first_time_only_rejects_a_customer_with_a_delivered_order(self, user):
+    def test_first_time_only_rejects_a_customer_with_a_paid_order(self, user):
         from tests.factories import OrderFactory
 
-        OrderFactory(user=user, status="delivered")
+        OrderFactory(user=user, status="delivered", payment_status="paid")
         voucher = make_voucher("FIRST1", first_time_customers_only=True)
 
         can_use, message = voucher.can_be_used_by_customer(user)
@@ -574,14 +574,14 @@ class TestCanBeUsedByCustomer:
 
         assert can_use is True
 
-    def test_first_time_only_looks_only_at_delivered_orders(self, user):
+    def test_first_time_only_ignores_unpaid_orders(self, user):
         """
-        Quirk, pinned: the check filters ``status="delivered"``. A customer
-        with a paid-but-undelivered order still counts as first-time.
+        Only a paid order makes a customer a returning one. An order they never
+        paid for, like the one this checkout is placing, does not.
         """
         from tests.factories import OrderFactory
 
-        OrderFactory(user=user, status="processing")
+        OrderFactory(user=user, status="processing", payment_status="unpaid")
         voucher = make_voucher("FIRST3", first_time_customers_only=True)
 
         can_use, _message = voucher.can_be_used_by_customer(user)

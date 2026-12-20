@@ -289,29 +289,33 @@
       const label = '<span class="active-filters-label">Active:</span>';
       let tags = '';
       const search = document.getElementById('filter-search').value.trim();
-      if (search) tags += '<span class="active-filter-tag">Search: ' + search + '</span>';
+      if (search)
+        tags +=
+          '<span class="active-filter-tag">Search: ' + AdminUtils.escapeHtml(search) + '</span>';
       const role = document.getElementById('filter-role');
       if (role.value)
         tags +=
           '<span class="active-filter-tag">Role: ' +
-          role.options[role.selectedIndex].text +
+          AdminUtils.escapeHtml(role.options[role.selectedIndex].text) +
           '</span>';
       const access = document.getElementById('filter-access');
       if (access.value)
         tags +=
           '<span class="active-filter-tag">Access: ' +
-          access.options[access.selectedIndex].text +
+          AdminUtils.escapeHtml(access.options[access.selectedIndex].text) +
           '</span>';
       const statusEl = document.getElementById('filter-status');
       if (statusEl.value)
         tags +=
           '<span class="active-filter-tag">Status: ' +
-          statusEl.options[statusEl.selectedIndex].text +
+          AdminUtils.escapeHtml(statusEl.options[statusEl.selectedIndex].text) +
           '</span>';
       const mfa = document.getElementById('filter-mfa');
       if (mfa.value)
         tags +=
-          '<span class="active-filter-tag">2FA: ' + mfa.options[mfa.selectedIndex].text + '</span>';
+          '<span class="active-filter-tag">2FA: ' +
+          AdminUtils.escapeHtml(mfa.options[mfa.selectedIndex].text) +
+          '</span>';
       container.innerHTML =
         label +
         (tags || '<span style="color: var(--body-quiet-color); font-size: 12px;">None</span>');

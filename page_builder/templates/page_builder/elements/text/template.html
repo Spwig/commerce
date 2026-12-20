@@ -1,4 +1,4 @@
-{% load i18n translation_tags element_tags merchant_trans %}
+{% load i18n translation_tags element_tags merchant_trans rich_text_tags %}
 <!-- Text Element with Translation Support -->
 {% get_translation_status element as trans_status %}
 {% if element.content.text %}
@@ -19,7 +19,7 @@ style="
     {% get_translated_field element 'text' as translated_text %}
 
     {% if element.content.allow_html %}
-        {{ translated_text|safe }}
+        {{ translated_text|rich_text }}
     {% else %}
         {{ translated_text|linebreaksbr }}
     {% endif %}

@@ -227,6 +227,31 @@ class Subscriber(SoftDeleteModel):
     def __str__(self):
         return f"{self.email} ({self.get_status_display()})"
 
+    def save(self, *args, **kwargs):
+        self._cancel_link_on_leaving(kwargs)
+        super().save(*args, **kwargs)
+
+    def _cancel_link_on_leaving(self, save_kwargs):
+        """Cancel an unused confirmation link when the subscriber leaves, whoever records it.
+
+        Staff changing the status, or an import, must not leave a link that could opt
+        them back in.
+        """
+        leaving = (self.STATUS_UNSUBSCRIBED, self.STATUS_COMPLAINED, self.STATUS_BOUNCED)
+        if self._state.adding or not self.verification_token or self.status not in leaving:
+            return
+        update_fields = save_kwargs.get("update_fields")
+        if update_fields is not None and "status" not in update_fields:
+            return
+        previous = (
+            type(self).all_objects.filter(pk=self.pk).values_list("status", flat=True).first()
+        )
+        if previous == self.status:
+            return
+        self.verification_token = ""
+        if update_fields is not None:
+            save_kwargs["update_fields"] = [*update_fields, "verification_token"]
+
     @staticmethod
     def _double_opt_in_required() -> bool:
         """Whether anonymous opt-ins need email confirmation (merchant policy)."""

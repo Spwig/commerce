@@ -44,6 +44,7 @@ if TYPE_CHECKING:  # pragma: no cover - typing only
 
     from cart.models import CheckoutSession
     from orders.models import Order
+    from payment_providers.models import PaymentProviderAccount
 
 logger = logging.getLogger(__name__)
 
@@ -61,6 +62,8 @@ class PlacementRequest:
     clear_session: bool = True
     # The caller has closed the checkout's earlier, unpaid orders itself
     earlier_attempts_closed: bool = False
+    # The provider the order is about to be paid with, when not the session's
+    payment_provider: PaymentProviderAccount | None = None
 
 
 @dataclass(frozen=True, slots=True)
@@ -164,6 +167,7 @@ class OrderPlacementService:
             clear_session=request.clear_session,
             channel=request.channel,
             earlier_attempts_closed=request.earlier_attempts_closed,
+            payment_provider=request.payment_provider,
         )
         if success:
             _record_affiliate(order)

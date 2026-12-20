@@ -1654,6 +1654,27 @@ class LoyaltyCampaign(models.Model):
             models.Index(fields=["slug"]),
         ]
 
+    def clean(self):
+        """Refuse an email that a campaign may not send (see loyalty.campaign_emails)."""
+        super().clean()
+        from loyalty.campaign_emails import email_templates_in, may_send_from_campaign
+
+        for field in ("actions", "journey_steps"):
+            refused = [
+                t for t in email_templates_in(getattr(self, field)) if not may_send_from_campaign(t)
+            ]
+            if refused:
+                raise ValidationError(
+                    {
+                        field: _(
+                            "A campaign can't send these emails: %(templates)s. It sends loyalty "
+                            "and marketing emails, not ones that carry a sign-in link, an "
+                            "invitation or a key."
+                        )
+                        % {"templates": ", ".join(str(t) for t in refused)}
+                    }
+                )
+
     def __str__(self):
         return f"{self.name} ({self.get_status_display()})"
 
@@ -1996,3 +2017,54 @@ class LoyaltySegmentMembership(models.Model):
 
     def __repr__(self):
         return f"<LoyaltySegmentMembership segment={self.segment.id} member={self.member.id}>"
+
+
+class ExpiryEnforcement(models.Model):
+    """
+    When automatic expiry of a stored balance (loyalty points, referral store
+    credit) started on this store, and how far the scheduled sweep has got.
+
+    Stores ran for years with nothing expiring. Turning expiry on must not
+    suddenly wipe balances whose expiry date passed long ago, so the scheduled
+    sweeps only expire balances whose expiry date falls AFTER ``enforced_from``
+    (the moment the store upgraded). Anything older is the backlog: listed by
+    ``manage.py expiry_backlog`` and expired only when the merchant runs it with
+    ``--apply``.
+    """
+
+    KIND_LOYALTY_POINTS = "loyalty_points"
+    KIND_REFERRAL_CREDIT = "referral_credit"
+
+    KIND_CHOICES = [
+        (KIND_LOYALTY_POINTS, _("Loyalty points")),
+        (KIND_REFERRAL_CREDIT, _("Referral store credit")),
+    ]
+
+    kind = models.CharField(
+        max_length=40,
+        choices=KIND_CHOICES,
+        unique=True,
+        verbose_name=_("Balance type"),
+    )
+    enforced_from = models.DateTimeField(
+        verbose_name=_("Expiry enforced from"),
+        help_text=_(
+            "Balances whose expiry date falls after this moment expire automatically. "
+            "Earlier ones are left alone until the backlog is applied by hand."
+        ),
+    )
+    processed_through = models.DateTimeField(
+        null=True,
+        blank=True,
+        verbose_name=_("Processed through"),
+        help_text=_("Expiry dates up to this moment have been handled by the scheduled sweep."),
+    )
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        verbose_name = _("Expiry enforcement")
+        verbose_name_plural = _("Expiry enforcement")
+
+    def __str__(self):
+        return f"{self.get_kind_display()} expire from {self.enforced_from:%Y-%m-%d %H:%M}"

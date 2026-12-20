@@ -719,9 +719,20 @@ class LivePreviewManager {
       // Update text content
       if (!isEmpty) {
         if (mapping.allowHtml) {
-          // For elements that allow HTML, use innerHTML
+          // Markup only when the element's "Allow HTML" option is on (the
+          // storefront escapes the text otherwise); escape it in every other case.
           // Convert line breaks to <br> for plain text with newlines
-          const htmlContent = propValue.replace(/\n/g, '<br>');
+          let htmlAllowed = properties.allow_html;
+          if (htmlAllowed === undefined) {
+            const id = elementWrapper.dataset.elementId || '';
+            const toggle = document.querySelector(
+              `.element-properties-form[data-element-id="${CSS.escape(id)}"] input[name="allow_html"]`
+            );
+            htmlAllowed = !!(toggle && toggle.checked);
+          }
+          htmlAllowed = htmlAllowed === true || htmlAllowed === 'true' || htmlAllowed === 'on';
+          const source = htmlAllowed ? String(propValue) : this.escapeHtml(propValue);
+          const htmlContent = source.replace(/\n/g, '<br>');
           targetElement.innerHTML = htmlContent;
         } else {
           // For plain text elements, use textContent
@@ -2813,6 +2824,19 @@ class LivePreviewManager {
   }
 
   // Note: initializeHoverBackgrounds() removed - templates now render hover styles via <style> blocks
+
+  /**
+   * Escape text for HTML markup or a quoted attribute value
+   */
+  escapeHtml(value) {
+    if (value === null || value === undefined) return '';
+    return String(value)
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;')
+      .replace(/'/g, '&#39;');
+  }
 }
 
 // Initialize on load

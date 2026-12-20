@@ -1024,15 +1024,14 @@ class TestFormActionsExecution:
         assert result["status"] == "sent"
         assert result["recipients"] == ["admin@test.com"]
 
-    @patch("form_builder.actions.webhook.resolve_public_ip", return_value="93.184.216.34")
-    @patch("form_builder.actions.webhook.requests")
-    def test_webhook_action(self, mock_requests, _mock_resolve, form_with_fields):
-        # The action now posts through a pinned-IP Session (SSRF hardening), so
-        # the mock lives on Session().request, and DNS resolution is stubbed.
-        mock_response = mock_requests.Session.return_value.request.return_value
+    @patch("form_builder.actions.webhook.fetch_public_url")
+    def test_webhook_action(self, mock_fetch, form_with_fields):
+        # The action posts through the shared outbound guard (checked, pinned
+        # address), so the mock lives on fetch_public_url.
+        mock_response = mock_fetch.return_value
         mock_response.status_code = 200
         mock_response.ok = True
-        mock_response.text = "OK"
+        mock_response.iter_content.return_value = [b"OK"]
 
         action = FormAction.objects.create(
             form=form_with_fields,
@@ -1056,7 +1055,7 @@ class TestFormActionsExecution:
         result = executor.execute()
         assert result["status"] == "sent"
         assert result["http_status"] == 200
-        mock_requests.Session.return_value.request.assert_called_once()
+        mock_fetch.assert_called_once()
 
 
 # ============================================================

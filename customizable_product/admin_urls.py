@@ -43,6 +43,12 @@ urlpatterns = [
         admin_views.delete_template,
         name="delete_template",
     ),
+    # The merchant's own artwork for a template
+    path(
+        "product/<int:product_id>/template-image/",
+        admin_views.upload_template_image,
+        name="upload_template_image",
+    ),
     # Thumbnail capture
     path(
         "product/<int:product_id>/capture-thumbnail/",

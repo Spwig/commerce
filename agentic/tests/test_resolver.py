@@ -7,6 +7,7 @@ decision surface (URL scheme, IP classification) and the key-selection logic
 are unit-testable with the socket/HTTP layer patched.
 """
 
+import socket
 from unittest import mock
 
 import pytest
@@ -16,6 +17,27 @@ from agentic.identity import resolver
 from agentic.identity.resolver import ResolutionError, resolve_agent_key
 
 pytestmark = pytest.mark.django_db
+
+
+def _answer(*addresses):
+    """A getaddrinfo result listing ``addresses``."""
+    return [
+        (socket.AF_INET6 if ":" in a else socket.AF_INET, socket.SOCK_STREAM, 6, "", (a, 0))
+        for a in addresses
+    ]
+
+
+@pytest.fixture
+def no_connections():
+    """Record socket connection attempts instead of making them."""
+    attempts = []
+
+    def refuse(address, *args, **kwargs):
+        attempts.append(address)
+        raise ConnectionRefusedError("no network in tests")
+
+    with mock.patch("urllib3.util.connection.create_connection", side_effect=refuse):
+        yield attempts
 
 
 def _make_jwk():
@@ -50,75 +72,48 @@ class TestSSRFGuards:
         url = resolver._directory_url("https://agent.example.com/keys.json")
         assert url == "https://agent.example.com/keys.json"
 
-    def test_private_ip_rejected(self):
-        with mock.patch.object(
-            resolver.socket,
-            "getaddrinfo",
-            return_value=[(None, None, None, "", ("10.0.0.5", 0))],
-        ):
+    @pytest.mark.parametrize(
+        "address",
+        [
+            pytest.param("10.0.0.5", id="private"),
+            pytest.param("127.0.0.1", id="loopback"),
+            pytest.param("169.254.169.254", id="cloud-metadata"),  # the classic SSRF target
+            pytest.param("100.64.0.1", id="carrier-grade-nat"),
+            pytest.param("::ffff:10.0.0.1", id="ipv4-mapped"),
+            # 64:ff9b::/96 (NAT64) classifies as global on CPython but can map to
+            # an internal v4 target — it must be blocked explicitly.
+            pytest.param("64:ff9b::a00:1", id="nat64-wrapped"),
+        ],
+    )
+    def test_directory_on_a_non_public_address_is_not_fetched(self, address, no_connections):
+        with mock.patch("socket.getaddrinfo", return_value=_answer(address)):
             with pytest.raises(ResolutionError, match="non-public"):
-                resolver._resolve_public_ips("internal.example")
+                resolver._fetch_directory("https://agent.example/.well-known/x")
+        assert no_connections == []
 
-    def test_loopback_rejected(self):
-        with mock.patch.object(
-            resolver.socket,
-            "getaddrinfo",
-            return_value=[(None, None, None, "", ("127.0.0.1", 0))],
-        ):
-            with pytest.raises(ResolutionError):
-                resolver._resolve_public_ips("localhost")
-
-    def test_cloud_metadata_ip_rejected(self):
-        # 169.254.169.254 — the classic SSRF target.
-        with mock.patch.object(
-            resolver.socket,
-            "getaddrinfo",
-            return_value=[(None, None, None, "", ("169.254.169.254", 0))],
-        ):
-            with pytest.raises(ResolutionError):
-                resolver._resolve_public_ips("metadata")
-
-    def test_mixed_public_and_private_rejected(self):
+    def test_mixed_public_and_private_rejected(self, no_connections):
         # A host resolving to both a public and a private address is refused
         # wholesale — the classic DNS-rebinding dodge.
-        with mock.patch.object(
-            resolver.socket,
-            "getaddrinfo",
-            return_value=[
-                (None, None, None, "", ("93.184.216.34", 0)),
-                (None, None, None, "", ("10.0.0.1", 0)),
-            ],
-        ):
-            with pytest.raises(ResolutionError):
-                resolver._resolve_public_ips("evil.example")
+        with mock.patch("socket.getaddrinfo", return_value=_answer("93.184.216.34", "10.0.0.1")):
+            with pytest.raises(ResolutionError, match="non-public"):
+                resolver._fetch_directory("https://evil.example/.well-known/x")
+        assert no_connections == []
 
-    def test_public_ip_allowed(self):
-        with mock.patch.object(
-            resolver.socket,
-            "getaddrinfo",
-            return_value=[(None, None, None, "", ("93.184.216.34", 0))],
-        ):
-            assert resolver._resolve_public_ips("example.com") == ["93.184.216.34"]
+    def test_directory_fetch_connects_only_to_the_checked_address(self, no_connections):
+        # The name answers public first and loopback after: the connection must
+        # still go to the public address that was checked (DNS rebinding).
+        answers = [_answer("93.184.216.34"), _answer("127.0.0.1")]
+        real = socket.getaddrinfo
 
-    def test_nat64_embedded_private_v4_rejected(self):
-        # 64:ff9b::/96 (NAT64) classifies as global on CPython but can map to an
-        # internal v4 target — it must be blocked explicitly.
-        with mock.patch.object(
-            resolver.socket,
-            "getaddrinfo",
-            return_value=[(None, None, None, "", ("64:ff9b::a00:1", 0))],  # -> 10.0.0.1
-        ):
-            with pytest.raises(ResolutionError):
-                resolver._resolve_public_ips("nat64.example")
+        def rebinding(host, *args, **kwargs):
+            if host == "rebind.example":
+                return answers.pop(0)
+            return real(host, *args, **kwargs)
 
-    def test_ipv4_mapped_private_rejected(self):
-        with mock.patch.object(
-            resolver.socket,
-            "getaddrinfo",
-            return_value=[(None, None, None, "", ("::ffff:10.0.0.1", 0))],
-        ):
-            with pytest.raises(ResolutionError):
-                resolver._resolve_public_ips("mapped.example")
+        with mock.patch("socket.getaddrinfo", side_effect=rebinding):
+            with pytest.raises(ResolutionError, match="fetch failed"):
+                resolver._fetch_directory("https://rebind.example/.well-known/x")
+        assert [host for host, _port in no_connections] == ["93.184.216.34"]
 
 
 class TestKeySelection:
@@ -179,17 +174,12 @@ class TestResolveAndCache:
 
         import json as _json
 
-        raw = mock.Mock()
-        raw.read.return_value = _json.dumps({"keys": [jwk]}).encode()
-        resp = mock.MagicMock(status_code=200, raw=raw)
-        resp.__enter__.return_value = resp
-        resp.__exit__.return_value = False
+        resp = mock.MagicMock(status_code=200, content=_json.dumps({"keys": [jwk]}).encode())
 
-        with mock.patch.object(resolver, "_resolve_public_ips", return_value=["93.184.216.34"]):
-            with mock.patch.object(resolver.requests, "get", return_value=resp) as g:
-                # Real keyid resolves; a bogus keyid against the same host reuses
-                # the cached document (fetch still happened only once).
-                assert resolve_agent_key("https://c.example.com", kid)["kid"] == kid
-                with pytest.raises(ResolutionError):
-                    resolve_agent_key("https://c.example.com", "missing-kid")
-                g.assert_called_once()
+        with mock.patch.object(resolver, "fetch_public_url", return_value=resp) as g:
+            # Real keyid resolves; a bogus keyid against the same host reuses
+            # the cached document (fetch still happened only once).
+            assert resolve_agent_key("https://c.example.com", kid)["kid"] == kid
+            with pytest.raises(ResolutionError):
+                resolve_agent_key("https://c.example.com", "missing-kid")
+            g.assert_called_once()

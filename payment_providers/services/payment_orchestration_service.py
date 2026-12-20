@@ -19,7 +19,7 @@ from typing import Any
 
 from django.conf import settings
 from django.core.cache import cache
-from django.db import transaction
+from django.db import DatabaseError, transaction
 from django.utils import timezone
 from django.utils.translation import gettext_lazy as _
 from djmoney.money import Money
@@ -59,7 +59,15 @@ from payment_providers.services.checkout_attempts import (
     resumable_payment,
     reusable_order,
 )
-from payment_providers.services.tender_holds import counted_tenders, live_holds
+from payment_providers.services.tender_holds import (
+    collect_tenders,
+    collected_amount,
+    counted_tenders,
+    flag_not_collected,
+    live_holds,
+    lock_what_holds_draw_on,
+    not_collected_note,
+)
 from subscriptions.order_subscriptions import record_subscriptions
 
 logger = logging.getLogger(__name__)
@@ -249,6 +257,15 @@ class PaymentOrchestrationService:
             checkout_session.metadata = {**(checkout_session.metadata or {}), **metadata}
             checkout_session.save(update_fields=["metadata"])
 
+        # A price changed since a line was added is not charged at the old one. The
+        # cart is updated and kept (no rollback), so the customer sees the new
+        # prices; nothing is placed or charged this time. Before anything else, so
+        # an earlier order at the old prices is not paid either.
+        from cart.services.cart_service import PRICES_CHANGED, CartService
+
+        if CartService.reprice(checkout_session.cart):
+            return False, None, PRICES_CHANGED
+
         checkout_session.recalculate_totals()
         fingerprint = checkout_fingerprint(checkout_session)
         urls = [return_url, cancel_url]
@@ -258,6 +275,14 @@ class PaymentOrchestrationService:
         order = reusable_order(checkout_session, fingerprint)
         if order:
             from cart.services.checkout_service import CheckoutService
+
+            # Its vouchers were checked against the payment method chosen when it was
+            # placed. One only for some methods can't be paid for with another.
+            refused = CheckoutService.voucher_refusal_for_payment(
+                checkout_session.cart, provider_account
+            )
+            if refused:
+                return False, None, refused
 
             # A gift card applied since the order was raised is not on it yet
             CheckoutService._attach_tenders_to_order(checkout_session, order)
@@ -301,6 +326,7 @@ class PaymentOrchestrationService:
                     channel=session_channel,
                     expected_total=expected_total,
                     earlier_attempts_closed=True,
+                    payment_provider=provider_account,
                 )
             )
             success, message, order = result.ok, result.message, result.order
@@ -1122,46 +1148,12 @@ class PaymentOrchestrationService:
                 # By figure: both are in the order's currency, whatever the label says
                 received = Money(received.amount + order.amount_paid.amount, received.currency)
             fully_paid = PaymentOrchestrationService._is_covered(intent, order, received)
-            order.payment_status = "paid" if fully_paid else "partially_paid"
-            if fully_paid:
-                order.paid_at = timezone.now()
-            order.amount_paid = received
-            order.payment_provider = intent.provider_account
-
-            # Compute base-currency equivalent for amount_paid
-            if (
-                order.customer_currency
-                and order.customer_currency != order.base_currency
-                and order.exchange_rate_used
-            ):
-                rate = order.exchange_rate_used
-                if rate and rate != 0:
-                    order.amount_paid_base = (received.amount / rate).quantize(Decimal("0.01"))
-            else:
-                order.amount_paid_base = received.amount
 
             # Extract payment method info from provider response
             payment_method_type, payment_method_last4 = _payment_method_details(provider_data)
 
-            if payment_method_type:
-                order.payment_method_type = payment_method_type
-            if payment_method_last4:
-                order.payment_method_last4 = payment_method_last4
-
-            order.save(
-                update_fields=[
-                    "payment_status",
-                    "paid_at",
-                    "amount_paid",
-                    "amount_paid_base",
-                    "payment_provider",
-                    "payment_method_type",
-                    "payment_method_last4",
-                    "updated_at",
-                ]
-            )
-
-            # Create PaymentTransaction record
+            # Create PaymentTransaction record. Before the gift cards and store credit are
+            # collected below: they take only what the order still owes after it.
             PaymentTransaction.objects.create(
                 provider_account=intent.provider_account,
                 order=order,
@@ -1179,7 +1171,62 @@ class PaymentOrchestrationService:
                 completed_at=timezone.now(),
             )
 
-            PaymentOrchestrationService._tell_staff_if_unusual(intent, order)
+            # Gift cards and store credit are debited before the order counts as paid:
+            # paid sets off gift card issuance, licences and subscriptions. The provider's
+            # status decided this payment, and a card that cannot be charged does not undo
+            # it. The order is part paid then, for staff to collect the rest.
+            not_collected = None
+            if fully_paid:
+                had_holds = live_holds(
+                    order=order, tender_type__in=PaymentTransaction.INTERNAL_TENDERS
+                ).exists()
+                collected, not_collected = PaymentOrchestrationService._collect_tenders(order)
+                received = Money(received.amount + collected, received.currency)
+                # And what they took has to make up the rest, or it is a part payment
+                fully_paid = not_collected is None and (
+                    not had_holds or received.amount >= order.total_amount.amount
+                )
+
+            order.payment_status = "paid" if fully_paid else "partially_paid"
+            if fully_paid:
+                order.paid_at = timezone.now()
+            order.amount_paid = received
+            order.payment_provider = intent.provider_account
+            if not_collected is not None:
+                flag_not_collected(order, not_collected)
+
+            # Compute base-currency equivalent for amount_paid
+            if (
+                order.customer_currency
+                and order.customer_currency != order.base_currency
+                and order.exchange_rate_used
+            ):
+                rate = order.exchange_rate_used
+                if rate and rate != 0:
+                    order.amount_paid_base = (received.amount / rate).quantize(Decimal("0.01"))
+            else:
+                order.amount_paid_base = received.amount
+
+            if payment_method_type:
+                order.payment_method_type = payment_method_type
+            if payment_method_last4:
+                order.payment_method_last4 = payment_method_last4
+
+            order.save(
+                update_fields=[
+                    "payment_status",
+                    "paid_at",
+                    "amount_paid",
+                    "amount_paid_base",
+                    "payment_provider",
+                    "payment_method_type",
+                    "payment_method_last4",
+                    "metadata",
+                    "updated_at",
+                ]
+            )
+
+            PaymentOrchestrationService._tell_staff_if_unusual(intent, order, not_collected)
             if not fully_paid:
                 # What is left of the holds is not collected for a part payment
                 live_holds(order=order).update(status="voided")
@@ -1207,7 +1254,9 @@ class PaymentOrchestrationService:
         if expected <= 0:
             return True
         # Locked until the order is settled, so that a hold cannot be removed after it
-        # was counted and before it is collected
+        # was counted and before it is collected. Cards and wallets first, as when a hold
+        # is placed, so that the two cannot deadlock.
+        lock_what_holds_draw_on(order)
         amounts = (
             live_holds(order=order).select_for_update().values_list("settlement_amount", flat=True)
         )
@@ -1215,10 +1264,36 @@ class PaymentOrchestrationService:
         return held >= expected or received.amount + held >= order.total_amount.amount
 
     @staticmethod
-    def _tell_staff_if_unusual(intent: PaymentIntent, order: Order) -> None:
+    def _collect_tenders(order: Order) -> tuple[Decimal, Exception | None]:
+        """
+        Debit the gift cards and store credit held for an order that is being paid.
+
+        Returns what they took, in the order's currency, or the refusal that stopped them.
+        After a refusal nothing is taken from any of them. A database error is raised.
+        """
+        try:
+            with transaction.atomic():
+                captures = collect_tenders(order)
+        except DatabaseError:
+            # A lock timeout or a deadlock says nothing about the card. The confirmation
+            # rolls back as a whole, and the next check of the payment settles it.
+            raise
+        except Exception as exc:  # noqa: BLE001 - the payment stands; the order is part paid
+            logger.exception(
+                f"Could not charge the gift cards or store credit of order {order.order_number}"
+            )
+            return Decimal("0"), exc
+        return collected_amount(captures), None
+
+    @staticmethod
+    def _tell_staff_if_unusual(
+        intent: PaymentIntent, order: Order, not_collected: Exception | None = None
+    ) -> None:
         """Leave a private note on a paid order that someone has to look at."""
         reasons = []
-        if order.payment_status == "partially_paid":
+        if not_collected is not None:
+            reasons.append(not_collected_note(order, not_collected))
+        elif order.payment_status == "partially_paid":
             reasons.append(
                 _(
                     "This order is only partly paid: %(amount)s is still owed. A gift card or "

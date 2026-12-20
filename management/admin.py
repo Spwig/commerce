@@ -18,6 +18,7 @@ from django.utils.html import format_html
 from django.utils.http import content_disposition_header
 from django.utils.translation import gettext_lazy as _
 
+from core.spreadsheet_safety import safe_csv_writer
 from staff_roles.admin_gates import GatedAdminViewMixin
 from staff_roles.decorators import requires_category
 
@@ -38,8 +39,9 @@ from .models import (
 )
 from .services import SystemStatusService
 from .services.backup_service import START_WITHIN, find_backup, resume_automation
+from .services.upgrade_version import clean_upgrade_target
 from .shop_dashboard import ShopDashboardAdmin
-from .utils import DatabaseManager, DataExporter, FileManager, SystemMonitor
+from .utils import DatabaseManager, FileManager, SystemMonitor
 from .views.oauth import storage_oauth_callback, storage_oauth_initiate
 from .views.wizard import (
     StorageWizardStep1View,
@@ -129,13 +131,6 @@ def _require_perm(request, perm):
     if not request.user.has_perm(perm):
         return HttpResponseForbidden(_("You do not have permission to perform this action."))
     return None
-
-
-def _neutralize_csv_value(value):
-    """Prefix formula-leading strings so spreadsheets don't execute exported cells."""
-    if isinstance(value, str) and value[:1] in ("=", "+", "-", "@"):
-        return "'" + value
-    return value
 
 
 @admin.register(DatabaseBackup)
@@ -1357,9 +1352,19 @@ class SystemMetricsAdmin(GatedAdminViewMixin, admin.ModelAdmin):
 
         try:
             data = json.loads(request.body) if request.body else {}
+            if not isinstance(data, dict):
+                data = {}
             target_version = data.get("target_version", "latest")
         except json.JSONDecodeError:
             target_version = request.POST.get("version", "latest")
+
+        # The upgrader uses the version in a file name, the .env file and an image tag.
+        try:
+            target_version = clean_upgrade_target(target_version)
+        except ValueError:
+            return JsonResponse(
+                {"error": _("That is not a version Spwig can upgrade to.")}, status=400
+            )
 
         status = SystemStatus.get_instance()
 
@@ -1399,7 +1404,11 @@ class SystemMetricsAdmin(GatedAdminViewMixin, admin.ModelAdmin):
 
         from .tasks import run_upgrade
 
-        target_version = request.POST.get("version", "latest")
+        try:
+            target_version = clean_upgrade_target(request.POST.get("version", "latest"))
+        except ValueError:
+            messages.error(request, _("That is not a version Spwig can upgrade to."))
+            return redirect(reverse("admin:management_system_dashboard"))
         status = SystemStatus.get_instance()
 
         # Create upgrade record
@@ -1935,7 +1944,6 @@ class LogEntryAdmin(GatedAdminViewMixin, admin.ModelAdmin):
         hosted = _check_not_hosted(request)
         if hosted:
             return hosted
-        import csv
 
         export_format = request.GET.get("format", "csv")
         if export_format not in ("csv", "json"):
@@ -1985,16 +1993,16 @@ class LogEntryAdmin(GatedAdminViewMixin, admin.ModelAdmin):
             response["Content-Disposition"] = (
                 f'attachment; filename="logs_export_{timestamp_str}.csv"'
             )
-            writer = csv.writer(response)
+            writer = safe_csv_writer(response)
             writer.writerow(["timestamp", "container", "level", "message", "source"])
             for log in logs:
                 writer.writerow(
                     [
-                        _neutralize_csv_value(log.get("timestamp", "")),
-                        _neutralize_csv_value(log.get("container", "")),
-                        _neutralize_csv_value(log.get("level", "")),
-                        _neutralize_csv_value(log.get("message", "")),
-                        _neutralize_csv_value(log.get("source", "")),
+                        log.get("timestamp", ""),
+                        log.get("container", ""),
+                        log.get("level", ""),
+                        log.get("message", ""),
+                        log.get("source", ""),
                     ]
                 )
             return response
@@ -2091,11 +2099,6 @@ class ManagementAdminSite:
     def get_table_list():
         """Get list of database tables"""
         return DatabaseManager.get_table_list()
-
-    @staticmethod
-    def export_table_data(table_name, format="csv"):
-        """Export table data"""
-        return DataExporter.export_table_data(table_name, format)
 
 
 # Add management links to admin index

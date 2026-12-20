@@ -30,7 +30,7 @@
                     </option>
                     {% endfor %}
                 </select>
-                {% if language != base_language %}
+                {% if language != base_language and not owner_only %}
                 <button type="button" class="btn-edit-translation" data-action="show-translation-editor" data-language="{{ language }}">
                     <i class="fas fa-edit"></i> {% trans "Edit Translation" %}
                 </button>
@@ -46,6 +46,17 @@
             </button>
         </div>
     </div>
+
+    {% if owner_only %}
+    <div class="translation-notice info-notice">
+        <div class="notice-icon">
+            <i class="fas fa-lock"></i>
+        </div>
+        <div class="notice-content">
+            <p>{% trans "Only the store owner can change this template: its emails carry a sign-in link, an invitation or a key, which a changed template could send elsewhere." %}</p>
+        </div>
+    </div>
+    {% endif %}
 
     {% if error %}
     <div class="error-message">
@@ -67,9 +78,11 @@
                 No translation exists for this template yet. The {{ lang_name }} (base) template will be used until a translation is created.
                 {% endblocktrans %}
             </p>
+            {% if not owner_only %}
             <button type="button" class="btn-create-translation" data-action="show-translation-editor" data-language="{{ language }}">
                 <i class="fas fa-plus-circle"></i> {% trans "Create Translation" %}
             </button>
+            {% endif %}
         </div>
     </div>
     {% elif viewing_translation and translation_exists %}
@@ -103,6 +116,7 @@
             <iframe
                 src="{% url 'email_system:template_preview_html' template.id %}?language={{ language }}"
                 class="preview-iframe"
+                sandbox
                 title="{% trans 'HTML Preview' %}">
             </iframe>
         </div>

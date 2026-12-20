@@ -227,16 +227,16 @@ function updateJobCards(jobs) {
 
             <div class="list-row-card-content">
                 <h3 class="list-row-card-title">
-                    ${getJobTypeLabel(job.job_type)} Translation
+                    ${AdminUtils.escapeHtml(getJobTypeLabel(job.job_type))} Translation
                 </h3>
                 <div class="list-row-card-badges">
                     <span class="list-row-card-badge ${getStatusBadgeClass(job.status)}">
-                        ${getStatusLabel(job.status)}
+                        ${AdminUtils.escapeHtml(getStatusLabel(job.status))}
                     </span>
                     ${priorityBadge}
                     <span class="list-row-card-badge">
                         <i class="fas fa-language"></i>
-                        ${job.source_language} <i class="fas fa-arrow-right"></i> ${targetLangs}
+                        ${AdminUtils.escapeHtml(job.source_language)} <i class="fas fa-arrow-right"></i> ${AdminUtils.escapeHtml(targetLangs)}
                     </span>
                 </div>
                 <div class="list-row-card-meta">
@@ -246,7 +246,7 @@ function updateJobCards(jobs) {
                     </div>
                     <div class="list-row-card-meta-item">
                         <i class="fas fa-server"></i>
-                        <span>${job.provider || 'Auto'}</span>
+                        <span>${AdminUtils.escapeHtml(job.provider || 'Auto')}</span>
                     </div>
                     <div class="list-row-card-meta-item">
                         <i class="fas fa-clock"></i>
@@ -257,7 +257,7 @@ function updateJobCards(jobs) {
                         ? `
                     <div class="list-row-card-meta-item">
                         <i class="fas fa-user"></i>
-                        <span>${job.created_by}</span>
+                        <span>${AdminUtils.escapeHtml(job.created_by)}</span>
                     </div>`
                         : ''
                     }
@@ -566,9 +566,9 @@ function getStatusBadge(status) {
   };
 
   return `
-        <span class="status-badge status-${status}">
+        <span class="status-badge status-${AdminUtils.escapeHtml(status)}">
             <i class="fas ${icons[status] || 'fa-question'}"></i>
-            ${labels[status] || status}
+            ${AdminUtils.escapeHtml(labels[status] || status)}
         </span>
     `;
 }
@@ -579,7 +579,7 @@ function showJobDetailsModal(job) {
         <div class="job-details">
             <h3>Job #${job.id}</h3>
             <div class="detail-row">
-                <strong>Type:</strong> ${job.job_type}
+                <strong>Type:</strong> ${AdminUtils.escapeHtml(job.job_type)}
             </div>
             <div class="detail-row">
                 <strong>Status:</strong> ${getStatusBadge(job.status)}
@@ -588,10 +588,10 @@ function showJobDetailsModal(job) {
                 <strong>Progress:</strong> ${job.progress}%
             </div>
             <div class="detail-row">
-                <strong>Languages:</strong> ${job.source_language} → ${job.target_languages.join(', ')}
+                <strong>Languages:</strong> ${AdminUtils.escapeHtml(job.source_language)} → ${AdminUtils.escapeHtml(job.target_languages.join(', '))}
             </div>
             <div class="detail-row">
-                <strong>Provider:</strong> ${job.provider ? job.provider.name : 'Auto'}
+                <strong>Provider:</strong> ${AdminUtils.escapeHtml(job.provider ? job.provider.name : 'Auto')}
             </div>
             <div class="detail-row">
                 <strong>Created:</strong> ${new Date(job.created_at).toLocaleString()}
@@ -618,7 +618,7 @@ function showJobDetailsModal(job) {
               job.error_message
                 ? `
                 <div class="detail-row error">
-                    <strong>Error:</strong> ${job.error_message}
+                    <strong>Error:</strong> ${AdminUtils.escapeHtml(job.error_message)}
                 </div>
             `
                 : ''

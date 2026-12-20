@@ -5,6 +5,9 @@ Guest checkout previously created a new User for every order, even with the
 same email. This command consolidates those duplicates so each email has a
 single canonical guest user with all orders linked to it.
 
+Only real guests take part: a guest_ username and no password. An account someone
+can sign in to is never merged into, or deleted, whatever its username.
+
 Usage:
     python manage.py merge_duplicate_guests              # Dry-run (default)
     python manage.py merge_duplicate_guests --execute     # Actually merge
@@ -20,7 +23,7 @@ User = get_user_model()
 
 
 class Command(BaseCommand):
-    help = "Find and merge duplicate guest users (same email, multiple guest_ accounts)"
+    help = "Find and merge duplicate guest users (same email, several passwordless guest_ accounts)"
 
     def add_arguments(self, parser):
         parser.add_argument(
@@ -38,6 +41,7 @@ class Command(BaseCommand):
 
     def handle(self, *args, **options):
         from accounts.services.account_creation_service import AccountCreationService
+        from accounts.services.guest_accounts import guest_accounts
 
         execute = options["execute"]
         target_email = options["email"]
@@ -54,17 +58,14 @@ class Command(BaseCommand):
                 self.stderr.write(self.style.ERROR("--email requires a non-empty email address."))
                 return
             guest_groups = (
-                User.objects.filter(
-                    username__startswith="guest_",
-                    email__iexact=normalized,
-                )
+                guest_accounts(User.objects.filter(email__iexact=normalized))
                 .values(email_normalized=Lower("email"))
                 .annotate(count=Count("id"))
                 .filter(count__gt=1)
             )
         else:
             guest_groups = (
-                User.objects.filter(username__startswith="guest_")
+                guest_accounts()
                 .exclude(email__isnull=True)
                 .exclude(email="")
                 .values(email_normalized=Lower("email"))
@@ -87,9 +88,7 @@ class Command(BaseCommand):
             count = group["count"]
 
             guests = list(
-                User.objects.filter(email__iexact=email, username__startswith="guest_").order_by(
-                    "-date_joined"
-                )
+                guest_accounts(User.objects.filter(email__iexact=email)).order_by("-date_joined")
             )
 
             canonical = guests[0]

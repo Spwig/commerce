@@ -8,6 +8,7 @@ not just specific apps like page_builder. Models must have a JSONField named 'tr
 
 import json
 import logging
+import re
 from datetime import datetime
 
 from django.apps import apps
@@ -119,6 +120,82 @@ def _get_model_instance(request, model_type: str, object_id: int, action: str = 
         )
     except LookupError:
         return None, JsonResponse({"error": f"Model {model_type} not found"}, status=404)
+
+
+# Fields translated by editors that do not go through TranslatableAdminMixin
+# (the page form, the visual form builder), keyed by "app_label.model_name".
+EDITOR_TRANSLATABLE_FIELDS = {
+    "page_builder.page": ("title", "meta_title", "meta_description", "meta_keywords"),
+    "form_builder.formfield": ("label", "placeholder", "help_text"),
+    "form_builder.formstep": ("title", "description", "next_button_text", "back_button_text"),
+}
+
+# List-of-objects JSON fields translated item by item ("features.0.title"): only
+# the declared parent and sub-field names are accepted, with a numeric index.
+NESTED_TRANSLATABLE_FIELDS = {
+    "affiliate.affiliatesettings": {
+        "features": ("title", "description"),
+        "steps": ("title", "description"),
+    },
+}
+_NESTED_KEY = re.compile(r"^([a-z_]+)\.(\d{1,3})\.([a-z_]+)$")
+
+
+def is_declared_translatable_field(model_class, field_key, request=None, obj=None) -> bool:
+    """Whether ``field_key`` is a declared translatable field, or a declared nested item key."""
+    if field_key in declared_translatable_fields(model_class, request, obj):
+        return True
+    label = model_class._meta.label_lower
+    match = _NESTED_KEY.match(field_key)
+    if match:
+        parent, _index, sub = match.groups()
+        return sub in NESTED_TRANSLATABLE_FIELDS.get(label, {}).get(parent, ())
+    return False
+
+
+def declared_translatable_fields(model_class, request=None, obj=None) -> set:
+    """The fields a model declares as translatable, on the model or on its admin."""
+    from django.contrib import admin
+
+    declared = set(getattr(model_class, "translatable_fields", None) or [])
+    declared |= set(EDITOR_TRANSLATABLE_FIELDS.get(model_class._meta.label_lower, ()))
+    model_admin = admin.site._registry.get(model_class)
+    if model_admin is not None:
+        getter = getattr(model_admin, "get_translatable_fields", None)
+        if getter is not None and request is not None:
+            declared |= set(getter(request, obj) or [])
+        else:
+            declared |= set(getattr(model_admin, "translatable_fields", None) or [])
+    return declared
+
+
+def refuse_field_write(request, instance, field_key):
+    """A 403/400 response if this user may not write ``field_key`` of ``instance``, else None.
+
+    Only a model's declared translatable fields may be written, the owner-only Site
+    Settings fields and a custom widget's HTML need the store owner, and nothing else
+    is reachable through the translation API.
+    """
+    from core.admin import SiteSettingsAdmin
+    from core.custom_code import can_edit_custom_code
+    from core.models import SiteSettings
+
+    owner = can_edit_custom_code(request.user)
+    if isinstance(instance, SiteSettings) and field_key in SiteSettingsAdmin.OWNER_ONLY_FIELDS:
+        if not owner:
+            return JsonResponse({"error": "Only the store owner can change this"}, status=403)
+    from design.header_footer_models import Widget
+    from design.services.custom_widgets import CUSTOM_WIDGET_TYPE
+
+    if isinstance(instance, Widget) and instance.widget_type == CUSTOM_WIDGET_TYPE and not owner:
+        return JsonResponse(
+            {"error": "Only the store owner can change a custom widget"}, status=403
+        )
+    if not is_declared_translatable_field(instance.__class__, field_key, request, instance):
+        return JsonResponse(
+            {"error": f"Field {field_key} is not a translatable field of this model"}, status=400
+        )
+    return None
 
 
 def _get_translation_utils():
@@ -269,6 +346,10 @@ def translate_generic_field(request, model_type, object_id, field_key):
         instance, error = _get_model_instance(request, model_type, object_id)
         if error:
             return error
+
+        refusal = refuse_field_write(request, instance, field_key)
+        if refusal:
+            return refusal
 
         # Get translation utilities
         utils = _get_translation_utils()
@@ -510,6 +591,10 @@ def save_generic_translations(request, model_type, object_id, field_key):
         if error:
             return error
 
+        refusal = refuse_field_write(request, instance, field_key)
+        if refusal:
+            return refusal
+
         # Check if field is rich text (HTML) field
         is_html_field = _is_richtext_field(instance.__class__, field_key)
 
@@ -633,6 +718,10 @@ def save_field_value(request, model_type, object_id, field_key):
         if error:
             return error
 
+        refusal = refuse_field_write(request, instance, field_key)
+        if refusal:
+            return refusal
+
         # Only editable text fields: this saves source text before translating it,
         # and must not become a way to set prices, flags or relations.
         try:
@@ -652,9 +741,24 @@ def save_field_value(request, model_type, object_id, field_key):
         is_html_field = _is_richtext_field(instance.__class__, field_key)
         sanitized_value = _sanitize_if_html(value, is_html_field)
 
-        # Save the field value
+        # Save the field value, validated, and audit a change to the store's addresses
+        from django.core.exceptions import ValidationError
+
+        from core.models import SiteSettings
+        from core.services.site_address import record_address_change, snapshot_addresses
+
+        before = snapshot_addresses(instance) if isinstance(instance, SiteSettings) else None
         setattr(instance, field_key, sanitized_value)
+        try:
+            instance.full_clean(
+                exclude=[f.name for f in instance._meta.concrete_fields if f.name != field_key],
+                validate_unique=False,
+            )
+        except ValidationError as exc:
+            return JsonResponse({"error": "; ".join(exc.messages)}, status=400)
         instance.save(update_fields=[field_key])
+        if before is not None:
+            record_address_change(before, snapshot_addresses(instance), request.user)
 
         logger.info(f"Saved field value for {model_type}:{object_id}.{field_key}")
 

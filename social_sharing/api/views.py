@@ -27,6 +27,7 @@ from core.api.throttling import (
     AuthenticatedUserThrottle,
     SocialTrackingThrottle,
 )
+from core.client_ip import client_ip
 from social_sharing.api.serializers import TrackShareSerializer
 from social_sharing.models import ShareCount, SocialShare
 
@@ -34,13 +35,8 @@ logger = logging.getLogger(__name__)
 
 
 def _get_client_ip(request):
-    """Extract client IP from request headers"""
-    x_forwarded_for = request.META.get("HTTP_X_FORWARDED_FOR")
-    if x_forwarded_for:
-        ip = x_forwarded_for.split(",")[0].strip()
-    else:
-        ip = request.META.get("REMOTE_ADDR")
-    return ip
+    """The visitor's IP address (core.client_ip), never one a header claims."""
+    return client_ip(request)
 
 
 def _detect_device_type(user_agent):
@@ -299,15 +295,12 @@ def track_share_anonymous(request):
     Accepts the same payload as `track_share` but stores `user=None`.
     Rate-limited strictly (20/hour per IP) to prevent spam.
 
-    **Deployment note — trusted proxy requirement:**
-        Rate limiting is based on the visitor's IP address. The IP is
-        extracted from `HTTP_X_FORWARDED_FOR` (first hop) or `REMOTE_ADDR`.
-        This is only safe when the backend is deployed behind a trusted
-        reverse proxy (nginx, Cloudflare, ELB) that overwrites
-        `X-Forwarded-For` with the real client IP. If the backend is
-        exposed directly to the internet without such a proxy, attackers
-        can spoof the header to bypass rate limits. Self-hosted
-        installations MUST deploy behind a trusted proxy.
+    **Visitor address:**
+        Rate limiting is based on the visitor's IP address, as
+        core.client_ip works it out: X-Real-IP only from the store's own
+        proxy, CF-Connecting-IP only from Cloudflare when the store is
+        behind it. X-Forwarded-For is never read, so a made-up header is
+        not a new visitor.
 
     **Validation layering** (defense in depth):
         1. `TrackShareSerializer.is_valid()` — URL validator, platform

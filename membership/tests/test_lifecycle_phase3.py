@@ -20,6 +20,15 @@ def paid_tier_plan(db):
     return tier, plan
 
 
+def _paid_subscription(plan, **kwargs):
+    """A subscription whose first order was paid: only paid ones grant a membership."""
+    from tests.factories import CustomerSubscriptionFactory, OrderFactory
+
+    return CustomerSubscriptionFactory(
+        plan=plan, originating_order=OrderFactory(payment_status="paid"), **kwargs
+    )
+
+
 # --- subscription lifecycle sync (post_save signal) -----------------------
 
 
@@ -34,10 +43,8 @@ def test_tier_for_subscription_resolves_paid_tier(paid_tier_plan):
 
 @pytest.mark.django_db
 def test_active_subscription_grants_membership(paid_tier_plan):
-    from tests.factories import CustomerSubscriptionFactory
-
     tier, plan = paid_tier_plan
-    sub = CustomerSubscriptionFactory(plan=plan, status="active")
+    sub = _paid_subscription(plan, status="active")
 
     membership = Membership.objects.filter(customer=sub.user).first()
     assert membership is not None
@@ -49,10 +56,8 @@ def test_active_subscription_grants_membership(paid_tier_plan):
 
 @pytest.mark.django_db
 def test_cancelled_subscription_expires_membership(paid_tier_plan):
-    from tests.factories import CustomerSubscriptionFactory
-
     _tier, plan = paid_tier_plan
-    sub = CustomerSubscriptionFactory(plan=plan, status="active")
+    sub = _paid_subscription(plan, status="active")
     assert Membership.objects.get(customer=sub.user).is_active_member
 
     sub.status = "canceled"
@@ -62,10 +67,8 @@ def test_cancelled_subscription_expires_membership(paid_tier_plan):
 
 @pytest.mark.django_db
 def test_expired_subscription_expires_membership(paid_tier_plan):
-    from tests.factories import CustomerSubscriptionFactory
-
     _tier, plan = paid_tier_plan
-    sub = CustomerSubscriptionFactory(plan=plan, status="active")
+    sub = _paid_subscription(plan, status="active")
     sub.status = "expired"
     sub.save()
     assert not Membership.objects.get(customer=sub.user).is_active_member
@@ -73,10 +76,8 @@ def test_expired_subscription_expires_membership(paid_tier_plan):
 
 @pytest.mark.django_db
 def test_paused_subscription_revokes_membership(paid_tier_plan):
-    from tests.factories import CustomerSubscriptionFactory
-
     _tier, plan = paid_tier_plan
-    sub = CustomerSubscriptionFactory(plan=plan, status="active")
+    sub = _paid_subscription(plan, status="active")
     assert Membership.objects.get(customer=sub.user).is_active_member
     sub.status = "paused"
     sub.save()
@@ -103,10 +104,8 @@ def test_non_membership_subscription_grants_nothing(db):
 
 @pytest.mark.django_db
 def test_sync_is_idempotent_no_duplicate_grants(paid_tier_plan):
-    from tests.factories import CustomerSubscriptionFactory
-
     _tier, plan = paid_tier_plan
-    sub = CustomerSubscriptionFactory(plan=plan, status="active")
+    sub = _paid_subscription(plan, status="active")
     sub.save()  # a second billing-cycle-style save
     sub.save()
     assert Membership.objects.filter(customer=sub.user).count() == 1

@@ -1482,7 +1482,7 @@
                     <strong>{% trans "Payment Past Due:" %}</strong>
                     {% trans "Your payment has failed. Please update your billing information to avoid service interruption." %}
                 </div>
-                <a href="https://spwig.com/en/account/subscription/update-payment/" class="license-banner-action" target="_blank" rel="noopener">
+                <a href="{{ license_status.hosting_urls.update_payment }}" class="license-banner-action" target="_blank" rel="noopener">
                     <i class="fas fa-external-link-alt"></i>
                     {% trans "Update Billing" %}
                 </a>
@@ -1496,7 +1496,7 @@
                     <strong>{% trans "Grace Period Active:" %}</strong>
                     {% trans "Your subscription is past due. Service will be suspended soon if payment is not resolved." %}
                 </div>
-                <a href="https://spwig.com/en/account/subscription/update-payment/" class="license-banner-action" target="_blank" rel="noopener">
+                <a href="{{ license_status.hosting_urls.update_payment }}" class="license-banner-action" target="_blank" rel="noopener">
                     <i class="fas fa-external-link-alt"></i>
                     {% trans "Resolve Now" %}
                 </a>
@@ -1510,7 +1510,7 @@
                     <strong>{% trans "Account Suspended:" %}</strong>
                     {% trans "Your subscription is suspended. Your store is in read-only mode. Contact support to restore access." %}
                 </div>
-                <a href="https://spwig.com/en/account/subscription/" class="license-banner-action" target="_blank" rel="noopener">
+                <a href="{{ license_status.hosting_urls.reactivate }}" class="license-banner-action" target="_blank" rel="noopener">
                     <i class="fas fa-external-link-alt"></i>
                     {% trans "Restore Account" %}
                 </a>
@@ -1524,7 +1524,7 @@
                     <strong>{% trans "Read-Only Mode:" %}</strong>
                     {% trans "Your store is in read-only mode. Changes cannot be made until your account status is resolved." %}
                 </div>
-                <a href="https://spwig.com/en/account/subscription/" class="license-banner-action" target="_blank" rel="noopener">
+                <a href="{{ license_status.hosting_urls.detail }}" class="license-banner-action" target="_blank" rel="noopener">
                     <i class="fas fa-external-link-alt"></i>
                     {% trans "Manage Account" %}
                 </a>
@@ -1538,7 +1538,7 @@
                     <strong>{% trans "Account Cancelled:" %}</strong>
                     {% trans "Your subscription has been cancelled. Your store will be archived soon." %}
                 </div>
-                <a href="https://spwig.com/en/account/subscription/" class="license-banner-action" target="_blank" rel="noopener">
+                <a href="{{ license_status.hosting_urls.reactivate }}" class="license-banner-action" target="_blank" rel="noopener">
                     <i class="fas fa-external-link-alt"></i>
                     {% trans "Reactivate" %}
                 </a>

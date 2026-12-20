@@ -310,7 +310,7 @@ class GeoIPProviderAdmin(admin.ModelAdmin):
 
     def update_database(self, request, queryset):
         """Admin action to update provider databases"""
-        import requests as http_requests
+        from core.outbound_http import fetch_public_url
 
         updated = 0
         errors = []
@@ -322,8 +322,10 @@ class GeoIPProviderAdmin(admin.ModelAdmin):
                 continue
 
             try:
-                response = http_requests.head(
-                    provider.database_url, timeout=10, allow_redirects=True
+                # Public addresses only, pinned to the checked address, every
+                # redirect hop checked again.
+                response = fetch_public_url(
+                    "HEAD", provider.database_url, timeout=10, max_redirects=5
                 )
                 if response.status_code == 200:
                     provider.last_update = timezone.now()

@@ -103,10 +103,9 @@ Guest checkout creates temporary accounts with auto-generated usernames starting
 - Have a random password (guest cannot log in unless they convert to registered)
 - Are excluded from customer analytics by default
 
-Guests can convert to registered customers by:
-1. Creating an account on the storefront with the same email
-2. Verifying their email address
-3. System merges the guest order history into the new registered account
+Usernames starting with `guest_` (or `pos_walkin_`, used for till walk-ins), in any letter case, are reserved for accounts the store makes itself. Nobody can register one, and a new account whose email address starts with one of those prefixes gets a `user_` username instead. An account that can sign in with a password or a social login is never treated as a guest, whatever its username.
+
+Guests become registered customers through the link in the emails the store sends to their address. Their orders are never attached to an account that already has a password: such an account is told it is already registered, and the guest's orders stay with the guest record. Registering a new account with an email address that is already used (in any letter case) is refused.
 
 Manage guest conversion settings at **Settings > Checkout > Guest Checkout**.
 

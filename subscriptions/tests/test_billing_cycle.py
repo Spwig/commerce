@@ -66,7 +66,7 @@ def test_failed_charge_moves_subscription_to_past_due():
     assert "declined" in (log.error_message or "").lower()
 
 
-def test_subscription_not_yet_due_is_skipped_and_returns_latest_log():
+def test_subscription_not_yet_due_is_skipped_and_returns_nothing():
     now = timezone.now()
     subscription = CustomerSubscriptionFactory(
         billing_cycle_count=1,
@@ -74,14 +74,13 @@ def test_subscription_not_yet_due_is_skipped_and_returns_latest_log():
         current_period_end=now + timedelta(days=30),
         next_billing_date=now + timedelta(days=30),  # still in the future
     )
-    prior_log = BillingCycleLogFactory(
-        subscription=subscription, cycle_number=1, status="successful"
-    )
+    BillingCycleLogFactory(subscription=subscription, cycle_number=1, status="successful")
 
     result = _manager_for(subscription).process_billing_cycle(subscription)
 
-    # No new charge, no new log — the pre-existing log is returned as-is.
-    assert result.id == prior_log.id
+    # No new charge, no new log — and None, so the sweep doesn't announce the earlier
+    # payment again
+    assert result is None
     assert subscription.billing_logs.count() == 1
     subscription.refresh_from_db()
     assert subscription.billing_cycle_count == 1

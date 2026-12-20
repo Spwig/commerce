@@ -11,6 +11,7 @@ from django.core.cache import cache
 from django.http import JsonResponse
 from django.views.decorators.http import require_http_methods
 
+from page_builder.decorators import require_json_body
 from page_builder.models import Element
 from page_builder.translation_utils import (
     TranslationFallbackHandler,
@@ -51,6 +52,7 @@ def translation_health(request):
 @staff_member_required
 @requires_category_access("content")
 @require_http_methods(["POST"])
+@require_json_body
 def translate_element(request):
     """
     Translate a page builder element to specified languages.
@@ -281,6 +283,7 @@ def translate_element(request):
 @staff_member_required
 @requires_category_access("content")
 @require_http_methods(["POST"])
+@require_json_body
 def save_element_translations(request, element_id):
     """
     Save translations for an element.
@@ -369,6 +372,7 @@ def element_translation_status(request, element_id):
 @staff_member_required
 @requires_category_access("content")
 @require_http_methods(["POST"])
+@require_json_body(optional=True)
 def clear_element_translations(request, element_id):
     """
     Clear all translations for an element.
@@ -393,6 +397,7 @@ def clear_element_translations(request, element_id):
 @staff_member_required
 @requires_category_access("content")
 @require_http_methods(["POST"])
+@require_json_body
 def schedule_page_translation(request):
     """
     Schedule translation for an entire page.

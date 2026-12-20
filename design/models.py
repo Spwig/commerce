@@ -199,6 +199,34 @@ class DesignToken(models.Model):
     def __str__(self):
         return f"{self.name}: {self.value} ({self.get_source_display()})"
 
+    def value_problem(self):
+        """Why the value can't be written into a stylesheet, or None when it can.
+
+        A theme colour (``theme-color-…``, from a theme's or the branding's colours) must
+        be a colour; any other token a plain CSS value. The kind goes by the name, which
+        says where the token came from, not by ``token_type``, which is only guessed from
+        it for most tokens (a ``shadow-hover`` is no colour).
+        """
+        from design.services.token_validation import token_value_problem
+
+        kind = "colour" if (self.name or "").startswith("theme-color-") else "any"
+        return token_value_problem(self.value, kind)
+
+    def clean(self):
+        """Refuse a value that isn't a plain CSS value."""
+        from django.core.exceptions import ValidationError
+
+        super().clean()
+        if problem := self.value_problem():
+            raise ValidationError({"value": _("The value %(problem)s.") % {"problem": problem}})
+
+    def save(self, *args, **kwargs):
+        # The value is written into the store's CSS and every email's: a plain value only
+        update_fields = kwargs.get("update_fields")
+        if (update_fields is None or "value" in update_fields) and self.value_problem():
+            self.clean()
+        super().save(*args, **kwargs)
+
     def __repr__(self):
         return f"<DesignToken: {self.name} priority={self.priority_level} source={self.source}>"
 
@@ -809,7 +837,8 @@ class ComponentStore(models.Model):
         """
         from .component_signer import get_component_signer
 
-        signer = get_component_signer()
+        # Signing is the one action allowed to create the key pair.
+        signer = get_component_signer(create_keys=True)
         return signer.sign_component(self)
 
 

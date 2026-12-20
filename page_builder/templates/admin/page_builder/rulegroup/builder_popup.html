@@ -1,9 +1,10 @@
-{% load i18n static core_extras %}
+{% load i18n static core_extras script_json %}
 <!DOCTYPE html>
-<html lang="{{ LANGUAGE_CODE|default:'en' }}" dir="{{ LANGUAGE_BIDI|yesno:'rtl,ltr' }}">
+<html lang="{{ LANGUAGE_CODE|default:'en' }}" dir="{{ LANGUAGE_BIDI|yesno:'rtl,ltr' }}" data-theme="{{ admin_theme|default:'light' }}">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="csrf-token" content="{{ csrf_token }}">
     <title>{{ title }}</title>
 
     <!-- Favicon -->
@@ -15,11 +16,20 @@
     <!-- SortableJS -->
     <script src="{% static 'core/vendor/js/sortable.min.js' %}"></script>
 
+    <!-- Core Admin Theme and Base Styles (AdminModal dialogs use them) -->
+    <link rel="stylesheet" href="{% static 'core/admin/css/themes/light.css' %}">
+    <link rel="stylesheet" href="{% static 'core/admin/css/themes/dark.css' %}">
+    <link rel="stylesheet" href="{% static 'core/admin/css/admin-base.css' %}">
+
+    <!-- Admin dialogs and toasts (AdminModal), which this page's scripts use -->
+    <link rel="stylesheet" href="{% static 'core/admin/css/admin-toast.css' %}">
+    <script src="{% static 'core/admin/js/admin-modal.js' %}"></script>
+
     <!-- Rule Builder CSS -->
     <link rel="stylesheet" href="{% static 'page_builder/css/rule-builder.css' %}">
     <link rel="stylesheet" href="{% static 'page_builder/admin/css/rule-builder-popup.css' %}">
 </head>
-<body>
+<body data-theme="{{ admin_theme|default:'light' }}">
     <div class="rule-builder-popup" id="ruleBuilderPopup">
         <!-- Header -->
         <div class="popup-header">
@@ -139,8 +149,8 @@
     <script type="application/json" id="rule-builder-popup-config">
     {
         "groupId": {{ rule_group.id|default:"null" }},
-        "ruleTypes": {{ rule_types_json|safe }},
-        "operators": {{ operators_json|safe }},
+        "ruleTypes": {{ rule_types_json|script_json }},
+        "operators": {{ operators_json|script_json }},
         "isPopup": true,
         "apiUrls": {
             "ruleGroups": "/api/page-builder/rule-groups/",

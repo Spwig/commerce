@@ -78,7 +78,7 @@
             document.getElementById('translate-all-body').innerHTML =
               '<div class="translate-all-error"><i class="fas fa-exclamation-circle"></i>' +
               '<p>' +
-              (data.error || 'Failed to calculate estimate') +
+              AdminUtils.escapeHtml(data.error || 'Failed to calculate estimate') +
               '</p></div>';
           }
         })
@@ -86,7 +86,7 @@
           document.getElementById('translate-all-body').innerHTML =
             '<div class="translate-all-error"><i class="fas fa-exclamation-circle"></i>' +
             '<p>Error: ' +
-            err.message +
+            AdminUtils.escapeHtml(err.message) +
             '</p></div>';
         });
     },
@@ -108,7 +108,12 @@
       html += '</tr></thead><tbody>';
       for (let i = 0; i < data.content_types.length; i++) {
         const ct = data.content_types[i];
-        html += '<tr><td><i class="' + ct.icon + '"></i> ' + ct.label + '</td>';
+        html +=
+          '<tr><td><i class="' +
+          AdminUtils.escapeHtml(ct.icon) +
+          '"></i> ' +
+          AdminUtils.escapeHtml(ct.label) +
+          '</td>';
         html += '<td>' + ct.missing_fields + '</td>';
         html += '<td>' + ct.jobs + '</td></tr>';
       }
@@ -169,8 +174,10 @@
       html += '<p class="translate-all-progress__text" id="ta-progress-text">Starting...</p>';
       html +=
         '<p class="translate-all-progress__tip"><i class="fas fa-info-circle"></i> You can close this dialog. Jobs will continue in the background. <a href="' +
-        ((document.getElementById('translations-config') || document.body).dataset.jobsUrl ||
-          '/admin/translations/translation-jobs/') +
+        AdminUtils.escapeHtml(
+          (document.getElementById('translations-config') || document.body).dataset.jobsUrl ||
+            '/admin/translations/translation-jobs/'
+        ) +
         '">View Jobs</a></p>';
       html += '</div>';
       document.getElementById('translate-all-body').innerHTML = html;

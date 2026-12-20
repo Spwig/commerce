@@ -37,12 +37,18 @@ class FormBuilder {
   }
 
   /**
-   * Safely escape HTML to prevent XSS
+   * Safely escape HTML to prevent XSS. Escapes quotes too, so the result is
+   * safe inside quoted attribute values. (This standalone page does not load
+   * the shared admin helpers.)
    */
   escapeHtml(str) {
-    const div = document.createElement('div');
-    div.textContent = str;
-    return div.innerHTML;
+    if (str === null || str === undefined) return '';
+    return String(str)
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;')
+      .replace(/'/g, '&#39;');
   }
 
   /**
@@ -514,7 +520,7 @@ class FormBuilder {
     // Update type badge
     document.getElementById('field-type-badge').innerHTML = `
             <i class="fas ${typeInfo.icon || 'fa-question'}"></i>
-            <span id="field-type-name">${typeInfo.name || field.field_type}</span>
+            <span id="field-type-name">${this.escapeHtml(typeInfo.name || field.field_type)}</span>
         `;
 
     // Content tab
@@ -822,7 +828,7 @@ class FormBuilder {
             <div class="field-content" onclick="formBuilder.selectField(${field.id})">
                 ${this.getFieldPreviewHTML(field)}
             </div>
-            <div class="width-indicator">${field.width}</div>
+            <div class="width-indicator">${this.escapeHtml(field.width)}</div>
         `;
 
     container.appendChild(wrapper);
@@ -850,7 +856,7 @@ class FormBuilder {
     }
 
     const stepIndex = this.steps.indexOf(step) + 1;
-    return `<span class="step-badge" title="Step ${stepIndex}: ${step.title}">
+    return `<span class="step-badge" title="Step ${stepIndex}: ${this.escapeHtml(step.title)}">
             <i class="fas fa-layer-group"></i> ${stepIndex}
         </span>`;
   }
@@ -908,7 +914,7 @@ class FormBuilder {
     if (!isLayout || field.field_type === 'heading') {
       if (field.field_type !== 'heading') {
         preview += `<label class="field-label-preview">
-                    ${field.label}
+                    ${this.escapeHtml(field.label)}
                     ${field.is_required ? '<span class="required-star">*</span>' : ''}
                 </label>`;
       }
@@ -921,15 +927,15 @@ class FormBuilder {
       case 'phone':
       case 'url':
         preview += `<input type="${field.field_type === 'url' ? 'url' : field.field_type}"
-                    class="field-input-preview" placeholder="${field.placeholder || ''}" disabled>`;
+                    class="field-input-preview" placeholder="${this.escapeHtml(field.placeholder || '')}" disabled>`;
         break;
 
       case 'textarea':
-        preview += `<textarea class="field-input-preview" placeholder="${field.placeholder || ''}" rows="3" disabled></textarea>`;
+        preview += `<textarea class="field-input-preview" placeholder="${this.escapeHtml(field.placeholder || '')}" rows="3" disabled></textarea>`;
         break;
 
       case 'number':
-        preview += `<input type="number" class="field-input-preview" placeholder="${field.placeholder || '0'}" disabled>`;
+        preview += `<input type="number" class="field-input-preview" placeholder="${this.escapeHtml(field.placeholder || '0')}" disabled>`;
         break;
 
       case 'date':
@@ -947,8 +953,8 @@ class FormBuilder {
       case 'select':
         const selectOptions = field.options || [];
         preview += `<select class="field-input-preview" disabled>
-                    <option value="">${field.placeholder || 'Select...'}</option>
-                    ${selectOptions.map(opt => `<option>${opt.label}</option>`).join('')}
+                    <option value="">${this.escapeHtml(field.placeholder || 'Select...')}</option>
+                    ${selectOptions.map(opt => `<option>${this.escapeHtml(opt.label)}</option>`).join('')}
                 </select>`;
         break;
 
@@ -960,7 +966,7 @@ class FormBuilder {
                         (opt, i) => `
                         <label class="radio-label-preview">
                             <input type="radio" name="preview_${field.id}" disabled>
-                            <span>${opt.label}</span>
+                            <span>${this.escapeHtml(opt.label)}</span>
                         </label>
                     `
                       )
@@ -971,7 +977,7 @@ class FormBuilder {
       case 'checkbox':
         preview += `<label class="checkbox-label-preview">
                     <input type="checkbox" disabled>
-                    <span>${field.placeholder || field.label}</span>
+                    <span>${this.escapeHtml(field.placeholder || field.label)}</span>
                 </label>`;
         break;
 
@@ -983,7 +989,7 @@ class FormBuilder {
                         opt => `
                         <label class="checkbox-label-preview">
                             <input type="checkbox" disabled>
-                            <span>${opt.label}</span>
+                            <span>${this.escapeHtml(opt.label)}</span>
                         </label>
                     `
                       )
@@ -1042,7 +1048,7 @@ class FormBuilder {
         preview += `<div class="file-upload-preview">
                     <i class="fas fa-cloud-upload-alt"></i>
                     <span>Click or drag files to upload</span>
-                    ${field.file_config?.max_size_mb ? `<small>Max size: ${field.file_config.max_size_mb}MB</small>` : ''}
+                    ${field.file_config?.max_size_mb ? `<small>Max size: ${this.escapeHtml(field.file_config.max_size_mb)}MB</small>` : ''}
                 </div>`;
         break;
 
@@ -1058,20 +1064,20 @@ class FormBuilder {
       case 'hidden':
         preview += `<div class="hidden-field-preview">
                     <i class="fas fa-eye-slash"></i>
-                    <span>Hidden field (${field.field_name})</span>
-                    ${field.default_value ? `<small>Value: ${field.default_value}</small>` : ''}
+                    <span>Hidden field (${this.escapeHtml(field.field_name)})</span>
+                    ${field.default_value ? `<small>Value: ${this.escapeHtml(field.default_value)}</small>` : ''}
                 </div>`;
         break;
 
       case 'heading':
-        preview += `<h3 class="heading-preview">${field.label}</h3>`;
+        preview += `<h3 class="heading-preview">${this.escapeHtml(field.label)}</h3>`;
         if (field.help_text) {
-          preview += `<p class="heading-description-preview">${field.help_text}</p>`;
+          preview += `<p class="heading-description-preview">${this.escapeHtml(field.help_text)}</p>`;
         }
         break;
 
       case 'paragraph':
-        preview += `<div class="paragraph-preview">${field.label}</div>`;
+        preview += `<div class="paragraph-preview">${this.escapeHtml(field.label)}</div>`;
         break;
 
       case 'divider':
@@ -1079,12 +1085,12 @@ class FormBuilder {
         break;
 
       default:
-        preview += `<input type="text" class="field-input-preview" placeholder="${field.placeholder || ''}" disabled>`;
+        preview += `<input type="text" class="field-input-preview" placeholder="${this.escapeHtml(field.placeholder || '')}" disabled>`;
     }
 
     // Help text (except for layout elements)
     if (field.help_text && !isLayout) {
-      preview += `<span class="field-help-preview">${field.help_text}</span>`;
+      preview += `<span class="field-help-preview">${this.escapeHtml(field.help_text)}</span>`;
     }
 
     return preview;
@@ -1304,7 +1310,7 @@ class FormBuilder {
         (step, index) => `
             <button class="step-tab ${index === 0 ? 'active' : ''}" data-step-id="${step.id}">
                 <span class="step-tab-number">${index + 1}</span>
-                <span class="step-tab-title">${step.title}</span>
+                <span class="step-tab-title">${this.escapeHtml(step.title)}</span>
             </button>
         `
       )
@@ -1315,9 +1321,9 @@ class FormBuilder {
     listContainer.innerHTML = this.steps
       .map(
         (step, index) => `
-            <div class="step-item ${index === 0 ? 'active' : ''}" data-step-id="${step.id}" data-step-order="${step.order}">
+            <div class="step-item ${index === 0 ? 'active' : ''}" data-step-id="${step.id}" data-step-order="${this.escapeHtml(step.order)}">
                 <span class="step-number">${index + 1}</span>
-                <span class="step-title">${step.title}</span>
+                <span class="step-title">${this.escapeHtml(step.title)}</span>
                 <div class="step-actions">
                     <button class="step-btn" onclick="formBuilder.editStep(${step.id})" title="Edit">
                         <i class="fas fa-edit"></i>
@@ -1338,7 +1344,7 @@ class FormBuilder {
     const stepSelect = document.getElementById('prop-step');
     stepSelect.innerHTML = `
             <option value="">All Steps (Single Page)</option>
-            ${this.steps.map(s => `<option value="${s.id}">${s.title}</option>`).join('')}
+            ${this.steps.map(s => `<option value="${s.id}">${this.escapeHtml(s.title)}</option>`).join('')}
         `;
   }
 
@@ -1981,7 +1987,7 @@ class FormBuilder {
               badge.innerHTML = 'Saved';
             }
             if (textarea) {
-              textarea.setAttribute('data-original-value', self.escapeHtml(textarea.value));
+              textarea.setAttribute('data-original-value', textarea.value);
               existingTranslations[lang] = textarea.value;
             }
           });
@@ -2032,9 +2038,9 @@ class FormBuilder {
         if (response.status === 202 && result.recommend_schedule) {
           recommendationEl.innerHTML =
             '<div style="padding: 12px; background: var(--blue-subtle); border-left: 3px solid var(--blue-accent); color: var(--body-fg); border-radius: 4px;"><strong><i class="fas fa-clock"></i> Heavy Workload Detected</strong><br>' +
-            result.reason +
+            self.escapeHtml(result.reason) +
             '<br><em>Estimated time: ' +
-            result.estimated_time +
+            self.escapeHtml(result.estimated_time) +
             '</em><br><button data-action="te-translate-anyway" style="margin-top: 8px; padding: 6px 12px; background: var(--button-bg); color: var(--button-fg); border: none; border-radius: 4px; cursor: pointer;"><i class="fas fa-bolt"></i> Translate Anyway</button></div>';
           recommendationEl
             .querySelector('[data-action="te-translate-anyway"]')
@@ -2133,7 +2139,7 @@ class FormBuilder {
         console.error('Translation error:', error);
         recommendationEl.innerHTML =
           '<div style="color: var(--error-color);"><i class="fas fa-exclamation-triangle"></i> ' +
-          error.message +
+          self.escapeHtml(error.message) +
           '</div>';
         AdminModal.alert({ message: 'Translation failed: ' + error.message, type: 'error' });
         applyBtn.disabled = false;
@@ -2242,13 +2248,13 @@ class FormBuilder {
                         </label>
                     </div>
                     <div class="rule-info">
-                        <div class="rule-name">${rule.name || `Rule #${rule.id}`}</div>
+                        <div class="rule-name">${this.escapeHtml(rule.name || `Rule #${rule.id}`)}</div>
                         <div class="rule-description">
                             <span class="rule-condition">
-                                <strong>IF</strong> "${sourceLabel}" ${operatorLabel.toLowerCase()} ${valueDisplay ? `"${valueDisplay}"` : ''}
+                                <strong>IF</strong> "${this.escapeHtml(sourceLabel)}" ${this.escapeHtml(operatorLabel.toLowerCase())} ${valueDisplay ? `"${this.escapeHtml(valueDisplay)}"` : ''}
                             </span>
                             <span class="rule-action-text">
-                                <strong>THEN</strong> ${actionLabel.toLowerCase()} ${targetDescription ? `"${targetDescription}"` : ''}
+                                <strong>THEN</strong> ${this.escapeHtml(actionLabel.toLowerCase())} ${targetDescription ? `"${this.escapeHtml(targetDescription)}"` : ''}
                             </span>
                         </div>
                     </div>
@@ -2706,7 +2712,7 @@ class FormBuilder {
         return `
                 <div class="condition-preview">
                     <span class="condition-text">
-                        ${window.FB_ACTIONS[rule.action] || rule.action} when "${sourceLabel}" ${window.FB_OPERATORS[rule.operator] || rule.operator}
+                        ${this.escapeHtml(window.FB_ACTIONS[rule.action] || rule.action)} when "${this.escapeHtml(sourceLabel)}" ${this.escapeHtml(window.FB_OPERATORS[rule.operator] || rule.operator)}
                     </span>
                     <button class="edit-condition-btn" onclick="formBuilder.editRule(${rule.id})">
                         <i class="fas fa-edit"></i>

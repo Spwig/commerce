@@ -13,7 +13,13 @@ from collections.abc import Callable
 
 import requests
 
+from migration.utils.outbound import fetch_migration_url, migration_http_session
+
 logger = logging.getLogger(__name__)
+
+# Hosts a credentialed Shopify request may be redirected to besides its own:
+# a store's custom domain redirects to its *.myshopify.com address.
+SHOPIFY_REDIRECT_HOSTS = (".myshopify.com",)
 
 
 class ShopifyAPIClient:
@@ -57,7 +63,14 @@ class ShopifyAPIClient:
         self.timeout = timeout
         self.base_url = f"https://{self.store_domain}/admin/api/{self.api_version}"
 
-        self.session = requests.Session()
+        # Public addresses only (unless the store allows private hosts), pinned
+        # to the checked address, redirects re-checked, responses capped.
+        # It carries the access token (X-Shopify-Access-Token, which requests
+        # does not strip on a host change): redirects stay on the same host or
+        # go to Shopify's own *.myshopify.com, where a custom domain sends them.
+        self.session = migration_http_session(
+            credentialed=True, extra_redirect_hosts=SHOPIFY_REDIRECT_HOSTS
+        )
 
         # Token management
         self._access_token = None
@@ -87,7 +100,15 @@ class ShopifyAPIClient:
         }
 
         try:
-            response = requests.post(url, data=data, timeout=15)
+            # The client secret is in the body: the same redirect rule as the session.
+            response = fetch_migration_url(
+                "POST",
+                url,
+                timeout=15,
+                data=data,
+                same_host_redirects=True,
+                extra_redirect_hosts=SHOPIFY_REDIRECT_HOSTS,
+            )
             if response.status_code == 200:
                 result = response.json()
                 self._access_token = result["access_token"]

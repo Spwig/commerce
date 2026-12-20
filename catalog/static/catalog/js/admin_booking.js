@@ -21,9 +21,8 @@
   }
 
   function escapeHtml(text) {
-    const div = document.createElement('div');
-    div.textContent = text || '';
-    return div.innerHTML;
+    // Escapes quotes too, so it is safe inside attribute values.
+    return AdminUtils.escapeHtml(text || '');
   }
 
   function showNotification(message, type) {
@@ -324,7 +323,7 @@
                     </div>
                     <div class="booking-modal-field booking-modal-field--full" id="bk-field-reminder_hours_before">
                         <label>Reminder Hours Before</label>
-                        <input type="text" id="bk-reminder_hours_before" value="${(c.reminder_hours_before || []).join(', ')}" placeholder="e.g. 1, 24, 168">
+                        <input type="text" id="bk-reminder_hours_before" value="${escapeHtml((c.reminder_hours_before || []).join(', '))}" placeholder="e.g. 1, 24, 168">
                         <span class="booking-modal-help">Comma-separated hours (e.g. 1 = 1hr before, 24 = 1 day before)</span>
                     </div>
                 </div>
@@ -994,7 +993,7 @@
             : r.rule_type === 'unavailable'
               ? 'booking-card-row__badge--unavailable'
               : 'booking-card-row__badge--custom-cost';
-        let desc = r.scope_display;
+        let desc = escapeHtml(r.scope_display);
         if (r.resource_name) desc += ` &middot; ${escapeHtml(r.resource_name)}`;
         if (r.start_date) desc += ` &middot; ${r.start_date}`;
         if (r.end_date) desc += ` to ${r.end_date}`;
@@ -1274,7 +1273,7 @@
 
     el.innerHTML = rules
       .map(r => {
-        let desc = r.scope_display;
+        let desc = escapeHtml(r.scope_display);
         if (r.resource_name) desc += ` &middot; ${escapeHtml(r.resource_name)}`;
         if (r.start_date) desc += ` &middot; ${r.start_date}`;
         if (r.end_date) desc += ` to ${r.end_date}`;
@@ -1443,7 +1442,7 @@
                 </div>
                 <div class="booking-modal-field" id="modal-bo-specific-row" style="display:none;">
                     <label>Specific Dates (comma-separated YYYY-MM-DD)</label>
-                    <input type="text" id="modal-bo-specific_dates" value="${(d.specific_dates || []).join(', ')}" placeholder="2026-12-25, 2026-12-31">
+                    <input type="text" id="modal-bo-specific_dates" value="${escapeHtml((d.specific_dates || []).join(', '))}" placeholder="2026-12-25, 2026-12-31">
                 </div>
                 <div class="booking-modal-field">
                     <label>Priority</label>

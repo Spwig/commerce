@@ -129,6 +129,8 @@ A trial period lets customers try your subscription before their first full char
 - **Trial Period (Days)** — Number of free trial days. Set to `0` to disable trials. Maximum is 365 days.
 - **Trial Price** — Optional reduced price during the trial (e.g., $1 for the first month). Leave empty for a completely free trial.
 
+At checkout, a plan with a trial costs only its trial price: nothing for a free trial. The customer still saves a card, and the first full cycle is charged to it when the trial ends. Shipping and tax at checkout follow your store's usual rules: a physical product still pays its shipping, and tax is only charged on what is paid. Every new subscription to the plan gets the trial, including one from a customer who has had a trial before.
+
 ## Limits and restrictions (Pricing tab)
 
 The **Limits & Restrictions** card, also on the Pricing tab, holds:

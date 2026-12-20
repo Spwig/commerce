@@ -4,7 +4,6 @@ Form Builder Admin Views
 Views for form management in the admin interface.
 """
 
-import csv
 import json
 import logging
 from datetime import datetime
@@ -21,6 +20,7 @@ from django.template.loader import render_to_string
 from django.utils.translation import gettext as _
 from django.views.decorators.http import require_GET, require_POST
 
+from core.spreadsheet_safety import safe_csv_writer
 from staff_roles.decorators import requires_category, requires_category_access
 
 from .models import Form, FormAction, FormConditionalRule, FormField, FormStep
@@ -200,15 +200,6 @@ def reorder_fields(request, pk):
         return JsonResponse({"error": "Invalid data"}, status=400)
 
 
-def csv_safe_cell(value):
-    """Neutralise CSV/formula injection: a cell beginning with = + - @ or a
-    control char is executed as a formula by Excel/Sheets. Submitted values are
-    attacker-controlled, so prefix such cells with a single quote."""
-    if isinstance(value, str) and value and value[0] in ("=", "+", "-", "@", "\t", "\r", "\n"):
-        return "'" + value
-    return value
-
-
 @staff_member_required
 @requires_category_access("content")
 @require_GET
@@ -225,7 +216,8 @@ def export_responses(request, form_pk):
         f'attachment; filename="{form.slug}_responses_{datetime.now().strftime("%Y%m%d")}.csv"'
     )
 
-    writer = csv.writer(response)
+    # Submitted values are typed by visitors: keep them from running as formulas.
+    writer = safe_csv_writer(response)
 
     # Get all field names
     fields = form.fields.all().order_by("step__order", "order")
@@ -253,7 +245,7 @@ def export_responses(request, form_pk):
                 value = ", ".join(str(v) for v in value)
             row.append(value)
 
-        writer.writerow([csv_safe_cell(c) for c in row])
+        writer.writerow(row)
 
     return response
 

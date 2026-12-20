@@ -37,7 +37,7 @@ class PreFlightCheckerTest(TestCase):
         self.assertEqual(self.checker.job, self.job)
         self.assertEqual(self.checker.config, self.job.connection_config)
 
-    @patch("requests.get")
+    @patch("migration.validators.connection.fetch_migration_url")
     def test_api_connection_success(self, mock_get):
         """Test successful API connection"""
         # Mock successful response
@@ -55,7 +55,7 @@ class PreFlightCheckerTest(TestCase):
         self.assertEqual(result["name"], "API Connection")
         self.assertIn("Successfully connected", result["message"])
 
-    @patch("requests.get")
+    @patch("migration.validators.connection.fetch_migration_url")
     def test_api_connection_auth_failure(self, mock_get):
         """Test API connection with authentication failure"""
         mock_response = MagicMock()
@@ -67,7 +67,7 @@ class PreFlightCheckerTest(TestCase):
         self.assertEqual(result["status"], "critical")
         self.assertIn("Authentication failed", result["message"])
 
-    @patch("requests.get")
+    @patch("migration.validators.connection.fetch_migration_url")
     def test_api_connection_not_found(self, mock_get):
         """Test API connection when WooCommerce is not installed"""
         mock_response = MagicMock()
@@ -79,7 +79,7 @@ class PreFlightCheckerTest(TestCase):
         self.assertEqual(result["status"], "critical")
         self.assertIn("not found", result["message"])
 
-    @patch("requests.get")
+    @patch("migration.validators.connection.fetch_migration_url")
     def test_api_connection_timeout(self, mock_get):
         """Test API connection timeout"""
         mock_get.side_effect = requests.exceptions.Timeout()
@@ -89,7 +89,7 @@ class PreFlightCheckerTest(TestCase):
         self.assertEqual(result["status"], "warning")
         self.assertIn("timed out", result["message"])
 
-    @patch("requests.get")
+    @patch("migration.validators.connection.fetch_migration_url")
     def test_api_connection_error(self, mock_get):
         """Test API connection error"""
         mock_get.side_effect = requests.exceptions.ConnectionError()
@@ -99,7 +99,7 @@ class PreFlightCheckerTest(TestCase):
         self.assertEqual(result["status"], "critical")
         self.assertIn("Could not connect", result["message"])
 
-    @patch("requests.get")
+    @patch("migration.validators.connection.fetch_migration_url")
     def test_api_permissions_all_accessible(self, mock_get):
         """Test API permissions when all endpoints are accessible"""
         mock_response = MagicMock()
@@ -111,7 +111,7 @@ class PreFlightCheckerTest(TestCase):
         self.assertEqual(result["status"], "success")
         self.assertIn("all required endpoints", result["message"])
 
-    @patch("requests.get")
+    @patch("migration.validators.connection.fetch_migration_url")
     def test_api_permissions_limited_access(self, mock_get):
         """Test API permissions with limited access"""
         # First call succeeds, others fail
@@ -179,7 +179,7 @@ class PreFlightCheckerTest(TestCase):
         self.assertEqual(result["status"], "success")
         self.assertIn("Database connection successful", result["message"])
 
-    @patch("requests.head")
+    @patch("migration.validators.connection.fetch_migration_url")
     def test_estimate_duration(self, mock_head):
         """Test duration estimation"""
         mock_response = MagicMock()
@@ -195,7 +195,10 @@ class PreFlightCheckerTest(TestCase):
 
     def test_run_all_checks_structure(self):
         """Test that run_all_checks returns proper structure"""
-        with patch("requests.get") as mock_get, patch("psutil.disk_usage") as mock_disk:
+        with (
+            patch("migration.validators.connection.fetch_migration_url") as mock_get,
+            patch("psutil.disk_usage") as mock_disk,
+        ):
             # Mock successful responses
             mock_response = MagicMock()
             mock_response.status_code = 200
@@ -223,7 +226,7 @@ class PreFlightCheckerTest(TestCase):
 
     def test_run_all_checks_with_failures(self):
         """Test that critical failures set all_passed to False"""
-        with patch("requests.get") as mock_get:
+        with patch("migration.validators.connection.fetch_migration_url") as mock_get:
             # Mock 401 authentication failure
             mock_response = MagicMock()
             mock_response.status_code = 401

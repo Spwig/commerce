@@ -184,6 +184,21 @@ class POSTerminal(models.Model):
         verbose_name=_("assigned staff"),
         help_text=_("Staff members authorized to use this terminal"),
     )
+    offline_format = models.PositiveSmallIntegerField(
+        _("offline upload format"),
+        null=True,
+        blank=True,
+        help_text=_(
+            "The newest format this terminal has uploaded offline sales in. Once it is 2, "
+            "a sale in the old format from it is refused."
+        ),
+    )
+    offline_format_since = models.DateTimeField(
+        _("offline upload format since"),
+        null=True,
+        blank=True,
+        help_text=_("When this terminal first uploaded offline sales in its newest format."),
+    )
 
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
@@ -270,8 +285,12 @@ class DisplayPairingCode(models.Model):
 
         from django.utils import timezone
 
+        from pos_app.display_access import forget_pairing_attempts
+
         # Delete any existing unused codes for this terminal
         cls.objects.filter(terminal=terminal, used_at__isnull=True).delete()
+        # A new code gets its own count of wrong codes
+        forget_pairing_attempts(terminal.uuid)
         return cls.objects.create(
             terminal=terminal, expires_at=timezone.now() + timedelta(minutes=5)
         )
@@ -281,25 +300,29 @@ class DisplayPairingCode(models.Model):
         """
         Validate a pairing code. Returns True if valid, marks as used.
         Code must be unused, not expired, and match the terminal.
+        Of displays redeeming the same code at once, only one gets it.
         """
         from django.utils import timezone
 
-        pairing = (
+        now = timezone.now()
+        pairing_id = (
             cls.objects.filter(
                 terminal__uuid=terminal_uuid,
                 code=code,
-                expires_at__gt=timezone.now(),
+                expires_at__gt=now,
                 used_at__isnull=True,
             )
-            .select_related("terminal")
+            .values_list("pk", flat=True)
             .first()
         )
+        if pairing_id is None:
+            return False
 
-        if pairing:
-            pairing.used_at = timezone.now()
-            pairing.save(update_fields=["used_at"])
-            return True
-        return False
+        # Claim the code: the update finds the row unused for one redeemer only
+        claimed = cls.objects.filter(
+            pk=pairing_id, used_at__isnull=True, expires_at__gt=now
+        ).update(used_at=now)
+        return claimed == 1
 
 
 class POSShift(models.Model):
@@ -792,6 +815,14 @@ class POSPayment(models.Model):
         verbose_name = _("POS Payment")
         verbose_name_plural = _("POS Payments")
         ordering = ["-created_at"]
+        constraints = [
+            # One card reader payment pays for one sale: replaying its id can't pay twice
+            models.UniqueConstraint(
+                fields=["provider_payment_id"],
+                condition=~models.Q(provider_payment_id=""),
+                name="uniq_pospayment_provider_payment_id",
+            ),
+        ]
 
     def __str__(self):
         return f"{self.get_method_display()} - {self.amount} (Order #{self.order_id})"

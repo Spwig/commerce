@@ -111,24 +111,27 @@ class BrandingLogoUploadSerializer(serializers.Serializer):
     )
 
     def validate_image(self, value):
-        """Validate the logo by content, allowing raster images and safe SVG.
+        """Validate the logo by content, allowing raster images and SVG.
 
-        Raster uploads are verified against their magic bytes; SVG uploads are
-        checked for obviously malicious content and then sanitized to strip
-        scripts, event handlers, and external references before storage.
+        Raster uploads must really be JPEG, PNG, GIF or WebP (libmagic and a
+        Pillow decode) and are renamed to the detected type's extension. SVG
+        uploads are rebuilt by the SVG sanitiser and only that copy is kept.
         """
         import os
 
         import magic
         from django.core.files.base import ContentFile
-        from PIL import Image, UnidentifiedImageError
 
-        from media_library.svg_sanitizer import is_svg_safe, sanitize_svg
+        from media_library.svg_sanitizer import sanitize_svg
+        from media_library.upload_validation import (
+            RASTER_IMAGE_EXTENSIONS,
+            InvalidImage,
+            verify_raster_image,
+        )
 
-        allowed_raster_mimes = {"image/jpeg", "image/png", "image/gif", "image/webp"}
-
-        _, ext = os.path.splitext(value.name.lower())
-        ext = ext.lstrip(".")
+        stem, ext = os.path.splitext(os.path.basename(value.name or ""))
+        stem = stem or "logo"
+        ext = ext.lower().lstrip(".")
 
         value.seek(0)
         header = value.read(2048)
@@ -141,46 +144,24 @@ class BrandingLogoUploadSerializer(serializers.Serializer):
         )
 
         if is_svg:
-            svg_content = value.read()
-            value.seek(0)
-
-            is_safe, reason = is_svg_safe(svg_content)
-            if not is_safe:
-                raise serializers.ValidationError(
-                    _(
-                        "SVG file rejected: %(reason)s. Please remove scripts, event "
-                        "handlers, and external references before uploading."
-                    )
-                    % {"reason": reason}
-                )
-
             try:
-                sanitized = sanitize_svg(svg_content)
+                sanitized = sanitize_svg(value.read())
             except ValueError as exc:
-                raise serializers.ValidationError(str(exc))
+                raise serializers.ValidationError(str(exc)) from exc
+            finally:
+                value.seek(0)
+            return ContentFile(sanitized, name=f"{stem}.svg")
 
-            return ContentFile(sanitized, name=value.name)
-
-        if detected_mime not in allowed_raster_mimes:
-            raise serializers.ValidationError(
-                _("Unsupported image format. Supported formats: JPEG, PNG, GIF, WebP, SVG.")
-            )
-
-        # MIME sniffing only inspects magic bytes, so it accepts corrupt or
-        # truncated raster files whose header happens to match. Retain the
-        # Pillow-backed decode check the previous ImageField provided.
         try:
-            value.seek(0)
-            Image.open(value).verify()
-        except Image.DecompressionBombError as exc:
-            # A raster whose encoded dimensions exceed Pillow's bomb threshold
-            # must be rejected as invalid input, not surface as a 500.
-            raise serializers.ValidationError(
-                _("Uploaded image dimensions are too large to process safely.")
-            ) from exc
-        except (UnidentifiedImageError, OSError, ValueError) as exc:
-            raise serializers.ValidationError(_("Uploaded file is not a valid image.")) from exc
-        finally:
-            value.seek(0)
+            detected_mime = verify_raster_image(value)
+        except InvalidImage as exc:
+            if exc.reason == "unsupported":
+                raise serializers.ValidationError(
+                    _("Unsupported image format. Supported formats: JPEG, PNG, GIF, WebP, SVG.")
+                ) from exc
+            raise serializers.ValidationError(exc.message) from exc
 
+        # Stored under the detected type's extension: the client's name could be
+        # "logo.html", which the web server would serve as a page.
+        value.name = f"{stem}.{RASTER_IMAGE_EXTENSIONS[detected_mime]}"
         return value

@@ -1,5 +1,5 @@
 {% extends "admin/base_site.html" %}
-{% load i18n static %}
+{% load i18n static script_json %}
 
 {% block title %}{% trans "Template Editor" %} | {{ product.name }} | Spwig{% endblock %}
 
@@ -265,7 +265,7 @@
 
 <!-- Embedded data -->
 <script type="application/json" id="template-editor-data">
-{{ editor_data_json|safe }}
+{{ editor_data_json|script_json }}
 </script>
 
 <script src="{% static 'core/vendor/js/fabric.min.js' %}"></script>

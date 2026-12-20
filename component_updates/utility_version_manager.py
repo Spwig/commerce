@@ -7,6 +7,7 @@ Provides zero-downtime updates by flipping symlinks atomically.
 
 import json
 import logging
+import re
 import shutil
 from pathlib import Path
 from typing import Any
@@ -20,6 +21,28 @@ COMPONENTS_DATA = Path(settings.BASE_DIR) / "components_data"
 UTILITIES_STATIC = COMPONENTS_DATA / "static" / "utilities"
 UTILITIES_TEMPLATES = COMPONENTS_DATA / "templates" / "utilities"
 REGISTRY_FILE = COMPONENTS_DATA / "registries" / "utilities.json"
+
+# Utility versions are SemVer with an optional "v" (v1.2.3); slugs are plain names.
+# Both name folders, so nothing else (no "/", no "..") is accepted.
+UTILITY_VERSION_RE = re.compile(r"v?\d+\.\d+\.\d+(?:[-+][0-9A-Za-z][0-9A-Za-z.+-]*)?", re.ASCII)
+UTILITY_SLUG_RE = re.compile(r"[A-Za-z0-9_]+", re.ASCII)
+
+
+def check_utility_version(utility_slug, version) -> None:
+    """Raise ValueError unless the slug and version are plain names that stay in their folders."""
+    if not isinstance(utility_slug, str) or UTILITY_SLUG_RE.fullmatch(utility_slug) is None:
+        raise ValueError(f"Invalid utility name: {utility_slug!r}")
+    if not isinstance(version, str) or UTILITY_VERSION_RE.fullmatch(version) is None:
+        raise ValueError(f"Invalid utility version: {version!r}")
+    for root in (UTILITIES_STATIC, UTILITIES_TEMPLATES):
+        utility_dir = root / utility_slug
+        try:
+            inside = (utility_dir / version).resolve().is_relative_to(utility_dir.resolve())
+            inside = inside and utility_dir.resolve().is_relative_to(root.resolve())
+        except (OSError, RuntimeError):
+            inside = False
+        if not inside:
+            raise ValueError(f"Utility version {version!r} is outside the utility folder")
 
 
 class UtilityVersionManager:
@@ -60,6 +83,7 @@ class UtilityVersionManager:
         utility_slug = utility_slug.replace("-", "_")
 
         try:
+            check_utility_version(utility_slug, version)
             static_dest = UTILITIES_STATIC / utility_slug / version
             templates_dest = UTILITIES_TEMPLATES / utility_slug / version
 
@@ -140,11 +164,17 @@ class UtilityVersionManager:
         utility_slug = utility_slug.replace("-", "_")
 
         try:
+            check_utility_version(utility_slug, version)
+        except ValueError as e:
+            logger.warning(f"Refused to activate utility {utility_slug!r} {version!r}: {e}")
+            return {"success": False, "error": "Invalid utility version"}
+
+        try:
             static_dir = UTILITIES_STATIC / utility_slug
             templates_dir = UTILITIES_TEMPLATES / utility_slug
 
             version_dir = static_dir / version
-            if not version_dir.exists():
+            if version_dir.is_symlink() or not version_dir.is_dir():
                 return {
                     "success": False,
                     "error": f"Version {version} does not exist for {utility_slug}",
@@ -285,6 +315,15 @@ class UtilityVersionManager:
         """
         # Normalize slug: packages use hyphens, filesystem uses underscores
         utility_slug = utility_slug.replace("-", "_")
+
+        try:
+            if version:
+                check_utility_version(utility_slug, version)
+            elif UTILITY_SLUG_RE.fullmatch(utility_slug) is None:
+                raise ValueError(f"Invalid utility name: {utility_slug!r}")
+        except ValueError as e:
+            logger.warning(f"Refused to uninstall utility {utility_slug!r} {version!r}: {e}")
+            return {"success": False, "error": "Invalid utility version"}
 
         try:
             if version:

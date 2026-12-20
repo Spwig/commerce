@@ -5,16 +5,25 @@ This module provides serializers for converting model instances
 into webhook payload data.
 """
 
-import ipaddress
 import logging
-import socket
 from urllib.parse import urlparse
 
 from django.db.models import Model
 from django.utils.translation import gettext_lazy as _
 from rest_framework import serializers
 
+from core.outbound_http import OutboundHostUnresolvable, OutboundURLRefused, check_outbound_url
+
 logger = logging.getLogger(__name__)
+
+
+class WebhookTargetUnresolvable(ValueError):
+    """The target's host could not be resolved just now.
+
+    Not proof the target is unsafe: DNS can fail for a moment. Saving a URL
+    still refuses it (it is a ValueError); delivery retries later instead of
+    dropping the message.
+    """
 
 
 def check_webhook_target_url(value):
@@ -23,12 +32,13 @@ def check_webhook_target_url(value):
     Framework-neutral SSRF guard shared by configuration-time validation (the
     API serializers and the admin creation wizard) and delivery-time
     re-resolution. Enforces HTTPS outside ``DEBUG`` and then resolves the
-    hostname, rejecting any URL whose resolved address is loopback, private,
-    link-local, multicast, reserved, or unspecified (this covers cloud-metadata
-    endpoints such as ``169.254.169.254``). Delivery-time code re-runs this
-    check because DNS answers can change between validation and delivery (DNS
-    rebinding), and because an endpoint may have been stored before this guard
-    existed.
+    hostname with the shared outbound guard (``core.outbound_http``), rejecting
+    any URL whose resolved address is not globally routable (loopback, private,
+    carrier-grade NAT, link-local, multicast, reserved, unspecified; IPv4-mapped
+    IPv6 judged as the IPv4 inside). This covers cloud-metadata endpoints such
+    as ``169.254.169.254``. Delivery itself connects only to the address the
+    shared guard checked, so a DNS answer that changes after this check cannot
+    redirect it (DNS rebinding).
     """
     from django.conf import settings
 
@@ -40,26 +50,19 @@ def check_webhook_target_url(value):
     if not value.startswith("https://"):
         raise ValueError("Webhook URLs must use HTTPS in production")
 
-    hostname = urlparse(value).hostname
-    if not hostname:
+    if not urlparse(value).hostname:
         raise ValueError("Webhook URL must include a valid host")
 
+    # One message whether the host does not resolve or resolves to an address
+    # that is not allowed, so it cannot be used to learn which internal names
+    # exist. The exception types still tell delivery which one to retry.
+    message = "Webhook URL must resolve to a public internet address"
     try:
-        addrinfo = socket.getaddrinfo(hostname, None)
-    except OSError as exc:
-        raise ValueError("Webhook URL host could not be resolved") from exc
-
-    for *_meta, sockaddr in addrinfo:
-        ip = ipaddress.ip_address(sockaddr[0])
-        if (
-            ip.is_loopback
-            or ip.is_private
-            or ip.is_link_local
-            or ip.is_multicast
-            or ip.is_reserved
-            or ip.is_unspecified
-        ):
-            raise ValueError("Webhook URL must not target internal or reserved addresses")
+        check_outbound_url(value, schemes=("https",))
+    except OutboundHostUnresolvable as exc:
+        raise WebhookTargetUnresolvable(message) from exc
+    except OutboundURLRefused as exc:
+        raise ValueError(message) from exc
 
     return value
 

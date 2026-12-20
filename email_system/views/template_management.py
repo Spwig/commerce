@@ -10,10 +10,18 @@ from django.contrib.admin.views.decorators import staff_member_required
 from django.db.models import Q
 from django.http import JsonResponse
 from django.shortcuts import get_object_or_404, redirect, render
+from django.utils.html import escape
 from django.utils.translation import gettext as _
 
+from core.decorators import MONACO_EDITOR_CSP, allow_csp_sources
 from email_system.models import EmailTemplate, EmailTemplateTranslation
-from email_system.views.access import marketing_only_newsletters, translations_home
+from email_system.views.access import (
+    marketing_only_newsletters,
+    may_change_template,
+    owner_changes_credential_templates,
+    owner_only_template_types,
+    translations_home,
+)
 from staff_roles.decorators import requires_category_access
 
 logger = logging.getLogger(__name__)
@@ -26,7 +34,7 @@ def _inject_spwig_footer(html_body: str, context: dict = None) -> str:
     This footer is injected programmatically after MJML compilation so that
     merchants cannot remove it by editing templates.
     """
-    shop_url = context.get("shop_url", "") if context else ""
+    shop_url_escaped = escape(context.get("shop_url", "") if context else "")
 
     footer_html = f'''
     <!-- Spwig Branding Footer - Programmatically Injected -->
@@ -35,7 +43,7 @@ def _inject_spwig_footer(html_body: str, context: dict = None) -> str:
         <td style="padding:15px 0 10px 0;text-align:center;">
           <hr style="border:none;border-top:1px solid #e5e7eb;margin:0 0 12px 0;" />
           <a href="https://spwig.com" style="color:#6b7280;text-decoration:none;font-size:11px;font-family:system-ui,-apple-system,BlinkMacSystemFont,sans-serif;" target="_blank">
-            <img src="{shop_url}/static/email_system/img/spwig-favicon.png" alt="Spwig" width="12" height="12" style="vertical-align:middle;margin-right:4px;" />
+            <img src="{shop_url_escaped}/static/email_system/img/spwig-favicon.png" alt="Spwig" width="12" height="12" style="vertical-align:middle;margin-right:4px;" />
             Powered by Spwig
           </a>
         </td>
@@ -49,9 +57,11 @@ def _inject_spwig_footer(html_body: str, context: dict = None) -> str:
         return html_body + footer_html
 
 
+@allow_csp_sources(MONACO_EDITOR_CSP)
 @staff_member_required
 @requires_category_access("email", "marketing")
 @marketing_only_newsletters
+@owner_changes_credential_templates
 def template_edit(request, template_id):
     """
     Edit template MJML, plain text, and subject with live preview
@@ -123,11 +133,11 @@ def template_edit(request, template_id):
             if html_content.strip():
                 from io import StringIO
 
-                from mjml import mjml_to_html
+                from email_system.services.mjml_compiler import compile_mjml
 
                 try:
                     mjml_fp = StringIO(html_content)
-                    mjml_to_html(mjml_fp)
+                    compile_mjml(mjml_fp)
                 except Exception as mjml_error:
                     raise Exception(
                         _("MJML validation failed: %(error)s") % {"error": str(mjml_error)}
@@ -210,11 +220,16 @@ def template_edit(request, template_id):
 
     available_variables = SampleDataProvider.get_available_variables(template.template_type)
 
+    # Staff other than the owner see a template whose emails carry credentials read-only
+    owner_only = not may_change_template(request.user, template.template_type)
+
     context = {
         "title": _("Edit Template: %(name)s") % {"name": template.get_template_type_display()},
         "template": content_to_edit,
         "available_variables": available_variables,
         "is_system": template.is_system,
+        "owner_only": owner_only,
+        "read_only": template.is_system or owner_only,
         "editing_language": admin_language,
         "base_language": template.language_code,
         "is_translation": is_editing_translation,
@@ -299,6 +314,7 @@ def template_list(request):
     context = {
         "title": _("Email Templates"),
         "templates": templates,
+        "owner_only_types": owner_only_template_types(request.user),
         "template_types": template_types,
         "default_language": default_language,
         "show_all_languages": show_all_languages,
@@ -323,6 +339,7 @@ def template_list(request):
 
 @staff_member_required
 @requires_category_access("email")
+@owner_changes_credential_templates
 def clone_template(request, template_id):
     """
     Clone a template for customization
@@ -502,6 +519,7 @@ def validate_template_deletion(template):
 
 @staff_member_required
 @requires_category_access("email")
+@owner_changes_credential_templates
 def delete_template(request, template_id):
     """
     Delete a custom template with validation and warnings
@@ -542,6 +560,7 @@ def delete_template(request, template_id):
 
 @staff_member_required
 @requires_category_access("email")
+@owner_changes_credential_templates
 def restore_template(request, template_id):
     """
     Restore a deleted template from recycle bin
@@ -566,6 +585,7 @@ def restore_template(request, template_id):
 
 @staff_member_required
 @requires_category_access("email")
+@owner_changes_credential_templates
 def toggle_template_active(request, template_id):
     """
     Activate or deactivate a template
@@ -707,6 +727,7 @@ def translation_manager(request):
     context = {
         "title": _("Email Template Translations"),
         "translation_matrix": translation_matrix,
+        "owner_only_types": owner_only_template_types(request.user),
         "supported_languages": supported_languages,
         "base_language": base_lang,
         "base_language_name": base_language_name,
@@ -726,6 +747,7 @@ def translation_manager(request):
 @staff_member_required
 @requires_category_access("email", "marketing")
 @marketing_only_newsletters
+@owner_changes_credential_templates
 def translate_template(request, template_id):
     """
     Translate a template into multiple languages using AI
@@ -785,8 +807,10 @@ def bulk_translate_all(request):
     if request.method == "POST":
         from email_system.services.translation_service import EmailTemplateTranslationService
 
-        # Get all system templates
-        templates = EmailTemplate.objects.filter(is_system=True, language_code="en")
+        # Get all system templates, but those only the owner may change
+        templates = EmailTemplate.objects.filter(is_system=True, language_code="en").exclude(
+            template_type__in=owner_only_template_types(request.user)
+        )
 
         # All target languages
         target_languages = ["es", "fr", "de", "ja", "pt", "zh-hans"]
@@ -859,8 +883,8 @@ def preview_render(request):
             from io import StringIO
 
             from django.template import Context, Template
-            from mjml import mjml_to_html
 
+            from email_system.services.mjml_compiler import compile_mjml
             from email_system.services.sample_data import SampleDataProvider
 
             # First, render Django template variables with sample data
@@ -888,7 +912,7 @@ def preview_render(request):
 
             # Compile MJML to HTML
             mjml_fp = StringIO(rendered_mjml)
-            result = mjml_to_html(mjml_fp)
+            result = compile_mjml(mjml_fp)
 
             # result is a DotMap with html and errors attributes
             html_content = result.html if hasattr(result, "html") else str(result)

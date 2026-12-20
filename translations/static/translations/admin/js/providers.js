@@ -73,7 +73,7 @@ class ProvidersManager {
     notification.className = `notification notification-${type}`;
     notification.innerHTML = `
             <i class="fas fa-${type === 'success' ? 'check-circle' : 'exclamation-circle'}"></i>
-            <span>${message}</span>
+            <span>${AdminUtils.escapeHtml(message)}</span>
         `;
 
     document.body.appendChild(notification);

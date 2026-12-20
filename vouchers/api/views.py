@@ -3,6 +3,8 @@ Vouchers API Views
 REST API endpoints for voucher management
 """
 
+from decimal import ROUND_HALF_UP, Decimal
+
 from django.db import transaction
 from django.db.models import Avg, Q, Sum
 from django.utils import timezone
@@ -30,6 +32,13 @@ from vouchers.api.serializers import (
     VoucherValidationSerializer,
 )
 from vouchers.models import AppliedVoucher, GiftCard, VoucherCode, VoucherRestriction, VoucherUsage
+
+
+def _money_amount(value):
+    """A money total as a decimal string with two places; no value is "0.00"."""
+    if isinstance(value, Money):
+        value = value.amount
+    return str(Decimal(value or 0).quantize(Decimal("0.01"), rounding=ROUND_HALF_UP))
 
 
 @extend_schema_view(
@@ -100,7 +109,8 @@ from vouchers.models import AppliedVoucher, GiftCard, VoucherCode, VoucherRestri
         tags=["Vouchers"],
         summary=_("Get voucher usage statistics"),
         description=_(
-            "Get detailed usage statistics for a voucher including total uses, unique customers, total discount given, average discount per use, and recent usage history."
+            "Get detailed usage statistics for a voucher including total uses, unique customers, total discount given, average discount per use, and recent usage history. "
+            'Amounts are decimal strings (two decimal places) in the voucher\'s currency, given as `currency`; a voucher with no uses gives "0.00".'
         ),
     ),
     bulk_generate=extend_schema(
@@ -222,10 +232,17 @@ class VoucherCodeViewSet(HeadlessAPIMixin, viewsets.ModelViewSet):
                 cart_money = Money(cart_total, get_default_currency())
                 discount = voucher.calculate_discount(cart_money)
 
+            # A customer is told that restrictions exist, never their values: a
+            # deny-list of domains or countries is the merchant's business.
+            voucher_data = VoucherCodeSerializer(voucher).data
+            if not staff_has_category(request.user, "marketing"):
+                voucher_data.pop("restrictions", None)
+                voucher_data["has_restrictions"] = voucher.restrictions.exists()
+
             return Response(
                 {
                     "valid": True,
-                    "voucher": VoucherCodeSerializer(voucher).data,
+                    "voucher": voucher_data,
                     "discount_amount": str(discount.amount) if discount else None,
                     "message": "Voucher is valid",
                 }
@@ -295,14 +312,15 @@ class VoucherCodeViewSet(HeadlessAPIMixin, viewsets.ModelViewSet):
         voucher = self.get_object()
 
         usage = VoucherUsage.objects.filter(voucher=voucher)
+        totals = usage.aggregate(total=Sum("discount_amount"), avg=Avg("discount_amount"))
 
         stats = {
             "total_uses": usage.count(),
             "unique_customers": usage.filter(user__isnull=False).values("user").distinct().count(),
-            "total_discount_given": usage.aggregate(total=Sum("discount_amount"))["total"]
-            or Money(0, get_default_currency()),
-            "average_discount": usage.aggregate(avg=Avg("discount_amount"))["avg"]
-            or Money(0, get_default_currency()),
+            # Amounts as decimal strings in the voucher's currency, like recent_uses
+            "currency": voucher.currency or str(get_default_currency()),
+            "total_discount_given": _money_amount(totals["total"]),
+            "average_discount": _money_amount(totals["avg"]),
             "uses_remaining": voucher.uses_remaining,
             "recent_uses": VoucherUsageSerializer(
                 usage.select_related("voucher", "user", "order").order_by("-used_at")[:10],

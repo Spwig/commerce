@@ -268,7 +268,9 @@
             const errorsMsg = document.getElementById('form-errors-message');
 
             if (data.errors) {
-              const errorMessages = Object.values(data.errors).join('<br>');
+              const errorMessages = Object.values(data.errors)
+                .map(msg => AdminUtils.escapeHtml(msg))
+                .join('<br>');
               errorsMsg.innerHTML = errorMessages;
               errorsDiv.style.display = 'flex';
             }

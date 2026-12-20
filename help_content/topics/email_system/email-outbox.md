@@ -67,6 +67,10 @@ Click any email in the list to see the full details:
 - **Retry Count** and **Max Retries** — how many times sending was attempted
 - All timestamps: created, queued, sent, and failed
 
+Only the store owner can change who an email goes to (including its copies), its status, its type or the account it goes through. Other staff can read an email's details where they are allowed to, and release held emails for delivery.
+
+> **What other staff see:** The store owner sees every email in full. Other staff don't see an email's headers, and the message text is read-only with the secret part of links that act for the recipient (unsubscribe, preferences, confirm, verify, accept, download and receipt links) replaced by asterisks. For emails that may carry a sign-in link, an invitation or a key, such as a password reset or a licence key, other staff don't see the message text at all. This stops anyone with access to the outbox from using a customer's link.
+
 ## Filtering the outbox
 
 Use the filters on the right to narrow your view:
@@ -100,6 +104,8 @@ The scheduled emails list shows:
 - **Status** — Pending (not yet sent), Sent, or Failed
 
 Scheduled emails are processed automatically when their scheduled time arrives — no manual action is needed.
+
+Only the store owner can add a scheduled email. Other staff can still cancel or move a scheduled email, but can't change its recipient, its type or the values it is filled with, because that could send it to someone else.
 
 ## Troubleshooting failed deliveries
 

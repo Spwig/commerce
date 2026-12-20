@@ -110,17 +110,18 @@
         products: 'fa-box',
       };
 
+      const esc = AdminUtils.escapeHtml;
       return `
-                <div class="selector-item" data-id="${item.id}" data-name="${item.name.toLowerCase()}">
+                <div class="selector-item" data-id="${esc(item.id)}" data-name="${esc(item.name.toLowerCase())}">
                     ${
                       hasImage
-                        ? `<img src="${item.thumbnail || item.image}" alt="${item.name}" class="item-thumbnail" data-has-fallback>
+                        ? `<img src="${esc(item.thumbnail || item.image)}" alt="${esc(item.name)}" class="item-thumbnail" data-has-fallback>
                          <div class="item-icon" style="display:none;"><i class="fas ${fallbackIcons[this.type]}"></i></div>`
                         : `<div class="item-icon"><i class="fas ${fallbackIcons[this.type]}"></i></div>`
                     }
                     <div class="item-info">
-                        <div class="item-name">${item.name}</div>
-                        ${item.meta ? `<div class="item-meta">${item.meta}</div>` : ''}
+                        <div class="item-name">${esc(item.name)}</div>
+                        ${item.meta ? `<div class="item-meta">${esc(item.meta)}</div>` : ''}
                     </div>
                     <i class="fas fa-grip-vertical drag-handle"></i>
                 </div>

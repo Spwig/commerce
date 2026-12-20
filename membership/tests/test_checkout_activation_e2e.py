@@ -80,7 +80,8 @@ def test_checkout_of_subscription_product_activates_paid_membership():
     plan = SubscriptionPlanFactory()
     paid_tier = _paid_tier_for(plan)
     cart, _item, product = _subscription_cart(user, plan)
-    order = OrderFactory(user=user)
+    # Paid, as when checkout starts a subscription: only paid ones grant a membership
+    order = OrderFactory(user=user, payment_status="paid")
 
     # No membership should exist before checkout.
     assert not Membership.objects.filter(customer=user).exists()
@@ -106,17 +107,18 @@ def test_checkout_of_subscription_product_activates_paid_membership():
 
 
 def test_tokenless_subscription_does_not_grant_membership():
-    """Defence-in-depth guard (membership_service.py:62): an active subscription
-    with no payment instrument on file must NOT confer paid benefits.
+    """A subscription with no payment on record confers no paid benefits.
 
-    ``CustomerSubscription.payment_token`` is a non-nullable PROTECT FK, so a
-    tokenless row cannot be persisted and the guard is unreachable through the
-    normal checkout path (which itself refuses a line with no token). It exists
-    for a transient/in-memory subscription reaching 'active' without money ever
-    being captured — exactly the instance the post_save receiver would hand the
-    service — so we exercise it with such an instance and confirm the plan DOES
-    map to a paid tier (proving the missing token is the sole reason no grant is
-    made).
+    A paid membership is granted only once money has been taken for the
+    subscription: the order that started it was paid (or only partly refunded),
+    a billing cycle was charged, or, in native mode, the provider confirmed a
+    payment by webhook. An ``active`` status proves nothing on its own; up to
+    1.9.1 the subscriptions API could create one without any payment.
+
+    This in-memory subscription is active and its plan DOES map to a paid tier,
+    but it has no order, no billing cycle and no provider event, so nothing has
+    been paid for it and the sync must not grant the tier. (A saved payment
+    token is no proof either: every stored subscription has one.)
     """
     from membership.services.membership_service import (
         sync_membership_from_subscription,
@@ -127,12 +129,12 @@ def test_tokenless_subscription_does_not_grant_membership():
     plan = SubscriptionPlanFactory()
     paid_tier = _paid_tier_for(plan)
 
-    # Active, tier-resolving, but tokenless — the only thing missing is money.
+    # Active and tier-resolving, but never paid for: no order, billing cycle or provider event.
     tokenless = CustomerSubscription(user=user, plan=plan, status="active", payment_token=None)
     assert tier_for_subscription(tokenless) == paid_tier
     assert tokenless.payment_token_id is None
 
     sync_membership_from_subscription(tokenless)
 
-    # The guard returned early: no active membership was granted.
+    # No payment on record, so no active membership was granted.
     assert not Membership.objects.filter(customer=user, status=Membership.STATUS_ACTIVE).exists()

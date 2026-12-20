@@ -12,6 +12,8 @@ from collections.abc import Callable
 
 import requests
 
+from migration.utils.outbound import migration_http_session
+
 logger = logging.getLogger(__name__)
 
 
@@ -32,7 +34,10 @@ class SpwigBridgeAPIClient:
         self.consumer_key = consumer_key
         self.consumer_secret = consumer_secret
         self.timeout = timeout
-        self.session = requests.Session()
+        # Public addresses only (unless the store allows private hosts), pinned
+        # to the checked address, redirects re-checked, responses capped.
+        # It carries the store's API credentials: redirects stay on the same host.
+        self.session = migration_http_session(credentialed=True)
 
         # Rate limiting
         self.last_request_time = 0

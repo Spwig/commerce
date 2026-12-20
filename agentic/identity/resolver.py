@@ -15,30 +15,32 @@ hardened:
 - **No redirects.** A 302 could bounce onto a private address after the IP
   check; redirects are refused outright.
 - **Public IPs only.** The host is resolved and every returned address must be
-  global — loopback, private, link-local, and other reserved ranges are
-  rejected (blocks ``localhost``, ``169.254.169.254`` cloud metadata, RFC 1918).
-- **Bounded.** Short timeout and a response-size cap; the body is streamed and
-  truncated rather than read whole.
+  global — loopback, private, link-local, carrier-grade NAT, and IPv6 forms
+  that wrap an internal IPv4 address are rejected (blocks ``localhost``,
+  ``169.254.169.254`` cloud metadata, RFC 1918).
+- **Pinned.** The connection goes to the address that was checked, with SNI and
+  the certificate check kept on the hostname, so a directory whose DNS answer
+  changes between the check and the fetch (DNS rebinding) cannot redirect it.
+- **Bounded.** Short timeout and a response-size cap.
 
-Residual: the IP is validated and then a normal request is issued, so a
-determined DNS-rebinding attacker controlling the directory's DNS could flip the
-record between the check and the fetch. Closing that fully needs a connection
-pinned to the validated IP with SNI kept on the hostname; it is called out for
-the mandated security-auditor pass. The blast radius meanwhile is a read-only
-GET, only reachable once an agent presents a signature.
+All of this is the shared outbound guard in ``core.outbound_http``.
 """
 
 from __future__ import annotations
 
-import ipaddress
 import logging
-import socket
 from urllib.parse import urlparse
 
 import requests
 from django.core.cache import cache
 
 from agentic.identity import keys as key_utils
+from core.outbound_http import (
+    OutboundHostUnresolvable,
+    OutboundResponseTooLarge,
+    OutboundURLRefused,
+    fetch_public_url,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -49,50 +51,9 @@ CACHE_TTL = 300  # seconds; a resolved (directory, keyid) -> jwk mapping
 NEGATIVE_CACHE_TTL = 60  # seconds; remember "not found" briefly to blunt abuse
 DOC_CACHE_TTL = 120  # seconds; the fetched directory DOCUMENT, keyed by URL
 
-# IPv6 ranges that EMBED an IPv4 address and can therefore be used to smuggle an
-# internal v4 target past a naive `is_global` check. `ipaddress` classifies the
-# NAT64 well-known prefix as global on CPython 3.12, so it must be blocked
-# explicitly; 6to4 wraps an arbitrary v4 in the same way.
-_EMBEDDED_V4_NETS = [
-    ipaddress.ip_network("64:ff9b::/96"),  # NAT64 well-known (RFC 6052)
-    ipaddress.ip_network("64:ff9b:1::/48"),  # NAT64 local-use (RFC 8215)
-    ipaddress.ip_network("2002::/16"),  # 6to4 (RFC 3056)
-]
-
 
 class ResolutionError(Exception):
     """The agent's key could not be resolved (bad URL, SSRF block, not found)."""
-
-
-def _addr_is_public(addr: ipaddress._BaseAddress) -> bool:
-    """A single address is usable only if it is global and not an SSRF smuggle."""
-    if not addr.is_global or addr.is_multicast:
-        return False
-    # Unwrap an IPv4-mapped IPv6 address (::ffff:a.b.c.d) and re-check the v4.
-    mapped = getattr(addr, "ipv4_mapped", None)
-    if mapped is not None and (not mapped.is_global or mapped.is_multicast):
-        return False
-    return all(addr not in net for net in _EMBEDDED_V4_NETS)
-
-
-def _resolve_public_ips(host: str) -> list[str]:
-    """Resolve ``host`` to IPs, rejecting the lookup if ANY address is not global."""
-    try:
-        infos = socket.getaddrinfo(host, None)
-    except socket.gaierror as exc:
-        raise ResolutionError(f"cannot resolve host {host!r}") from exc
-
-    ips = {info[4][0] for info in infos}
-    if not ips:
-        raise ResolutionError(f"no addresses for host {host!r}")
-    for ip in ips:
-        addr = ipaddress.ip_address(ip)
-        # Refuse the WHOLE host if any resolved address is unusable — a host that
-        # resolves to both a public and a private (or IPv4-embedding) address is
-        # a classic SSRF dodge.
-        if not _addr_is_public(addr):
-            raise ResolutionError(f"host {host!r} resolves to a non-public address")
-    return sorted(ips)
 
 
 def _directory_url(signature_agent: str) -> str:
@@ -130,25 +91,29 @@ def _fetch_directory(url: str) -> dict:
     parsed = urlparse(url)
     if parsed.scheme != "https" or not parsed.hostname:
         raise ResolutionError("directory URL must be https with a host")
-    _resolve_public_ips(parsed.hostname)  # raises on any non-public address
 
     try:
-        resp = requests.get(
+        # Checked, pinned to the checked address, never redirected, size-capped.
+        resp = fetch_public_url(
+            "GET",
             url,
             timeout=FETCH_TIMEOUT,
-            allow_redirects=False,  # a redirect could escape the IP check
-            stream=True,
+            max_bytes=MAX_DIRECTORY_BYTES,
+            schemes=("https",),
             headers={"Accept": "application/json"},
         )
+    except OutboundHostUnresolvable as exc:
+        raise ResolutionError(f"cannot resolve host {parsed.hostname!r}") from exc
+    except OutboundResponseTooLarge as exc:
+        raise ResolutionError("directory document too large") from exc
+    except OutboundURLRefused as exc:
+        raise ResolutionError(f"host {parsed.hostname!r} resolves to a non-public address") from exc
     except requests.RequestException as exc:
         raise ResolutionError(f"directory fetch failed: {exc}") from exc
 
-    with resp:
-        if resp.status_code != 200:
-            raise ResolutionError(f"directory returned HTTP {resp.status_code}")
-        body = resp.raw.read(MAX_DIRECTORY_BYTES + 1, decode_content=True)
-    if len(body) > MAX_DIRECTORY_BYTES:
-        raise ResolutionError("directory document too large")
+    if resp.status_code != 200:
+        raise ResolutionError(f"directory returned HTTP {resp.status_code}")
+    body = resp.content
     try:
         import json
 

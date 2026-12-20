@@ -318,7 +318,10 @@ class CreateReturnRequestSerializer(serializers.Serializer):
 
 
 class ReturnRequestSerializer(serializers.ModelSerializer):
-    """Serializer for return request details"""
+    """Serializer for return request details, as the customer sees them.
+
+    merchant_notes are the merchant's internal notes and are never included.
+    """
 
     order_number = serializers.CharField(source="order.order_number", read_only=True)
     user_email = serializers.EmailField(source="user.email", read_only=True)
@@ -344,7 +347,6 @@ class ReturnRequestSerializer(serializers.ModelSerializer):
             "status_display",
             "items_json",
             "customer_notes",
-            "merchant_notes",
             "return_label_generated",
             "return_tracking_number",
             "return_label_url",
@@ -358,6 +360,7 @@ class ReturnRequestSerializer(serializers.ModelSerializer):
             "received_at",
             "inspected_at",
             "completed_at",
+            "cancelled_at",
         ]
         read_only_fields = [
             "id",
@@ -368,7 +371,6 @@ class ReturnRequestSerializer(serializers.ModelSerializer):
             "return_label_generated",
             "return_tracking_number",
             "return_label_url",
-            "merchant_notes",
             "items_condition",
             "restocking_fee",
             "requested_at",
@@ -376,6 +378,7 @@ class ReturnRequestSerializer(serializers.ModelSerializer):
             "received_at",
             "inspected_at",
             "completed_at",
+            "cancelled_at",
         ]
 
     def get_refund_status(self, obj) -> dict | None:

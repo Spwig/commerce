@@ -20,7 +20,8 @@ from django.core.management.base import BaseCommand, CommandError
 from django.db.models import Q
 from PIL import Image
 
-from shipping.models import CarrierPreset
+from media_library.upload_validation import InvalidMedia, check_media_content
+from shipping.models import CARRIER_LOGO_TYPES, CarrierPreset
 
 
 class Command(BaseCommand):
@@ -205,9 +206,26 @@ class Command(BaseCommand):
                     else:
                         extension = "webp"
 
+                    # Logos are served from the store's domain: check the download by
+                    # content like an upload (an SVG is stored sanitised) and skip
+                    # anything that isn't a real logo.
+                    try:
+                        filename, logo_bytes, mime_type = check_media_content(
+                            processed_logo, f"{carrier.slug}.{extension}"
+                        )
+                    except InvalidMedia as exc:
+                        filename, mime_type = None, str(exc)
+                    if filename is None or mime_type not in CARRIER_LOGO_TYPES:
+                        self.stdout.write(
+                            f"[{i}/{total}] ❌ {carrier.name} ({carrier.slug}) - "
+                            f"Not a usable logo, skipped ({mime_type})"
+                        )
+                        fail_count += 1
+                        time.sleep(1)
+                        continue
+
                     # Save to carrier
-                    filename = f"{carrier.slug}.{extension}"
-                    carrier.logo.save(filename, ContentFile(processed_logo), save=True)
+                    carrier.logo.save(filename, ContentFile(logo_bytes), save=True)
 
                     self.stdout.write(
                         self.style.SUCCESS(

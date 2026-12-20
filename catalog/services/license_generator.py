@@ -24,6 +24,12 @@ class LicenseKeyGenerator:
         if template is None:
             return self._generate_default()
 
+        # Keys are bearer secrets: never issue one from a template saved before
+        # the strength check that would make it guessable.
+        problem = template.strength_error()
+        if problem:
+            raise ValidationError(problem)
+
         pattern = template.pattern
         key = self._process_pattern(pattern, template, context)
 
@@ -53,8 +59,9 @@ class LicenseKeyGenerator:
         # Replace date placeholders
         pattern = self._process_date_placeholders(pattern)
 
-        # Replace RANDOM placeholders
-        pattern = self._process_random_placeholders(pattern, template.character_set)
+        # Replace RANDOM placeholders, drawing each distinct character with equal
+        # chance (a character listed twice in the set must not be likelier)
+        pattern = self._process_random_placeholders(pattern, template.random_alphabet)
 
         # Replace CHECKSUM placeholders (must be last)
         pattern = self._process_checksum_placeholders(pattern)
@@ -62,7 +69,8 @@ class LicenseKeyGenerator:
         return pattern
 
     def _process_random_placeholders(self, pattern: str, charset: str) -> str:
-        """Replace {RANDOM:N} with N random characters"""
+        """Replace {RANDOM:N} with N random characters, each distinct character equally likely"""
+        charset = "".join(dict.fromkeys(charset))
 
         def replacer(match):
             length = int(match.group(1))

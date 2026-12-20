@@ -252,7 +252,7 @@
       } else {
         eventsContainer.innerHTML = selectedEvents
           .map(function (e) {
-            return '<span class="review-badge event-badge">' + e + '</span>';
+            return '<span class="review-badge event-badge">' + AdminUtils.escapeHtml(e) + '</span>';
           })
           .join('');
       }

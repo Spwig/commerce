@@ -278,16 +278,6 @@ class APIClient {
     return this.fetch('api/templates/pages/');
   }
 
-  /**
-   * Apply page template
-   */
-  async applyPageTemplate(pageId, templateId) {
-    return this.fetch(`api/page/${pageId}/apply-template/`, {
-      method: 'POST',
-      body: { template_id: templateId },
-    });
-  }
-
   // ==================== Media APIs ====================
 
   /**

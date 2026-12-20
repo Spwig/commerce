@@ -16,6 +16,8 @@ from django.urls import path, reverse
 from django.utils.html import format_html, format_html_join
 from django.utils.translation import gettext_lazy as _
 
+from staff_roles.admin_gates import OwnerOnlyFieldsAdminMixin
+
 logger = logging.getLogger("email_marketing")
 
 
@@ -104,7 +106,9 @@ class SubscriberImportForm(forms.Form):
 
 
 @admin.register(Subscriber)
-class SubscriberAdmin(_SiteScopedAdmin):
+class SubscriberAdmin(OwnerOnlyFieldsAdminMixin, _SiteScopedAdmin):
+    # Whoever holds a token can confirm or end the subscription as if the subscriber had
+    owner_only_fields = ("verification_token", "unsubscribe_token")
     list_display = ("email", "status", "source", "user", "marketing_verified", "created_at")
     list_filter = ("status", "source", "marketing_opt_in", "marketing_verified", "tags")
     search_fields = ("email",)

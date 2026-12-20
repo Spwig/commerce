@@ -1,4 +1,4 @@
-{% load i18n merchant_trans media_picture %}
+{% load i18n merchant_trans media_picture review_tags %}
 <article class="reviews-display__card">
     <div class="reviews-display__card-header">
         {% if element.content.show_rating|default:True %}
@@ -25,9 +25,10 @@
 
     <p class="reviews-display__content">{{ review.comment|striptags|truncatechars:200 }}</p>
 
-    {% if element.content.show_images|default:True and review.images %}
+    {% shown_review_images review as review_images %}
+    {% if element.content.show_images|default:True and review_images %}
     <div class="reviews-display__images">
-        {% for image in review.images %}
+        {% for image in review_images %}
         {% mtrans 'Review image' as review_img_alt %}{% picture image.url|default:image alt=review_img_alt css="reviews-display__image" %}
         {% endfor %}
     </div>

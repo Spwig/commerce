@@ -521,7 +521,6 @@ class CashMovementInline(admin.TabularInline):
 class POSPaymentInline(admin.TabularInline):
     model = POSPayment
     extra = 0
-    readonly_fields = ["created_at"]
     fields = [
         "method",
         "amount",
@@ -531,9 +530,23 @@ class POSPaymentInline(admin.TabularInline):
         "card_reference",
         "card_brand",
         "provider_payment_id",
-        "gift_card_code",
+        "gift_card",
         "created_at",
     ]
+    # A payment is a record of money taken, not for editing here. A gift card code is
+    # money to whoever reads it: only its last four characters are shown.
+    readonly_fields = fields
+
+    @admin.display(description=_("gift card"))
+    def gift_card(self, obj):
+        code = (obj.gift_card_code or "").strip()
+        return f"\u2022\u2022\u2022\u2022{code[-4:]}" if code else ""
+
+    def has_add_permission(self, request, obj=None):
+        return False
+
+    def has_delete_permission(self, request, obj=None):
+        return False
 
 
 @admin.register(POSShift)

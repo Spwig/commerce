@@ -477,7 +477,9 @@
         return;
       }
       const due = C.tendersData ? parseFloat(C.tendersData.amount_due || '0') : null;
-      if (due !== null && due <= 0) {
+      // A subscription with nothing due (a trial) still saves a payment method
+      // through a provider, so it goes on to the providers below.
+      if (due !== null && due <= 0 && !C.hasSubscriptionItems()) {
         // Zero due: the tenders panel shows its own Place Order
         openPanelDirect('express-payment-picker');
         return;

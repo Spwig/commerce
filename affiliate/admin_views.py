@@ -9,6 +9,7 @@ from django.http import JsonResponse
 from django.template.loader import render_to_string
 
 from affiliate.models import Affiliate, AffiliateProgramMembership, Commission, Payout, Program
+from affiliate.services.payouts import needing_provider_check
 from staff_roles.decorators import requires_category_access, requires_permission
 
 # Whitelisted order_by fields per model to prevent arbitrary field enumeration
@@ -312,7 +313,11 @@ def filter_payouts(request):
             | Q(reference__icontains=search)
         )
 
-    if status:
+    # "needs_check": payouts held for staff to check with the provider
+    # themselves, which the hourly status sync cannot settle.
+    if status == "needs_check":
+        queryset = needing_provider_check(queryset)
+    elif status:
         queryset = queryset.filter(status=status)
 
     if payment_method:

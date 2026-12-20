@@ -1,5 +1,5 @@
 {% extends "admin/base_site.html" %}
-{% load static i18n humanize %}
+{% load static i18n humanize script_json %}
 
 {% block title %}{% trans "Affiliate Management Dashboard" context "merchant" %} | {{ site_title|default:_('Spwig Admin') }}{% endblock %}
 
@@ -413,7 +413,7 @@
 
     </div> <!-- /dashboard-content -->
     {% if has_revenue_data %}
-    <script type="application/json" id="revenue-chart-data">{"labels": {{ revenue_chart_labels|safe }}, "data": {{ revenue_chart_data|safe }}, "label": "{% trans 'Daily Commission Revenue' context 'chart' %}"}</script>
+    <script type="application/json" id="revenue-chart-data">{"labels": {{ revenue_chart_labels|script_json }}, "data": {{ revenue_chart_data|script_json }}, "label": "{% trans 'Daily Commission Revenue' context 'chart' %}"}</script>
     {% endif %}
     <script src="{% static 'affiliate/admin/js/merchant-dashboard.js' %}" defer></script>
 </div>

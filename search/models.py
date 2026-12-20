@@ -1,9 +1,26 @@
 from django.conf import settings
 from django.contrib.contenttypes.fields import GenericForeignKey
 from django.contrib.contenttypes.models import ContentType
+from django.core.exceptions import ValidationError
 from django.core.validators import MaxValueValidator, MinValueValidator
 from django.db import models
 from django.utils.translation import gettext_lazy as _
+
+from core.utils.url_safety import WEB_SCHEMES, safe_link_url
+
+
+def safe_redirect_target(url) -> str:
+    """A search redirect target: an http(s) address or a path on this store, else ""."""
+    return safe_link_url(url, schemes=WEB_SCHEMES, allow_relative=True)
+
+
+def validate_redirect_target(url):
+    """Refuse a search redirect target that is not http(s) or a path on this store."""
+    if not safe_redirect_target(url):
+        raise ValidationError(
+            _("Enter a web address (http:// or https://) or a path on this store such as /sale/."),
+            code="invalid_redirect_url",
+        )
 
 
 class SearchSettings(models.Model):
@@ -461,6 +478,18 @@ class SearchRedirect(models.Model):
 
     def __str__(self):
         return f"{self.term} → {self.redirect_url}"
+
+    def clean(self):
+        super().clean()
+        try:
+            validate_redirect_target(self.redirect_url)
+        except ValidationError as error:
+            raise ValidationError({"redirect_url": error.messages}) from error
+
+    @property
+    def safe_url(self) -> str:
+        """The redirect target if it is http(s) or a path on this store, else ""."""
+        return safe_redirect_target(self.redirect_url)
 
     def increment_hit_count(self):
         """Increment the hit count atomically."""

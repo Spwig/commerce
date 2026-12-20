@@ -3,7 +3,8 @@
 /**
  * Core Frontend - License Required Page
  *
- * Template: core/templates/core/license_required.html
+ * Templates: core/templates/core/license_required.html,
+ *            core/templates/core/account_cancelled.html
  */
 
 * {
@@ -129,6 +130,17 @@ h1 {
 
 .btn-secondary:hover {
   background: #5a6268;
+}
+
+/* A form button (e.g. sign-out) that sits among the link buttons */
+.actions form {
+  display: inline-flex;
+}
+
+button.btn {
+  border: 0;
+  font: inherit;
+  cursor: pointer;
 }
 
 .trial-badge {

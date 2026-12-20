@@ -19,6 +19,9 @@
     }
   }
 
+  // Size names and descriptions are typed by staff: escape them for markup.
+  const esc = value => window.AdminUtils.escapeHtml(value);
+
   // Store sizes data globally for editing
   let thumbnailSizesData = [];
 
@@ -91,10 +94,10 @@
                             <i class="fas fa-image"></i>
                         </div>
                         <div class="thumbnail-size-name">
-                            ${name.replace(/_/g, ' ').replace(/\b\w/g, l => l.toUpperCase())}
+                            ${esc(name.replace(/_/g, ' ').replace(/\b\w/g, l => l.toUpperCase()))}
                         </div>
                         <div class="thumbnail-size-dimensions">
-                            ${width} × ${height}px
+                            ${esc(width)} × ${esc(height)}px
                         </div>
                     </div>
                 `
@@ -138,21 +141,21 @@
                               : '';
                             const deleteButtonHtml = isSystemPreset
                               ? '<span class="system-lock-icon" title="System presets cannot be deleted"><i class="fas fa-lock"></i></span>'
-                              : `<button type="button" class="delete-size-btn" data-size-id="${size.id}" title="Delete"><i class="fas fa-trash"></i></button>`;
+                              : `<button type="button" class="delete-size-btn" data-size-id="${esc(size.id)}" title="Delete"><i class="fas fa-trash"></i></button>`;
                             const typeLabel = isSystemPreset
                               ? '<span class="preset-badge preset-badge-system"><i class="fas fa-lock"></i> System</span>'
                               : '<span class="preset-badge preset-badge-custom">Custom</span>';
 
                             return `
-                            <tr data-size-id="${size.id}" ${isSystemPreset ? 'data-system-preset="true"' : ''}>
+                            <tr data-size-id="${esc(size.id)}" ${isSystemPreset ? 'data-system-preset="true"' : ''}>
                                 <td>${typeLabel}</td>
                                 <td><input type="checkbox" ${size.is_active ? 'checked' : ''} data-field="is_active"></td>
-                                <td><input type="text" value="${size.display_name}" data-field="display_name" ${readonlyAttr}></td>
-                                <td><input type="text" value="${size.name}" data-field="name" ${readonlyAttr}></td>
-                                <td><input type="number" value="${size.width}" data-field="width" min="1"></td>
-                                <td><input type="number" value="${size.height}" data-field="height" min="1"></td>
-                                <td><input type="text" value="${size.description || ''}" data-field="description"></td>
-                                <td><input type="number" value="${size.sort_order}" data-field="sort_order" min="0"></td>
+                                <td><input type="text" value="${esc(size.display_name)}" data-field="display_name" ${readonlyAttr}></td>
+                                <td><input type="text" value="${esc(size.name)}" data-field="name" ${readonlyAttr}></td>
+                                <td><input type="number" value="${esc(size.width)}" data-field="width" min="1"></td>
+                                <td><input type="number" value="${esc(size.height)}" data-field="height" min="1"></td>
+                                <td><input type="text" value="${esc(size.description)}" data-field="description"></td>
+                                <td><input type="number" value="${esc(size.sort_order)}" data-field="sort_order" min="0"></td>
                                 <td>${deleteButtonHtml}</td>
                             </tr>
                         `;

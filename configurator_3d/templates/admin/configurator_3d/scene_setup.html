@@ -1,5 +1,5 @@
 {% extends "admin/base_site.html" %}
-{% load i18n static %}
+{% load i18n static script_json %}
 
 {% block title %}{% trans "3D Scene Manager" %} | {{ product.name }} | {{ site_settings.site_name }} | Spwig{% endblock %}
 
@@ -460,11 +460,11 @@
 <script type="application/json" id="scene-setup-data">
 {
     "productId": {{ product.pk }},
-    "slots": {{ slots_json|safe }},
-    "mappings": {{ mappings_json|safe }},
-    "geometry": {{ geometry_json|safe }},
-    "textures": {{ texture_json|safe }},
-    "scene": {{ scene_json|safe }},
+    "slots": {{ slots_json|script_json }},
+    "mappings": {{ mappings_json|script_json }},
+    "geometry": {{ geometry_json|script_json }},
+    "textures": {{ texture_json|script_json }},
+    "scene": {{ scene_json|script_json }},
     "urls": {
         "parseGlb": "{% url 'configurator_3d:parse_glb' product.pk %}",
         "saveScene": "{% url 'configurator_3d:save_scene_config' product.pk %}",

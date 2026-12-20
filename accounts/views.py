@@ -13,6 +13,7 @@ from django.shortcuts import get_object_or_404, redirect, render
 from django.utils.translation import gettext as _
 from django_ratelimit.decorators import ratelimit
 
+from accounts.services.guest_accounts import guest_accounts, is_guest_account
 from subscriptions.manager import SubscriptionManager
 from subscriptions.models import BillingCycleLog, CustomerSubscription, PaymentToken
 
@@ -811,8 +812,9 @@ def activate_guest_account(request, uidb64, token):
 
     # Verify token and that user is a guest
     if user is not None and default_token_generator.check_token(user, token):
-        # Verify this is actually a guest user
-        if not user.username.startswith("guest_"):
+        # Verify this is actually a guest user: one with a password is registered,
+        # whatever its username, and must not have this address confirmed for it.
+        if not is_guest_account(user):
             messages.error(request, _("This account is already registered."))
             return redirect("accounts:dashboard")
 
@@ -1471,7 +1473,7 @@ def guest_order_lookup(request):
 
         # Find guest user with this email (always show success to prevent enumeration)
         guest_user = (
-            User.objects.filter(email__iexact=email, username__startswith="guest_")
+            guest_accounts(User.objects.filter(email__iexact=email))
             .order_by("-date_joined")
             .first()
         )
@@ -1547,7 +1549,7 @@ def guest_orders_view(request, uidb64, token):
         messages.error(request, _("This link is invalid or has expired."))
         return redirect("accounts:guest_order_lookup")
 
-    if not user.username.startswith("guest_"):
+    if not is_guest_account(user):
         messages.info(request, _("This account is already registered. Please log in."))
         return redirect("account_login")
 

@@ -10,13 +10,16 @@ from django.utils import timezone
 from django.utils.html import strip_tags
 from django.utils.translation import gettext_lazy as _
 from drf_spectacular.utils import OpenApiParameter, OpenApiResponse, extend_schema
+from rest_framework.authentication import SessionAuthentication
 from rest_framework.permissions import AllowAny
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
 from core.api.throttling import BROWSING_THROTTLES
+from design.content_sanitizer import cached_basic_text
 
 from .models import Announcement
+from .services import filter_announcements_for_visitor, is_announcement_visible_to
 
 
 def _get_image_url(ann):
@@ -41,20 +44,25 @@ class ActiveAnnouncementsView(APIView):
     """
     List active announcements for storefront display.
 
-    Returns all enabled, non-expired announcements ordered by priority.
+    Returns the enabled, non-expired announcements whose visibility rules show
+    them to the caller, ordered by priority.
     Used by the storefront announcement widget in headers and footers.
     """
 
     permission_classes = [AllowAny]
     throttle_classes = BROWSING_THROTTLES
-    authentication_classes = []
+    # Session auth so audience rules (signed-in, customer group, ...) see the
+    # customer; anonymous callers are still allowed.
+    authentication_classes = [SessionAuthentication]
 
     @extend_schema(
         summary=_("List active announcements"),
         description=_(
-            "Public endpoint. Returns all enabled, non-expired announcements "
-            "ordered by priority ascending, then created_at descending. "
-            "Used by the storefront announcement widget."
+            "Public endpoint. Returns the enabled, non-expired announcements whose "
+            "visibility rules show them to the caller, ordered by priority ascending, "
+            "then created_at descending. Rules are evaluated against the caller's "
+            "session, so an announcement targeted at signed-in customers or a customer "
+            "group is only listed for them. Used by the storefront announcement widget."
         ),
         tags=["Announcements"],
         responses={
@@ -73,13 +81,16 @@ class ActiveAnnouncementsView(APIView):
             )
             .order_by("priority", "-created_at")
         )
+        announcements = filter_announcements_for_visitor(announcements, request, per_visitor=True)
 
         data = []
         for ann in announcements:
             data.append(
                 {
                     "id": ann.id,
-                    "title": ann.title,
+                    # Cleaned again here: announcements saved before text was
+                    # cleaned on save may still hold any markup.
+                    "title": cached_basic_text(ann.title),
                     "title_plain": strip_tags(ann.title),
                     "show_modal": ann.show_modal,
                     "link_url": ann.get_resolved_url(),
@@ -100,14 +111,17 @@ class AnnouncementDetailView(APIView):
 
     permission_classes = [AllowAny]
     throttle_classes = BROWSING_THROTTLES
-    authentication_classes = []
+    # Session auth so audience rules (signed-in, customer group, ...) see the
+    # customer; anonymous callers are still allowed.
+    authentication_classes = [SessionAuthentication]
 
     @extend_schema(
         summary=_("Get announcement detail"),
         description=_(
             "Public endpoint. Returns full announcement data including body HTML, "
             "image URL, and display mode for the storefront modal. "
-            "Returns 404 if the announcement is inactive, expired, or does not exist."
+            "Returns 404 if the announcement is inactive, expired, does not exist, "
+            "or its visibility rules do not show it to the caller."
         ),
         tags=["Announcements"],
         parameters=[
@@ -120,7 +134,9 @@ class AnnouncementDetailView(APIView):
         ],
         responses={
             200: OpenApiResponse(description=_("Announcement detail")),
-            404: OpenApiResponse(description=_("Not found, inactive, or expired")),
+            404: OpenApiResponse(
+                description=_("Not found, inactive, expired, or not visible to the caller")
+            ),
         },
     )
     def get(self, request, pk):
@@ -128,12 +144,15 @@ class AnnouncementDetailView(APIView):
             ann = _get_active_queryset().select_related("image").get(pk=pk)
         except Announcement.DoesNotExist:
             return Response({"detail": "Not found."}, status=404)
+        if not is_announcement_visible_to(ann, request):
+            # Same answer as a missing one, so targeting can't be probed.
+            return Response({"detail": "Not found."}, status=404)
 
         return Response(
             {
                 "id": ann.id,
-                "title": ann.title,
-                "body": ann.body,
+                "title": cached_basic_text(ann.title),
+                "body": cached_basic_text(ann.body),
                 "image_url": _get_image_url(ann),
                 "image_display_mode": ann.image_display_mode,
                 "image_overlay_opacity": float(ann.image_overlay_opacity),

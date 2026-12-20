@@ -51,6 +51,8 @@ The top section shows:
 - **Customer** — Name and email of the customer who placed the order
 - **Created** — When the order was placed
 
+If you change an order's customer by typing an email address, Spwig matches it in any letter case and gives the order to the customer's full account only when that customer has confirmed the address. Otherwise it uses the checkout guest record for that address, or makes one. This stops someone who signed up with another person's address from receiving that person's orders.
+
 ### Order Items
 
 The items section lists everything the customer ordered:

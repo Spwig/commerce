@@ -134,8 +134,9 @@ class MediaManager {
   }
 
   createImageCard(image) {
+    const esc = AdminUtils.escapeHtml;
     return `
-            <div class="${this.config.cardClass}" data-image-id="${image.id}" data-media-asset-id="${image.media_asset_id}">
+            <div class="${this.config.cardClass}" data-image-id="${image.id}" data-media-asset-id="${esc(image.media_asset_id)}">
                 <div class="image-card-header">
                     <i class="fas fa-grip-vertical drag-handle"></i>
                     ${image.is_primary ? '<span class="primary-badge"><i class="fas fa-star"></i> Primary</span>' : ''}
@@ -144,7 +145,7 @@ class MediaManager {
                     </button>
                 </div>
                 <div class="image-card-preview is-loading">
-                    <img src="${image.thumbnail}" alt="${image.alt_text}">
+                    <img src="${esc(image.thumbnail)}" alt="${esc(image.alt_text)}">
                 </div>
                 <div class="image-card-details">
                     <div class="form-row">
@@ -152,7 +153,7 @@ class MediaManager {
                         <input type="text"
                                id="alt_text_${image.id}"
                                name="image_${image.id}_alt_text"
-                               value="${image.alt_text}"
+                               value="${esc(image.alt_text)}"
                                class="image-alt-input">
                     </div>
                     <div class="image-card-toggles">

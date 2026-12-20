@@ -160,6 +160,15 @@
   background: #ffffff;
   box-shadow: 0 1px 4px rgba(0, 0, 0, 0.15);
 }
+/* The email renders in a sandboxed frame, which can't size itself to its content. */
+.em-preview-iframe {
+  display: block;
+  width: 100%;
+  height: 70vh;
+  height: 70dvh;
+  border: 0;
+  background: #ffffff;
+}
 
 /* ---- Property panel (admin chrome) ---- */
 .em-props {

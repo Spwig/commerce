@@ -2,6 +2,11 @@ from django import forms
 from django.core.validators import EmailValidator, URLValidator
 from django.utils.translation import gettext_lazy as _
 
+# Image types a browser shows as a favicon.
+FAVICON_TYPES = frozenset(
+    {"image/x-icon", "image/png", "image/svg+xml", "image/jpeg", "image/gif", "image/webp"}
+)
+
 
 class SiteInfoForm(forms.Form):
     """Form for basic site information"""
@@ -34,13 +39,33 @@ class SiteInfoForm(forms.Form):
         help_text=_("A brief description of your store"),
     )
 
-    favicon = forms.ImageField(
+    # A FileField, not an ImageField: Pillow can't open SVG, which the help text
+    # promises. clean_favicon checks the content instead.
+    favicon = forms.FileField(
         required=False,
-        widget=forms.FileInput(attrs={"class": "form-control", "accept": "image/*"}),
+        widget=forms.FileInput(attrs={"class": "form-control", "accept": "image/*,.ico,.svg"}),
         help_text=_(
             "Upload a favicon for your site (recommended: 32x32 or 16x16 pixels, ICO, PNG, or SVG format)"
         ),
     )
+
+    def clean_favicon(self):
+        """A favicon must be an image the media library accepts, checked by content."""
+        upload = self.cleaned_data.get("favicon")
+        if not upload:
+            return upload
+
+        from media_library.upload_validation import InvalidMedia, check_media_upload
+
+        try:
+            media_type = check_media_upload(upload)
+        except InvalidMedia as exc:
+            raise forms.ValidationError(exc.message) from exc
+        if media_type.mime_type not in FAVICON_TYPES:
+            raise forms.ValidationError(
+                _("A favicon must be an ICO, PNG or SVG image (JPEG, GIF and WebP also work).")
+            )
+        return upload
 
 
 class ContactInfoForm(forms.Form):

@@ -12,6 +12,11 @@ from .services.email_notifications import (
 
 logger = logging.getLogger(__name__)
 
+# An order in one of these states, or with this payment status, takes its
+# commission back (see mark_commission_paid_on_order_refund).
+REVERSING_ORDER_STATUSES = ["refunded", "cancelled", "canceled", "returned"]
+REVERSING_PAYMENT_STATUSES = ["refunded"]
+
 
 # NOTE: order-completion handling is no longer registered as an independent
 # receiver. It is invoked (unchanged) by the unified order-completion
@@ -108,8 +113,8 @@ def mark_commission_paid_on_order_refund(sender, instance, created, **kwargs):
     # the affiliate's entire commission. Prorating would mean writing a
     # compensating partial-reversal row — deferred with the loyalty equivalent.
     # A later full refund still reverses everything.
-    refunded_statuses = ["refunded", "cancelled", "canceled", "returned"]
-    refunded_payment_statuses = ["refunded"]
+    refunded_statuses = REVERSING_ORDER_STATUSES
+    refunded_payment_statuses = REVERSING_PAYMENT_STATUSES
 
     if (
         instance.status not in refunded_statuses

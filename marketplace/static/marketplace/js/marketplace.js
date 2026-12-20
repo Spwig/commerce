@@ -241,11 +241,11 @@
     const ratingCount = comp.rating_count || 0;
     let ratingHtml = '';
     if (ratingCount > 0) {
-      ratingHtml = `<span class="marketplace-rating-inline"><i class="fas fa-star"></i> ${rating.toFixed(1)} <small>(${ratingCount})</small></span>`;
+      ratingHtml = `<span class="marketplace-rating-inline"><i class="fas fa-star"></i> ${rating.toFixed(1)} <small>(${escapeHtml(ratingCount)})</small></span>`;
     }
 
     // Type display
-    const typeIcon = comp.type_icon ? `<i class="fas ${comp.type_icon}"></i> ` : '';
+    const typeIcon = comp.type_icon ? `<i class="fas ${escapeHtml(comp.type_icon)}"></i> ` : '';
     const typeDisplay = comp.type_display || comp.component_type || '';
 
     // Author
@@ -268,7 +268,7 @@
       }
     } else {
       const icon = comp.type_icon || 'fa-cube';
-      thumbHtml = `<i class="fas ${icon} marketplace-card-icon"></i>`;
+      thumbHtml = `<i class="fas ${escapeHtml(icon)} marketplace-card-icon"></i>`;
     }
 
     // Media badge (screenshot/video counts)
@@ -277,8 +277,8 @@
     const vc = comp.video_count || 0;
     if (sc || vc) {
       const parts = [];
-      if (sc) parts.push(`<i class="fas fa-images"></i> ${sc}`);
-      if (vc) parts.push(`<i class="fas fa-video"></i> ${vc}`);
+      if (sc) parts.push(`<i class="fas fa-images"></i> ${escapeHtml(sc)}`);
+      if (vc) parts.push(`<i class="fas fa-video"></i> ${escapeHtml(vc)}`);
       mediaBadge = `<span class="marketplace-card-media-badge">${parts.join(' ')}</span>`;
     }
 
@@ -306,7 +306,7 @@
     if (comp.is_installed) {
       actionHtml = `
                 <span class="marketplace-badge marketplace-badge-installed"><i class="fas fa-check"></i> ${escapeHtml(STR.installed || 'Installed')}</span>
-                <a href="${CONFIG.detailBaseUrl}${comp.slug}/" class="marketplace-btn marketplace-btn-sm marketplace-btn-secondary">${escapeHtml(STR.details || 'Details')}</a>
+                <a href="${escapeHtml(CONFIG.detailBaseUrl)}${escapeHtml(comp.slug)}/" class="marketplace-btn marketplace-btn-sm marketplace-btn-secondary">${escapeHtml(STR.details || 'Details')}</a>
             `;
     } else if (comp.pricing_model === 'paid') {
       const price = parseFloat(comp.price_eur) || 0;
@@ -428,7 +428,7 @@
             if (actionsEl) {
               actionsEl.innerHTML = `
                             <span class="marketplace-badge marketplace-badge-installed"><i class="fas fa-check"></i> ${escapeHtml(STR.installed || 'Installed')}</span>
-                            <a href="${CONFIG.detailBaseUrl}${slug}/" class="marketplace-btn marketplace-btn-sm marketplace-btn-secondary">${escapeHtml(STR.details || 'Details')}</a>
+                            <a href="${escapeHtml(CONFIG.detailBaseUrl)}${escapeHtml(slug)}/" class="marketplace-btn marketplace-btn-sm marketplace-btn-secondary">${escapeHtml(STR.details || 'Details')}</a>
                         `;
             }
             card.classList.remove('installing');
@@ -469,7 +469,7 @@
     })
       .then(r => r.json())
       .then(data => {
-        if (data.purchase_url) {
+        if (data.purchase_url && isHttpUrl(data.purchase_url)) {
           window.open(data.purchase_url, '_blank');
         } else {
           showToast(data.error || 'Could not generate purchase URL', 'error');
@@ -694,11 +694,20 @@
   // Utilities
   // ====================================================================
 
+  // Escapes quotes too: values land inside attributes (src, alt, data-*, href).
   function escapeHtml(str) {
     if (!str) return '';
-    const div = document.createElement('div');
-    div.textContent = str;
-    return div.innerHTML;
+    return AdminUtils.escapeHtml(str);
+  }
+
+  // Only http(s) URLs from the update server may be opened (no javascript:/data:).
+  function isHttpUrl(url) {
+    try {
+      const protocol = new URL(url, window.location.href).protocol;
+      return protocol === 'http:' || protocol === 'https:';
+    } catch {
+      return false;
+    }
   }
 
   // ====================================================================

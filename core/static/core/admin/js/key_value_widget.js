@@ -24,14 +24,14 @@
       row.className = 'kv-editor__row';
       row.innerHTML =
         '<input type="text" name="' +
-        fieldName +
+        AdminUtils.escapeHtml(fieldName) +
         '_keys" value="" class="kv-editor__key" placeholder="' +
-        keyLabel +
+        AdminUtils.escapeHtml(keyLabel) +
         '">' +
         '<input type="text" name="' +
-        fieldName +
+        AdminUtils.escapeHtml(fieldName) +
         '_values" value="" class="kv-editor__value" placeholder="' +
-        valueLabel +
+        AdminUtils.escapeHtml(valueLabel) +
         '">' +
         '<button type="button" class="kv-editor__remove" title="Remove">&times;</button>';
       rows.appendChild(row);

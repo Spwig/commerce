@@ -248,25 +248,8 @@
 {% endif %}
 
 
-{# i18n strings for affiliate-portal.js #}
+{# i18n strings for affiliate-portal.js (escaped for a script element by json_script) #}
 {% if can_register %}
-<script type="application/json" id="affiliate-portal-i18n">
-{
-  "submitting": "{% trans 'Submitting...' context 'action' %}",
-  "submitApplication": "{% trans 'Submit Application' context 'action' %}",
-  "fillEmailPassword": "{% trans 'Please fill in your email and password to create an account.' context 'error' %}",
-  "acceptTerms": "{% trans 'You must accept the terms and conditions to continue.' context 'error' %}",
-  "applicationSubmitted": "{% trans 'Your affiliate application has been submitted successfully!' context 'success' %}",
-  "redirecting": "{% trans 'Redirecting to your dashboard...' context 'success' %}",
-  "generalError": "{% trans 'An error occurred. Please try again.' context 'error' %}",
-  "confirmApply": "{% trans 'Would you like to apply to join' context 'confirm' %}",
-  "applicationSuccess": "{% trans 'Application submitted successfully! You will be notified once it is reviewed.' context 'success' %}",
-  "applicationError": "{% trans 'Unable to submit application. Please try again later.' context 'error' %}",
-  "createLinkSoon": "{% trans 'Create link functionality coming soon!' %}",
-  "linkStatsSoon": "{% trans 'Link statistics coming soon!' %}",
-  "editLinkSoon": "{% trans 'Edit link functionality coming soon!' %}",
-  "payoutSoon": "{% trans 'Payout request functionality coming soon!' %}"
-}
-</script>
+{{ portal_i18n|json_script:"affiliate-portal-i18n" }}
 {% endif %}
 {% endblock %}

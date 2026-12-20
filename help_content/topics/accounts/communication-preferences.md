@@ -169,6 +169,8 @@ Select multiple customers and apply bulk actions:
 - Useful for compliance audits and analysis
 - Format: CSV with headers
 
+> **Opening exports safely:** Text in an exported CSV that starts with `=`, `+`, `-` or `@` gets an apostrophe in front of it, so a spreadsheet never runs it as a formula. You may see a leading `'` on such cells. Numbers, prices and dates are not changed.
+
 ## Customer Self-Service Preference Center
 
 Customers can manage their own preferences at `/accounts/preferences/` when logged in.
@@ -204,6 +206,17 @@ When a customer enables marketing emails:
 5. Marketing emails will now be sent
 
 **Unverified customers will NOT receive marketing emails** even if the toggle is ON. This ensures GDPR double opt-in compliance.
+
+### Newsletter subscription confirmations
+
+The confirmation link in a newsletter signup email opens a page with a **Confirm subscription** button, and only clicking the button confirms. This way, an email scanner that opens links can't subscribe someone who was signed up by somebody else.
+
+- A link works only while the signup is waiting, and for 30 days. After that, the person sees the "link is not valid" page and can sign up again. Opening a link again after a successful confirmation still shows the success page
+- A signup form can never undo an unsubscribe, a bounce or a spam complaint. For such an address, the form only sends a confirmation link, whatever your double opt-in setting, and the person is subscribed again only if they click the button. Their earlier consent record stays unchanged until then
+- An address on the do-not-mail (suppression) list is never confirmed
+- Confirming turns on **marketing** emails only. It doesn't switch on other email types the customer turned off
+- A confirmation updates a customer account only when that account has confirmed the same address
+- Staff other than the store owner can't see subscribers' confirmation or unsubscribe tokens
 
 ## One-Click Unsubscribe
 

@@ -5,6 +5,7 @@ Provides Django admin interface for affiliate program management with theme supp
 
 import json
 from datetime import timedelta
+from decimal import Decimal
 
 from django import forms
 from django.contrib import admin
@@ -99,10 +100,36 @@ class AffiliateProgramMembershipInline(admin.TabularInline):
     autocomplete_fields = ["affiliate"]
 
 
+class LinkAdminForm(forms.ModelForm):
+    """A link leads to the store's own pages, or to a partner site its program allows.
+
+    Checked when the destination or the program changes, so saving an affiliate
+    with an older link elsewhere is not refused for it; the tracking redirect
+    sends such links to the store's home page.
+    """
+
+    def clean(self):
+        from .services.destinations import destination_error, is_allowed_destination
+
+        cleaned = super().clean()
+        if {"destination_url", "program"} & set(self.changed_data):
+            url = cleaned.get("destination_url", self.instance.destination_url)
+            program = cleaned.get("program")
+            if program is None and self.instance.program_id:
+                program = self.instance.program
+            if url and not is_allowed_destination(url, program):
+                self.add_error(
+                    "destination_url" if "destination_url" in self.fields else None,
+                    destination_error(),
+                )
+        return cleaned
+
+
 class LinkInline(admin.TabularInline):
     """Inline for tracking links in affiliate admin"""
 
     model = Link
+    form = LinkAdminForm
     extra = 0
     fields = ("link_code", "program", "destination_url", "label", "is_active", "created_at")
     readonly_fields = ("link_code", "created_at")
@@ -115,8 +142,13 @@ class CommissionInline(admin.TabularInline):
     model = Commission
     extra = 0
     fields = ("program", "order", "amount", "status", "created_at")
-    readonly_fields = ("created_at",)
+    # Shown, not edited: a commission's amount never changes, and its status
+    # changes through the commission actions and payouts.
+    readonly_fields = fields
     can_delete = False
+
+    def has_add_permission(self, request, obj=None):
+        return False
 
 
 # ============================================
@@ -129,6 +161,19 @@ class ProgramAdmin(admin.ModelAdmin):
     """Admin interface for Affiliate Programs"""
 
     change_list_template = "admin/affiliate/program/change_list.html"
+
+    def has_delete_permission(self, request, obj=None):
+        """A program with a paid commission, or one linked to a payout, is kept."""
+        from .models import Commission
+        from .services.payouts import commission_blocks_deletion
+
+        if (
+            obj is not None
+            and commission_blocks_deletion(Commission.objects.filter(program=obj)).exists()
+        ):
+            return False
+        return super().has_delete_permission(request, obj)
+
     change_form_template = "admin/affiliate/program/change_form.html"
 
     list_display = (
@@ -159,7 +204,13 @@ class ProgramAdmin(admin.ModelAdmin):
                 "description": _("Configure how affiliates earn commissions"),
             },
         ),
-        (_("Settings"), {"fields": ("auto_approve_affiliates",), "classes": ("collapse",)}),
+        (
+            _("Settings"),
+            {
+                "fields": ("auto_approve_affiliates", "allowed_destination_hosts"),
+                "classes": ("collapse",),
+            },
+        ),
         (_("Statistics"), {"fields": ("program_stats",), "classes": ("collapse",)}),
         (_("Timestamps"), {"fields": ("created_at", "updated_at"), "classes": ("collapse",)}),
     )
@@ -982,6 +1033,8 @@ class AffiliateProgramMembershipAdmin(admin.ModelAdmin):
 class LinkAdmin(admin.ModelAdmin):
     """Admin interface for Tracking Links"""
 
+    form = LinkAdminForm
+
     list_display = (
         "link_code",
         "affiliate",
@@ -1211,6 +1264,17 @@ class CommissionAdmin(admin.ModelAdmin):
 
     change_list_template = "admin/affiliate/commission/change_list.html"
 
+    def has_delete_permission(self, request, obj=None):
+        """A paid commission, or one linked to a payout, is kept as a record of money sent."""
+        from .services.payouts import commission_blocks_deletion
+
+        if (
+            obj is not None
+            and commission_blocks_deletion(type(obj).objects.filter(pk=obj.pk)).exists()
+        ):
+            return False
+        return super().has_delete_permission(request, obj)
+
     list_display = (
         "id",
         "affiliate",
@@ -1243,7 +1307,36 @@ class CommissionAdmin(admin.ModelAdmin):
         ),
     )
 
-    actions = ["approve_commissions", "reject_commissions", "mark_as_paid"]
+    # No "mark as paid": a commission is paid by the payout that pays it. Staff who
+    # pay an affiliate themselves create a payout and mark it completed.
+    actions = ["approve_commissions", "reject_commissions", "unlink_from_payout", "link_to_payout"]
+
+    def get_readonly_fields(self, request, obj=None):
+        """After creation only the notes change.
+
+        A commission's amount is fixed once it exists, and its status changes
+        through the actions here (approve, reject) and through payouts (paid, and
+        back to approved only when its payout fails or is cancelled).
+        """
+        readonly = super().get_readonly_fields(request, obj)
+        if obj is None:
+            return readonly
+        return (*readonly, "affiliate", "program", "order", "click", "amount", "status")
+
+    def formfield_for_choice_field(self, db_field, request, **kwargs):
+        # A commission created here starts pending or approved: only a payout pays it
+        if db_field.name == "status":
+            kwargs["choices"] = [
+                (value, label)
+                for value, label in db_field.choices
+                if value in ("pending", "approved")
+            ]
+        return super().formfield_for_choice_field(db_field, request, **kwargs)
+
+    def save_model(self, request, obj, form, change):
+        if not change and obj.status == "approved" and obj.approved_at is None:
+            obj.approved_at = timezone.now()
+        super().save_model(request, obj, form, change)
 
     def order_link(self, obj):
         """Link to order admin"""
@@ -1274,14 +1367,35 @@ class CommissionAdmin(admin.ModelAdmin):
     status_badge.short_description = _("Status")
 
     # Actions
+    def _unclaimed(self, request, queryset, statuses):
+        """The selected commissions in ``statuses`` that no payout covers; says how many were left alone."""
+        from .services.payouts import claiming_payouts
+
+        eligible = queryset.filter(status__in=statuses)
+        free = eligible.exclude(payouts__in=claiming_payouts())
+        in_payout = eligible.count() - free.count()
+        if in_payout:
+            self.message_user(
+                request,
+                _(
+                    "%(count)s selected commission(s) are in a pending, processing or completed "
+                    "payout and were left as they are. Cancel the payout first to change them."
+                )
+                % {"count": in_payout},
+                level="warning",
+            )
+        return free
+
     def approve_commissions(self, request, queryset):
-        """Approve selected commissions"""
-        now = timezone.now()
+        """Approve selected pending commissions that no payout covers"""
+        from .services.payouts import approve_commission
+
         count = 0
-        for commission in queryset.filter(status="pending"):
-            commission.status = "approved"
-            commission.approved_at = now
-            commission.save()
+        for commission in self._unclaimed(request, queryset, ["pending"]):
+            # Checked again under lock: a payout may have claimed it meanwhile
+            if not approve_commission(commission.pk):
+                continue
+            commission.refresh_from_db()
             # Send approval email
             send_commission_approved_email(commission)
             count += 1
@@ -1290,11 +1404,15 @@ class CommissionAdmin(admin.ModelAdmin):
     approve_commissions.short_description = _("Approve selected commissions")
 
     def reject_commissions(self, request, queryset):
-        """Reject selected commissions"""
+        """Reject selected pending or approved commissions that no payout covers"""
+        from .services.payouts import reject_commission
+
         count = 0
-        for commission in queryset.filter(status="pending"):
-            commission.status = "rejected"
-            commission.save()
+        for commission in self._unclaimed(request, queryset, ["pending", "approved"]):
+            # Checked again under lock: a payout may have claimed it meanwhile
+            if not reject_commission(commission.pk):
+                continue
+            commission.refresh_from_db()
             # Send rejection email
             send_commission_rejected_email(commission)
             count += 1
@@ -1302,13 +1420,78 @@ class CommissionAdmin(admin.ModelAdmin):
 
     reject_commissions.short_description = _("Reject selected commissions")
 
-    def mark_as_paid(self, request, queryset):
-        """Mark selected commissions as paid"""
-        now = timezone.now()
-        count = queryset.filter(status="approved").update(status="paid", paid_at=now)
-        self.message_user(request, _("{} commissions marked as paid").format(count))
+    @admin.action(
+        description=_("Take out of its completed payout (linked by mistake)"),
+        permissions=["change"],
+    )
+    def unlink_from_payout(self, request, queryset):
+        """Correct a commission linked to the wrong completed payout: it becomes payable again."""
+        from .services.payouts import unlink_commission_from_payout
 
-    mark_as_paid.short_description = _("Mark selected commissions as paid")
+        count = 0
+        for commission in queryset:
+            payout = unlink_commission_from_payout(commission, by=request.user.get_username())
+            if payout is None:
+                continue
+            self.log_change(
+                request, commission, f"Taken out of payout #{payout.pk}, linked by mistake"
+            )
+            count += 1
+        skipped = queryset.count() - count
+        if count:
+            self.message_user(
+                request,
+                _(
+                    "%(count)s commission(s) taken out of their payout: approved again, or "
+                    "rejected where their order was refunded or cancelled. The part of each "
+                    "payout they covered is held back until you settle it."
+                )
+                % {"count": count},
+                level="success",
+            )
+        if skipped:
+            self.message_user(
+                request,
+                _(
+                    "%(count)s commission(s) left as they are: only one in a single completed "
+                    "payout that is not held for review can be taken out."
+                )
+                % {"count": skipped},
+                level="warning",
+            )
+
+    @admin.action(
+        description=_("Put back in the payout it was taken out of"), permissions=["change"]
+    )
+    def link_to_payout(self, request, queryset):
+        """Undo a take-out: the commission is paid by the payout it was taken out of, after all."""
+        from .services.payouts import link_commission_to_payout
+
+        count = 0
+        for commission in queryset:
+            payout = link_commission_to_payout(commission, by=request.user.get_username())
+            if payout is None:
+                continue
+            self.log_change(request, commission, f"Put back in payout #{payout.pk}")
+            count += 1
+        if count:
+            self.message_user(
+                request,
+                _("%(count)s commission(s) put back in their payout and marked paid.")
+                % {"count": count},
+                level="success",
+            )
+        if queryset.count() - count:
+            self.message_user(
+                request,
+                _(
+                    "%(count)s commission(s) left as they are: only an approved commission "
+                    "taken out of a completed payout that is not held, and that still fits "
+                    "within it, can be put back."
+                )
+                % {"count": queryset.count() - count},
+                level="warning",
+            )
 
     def get_row_css_classes(self, request, obj):
         """Add CSS classes to rows based on status"""
@@ -1412,6 +1595,65 @@ class CommissionInlineForPayout(admin.TabularInline):
     status_display.short_description = _("Status")
 
 
+class PayoutAddForm(forms.ModelForm):
+    """Create a payout the way an affiliate's request does.
+
+    Staff pick the affiliate; the payout is for their approved commissions that
+    no other payout covers, oldest first, whole commissions only, and its amount
+    is what they come to. Staff cannot set the amount or the commissions.
+    """
+
+    max_amount = forms.DecimalField(
+        required=False,
+        min_value=Decimal("0.01"),
+        max_digits=10,
+        decimal_places=2,
+        label=_("Most to pay"),
+        help_text=_(
+            "Leave empty to pay every approved commission no other payout covers. The payout "
+            "is for whole commissions, oldest first, so it can be for less."
+        ),
+    )
+
+    class Meta:
+        model = Payout
+        fields = ["affiliate", "method", "notes"]
+
+    def clean(self):
+        from .services.payouts import PayoutRequestError, preview_payout
+
+        cleaned = super().clean()
+        affiliate = cleaned.get("affiliate")
+        if affiliate is not None:
+            try:
+                preview_payout(affiliate, amount=cleaned.get("max_amount"))
+            except PayoutRequestError as error:
+                raise forms.ValidationError(str(error)) from error
+        return cleaned
+
+
+def delete_ended_payouts(modeladmin, request, queryset):
+    """Django's "Delete selected", refused unless every payout selected may be deleted."""
+    from django.contrib.admin.actions import delete_selected
+
+    from .services.payouts import deletable_payouts
+
+    still_open = queryset.count() - deletable_payouts(queryset).count()
+    if still_open:
+        modeladmin.message_user(
+            request,
+            _(
+                "Nothing was deleted: only cancelled or failed payouts that are not held for "
+                "review can be deleted, and %(count)s of those selected are not. Cancel them "
+                "first, or resolve their review."
+            )
+            % {"count": still_open},
+            level="error",
+        )
+        return None
+    return delete_selected(modeladmin, request, queryset)
+
+
 @admin.register(Payout)
 class PayoutAdmin(admin.ModelAdmin):
     """Admin interface for Payouts"""
@@ -1437,6 +1679,11 @@ class PayoutAdmin(admin.ModelAdmin):
         "payout_summary",
         "provider_reference",
         "provider_response",
+        "provider_request_id",
+        "destination",
+        "held_for_review",
+        "remainder_settled",
+        "internal_notes",
     )
     autocomplete_fields = ["affiliate"]
     filter_horizontal = ["commissions"]
@@ -1456,12 +1703,22 @@ class PayoutAdmin(admin.ModelAdmin):
         (
             _("Provider Integration"),
             {
-                "fields": ("provider_account", "provider_reference", "provider_response"),
+                "fields": (
+                    "provider_account",
+                    "provider_reference",
+                    "provider_request_id",
+                    "destination",
+                    "held_for_review",
+                    "provider_response",
+                ),
                 "classes": ("collapse",),
                 "description": _("Details from the payout provider (PayPal/Airwallex)"),
             },
         ),
-        (_("Notes"), {"fields": ("notes",), "classes": ("collapse",)}),
+        (
+            _("Notes"),
+            {"fields": ("notes", "internal_notes", "remainder_settled"), "classes": ("collapse",)},
+        ),
         (
             _("Timestamps"),
             {
@@ -1478,7 +1735,140 @@ class PayoutAdmin(admin.ModelAdmin):
         "mark_as_failed",
         "cancel_payouts",
         "process_with_provider",
+        "check_status_with_provider",
+        "link_commissions_it_paid",
+        "settle_unmatched_part",
+        "resolve_money_came_back",
+        "resolve_it_was_paid",
     ]
+
+    def has_delete_permission(self, request, obj=None):
+        """Only a cancelled or failed payout can be deleted; see payout_can_be_deleted."""
+        from .services.payouts import payout_can_be_deleted
+
+        if obj is not None and not payout_can_be_deleted(obj):
+            return False
+        return super().has_delete_permission(request, obj)
+
+    def get_actions(self, request):
+        actions = super().get_actions(request)
+        if "delete_selected" in actions:
+            _func, name, description = actions["delete_selected"]
+            actions["delete_selected"] = (delete_ended_payouts, name, description)
+        return actions
+
+    def delete_queryset(self, request, queryset):
+        from .services.payouts import deletable_payouts
+
+        super().delete_queryset(request, deletable_payouts(queryset))
+
+    def get_form(self, request, obj=None, **kwargs):
+        """A new payout is made by the payout service; see PayoutAddForm."""
+        if obj is None:
+            kwargs["form"] = PayoutAddForm
+            kwargs["fields"] = ["affiliate", "method", "notes"]
+        return super().get_form(request, obj, **kwargs)
+
+    def get_fieldsets(self, request, obj=None):
+        if obj is None:
+            return (
+                (
+                    None,
+                    {
+                        "fields": ("affiliate", "method", "max_amount", "notes"),
+                        "description": _(
+                            "The payout is for the affiliate's approved commissions that no "
+                            "other payout covers, oldest first, whole commissions only. Its "
+                            "amount is what they come to."
+                        ),
+                    },
+                ),
+            )
+        return super().get_fieldsets(request, obj)
+
+    def get_inlines(self, request, obj):
+        return self.inlines if obj is not None else []
+
+    def get_changeform_initial_data(self, request):
+        """Coming from a commission's "Create payout", start with its affiliate."""
+        initial = super().get_changeform_initial_data(request)
+        commission_id = request.GET.get("commissions", "")
+        if commission_id.isdigit():
+            commission = Commission.objects.filter(pk=commission_id).only("affiliate_id").first()
+            if commission is not None:
+                initial["affiliate"] = commission.affiliate_id
+        initial.pop("commissions", None)
+        return initial
+
+    def save_model(self, request, obj, form, change):
+        """Create a new payout through the payout service, which links its commissions.
+
+        An existing payout saves only the fields staff changed, under its lock, so
+        it never writes back what a payout being sent changed meanwhile.
+        """
+        if change:
+            fields = [f for f in form.changed_data if f in ("method", "reference", "notes")]
+            if fields:
+                from django.db import transaction
+
+                with transaction.atomic():
+                    Payout.objects.select_for_update().filter(pk=obj.pk).first()
+                    obj.save(update_fields=fields)
+            return None
+
+        from .services.payouts import create_payout, minimum_payout_for
+
+        affiliate = form.cleaned_data["affiliate"]
+        created = create_payout(
+            affiliate,
+            method=obj.method,
+            amount=form.cleaned_data.get("max_amount"),
+            notes=obj.notes,
+            internal_note=f"Created in the admin by {request.user.get_username()}",
+        )
+        obj.pk = created.pk
+        obj.refresh_from_db()
+
+        # Staff may pay out less than the minimum an affiliate could request; it
+        # is allowed, and said.
+        minimum = minimum_payout_for(affiliate)
+        if obj.amount < minimum:
+            self.message_user(
+                request,
+                _(
+                    "Payout #%(id)s is for %(amount)s, below the minimum payout of %(minimum)s "
+                    "for this affiliate's programs. It was created anyway; the affiliate could "
+                    "not have requested it."
+                )
+                % {"id": obj.pk, "amount": obj.amount, "minimum": minimum},
+                level="warning",
+            )
+
+    def save_related(self, request, form, formsets, change):
+        # A new payout's commissions were linked by the payout service
+        if change:
+            super().save_related(request, form, formsets, change)
+
+    def get_readonly_fields(self, request, obj=None):
+        """An existing payout keeps its affiliate, commissions, amount and status.
+
+        Its amount is what its commissions come to, and its status changes through
+        the actions above, which pay the commissions or give them back.
+        """
+        readonly = super().get_readonly_fields(request, obj)
+        if obj is None:
+            return readonly
+        return (
+            *readonly,
+            "affiliate",
+            "commissions",
+            "amount",
+            "currency",
+            "status",
+            # The account it is, or may be, with: sending it through another could
+            # pay it twice
+            "provider_account",
+        )
 
     def get_queryset(self, request):
         """Annotate the commission count to avoid a per-row query in the list."""
@@ -1509,6 +1899,10 @@ class PayoutAdmin(admin.ModelAdmin):
         extra_context["failed_count"] = all_payouts.filter(
             Q(status="failed") | Q(status="cancelled")
         ).count()
+
+        from .services.payouts import needing_provider_check
+
+        extra_context["needs_check_count"] = needing_provider_check(all_payouts).count()
 
         # Provider accounts for filter
         extra_context["provider_accounts"] = PayoutProviderAccount.objects.filter(
@@ -1545,10 +1939,14 @@ class PayoutAdmin(admin.ModelAdmin):
         if not obj.pk:
             return _("Save to view summary")
 
-        from core.utils import safe_money_sum
+        from decimal import Decimal
 
+        from .services.payouts import commission_value
+
+        # In the payout's terms (base currency), and a number even with no
+        # commissions, which payouts requested before 1.9.2 have.
         commissions_list = obj.commissions.all()
-        total_amount = safe_money_sum(c.amount for c in commissions_list)
+        total_amount = sum((commission_value(c) for c in commissions_list), Decimal("0.00"))
 
         html = f"""
         <div style="background: var(--body-bg, #f8f9fa); padding: 15px; border-radius: 8px; border: 1px solid var(--border-color, #dee2e6);">
@@ -1595,9 +1993,22 @@ class PayoutAdmin(admin.ModelAdmin):
     # Actions
     def mark_as_processing(self, request, queryset):
         """Mark selected payouts as processing"""
+        from .services.payouts import start_processing_by_staff
+
         count = 0
         for payout in queryset.filter(status="pending"):
-            payout.mark_as_processing()
+            # Not one being sent again through a provider, or held for review
+            if not start_processing_by_staff(payout):
+                self.message_user(
+                    request,
+                    _(
+                        "Payout #%(id)s was not changed: it is being sent to a payout provider "
+                        "again, or held for review."
+                    )
+                    % {"id": payout.pk},
+                    level="warning",
+                )
+                continue
             # Send processing email
             send_payout_processing_email(payout)
             count += 1
@@ -1617,13 +2028,77 @@ class PayoutAdmin(admin.ModelAdmin):
         count = 0
         commission_count = 0
 
-        for payout in queryset.filter(status__in=["pending", "processing"]):
-            comm_count = payout.commission_count
-            payout.mark_as_completed()
+        from .services.payouts import reconcile_payout
+
+        held_back = 0
+        # Pending or processing payouts, and held ones whatever their status:
+        # completing a held payout is staff resolving its review.
+        eligible = queryset.filter(
+            Q(status__in=["pending", "processing"]) | Q(held_for_review=True)
+        ).exclude(status="completed")
+        for payout in eligible:
+            if payout.status == "pending" and not payout.held_for_review:
+                # A payout not yet sent never pays more than the approved
+                # commissions it is for. If refunds changed that, staff see the
+                # new amount before saying it was paid.
+                before = payout.amount
+                amount = reconcile_payout(payout, source="Before completing")
+                if amount is None:
+                    if payout.status == "cancelled":
+                        self.message_user(
+                            request,
+                            _(
+                                "Payout #%(id)s was cancelled: its commissions were already "
+                                "paid, refunded or rejected, so nothing is left to pay."
+                            )
+                            % {"id": payout.pk},
+                            level="warning",
+                        )
+                    elif payout.status == "pending":
+                        self.message_user(
+                            request,
+                            _(
+                                "Payout #%(id)s was not completed: its commissions come to more "
+                                "than its amount, and none fits within it. See its internal notes."
+                            )
+                            % {"id": payout.pk},
+                            level="warning",
+                        )
+                    held_back += 1
+                    continue
+                if amount != before:
+                    self.message_user(
+                        request,
+                        _(
+                            "Payout #%(id)s was for %(before)s, but its approved commissions now "
+                            "come to %(amount)s. It now reads %(amount)s: pay that, then mark it "
+                            "completed."
+                        )
+                        % {"id": payout.pk, "before": before, "amount": amount},
+                        level="warning",
+                    )
+                    held_back += 1
+                    continue
+            if not payout.mark_as_completed(by_staff=True):
+                if payout.status == "pending" and payout.provider_request_id:
+                    self.message_user(
+                        request,
+                        _(
+                            "Payout #%(id)s was not completed: it is being sent to the payout "
+                            "provider again after an error, and the provider's report decides "
+                            "how it ends."
+                        )
+                        % {"id": payout.pk},
+                        level="warning",
+                    )
+                    held_back += 1
+                continue
+            # Counted afterwards: a payout that listed no commissions is linked to
+            # the ones it paid for as it completes.
+            commission_count += payout.commission_count
             # Send completion email
             send_payout_completed_email(payout)
             count += 1
-            commission_count += comm_count
 
         if count > 0:
             self.message_user(
@@ -1633,7 +2108,7 @@ class PayoutAdmin(admin.ModelAdmin):
                 ).format(count, commission_count),
                 level="success",
             )
-        else:
+        elif not held_back:
             self.message_user(
                 request,
                 _("No payouts were eligible for completion (must be pending or processing)."),
@@ -1642,34 +2117,134 @@ class PayoutAdmin(admin.ModelAdmin):
 
     mark_as_completed.short_description = _("Mark as completed (and pay commissions)")
 
+    def _refuse_if_provider_may_pay(self, request, payout):
+        """Tell staff, and return True, when a payout's provider may still pay it.
+
+        Failing or cancelling it then would give its commissions back while the
+        money may still go out; the provider's own report does that instead.
+        """
+        from .services.payouts import provider_may_still_pay
+
+        if not provider_may_still_pay(payout):
+            return False
+        if payout.status == "processing":
+            message = _(
+                "Payout #%(id)s was not changed: the payout provider has it (reference "
+                "%(reference)s) and may still pay it. Use “Check status with payout provider”: "
+                "the payout is marked failed or cancelled when the provider reports that."
+            ) % {"id": payout.pk, "reference": payout.provider_reference}
+        else:
+            message = _(
+                "Payout #%(id)s was not changed: it is being sent to the payout provider again "
+                "after an error, and the provider may have it already. Try again once that "
+                "has finished."
+            ) % {"id": payout.pk}
+        self.message_user(request, message, level="warning")
+        return True
+
+    def _not_changed(self, request, payout):
+        self.message_user(
+            request,
+            _("Payout #%(id)s was not changed: it changed meanwhile. Look at it again.")
+            % {"id": payout.pk},
+            level="warning",
+        )
+
+    def _try_provider_cancel(self, request, payout):
+        """Ask the provider to cancel a payout it has, before its commissions are given back."""
+        from payout_providers.tasks import try_provider_cancel
+
+        answer = try_provider_cancel(payout)
+        if answer is not None:
+            self.message_user(
+                request,
+                _(
+                    "Payout #%(id)s: the payout provider was asked to cancel it, and it was %(answer)s"
+                )
+                % {"id": payout.pk, "answer": answer},
+                level="info",
+            )
+        return answer
+
+    def _provider_is_paying(self, request, payout, answer):
+        """True (after holding the payout) if the provider's answer says its money has gone or is going."""
+        from .services.payouts import hold_payout_for_review
+
+        if not getattr(answer, "money_moving", False):
+            return False
+        hold_payout_for_review(
+            payout, "The provider could not cancel it: it reports it paid or being paid."
+        )
+        self.message_user(
+            request,
+            _(
+                "Payout #%(id)s was not changed: the payout provider could not cancel it, as "
+                "it is paid or being paid. It is held for review: check what the affiliate "
+                "received."
+            )
+            % {"id": payout.pk},
+            level="warning",
+        )
+        return True
+
     def mark_as_failed(self, request, queryset):
         """Mark selected payouts as failed"""
-        count = 0
+        count = refused = 0
         for payout in queryset.exclude(status="completed"):
-            payout.mark_as_failed(notes=_("Marked as failed by admin"))
+            if self._refuse_if_provider_may_pay(request, payout):
+                refused += 1
+                continue
+            if self._provider_is_paying(
+                request, payout, self._try_provider_cancel(request, payout)
+            ):
+                refused += 1
+                continue
+            if not payout.mark_as_failed(notes=_("Marked as failed by admin"), by_staff=True):
+                # The payout changed since it was listed
+                self._refuse_if_provider_may_pay(request, payout) or self._not_changed(
+                    request, payout
+                )
+                refused += 1
+                continue
             # Send failure email
             send_payout_failed_email(payout)
             count += 1
 
-        self.message_user(
-            request,
-            _("Marked {} payout(s) as failed and notified affiliates.").format(count),
-            level="warning" if count > 0 else "info",
-        )
+        # A refusal has said why already; a count of none would only confuse.
+        if count or not refused:
+            self.message_user(
+                request,
+                _("Marked {} payout(s) as failed and notified affiliates.").format(count),
+                level="warning" if count > 0 else "info",
+            )
 
     mark_as_failed.short_description = _("Mark as failed")
 
     def cancel_payouts(self, request, queryset):
         """Cancel payouts and revert commission statuses"""
-        count = 0
+        count = refused = 0
         commission_count = 0
 
         # Only pre-completion payouts may be cancelled. Completed payouts
         # represent money already sent, so reverting their paid commissions
         # would make them eligible for a second payout.
         for payout in queryset.filter(status__in=["pending", "processing"]):
+            if self._refuse_if_provider_may_pay(request, payout):
+                refused += 1
+                continue
             comm_count = payout.commission_count
-            payout.cancel(notes=_("Cancelled by admin"))
+            if self._provider_is_paying(
+                request, payout, self._try_provider_cancel(request, payout)
+            ):
+                refused += 1
+                continue
+            if not payout.cancel(notes=_("Cancelled by admin"), by_staff=True):
+                # The payout changed since it was listed
+                self._refuse_if_provider_may_pay(request, payout) or self._not_changed(
+                    request, payout
+                )
+                refused += 1
+                continue
             # Send cancellation email
             send_payout_cancelled_email(payout)
             count += 1
@@ -1683,10 +2258,193 @@ class PayoutAdmin(admin.ModelAdmin):
                 ).format(count, commission_count),
                 level="warning",
             )
-        else:
+        elif not refused:
+            # A refusal has said why already
             self.message_user(request, _("No payouts to cancel."), level="info")
 
     cancel_payouts.short_description = _("Cancel payouts (revert commissions)")
+
+    def _resolve_completed_review(self, request, queryset, *, money_returned):
+        from .services.payouts import resolve_completed_review
+
+        count = 0
+        for payout in queryset.filter(status="completed", held_for_review=True):
+            if resolve_completed_review(
+                payout, money_returned=money_returned, by=request.user.get_username()
+            ):
+                self.log_change(
+                    request,
+                    payout,
+                    "Review resolved: money came back"
+                    if money_returned
+                    else "Review resolved: it was paid",
+                )
+                count += 1
+        if count:
+            self.message_user(
+                request,
+                (
+                    _(
+                        "%(count)s payout(s) marked failed: the money came back, and their "
+                        "commissions went back to the affiliates' balances."
+                    )
+                    if money_returned
+                    else _("%(count)s payout(s) confirmed paid: their commissions stay paid.")
+                )
+                % {"count": count},
+                level="success",
+            )
+        else:
+            self.message_user(
+                request,
+                _(
+                    "None of the selected payouts is a completed payout held for review "
+                    "(money reported refunded or reversed)."
+                ),
+                level="info",
+            )
+
+    @admin.action(
+        description=_("Resolve review: the money came back (give commissions back)"),
+        permissions=["change"],
+    )
+    def resolve_money_came_back(self, request, queryset):
+        """For a completed payout reported refunded or reversed, whose money did come back."""
+        self._resolve_completed_review(request, queryset, money_returned=True)
+
+    @admin.action(
+        description=_("Resolve review: it was paid (keep commissions paid)"),
+        permissions=["change"],
+    )
+    def resolve_it_was_paid(self, request, queryset):
+        """For a completed payout reported refunded or reversed, which was paid after all."""
+        self._resolve_completed_review(request, queryset, money_returned=False)
+
+    @admin.action(description=_("Link the commissions it most likely paid"), permissions=["change"])
+    def link_commissions_it_paid(self, request, queryset):
+        """Link each completed payout's unmatched part to the commissions it most likely paid."""
+        from .services.payouts import link_commissions_payout_paid
+
+        linked = 0
+        for payout in queryset:
+            allocation = link_commissions_payout_paid(payout, by=request.user.get_username())
+            if allocation is None or not allocation.commissions:
+                continue
+            listed = ", ".join(f"#{c.pk}" for c in allocation.commissions)
+            self.log_change(request, payout, f"Linked commissions {listed}")
+            linked += 1
+        if linked:
+            self.message_user(
+                request,
+                _(
+                    "Linked %(count)s payout(s) to the commissions they most likely paid, now "
+                    "marked paid. Any part still unmatched can be settled."
+                )
+                % {"count": linked},
+                level="success",
+            )
+        else:
+            self.message_user(
+                request,
+                _(
+                    "No commissions found to link: only a completed payout that is not held, "
+                    "with a part no commission accounts for, is linked."
+                ),
+                level="info",
+            )
+
+    @admin.action(
+        description=_("Settle the part no commission accounts for"), permissions=["change"]
+    )
+    def settle_unmatched_part(self, request, queryset):
+        """Confirm the unmatched part of each completed payout, so it is no longer held back.
+
+        A payout that is not completed, is held, or may have paid commissions
+        that are still approved is not settled, and staff are told why.
+        """
+        from .services.payouts import settle_payout_remainder, why_remainder_cannot_be_settled
+
+        count = 0
+        for payout in queryset:
+            reason = why_remainder_cannot_be_settled(payout)
+            settled = (
+                None if reason else settle_payout_remainder(payout, by=request.user.get_username())
+            )
+            if settled is None:
+                if reason:
+                    self.message_user(
+                        request,
+                        _("Payout #%(pk)s not settled: %(reason)s")
+                        % {"pk": payout.pk, "reason": reason},
+                        level="warning",
+                    )
+                continue
+            self.log_change(request, payout, f"Settled the unmatched {settled:.2f}")
+            count += 1
+        if count:
+            self.message_user(
+                request,
+                _(
+                    "Settled the unmatched part of %(count)s payout(s): it is no longer held "
+                    "back from the affiliates' balances."
+                )
+                % {"count": count},
+                level="success",
+            )
+        else:
+            self.message_user(
+                request,
+                _("None of the selected payouts has an unmatched part left to settle."),
+                level="info",
+            )
+
+    @admin.action(description=_("Check status with payout provider"), permissions=["change"])
+    def check_status_with_provider(self, request, queryset):
+        """Ask the payout provider how the selected payouts it has are doing.
+
+        Each payout's status follows what the provider reports: completed,
+        failed or cancelled.
+        """
+        from core.celery_utils import automation_is_paused
+        from payout_providers.tasks import sync_payout_status
+
+        if automation_is_paused():
+            self.message_user(
+                request,
+                _("Payouts are paused since a backup was restored. Resume automatic jobs first."),
+                level="error",
+            )
+            return
+
+        # With a provider reference, or sent but never confirmed (looked up by
+        # the reference it was sent under, where the provider can)
+        with_provider = list(
+            queryset.filter(status="processing", provider_account__isnull=False)
+            .exclude(provider_reference="", provider_request_id="")
+            .values_list("pk", flat=True)
+        )
+        for payout_id in with_provider:
+            sync_payout_status.delay(payout_id)
+
+        if with_provider:
+            self.message_user(
+                request,
+                _(
+                    "Asked the payout provider about %(count)s payout(s). Their status changes "
+                    "when the provider answers."
+                )
+                % {"count": len(with_provider)},
+                level="success",
+            )
+        else:
+            self.message_user(
+                request,
+                _(
+                    "None of the selected payouts is with a payout provider that gave a "
+                    "reference for it. Check those in the provider's own dashboard."
+                ),
+                level="warning",
+            )
 
     def process_with_provider(self, request, queryset):
         """
@@ -1733,6 +2491,29 @@ class PayoutAdmin(admin.ModelAdmin):
             )
             return
 
+        # A payout sent before (being retried) goes again only through the
+        # account it was sent through, whatever the affiliate's method is now.
+        queued_count = 0
+        for payout in pending_payouts.exclude(provider_request_id="").select_related(
+            "provider_account"
+        ):
+            account = payout.provider_account
+            if account is not None and account.is_active and not payout.held_for_review:
+                process_payout.delay(payout.id, account.id)
+                queued_count += 1
+            else:
+                self.message_user(
+                    request,
+                    _(
+                        "Payout #%(id)s was not sent: it was sent before through a payout "
+                        "provider account that is now removed or switched off, or it is held "
+                        "for review. Check with that provider first."
+                    )
+                    % {"id": payout.pk},
+                    level="warning",
+                )
+        pending_payouts = pending_payouts.filter(provider_request_id="")
+
         # Group payouts by provider for batch optimization
         paypal_payout_ids = []
         airwallex_payout_ids = []
@@ -1755,8 +2536,6 @@ class PayoutAdmin(admin.ModelAdmin):
                 airwallex_payout_ids.append(payout.id)
             else:
                 skipped_count += 1
-
-        queued_count = 0
 
         # Use batch processing for PayPal (up to 15,000 per batch)
         if paypal_payout_ids and paypal_account:

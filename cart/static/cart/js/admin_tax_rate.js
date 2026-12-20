@@ -80,28 +80,28 @@
     if (search) {
       tags.push(
         '<span class="active-filter-tag">Search: ' +
-          search +
+          AdminUtils.escapeHtml(search) +
           ' <i class="fas fa-times" data-action="clear-single-filter" data-filter-id="filter-search"></i></span>'
       );
     }
     if (country.value) {
       tags.push(
         '<span class="active-filter-tag">Country: ' +
-          country.options[country.selectedIndex].text +
+          AdminUtils.escapeHtml(country.options[country.selectedIndex].text) +
           ' <i class="fas fa-times" data-action="clear-single-filter" data-filter-id="filter-country"></i></span>'
       );
     }
     if (taxType.value) {
       tags.push(
         '<span class="active-filter-tag">Type: ' +
-          taxType.options[taxType.selectedIndex].text +
+          AdminUtils.escapeHtml(taxType.options[taxType.selectedIndex].text) +
           ' <i class="fas fa-times" data-action="clear-single-filter" data-filter-id="filter-tax-type"></i></span>'
       );
     }
     if (status.value) {
       tags.push(
         '<span class="active-filter-tag">Status: ' +
-          status.options[status.selectedIndex].text +
+          AdminUtils.escapeHtml(status.options[status.selectedIndex].text) +
           ' <i class="fas fa-times" data-action="clear-single-filter" data-filter-id="filter-status"></i></span>'
       );
     }

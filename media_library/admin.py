@@ -1,3 +1,5 @@
+import logging
+
 from django.contrib import admin
 from django.http import JsonResponse
 from django.template.response import TemplateResponse
@@ -20,6 +22,8 @@ from .models import (
 )
 from .permissions import MEDIA_PICKER_CATEGORIES
 from .services import ImageProcessor
+
+logger = logging.getLogger(__name__)
 
 
 class MediaThumbnailInline(admin.TabularInline):
@@ -256,18 +260,16 @@ class MediaAssetAdmin(admin.ModelAdmin):
 
         from .serializers import MediaAssetCreateSerializer
 
-        # Convert Django request to DRF request to use the serializer
+        # Convert Django request to DRF request to use the serializer. It has no
+        # authenticators, so on its own it reports an anonymous user, and the
+        # upload's processing job can't be saved: carry over the admin's user.
         drf_request = Request(request, parsers=[MultiPartParser(), FormParser()])
+        drf_request.user = request.user
 
         # Map 'file' field to 'original_file' (admin frontend uses 'file')
         data = drf_request.data.copy()
         if "file" in request.FILES:
             data["original_file"] = request.FILES["file"]
-
-        # Add uploaded_by to track who uploaded
-        if request.user.is_authenticated:
-            # The serializer will handle this via perform_create
-            pass
 
         # Validate and create using serializer (includes HTML/SVG blocking)
         serializer = MediaAssetCreateSerializer(data=data, context={"request": drf_request})
@@ -287,8 +289,11 @@ class MediaAssetAdmin(admin.ModelAdmin):
                     },
                     status=201,
                 )
-            except Exception as e:
-                return JsonResponse({"status": "error", "error": str(e)}, status=500)
+            except Exception:
+                logger.exception("Media upload from the admin failed")
+                return JsonResponse(
+                    {"status": "error", "error": "Upload failed. Please try again."}, status=500
+                )
         else:
             # Validation failed - return errors
             return JsonResponse({"status": "error", "errors": serializer.errors}, status=400)

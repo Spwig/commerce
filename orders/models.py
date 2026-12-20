@@ -1346,6 +1346,11 @@ class Refund(models.Model):
         return sum(Decimal(str(item.get("amount", 0))) for item in self.items_json)
 
 
+class ReturnStatusConflict(Exception):
+    """A return request's status changed before this change could be made, and the
+    change does not apply to the status it has now."""
+
+
 class ReturnRequest(models.Model):
     """
     Customer return request tracking - Phase 7: Returns & RMA Workflow.
@@ -1382,6 +1387,30 @@ class ReturnRequest(models.Model):
         ("completed", _("Completed")),
         ("cancelled", _("Cancelled")),
     ]
+
+    # The statuses each change may start from. Every change locks the row and
+    # checks its current status against this first (see _change_status).
+    STATUS_CHANGES_FROM = {
+        "approved": ("pending",),
+        "rejected": ("pending",),
+        "label_sent": ("approved",),
+        "in_transit": ("approved", "label_sent"),
+        "received": ("label_sent", "in_transit"),
+        # Staff may inspect on arrival without marking the return received first.
+        "inspected": ("label_sent", "in_transit", "received"),
+        "completed": ("received", "inspected"),
+        "cancelled": (
+            "pending",
+            "approved",
+            "rejected",
+            "label_sent",
+            "in_transit",
+            "received",
+            "inspected",
+        ),
+    }
+    # What a customer may still withdraw themselves.
+    CUSTOMER_CANCELLABLE = ("pending",)
 
     # Relationships
     order = models.ForeignKey(
@@ -1496,6 +1525,14 @@ class ReturnRequest(models.Model):
         related_name="inspected_returns",
         help_text="Staff member who inspected the return",
     )
+    cancelled_by = models.ForeignKey(
+        User,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="cancelled_returns",
+        help_text="Who cancelled the return: the customer withdrawing it, or a staff member",
+    )
 
     # Timestamps for workflow tracking
     requested_at = models.DateTimeField(
@@ -1518,6 +1555,9 @@ class ReturnRequest(models.Model):
     )
     completed_at = models.DateTimeField(
         null=True, blank=True, help_text="When return process was completed"
+    )
+    cancelled_at = models.DateTimeField(
+        null=True, blank=True, help_text="When the return was cancelled or withdrawn"
     )
     updated_at = models.DateTimeField(auto_now=True, help_text="Last update to this return request")
 
@@ -1543,11 +1583,10 @@ class ReturnRequest(models.Model):
         Args:
             user: Staff member approving the return
         """
-        self.status = "approved"
-        self.approved_at = timezone.now()
+        fields = {"approved_at": timezone.now()}
         if user:
-            self.approved_by = user
-        self.save()
+            fields["approved_by"] = user
+        self._change_status("approved", **fields)
 
         from django.db import transaction
 
@@ -1563,12 +1602,10 @@ class ReturnRequest(models.Model):
             reason: Explanation for rejection
             user: Staff member rejecting the return
         """
-        self.status = "rejected"
-        self.rejected_at = timezone.now()
-        self.rejection_reason = reason
+        fields = {"rejected_at": timezone.now(), "rejection_reason": reason}
         if user:
-            self.approved_by = user  # Track who made the decision
-        self.save()
+            fields["approved_by"] = user  # Track who made the decision
+        self._change_status("rejected", **fields)
 
         from django.db import transaction
 
@@ -1578,9 +1615,7 @@ class ReturnRequest(models.Model):
 
     def mark_label_sent(self):
         """Mark that return label has been sent to customer"""
-        self.status = "label_sent"
-        self.label_sent_at = timezone.now()
-        self.save()
+        self._change_status("label_sent", label_sent_at=timezone.now())
 
     def mark_in_transit(self, tracking_number=None):
         """
@@ -1589,10 +1624,8 @@ class ReturnRequest(models.Model):
         Args:
             tracking_number: Optional tracking number for return shipment
         """
-        self.status = "in_transit"
-        if tracking_number:
-            self.return_tracking_number = tracking_number
-        self.save()
+        fields = {"return_tracking_number": tracking_number} if tracking_number else {}
+        self._change_status("in_transit", **fields)
 
     def mark_received(self, user=None):
         """
@@ -1601,9 +1634,7 @@ class ReturnRequest(models.Model):
         Args:
             user: Staff member receiving the items
         """
-        self.status = "received"
-        self.received_at = timezone.now()
-        self.save()
+        self._change_status("received", received_at=timezone.now())
 
         from django.db import transaction
 
@@ -1625,15 +1656,16 @@ class ReturnRequest(models.Model):
             restocking_fee: Optional restocking fee to deduct
             user: Staff member who inspected the items
         """
-        self.status = "inspected"
-        self.inspected_at = timezone.now()
-        self.items_condition = condition
-        self.inspection_notes = inspection_notes
+        fields = {
+            "inspected_at": timezone.now(),
+            "items_condition": condition,
+            "inspection_notes": inspection_notes,
+        }
         if restocking_fee is not None:
-            self.restocking_fee = restocking_fee
+            fields["restocking_fee"] = restocking_fee
         if user:
-            self.inspected_by = user
-        self.save()
+            fields["inspected_by"] = user
+        self._change_status("inspected", **fields)
 
     def process_refund(self, refund_data):
         """
@@ -1687,14 +1719,98 @@ class ReturnRequest(models.Model):
 
     def complete(self):
         """Mark return request as completed"""
-        self.status = "completed"
-        self.completed_at = timezone.now()
-        self.save()
+        self._change_status("completed", completed_at=timezone.now())
 
-    def cancel(self):
-        """Cancel the return request"""
-        self.status = "cancelled"
-        self.save()
+    def cancel(self, user=None):
+        """Cancel the return request (staff): any time before it is completed.
+
+        Args:
+            user: Staff member cancelling it, recorded as cancelled_by
+        """
+        self._change_status("cancelled", cancelled_at=timezone.now(), cancelled_by=user)
+
+    def change_status_to(self, new_status, user=None):
+        """
+        Move the return to ``new_status`` through the matching change (approve(),
+        reject(), mark_received()...), so its checks, timestamps and customer
+        emails apply. Takes the rejection reason and inspection details from this
+        instance. Raises ReturnStatusConflict when the change doesn't apply.
+        """
+        if new_status == "approved":
+            self.approve(user=user)
+        elif new_status == "rejected":
+            self.reject(self.rejection_reason, user=user)
+        elif new_status == "label_sent":
+            self.mark_label_sent()
+        elif new_status == "in_transit":
+            self.mark_in_transit()
+        elif new_status == "received":
+            self.mark_received(user=user)
+        elif new_status == "inspected":
+            self.mark_inspected(
+                self.items_condition,
+                inspection_notes=self.inspection_notes,
+                restocking_fee=self.restocking_fee,
+                user=user,
+            )
+        elif new_status == "completed":
+            self.complete()
+        elif new_status == "cancelled":
+            self.cancel(user=user)
+        else:
+            raise ReturnStatusConflict(f"Return requests can't be moved to {new_status!r}.")
+
+    def customer_can_cancel(self):
+        """Whether the customer may still withdraw this return: only while it awaits approval."""
+        return self.status in self.CUSTOMER_CANCELLABLE
+
+    def cancel_by_customer(self):
+        """Withdraw the return for the customer. Only while it is still pending approval."""
+        self._change_status(
+            "cancelled",
+            allowed_from=self.CUSTOMER_CANCELLABLE,
+            cancelled_at=timezone.now(),
+            cancelled_by=self.user,
+        )
+
+    def _change_status(self, new_status, allowed_from=None, **fields):
+        """
+        Move the return request to ``new_status``, setting ``fields`` with it.
+
+        The row is locked and its status read again first. If the status it has
+        now is not one this change starts from (by default
+        ``STATUS_CHANGES_FROM[new_status]``), nothing is saved and
+        ReturnStatusConflict is raised. This instance's status is updated to the
+        current one either way, so a caller holding a stale copy (an admin list
+        loaded before the customer cancelled, say) can't overwrite a newer status.
+        """
+        allowed_from = (
+            self.STATUS_CHANGES_FROM[new_status] if allowed_from is None else allowed_from
+        )
+        with db_transaction.atomic():
+            current = (
+                type(self)
+                .objects.select_for_update()
+                .filter(pk=self.pk)
+                .values_list("status", flat=True)
+                .first()
+            )
+            if current is not None:
+                self.status = current
+            if current not in allowed_from:
+                raise ReturnStatusConflict(
+                    f"Return request {self.pk} is {current!r}; it can't become {new_status!r}."
+                )
+            self.status = new_status
+            for name, value in fields.items():
+                setattr(self, name, value)
+            # Only what this change sets, so it can't write back other fields from a
+            # stale copy. A money field is two columns: save its currency with it, or
+            # a fee in another currency would be stored under the old label.
+            update_fields = {"status", "updated_at", *fields}
+            columns = {field.name for field in self._meta.concrete_fields}
+            update_fields |= {f"{name}_currency" for name in fields} & columns
+            self.save(update_fields=update_fields)
 
     def get_items_summary(self):
         """Get human-readable summary of items being returned"""

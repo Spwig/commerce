@@ -42,8 +42,9 @@ from admin_api.throttling import AdminAPIThrottle, AdminAuthThrottle
 from core.api.api_descriptions import (
     RATE_LIMIT_EXCEEDED,
 )
-from core.models import TrustedDevice
 from core.services.mfa_session import mfa_code_attempts_exhausted
+from core.services.sign_in_limits import record_failed_sign_in, sign_in_blocked, sign_in_name
+from core.services.trusted_devices import trust_app_device, trusted_app_device
 
 logger = logging.getLogger(__name__)
 
@@ -51,6 +52,30 @@ logger = logging.getLogger(__name__)
 def generate_error_reference():
     """Generate a unique error reference for debugging."""
     return f"ERR-{secrets.token_hex(3).upper()}"
+
+
+def refuse_pos_device_id(device_id):
+    """A 400 response when a Merchant app sign-in names a till's device id, else None.
+
+    Device ids starting with "pos-" tie a token to a POS terminal, so only the POS
+    sign-in may give them out.
+    """
+    if not MobileAuthToken.is_pos_device_id(device_id):
+        return None
+    return Response(
+        {
+            "success": False,
+            "error": {
+                "code": 400,
+                "message": _(
+                    'Device IDs starting with "pos-" are reserved for POS tills. '
+                    "Sign in with this device's own ID."
+                ),
+                "reference": generate_error_reference(),
+            },
+        },
+        status=status.HTTP_400_BAD_REQUEST,
+    )
 
 
 def _check_user_mfa_enabled(user):
@@ -155,7 +180,8 @@ def _verify_totp_or_recovery(user, code):
 
     If the user has 2FA enabled, the response will include `requires_2fa: true`
     and a `pending_token`. Use the pending_token with POST /auth/verify-2fa/
-    to complete authentication.
+    to complete authentication. A device remembered at 2FA verification skips
+    2FA only while the store allows trusted devices.
     """),
     request=StaffLoginSerializer,
     responses={
@@ -175,6 +201,25 @@ def staff_login(request):
     Authenticates a staff member and returns access/refresh tokens.
     If 2FA is enabled, returns a pending token for 2FA verification.
     """
+    # The serializer takes "email" first, then "username": the same name is counted
+    name = sign_in_name(request.data, "email", "username")
+    if sign_in_blocked(request, name):
+        return Response(
+            {
+                "success": False,
+                "error": {
+                    "code": "TOO_MANY_ATTEMPTS",
+                    "message": _("Too many attempts. Please wait a few minutes and try again."),
+                    "reference": generate_error_reference(),
+                },
+            },
+            status=status.HTTP_429_TOO_MANY_REQUESTS,
+        )
+    if isinstance(request.data, dict):
+        refusal = refuse_pos_device_id(request.data.get("device_id"))
+        if refusal is not None:
+            return refusal
+
     serializer = StaffLoginSerializer(data=request.data, context={"request": request})
 
     if not serializer.is_valid():
@@ -192,6 +237,7 @@ def staff_login(request):
             error_message=str(serializer.errors),
         )
 
+        record_failed_sign_in(request, name)
         return Response(
             {
                 "success": False,
@@ -211,8 +257,9 @@ def staff_login(request):
 
     # Check if user has 2FA enabled
     if _check_user_mfa_enabled(user):
-        # Check if this device is trusted (can skip 2FA)
-        trusted_device = TrustedDevice.is_device_trusted(user, device_id)
+        # Check if this device is trusted (can skip 2FA). Honours the store's
+        # trusted-device setting, as the web sign-in does.
+        trusted_device = trusted_app_device(user, device_id)
         if trusted_device:
             # Device is trusted - update last used and skip 2FA
             trusted_device.update_last_used(ip_address=request.META.get("REMOTE_ADDR"))
@@ -377,6 +424,9 @@ def refresh_token(request):
 
     refresh_token_str = serializer.validated_data["refresh_token"]
     device_id = serializer.validated_data.get("device_id")  # Optional now
+    refusal = refuse_pos_device_id(device_id)
+    if refusal is not None:
+        return refusal
 
     # Use transaction with select_for_update to prevent race conditions
     # when multiple concurrent requests try to refresh the same token
@@ -398,6 +448,21 @@ def refresh_token(request):
                     .get(**query)
                 )
             except MobileAuthToken.DoesNotExist:
+                return Response(
+                    {
+                        "success": False,
+                        "error": {
+                            "code": 401,
+                            "message": _("Invalid refresh token."),
+                            "reference": generate_error_reference(),
+                        },
+                    },
+                    status=status.HTTP_401_UNAUTHORIZED,
+                )
+
+            # A till's token is renewed at the till's own address, which checks its POS role.
+            # Renewed here, it became a new 14-day token for ever.
+            if token.device_id.startswith(MobileAuthToken.POS_DEVICE_PREFIX):
                 return Response(
                     {
                         "success": False,
@@ -664,6 +729,9 @@ def staff_profile(request):
     - pending_token: The token received from /auth/login/ when 2FA is required
     - code: 6-digit TOTP code from authenticator app, or recovery code
     - device_id: Same device_id used in the login request
+    - trust_device: Optional. Remember this device so later logins skip 2FA, for
+      the store's trusted-device period. Ignored when the store has trusted
+      devices turned off.
 
     **Response (success):**
     - access_token: Short-lived token for API calls (30 min)
@@ -693,14 +761,12 @@ def verify_2fa(request):
     receives a pending_token. This endpoint verifies the TOTP or recovery
     code and issues the full access/refresh token pair.
     """
-    # Log incoming request for debugging
-    logger.debug(f"2FA verify request data: {request.data}")
-
     serializer = TwoFactorVerifySerializer(data=request.data)
 
     if not serializer.is_valid():
-        # Log validation errors for debugging
-        logger.warning(f"2FA verify validation failed: {serializer.errors}, data: {request.data}")
+        # Field names only: the body carries the 2FA code, the pending token and
+        # the device id, and error messages can echo what was sent.
+        logger.warning("2FA verify validation failed for fields: %s", sorted(serializer.errors))
 
         return Response(
             {
@@ -719,6 +785,9 @@ def verify_2fa(request):
     code = serializer.validated_data["code"]
     device_id = serializer.validated_data["device_id"]
     trust_device = serializer.validated_data.get("trust_device", False)
+    refusal = refuse_pos_device_id(device_id)
+    if refusal is not None:
+        return refusal
 
     # Validate the pending token
     try:
@@ -895,11 +964,11 @@ def verify_2fa(request):
     # 2FA verified - revoke the pending token
     pending_token.revoke(reason="2FA verified")
 
-    # Trust the device if requested
-    if trust_device:
-        TrustedDevice.trust_device(
-            user=user, device_id=device_id, device_name=pending_token.device_name
-        )
+    # Trust the device if requested and the store allows trusted devices, for
+    # the store's trusted-device period (as the web sign-in does).
+    # Note: trust is still keyed on the app's device id, which is not a secret.
+    # A server-issued trust token needs a Merchant app update first.
+    if trust_device and trust_app_device(user, device_id, device_name=pending_token.device_name):
         AuditService.log(
             user=user,
             action="auth.device_trusted",

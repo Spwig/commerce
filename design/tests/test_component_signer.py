@@ -31,9 +31,9 @@ def temp_media_root(tmp_path):
 
 @pytest.fixture
 def signer(temp_media_root, settings):
-    """Create ComponentSigner with temporary keys directory."""
+    """Create ComponentSigner with a key pair, as signing does."""
     settings.MEDIA_ROOT = str(temp_media_root)
-    return ComponentSigner()
+    return ComponentSigner(create_keys=True)
 
 
 @pytest.fixture
@@ -61,19 +61,20 @@ class TestComponentSignerInitialization:
     """Test ComponentSigner initialization and setup."""
 
     def test_creates_keys_directory(self, temp_media_root, settings):
-        """Test that ComponentSigner creates keys directory if it doesn't exist."""
+        """The keys folder is the private COMPONENT_SIGNING_DIR, not in MEDIA_ROOT."""
         settings.MEDIA_ROOT = str(temp_media_root)
 
-        signer = ComponentSigner()
+        signer = ComponentSigner(create_keys=True)
 
         assert signer.keys_dir.exists()
-        assert signer.keys_dir == temp_media_root / "component_signing"
+        assert signer.keys_dir == Path(settings.COMPONENT_SIGNING_DIR)
+        assert temp_media_root not in signer.keys_dir.parents
 
     def test_generates_keys_on_first_initialization(self, temp_media_root, settings):
-        """Test that keys are generated if they don't exist."""
+        """Test that keys are generated if they don't exist, when signing asks for them."""
         settings.MEDIA_ROOT = str(temp_media_root)
 
-        signer = ComponentSigner()
+        signer = ComponentSigner(create_keys=True)
 
         assert signer.private_key_path.exists()
         assert signer.public_key_path.exists()

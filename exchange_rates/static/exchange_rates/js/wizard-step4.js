@@ -92,7 +92,7 @@
             testDetailsBody.innerHTML = '';
             for (const [key, value] of Object.entries(result.details)) {
               const row = document.createElement('tr');
-              row.innerHTML = `<th>${key}</th><td>${value}</td>`;
+              row.innerHTML = `<th>${AdminUtils.escapeHtml(key)}</th><td>${AdminUtils.escapeHtml(value)}</td>`;
               testDetailsBody.appendChild(row);
             }
           }

@@ -5,6 +5,7 @@ Branding Builder View - Visual interface for theme branding customization
 import json
 
 from django.contrib.admin.views.decorators import staff_member_required
+from django.core.exceptions import ValidationError
 from django.http import JsonResponse
 from django.shortcuts import get_object_or_404, render
 from django.utils.decorators import method_decorator
@@ -16,6 +17,35 @@ from staff_roles.decorators import requires_category_access
 
 from .theme_models import Theme, ThemeBranding
 from .theme_utils import get_active_theme
+
+
+def token_sync_warning(branding):
+    """What to tell whoever saved a branding whose tokens didn't all reach the emails.
+
+    Saving a branding copies its tokens to the design tokens that emails and the token
+    resolver read. When that fails, or leaves tokens out, the branding is saved but emails
+    keep the previous values; the response says so. Returns the message or None.
+    """
+    refused = getattr(branding, "token_sync_refused", None) or []
+    if getattr(branding, "token_sync_failed", False):
+        return _(
+            "The branding was saved, but it could not be applied to your emails, which keep "
+            "the previous branding. Please try saving again."
+        )
+    if refused:
+        return _(
+            "The branding was saved, but these tokens could not be applied to your emails: "
+            "%(tokens)s"
+        ) % {"tokens": ", ".join(refused)}
+    return None
+
+
+def _with_sync_warning(payload, branding):
+    """The response payload, with the token sync warning when there is one."""
+    warning = token_sync_warning(branding)
+    if warning:
+        payload["warning"] = warning
+    return payload
 
 
 @method_decorator(staff_member_required, name="dispatch")
@@ -50,7 +80,7 @@ class BrandingBuilderView(View):
 
             if default_theme:
                 branding.theme = default_theme
-                branding.save()
+                branding.save(update_fields=["theme", "updated_at"])
 
         # Get theme tokens if theme exists
         theme_tokens = {}
@@ -231,14 +261,20 @@ class BrandingUpdateView(View):
             css_content = branding.generate_css()
 
             return JsonResponse(
-                {
-                    "success": True,
-                    "css": css_content,
-                    "hash": branding.css_hash,
-                    "message": _("Branding updated successfully"),
-                }
+                _with_sync_warning(
+                    {
+                        "success": True,
+                        "css": css_content,
+                        "hash": branding.css_hash,
+                        "message": _("Branding updated successfully"),
+                    },
+                    branding,
+                )
             )
 
+        except ValidationError as e:
+            # A token that isn't a plain CSS value (see design.services.token_validation)
+            return JsonResponse({"success": False, "error": " ".join(e.messages)}, status=400)
         except Exception as e:
             return JsonResponse({"success": False, "error": str(e)}, status=400)
 
@@ -298,13 +334,19 @@ class BrandingSaveView(View):
             branding.generate_css()
 
             return JsonResponse(
-                {
-                    "success": True,
-                    "message": _("Branding saved successfully"),
-                    "redirect_url": f"/admin/design/themebranding/{branding.id}/change/",
-                }
+                _with_sync_warning(
+                    {
+                        "success": True,
+                        "message": _("Branding saved successfully"),
+                        "redirect_url": f"/admin/design/themebranding/{branding.id}/change/",
+                    },
+                    branding,
+                )
             )
 
+        except ValidationError as e:
+            # A token that isn't a plain CSS value (see design.services.token_validation)
+            return JsonResponse({"success": False, "error": " ".join(e.messages)}, status=400)
         except Exception as e:
             return JsonResponse({"success": False, "error": str(e)}, status=400)
 
@@ -391,7 +433,14 @@ class BrandingImportView(View):
             branding.save()
             branding.generate_css()
 
-            return JsonResponse({"success": True, "message": _("Branding imported successfully")})
+            return JsonResponse(
+                _with_sync_warning(
+                    {"success": True, "message": _("Branding imported successfully")}, branding
+                )
+            )
 
+        except ValidationError as e:
+            # A token that isn't a plain CSS value (see design.services.token_validation)
+            return JsonResponse({"success": False, "error": " ".join(e.messages)}, status=400)
         except Exception as e:
             return JsonResponse({"success": False, "error": str(e)}, status=400)

@@ -46,9 +46,9 @@
               '<i class="fas fa-check-circle"></i> ' +
                 (T.registered || 'Reader registered successfully!') +
                 '<br><strong>' +
-                data.reader.label +
+                AdminUtils.escapeHtml(data.reader.label) +
                 '</strong> (' +
-                data.reader.type +
+                AdminUtils.escapeHtml(data.reader.type) +
                 ')'
             );
             setTimeout(function () {
@@ -61,7 +61,7 @@
               '<i class="fas fa-times-circle"></i> ' +
                 (T.failed || 'Registration failed') +
                 ': ' +
-                data.error
+                AdminUtils.escapeHtml(data.error)
             );
             registerBtn.disabled = false;
             registerBtn.innerHTML =
@@ -69,7 +69,11 @@
           }
         })
         .catch(function (error) {
-          showResult(resultDiv, 'error', '<i class="fas fa-times-circle"></i> ' + error.message);
+          showResult(
+            resultDiv,
+            'error',
+            '<i class="fas fa-times-circle"></i> ' + AdminUtils.escapeHtml(error.message)
+          );
           registerBtn.disabled = false;
           registerBtn.innerHTML =
             '<i class="fas fa-plug"></i> ' + (T.registerReader || 'Register Reader');

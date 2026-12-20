@@ -8,6 +8,8 @@ from typing import Any
 
 from django.conf import settings
 
+from core.client_ip import cloudflare_edge_ip
+
 from .base import GeoIPProviderBase
 
 logger = logging.getLogger(__name__)
@@ -163,12 +165,16 @@ class EdgeHeaderProvider(GeoIPProviderBase):
         Check whether the immediate request peer is a trusted proxy/CDN
 
         Returns:
-            True only when REMOTE_ADDR falls within a configured trusted range
+            True only when the address the request came through falls within
+            a configured trusted range. That is the Cloudflare address when the
+            store is behind Cloudflare (REMOTE_ADDR is then the visitor), and
+            REMOTE_ADDR otherwise.
         """
         if not self.request or not self.trusted_proxies:
             return False
+        peer = cloudflare_edge_ip(self.request) or self.request.META.get("REMOTE_ADDR", "")
         try:
-            peer = ipaddress.ip_address(self.request.META.get("REMOTE_ADDR", ""))
+            peer = ipaddress.ip_address(peer)
         except ValueError:
             return False
         return any(peer in network for network in self.trusted_proxies)

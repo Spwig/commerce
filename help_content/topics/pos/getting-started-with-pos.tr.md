@@ -1,5 +1,5 @@
 ---
-title: POS ile Başlangıç
+title: POS ile Başlamak
 ---
 
 <!-- screenshots-needed:
@@ -17,115 +17,122 @@ title: POS ile Başlangıç
   save-to: core/static/core/admin/img/help/pos/
 -->
 
-Spwig POS, herhangi bir tablet ya da tarayıcıyı mağaza içi kasa olarak dönüştürür — ürün kataloğunuza, stoklarınıza ve sipariş geçmişinize bağlı. Bu kontrol listesi, yeni bir kurulumdan ilk satışınızı kaydetmeye kadar size rehberlik eder. Her adım, tam detayları görmek isterseniz özel bir konuya yönlendirir.
+Spwig POS, herhangi bir tablet veya tarayıcıyı ürün kataloğunuza, envanterinize ve sipariş geçmişinize bağlı tam bir mağaza kasa sistemi haline getirir. Bu liste, yeni bir kurulumdan ilk satışı gerçekleştirmeye kadar size götürür. Her bir adım, detaylı bilgi almak isterseniz ayrılmış bir konuya sahiptir.
 
 ![POS Dashboard](/static/core/admin/img/help/pos/getting-started-dashboard.webp)
 
-## Adım 1: Bir mağaza konumuna için POS'u etkinleştir
+## 1. Adım: Mağaza konumu için POS'u Etkinleştirin
 
-POS terminalleri fiziksel bir mağaza konumuna bağlıdır. Spwig'de, mağaza konumları, mağaza konumu olarak işaretlenmiş depolar olarak tanımlanır.
+POS terminalleri, fiziksel bir mağaza konumuna bağlıdır. Spwig'de, mağaza konumları, retail konumu olarak işaretlenmiş depolardır.
 
-1. Yönetici menüsünden **Catalog > Warehouses**'a gidin.
-2. Kullanmak istediğiniz depoyu açın veya yeni bir tane oluşturun.
-3. **Retail location** (Mağaza konumu) anahtarını işaretleyin ve bir **POS display name** (örneğin, "High Street Store") girin. Bu isim, faturalar ve terminaller seçici üzerinde görünür.
+1. Admin yan panelinde **Katalog > Depolar**'a gidin.
+2. Mağaza olarak kullanmak istediğiniz depoyu açın ya da yeni bir tane oluşturun.
+3. **Retail konumu** geçişini kontrol edin ve bir **POS görüntüleme adı** girin (örneğin, "High Street Mağazası"). Bu isim, faturalarda ve terminal seçicisinde görünür.
 4. Depoyu kaydedin.
 
-Birden fazla mağaza ya da bölgesel raporlama için gruplamak istiyorsanız, önce **POS > Store Groups**'da bir **Store Group** (Mağaza Grubu) oluşturun, ardından her depoyu bu gruba atayın. Mağaza grupları, gruptaki tüm konumların ortak para birimi, saat dilimi ve fatura şablonunu ayarlamaya olanak tanır.
+Birden fazla mağaza varsa ya da bölgesel raporlama için gruplamak istiyorsanız, önce **POS > Mağaza Grupları**'nda bir **Mağaza Grubu** oluşturun, ardından her depoyu bu gruba atayın. Mağaza grupları, gruptaki tüm konumlar tarafından devralınan paylaşılan bir para birimi, saat dilimi ve fatura şablonu belirlemenize olanak tanır.
 
-## Adım 2: En az bir POS erişimine sahip çalışan hesabı oluşturun veya doğrulayın
+## 2. Adım: POS erişimine sahip en az bir personel hesabı oluşturun veya kontrol edin
 
-Çalışanlar, Spwig yönetici paneline giriş yapmak için kullandıkları aynı kimlik bilgilerini kullanarak POS'a giriş yapar. **Active** durumunda olan ve en az `pos_admin` iznine sahip olan herhangi bir çalışan hesabı POS'a erişebilir.
+Personel, Spwig admin'i için kullandıkları kimlik bilgileriyle POS'a girer. Herhangi bir personel hesabı, **Aktif** durumu ve en az `pos_admin` izni varsa POS'a erişebilir.
 
-Erişimi kontrol etmek veya vermek için **Settings > Staff Management**'a gidin, çalışanın hesabını açın ve uygun POS rolünün atandığını doğrulayın. Ek bir POS hesabı gerekmez.
+Erişim kontrolü veya izin vermek için, **Ayarlar > Personel Yönetimi**'e gidin, personel hesabını açın ve onunla ilgili POS rolünün atandığını onaylayın. POS hesabı için ayrı bir hesap gerekmez.
 
-## Adım 3: İlk POS terminalinizi kaydedin
+> **Tümde iki faktörlü giriş:** bir hesap iki faktörlü giriş kullanıyorsa, kasa şifreden sonra oturum açma kodunu doğrulayıcı uygulamadan isteyecek. Bir kurtarma kodu da olabilir.
 
-Bir terminal, tek bir kasa veya cihazı temsil eder. Onu yönetici panelinde kaydeder, ardından tek seferlik eşleştirme kodu kullanarak fiziksel bir cihazı ona bağlar.
+## 3. Adım: İlk POS terminalinizi kaydedin
 
-1. **POS > POS Terminals**'a gidin ve **+ Add POS Terminal** (POS Terminali Ekle) butonuna tıklayın.
-2. Terminal için bir isim verin (örneğin, "Front Register") ve Adım 1'de etkinleştirdiğiniz mağaza konumuna atayın.
-3. Terminali kaydedin. Spwig, **8 karakterlik bir eşleştirme kodu** oluşturur — bunu terminalin detay sayfasında göreceksiniz.
-4. Kullanmak istediğiniz cihazı bir kasa olarak kullanın, bir tarayıcı açın ve `/pos/` adresine gidin.
-5. İstenirse eşleştirme kodunu girin. Cihaz artık bu terminalle bağlantılıdır.
+Bir terminal, tek bir kasa veya cihaz temsil eder. Admin'de kaydeder, ardından bir adet tek seferlik eşleme kodu kullanarak fiziksel cihazı eşleştirirsiniz.
 
-Eşleştirme kodu tek seferlik kullanıma sahiptir. Bir cihazı yeniden eşleştirmek isterseniz, yönetici panelinde terminali açın ve **Regenerate pairing code** (Eşleştirme Kodunu Yeniden Oluştur) butonuna tıklayın.
+1. **POS > POS Terminal'leri**'ne gidin ve **+ POS Terminali Ekle**'ye tıklayın.
+2. Terminal için bir isim verin (örneğin, "Ön Kasa") ve 1. adımda etkinleştirdiğiniz mağaza konumuna atayın.
+3. Terminali kaydedin. Spwig, bir **8 karakterli eşleme kodu** üretir — terminalin detay sayfasında göreceksiniz.
+4. Kasa olarak kullanmak istediğiniz cihazda, tarayıcıyı açın ve /pos/ adresine gidin.
+5. İstendiğinde eşleme kodunu girin. Cihaz artık bu terminal ile eşleştirilmiştir.
 
-Donanım yapılandırma seçenekleri (fatura yazıcı, barkod okuyucu, nakit çekme kasası) için [POS Terminal Setup](pos-terminal-setup) konusuna bakın.
+Eşleme kodu tek kullanımlık bir koddur. Bir cihazı yeniden eşleştirmeniz gerekirse, admin'de terminali açın ve **Eşleme kodunu Yeniden Oluştur**'a tıklayın.
 
-## Adım 4: Ödeme sağlayıcısını yapılandırın
+Donanım yapılandırması seçenekleri (fatura yazıcısı, barkod tarayıcısı, nakit dolabı) için [POS Terminal Kurulumu](pos-terminal-setup) sayfasına bakın.
 
-Ödeme sağlayıcısı, kart okuyucularınızı Stripe Terminal veya Square gibi bir ödeme ağına bağlar. 5 adımlık kurulum asistanını kullanarak kimlik bilgilerinizi girin.
+## 4. Adım: Ödeme sağlayıcısını yapılandırın
 
-1. **POS > Payment Providers**'a gidin ve **Configure provider** (Sağlayıcıyı Yapılandır) butonuna tıklayın.
-2. Asistan, `/admin/pos/terminal-provider/wizard/step1/` adresinde açılır.
+Ödeme sağlayıcısı, karta okuyucuları için bir ödeme ağına (örneğin, Stripe Terminal veya Square) bağlanır. Kimlik bilgilerinizi girmek için 5 adımlık kurulum sihirbazını kullanın.
 
-![Payment Provider Wizard](/static/core/admin/img/help/pos/getting-started-provider-wizard-step1.webp)
+1. **POS > Ödeme Sağlayıcıları**'na gidin ve **Sağlayıcıyı Yapılandır**'a tıklayın.
+2. Sihirbaz, /admin/pos/terminal-provider/wizard/step1/ adresinde açılır.
 
-3. Sağlayıcınızı (örneğin, **Stripe Terminal**) seçin ve ekrandaki talimatları beş adımdan geçerek takip edin: sağlayıcı seçme → kurulum talimatları → kimlik bilgilerini girme → bağlantı testi → konum yapılandırması.
-4. **Connected** (Bağlantılı) olan yeşil bir badge, entegrasyonun canlı olduğunu onaylar.
+![Ödeme Sağlayıcısı Sihirbazı](/static/core/admin/img/help/pos/getting-started-provider-wizard-step1.webp)
 
-Sadece nakit ve el ile kart girişi gerekirse, sağlayıcı olarak **Manual**'i seçin — kimlik bilgileri gerekmez.
+3.
 
-Her desteklenen sağlayıcı için ayrıntılı kimlik bilgisi alanları için [POS Ödeme Sağlayıcısı Kurulumu](pos-payment-provider-setup) bölümüne bakın.
+Lütfen sağlayıcınızı seçin (örneğin **Stripe Terminal**) ve tüm beş adımı boyunca ekran üzerindeki talimatları takip edin: sağlayıcı seçin → kurulum talimatları → kimlik bilgilerini girin → bağlantı testi → konumu yapılandırın.
+4.
+Yeşil bir **Bağlantılı** etiketi entegrasyonunun aktif olduğunu doğrular.
 
-## Adım 5: Kart okuyucunu eşle
+Sadece nakdi ve manuel kart girişi gerekiyorsa, sağlayıcı olarak **Manuel** seçin — kimlik bilgisi gerekmez.
 
-Ödeme sağlayıcısı bağlıysa, 3 adımlık okuyucu sihirbazını kullanarak fiziksel bir kart okuyucunu terminalinizden birine eşleyebilirsiniz.
+Her bir desteklenen sağlayıcı için ayrıntılı kimlik bilgisi alanları için lütfen [POS Ödeme Sağlayıcısı Kurulumu](pos-payment-provider-setup) sayfasına bakın.
 
-1. **POS > Kart Okuyucuları**'na gidin ve **Okuyucu Ekle**'ye tıklayın.
-2. Sihirbaz, `/admin/pos/reader/wizard/step1/` adresinden başlar.
-3. Sağlayıcınızı seçin, ardından **Yeni Cihaz Kaydet** (okuyucunun ekranında görünen kodu girin) veya **Mevcut Cihazı Keşfet** (Spwig, sağlayıcıyla zaten kaydedilmiş okuyucuları alır) seçeneğini seçin.
-4. Son adımda, Adım 3'te oluşturduğunuz terminali okuyucuya atayın.
+## Adım 5: Bir kart okuyucusu eşleştirmek
 
-Her terminal, bir atanan kart okuyucusunu destekler. Kart okuyucularını herhangi bir zamanda Kart Okuyucular listesinden yeniden atayabilirsiniz.
+Bir ödeme sağlayıcısı bağlıyken, 3 adımlık okuyucu sihirbazını kullanarak fiziksel bir kart okuyucusunu bir terminalinize eşleştirebilirsiniz.
 
-## Adım 6: Fatura tasarımı (birinci gün için isteğe bağlı)
+1. **POS > Kart Okuyucuları** sayfasına gidin ve **Okuyucu Ekle**'ye tıklayın.
+2. Okuyucu sihirbazı /admin/pos/reader/wizard/step1/ adresinde başlar.
+3. Sağlayıcınızı seçin ve okuyucunun ekranında görünen kodu girerek **Yeni Cihaz Kaydet**'i (veya zaten sağlayıcı ile kayıtlı olan okuyucuları tespit etmek için **Mevcut Olanı Ara**'yı seçin (Spwig, sağlayıcı ile zaten kayıtlı olan okuyucuları çeker).
+4. Son adımda, 3. adımda oluşturduğunuz terminalin okuyucuyu atamasını sağlayın.
 
-Spwig, varsayılan bir fatura şablonunu otomatik olarak oluşturur. Onu değiştirmeden hemen satışa başlayabilirsiniz — varsayılan, mağazanızın adını, adresini, ayrıntılı satış bilgilerini, ödeme yöntemini ve "Satın alma için teşekkür ederiz!" alt bilgisini basar.
+Her terminal için yalnızca bir adet kart okuyucusu atanabilir. Kart okuyucularını her zaman Kart Okuyucuları listesinden yeniden atayabilirsiniz.
 
-Özelleştirmeye hazırsanız, **POS > Fatura Şablonları**'na gidin. Seçenekler arasında logonuz, vergi kimlik numaranız, QR kod promosyonu, iade politikası ve kağıt genişliği (58mm veya 80mm termal yazıcılar için) yer alır. Mağaza başına veya mağaza grubu başına ayrı şablonlar oluşturabilirsiniz.
+## Adım 6: Fatura tasarımlarınızı oluşturun (birinci gün için gerekli değil)
 
-## Adım 7: İlk iş gününüzü açın
+Spwig, varsayılan bir fatura şablonu otomatik olarak oluşturur. Fatura şablonunu dokunmadan satış yapmaya başlayabilirsiniz — varsayılan, mağaza adınızı, adresinizi, ayrıntılı satışları, ödeme yöntemini ve "Lütfen alışverişin için teşekkür ederiz!" yazısını içeren bir alt bilgi yazar.
 
-İş günleri, satışları hangi kişi işleştirdiğini ve çekerce ne kadar nakit olmalı olduğunu izler. Kasa görevlileri, POS cihazında iş günlerini açıp kapatır.
+Özelleştirmeye hazır hale gelmek için lütfen **POS > Fatura Şablonları** sayfasına gidin. Seçenekleriniz logosu, vergi kimlik numaranız, QR kodu tanıtımı, iade politikası ve kağıt genişliği (termal yazıcılarda 58mm veya 80mm) olur. Her mağaza veya mağaza grubu için ayrı ayrı şablonlar oluşturabilirsiniz.
 
-1. Eşlenmiş cihazda `/pos/` adresine gidin ve personel kimlik bilgilerinizle oturum açın.
-2. Terminali ve mağaza konumunu seçin.
-3. Spwig, **açılış nakit miktarını say** isteyerek size sorar — çekerce zaten ne kadar nakit olduğunu girin (çekerce boşsa `0` girin).
-4. **İş Gününü Aç**'a tıklayın. Kasa artık satışa hazır hale gelir.
+## Adım 7: İlk shift'inizi açın
 
-İş günleri, nakit hareketleri ve dengeleme raporları hakkında tam bir açıklama için [POS İş Günlerini Yönetme](pos-shifts) bölümüne bakın.
+Shift'ler, satışları kimin işlemiş olduğunu ve kasada ne kadar nakit olacağını takip eder. Kasiyerler, POS'un kendisinde shift'leri açar ve kapatır.
 
-## Adım 8: İlk satışınızı kaydet
+1. Eşleştirilmiş cihazda, /pos/ adresine gidin ve personel kimlik bilgilerinizle oturum açın.
+2. Terminal ve mağaza konumunu seçin.
+3. Spwig size **açılış float'ını** sayar — kasada zaten bulunan nakit miktarını girin (kasa boşsa 0 girin).
+4. **Shift'i Aç**'a tıklayın. Kasa satış yapmaya hazırdır.
 
-Bir iş günü açıkken satış yapmak oldukça basittir:
+Shift'ler, nakit hareketleri ve dengeleme raporları hakkında daha fazla bilgi için lütfen [POS Shift'leri Yönetme](pos-shifts) sayfasına bakın.
 
-1. Ürünleri adı, barkod tarayarak veya kategorileri tarayarak sepete ekleyin.
-2. Gerekirse bir indirim veya kupon kodu uygulayın.
-3. **Ödeme**'ye tıklayarak ödeme işlemini başlatın. Ödeme yöntemini seçin (nakit, okuyucu aracılığıyla kart veya bölünmüş ödeme).
-4. Kart ödemeleri için, okuyucu müşteriye kartı tıklamalarını veya takmalarını isteyerek uyarır.
-5. Fatura otomatik olarak basılır (veya dijital fatura seçeneği gösterilir). Sipariş, gerçek zamanlı olarak sipariş geçmişinize kaydedilir.
+## Adım 8: İlk satışınızı yapın
 
-## Adım 9: Gün sonunda iş gününü kapat
+Bir shift açıkken, satış yapmak kolaydır:
 
-İş gününü kapatmak, kasayı kilitleyip dengeleme özeti oluşturur.
+1. Ürünleri isimlerine göre arayın, barkodu tarayın ya da kategorilere bakarak sepete ürün ekleyin.
+2. Gerekirse bir indirim veya hediye kodu uygulayın.
+3. Ödeme yapmaya başlamak için **Öde**'ye tıklayın. Ödeme yöntemi (nakit, okuyucu aracılığıyla kart veya parçalı ödeme) seçin.
+4. Kart ödemeleri için, okuyucu müşteriye kartını tıklatmasını veya kartını sokmasını ister.
+5. Fatura otomatik olarak basılır (veya dijital fatura seçeneği sunulur). Sipariş, sipariş tarihinizde anlık olarak sipariş geçmişinize kaydolur.
 
-1. POS menüsünden **İş Gününü Kapat**'a tıklayın.
-2. Çekerceki nakiti sayın ve istendiğinde toplamı girin.
-3. Spwig, açılış nakit miktarına, nakit satışlara ve iş günü sırasında yapılan nakit hareketlerine dayalı beklenen nakiti hesaplar ve farkı size gösterir.
-4. Kapatmak için onaylayın. İş raporu kaydedilir ve yönetici panelinizde **POS > İş Günleri** altında görünür.
+## Adım 9: Günü sonunda shift'i kapatın
 
-Gün içinde çekerceki nakit kaldırıldığını veya eklenildiğini **nakit hareketleri** olarak kaydedin (iş menüsünden) — bu, dengelemenizi doğru tutar.
+Bir shift'i kapatmak, kasanın kilidini açar ve dengeleme özeti üretir.
+
+1. POS menüsünden **Shift'i Kapat**'a tıklayın.
+2. Kasadaki nakit miktarını sayın ve istenilen miktarı girin.
+3. Spwig, açılış float'ı, nakit satışları ve shift boyunca olan herhangi bir nakit hareketlerine göre beklenen nakit miktarını hesaplar ve farkı size gösterir.
+4. Onaylayın. Shift raporu, admininizdeki **POS > Shift'ler** bölümünde kaydedilir ve görünür hale gelir.
+
+Gün boyu kasadan kaldırılan veya eklenen nakit miktarlarını **nakit hareketleri** (shift menüsünden) olarak kaydetmelisiniz — bu, dengelemenizde doğru olur.
 
 ## İpuçları
 
-- İş gününüzün ilk günü için Adım 1 ile Adım 5'i tamamlayın.
+- İşe girişinizin ilk gününe kadar 1'den 5'e kadar adımları tamamlayın.
 
-Adım 6 ile Adım 9, gün içinde yapılabilir.
-- Güçlü ama hatılayabileceğiniz personel şifresi kullanın — POS personeli, kasada kendi kimlik bilgilerini girer, bu nedenle aşırı karmaşık şifreler onları yavaşlatır.
-- Kart okuyucu çevrimiçi görünmüyorsa, Kart Okuyucular sayfasında **Okuyucuları Senkronize Et**'e tıklayarak sağlayıcınızdan en son durumu çekin.
-- Meşgul ticari dönemden önce $0.01 test işlemiyle tam akışı test edin (iş gününü aç → satış → fatura → iş gününü kapat).
-- POS, temel nakit satışlar için çevrimdışı çalışır.
+Tüm markdown formatını, resim yollarını, kod bloklarını ve teknik terimleri koruyun.
 
-Kart terminali ödemeleri, onaylamak için internet bağlantısı gerektirir.
-- Bir mağaza konumunda birden fazla terminal olabilir — admin'de yeni bir terminal kaydı oluşturun ve farklı bir cihaza bağlayın.
+6 ile 9. adımlar aynı günde yapılabilir.
+- Kuvvetli ama unutulmaz bir personel şifresi kullanın — POS personeli kasiyede kimlik bilgilerini girer, bu yüzden çok karmaşık şifreler onları yavaşlatır.
+- Kart okuyucusu çevrimiçi görünmüyorsa, **Kart Okuyucuları** sayfasında **Okuyucuları Senkronlaştır** butonuna tıklayın ve sağlayıcınızdan en yeni durumu alın.
+- İşinizin yoğun olduğu dönemden önce bir $0.01 test işlemiyle tam akışı (shifti aç → satış yap → fatura al → shifti kapat) test edin.
+- POS, temel nakdi satışlar için çevrimdışı çalışır.
+
+Kart terminali ödemeleri, onaylamak için internet bağlantısına gerek duyarken.
+- Aynı mağaza konumunda birden fazla terminal olabilir — adminde yeni bir terminal kaydı ekleyin ve farklı bir cihaza eşleyin.

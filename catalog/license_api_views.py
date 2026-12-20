@@ -7,17 +7,24 @@ These endpoints are designed to be called by client software for license verific
 
 import logging
 
+from django.db import transaction
 from django.shortcuts import get_object_or_404
 from django.utils import timezone
 from django.utils.translation import gettext_lazy as _
 from django.views.decorators.csrf import csrf_exempt
 from drf_spectacular.utils import OpenApiResponse, extend_schema
 from rest_framework import status
-from rest_framework.decorators import api_view, permission_classes
+from rest_framework.decorators import api_view, permission_classes, throttle_classes
 from rest_framework.permissions import AllowAny
 from rest_framework.response import Response
 
 from core.api.api_descriptions import INVALID_REQUEST
+from core.api.throttling import (
+    LicenseCheckBurstThrottle,
+    LicenseCheckSustainedThrottle,
+    LicenseDeviceBurstThrottle,
+    LicenseDeviceSustainedThrottle,
+)
 from staff_roles.permissions import category_access_permission
 
 from .license_serializers import (
@@ -35,14 +42,22 @@ from .license_serializers import (
     LicenseValidationResponseSerializer,
 )
 from .models import (
-    LicenseActivation,
+    LicenseActivationError,
+    LicenseDeactivationLimitReached,
     LicenseKey,
     LicensePool,
 )
-from .services.license_sync import LicenseProviderService
-from .services.webhook_dispatcher import LicenseWebhookDispatcher, LicenseWebhookEvents
+from .services.license_device_events import (
+    announce_device_activated,
+    announce_device_deactivated,
+)
 
 logger = logging.getLogger(__name__)
+
+# The four anonymous endpoints have their own limits, counted per REMOTE_ADDR:
+# checking a key (validate, info) allows more than changing its devices.
+LICENSE_CHECK_THROTTLES = [LicenseCheckBurstThrottle, LicenseCheckSustainedThrottle]
+LICENSE_DEVICE_THROTTLES = [LicenseDeviceBurstThrottle, LicenseDeviceSustainedThrottle]
 
 
 @extend_schema(
@@ -55,7 +70,8 @@ logger = logging.getLogger(__name__)
     - License key exists and is valid format
     - License is active (not suspended, expired, or revoked)
     - License has not exceeded expiration date
-    - Optionally validates key is for a specific product
+    - Optionally validates key is for a specific product (a key tied to no
+      product is not valid for any product_id)
 
     **Public endpoint** - no authentication required.
     Use this for quick validation checks before activation.
@@ -68,6 +84,7 @@ logger = logging.getLogger(__name__)
 )
 @api_view(["POST"])
 @permission_classes([AllowAny])
+@throttle_classes(LICENSE_CHECK_THROTTLES)
 @csrf_exempt
 def validate_license(request):
     """
@@ -93,12 +110,13 @@ def validate_license(request):
     try:
         # Get license key
         license_key = LicenseKey.objects.select_related(
-            "order_item__product", "digital_asset", "user"
+            "order_item__product", "license_pool", "digital_asset", "user"
         ).get(key=key)
 
-        # Check product match if specified
+        # Check product match if specified. Pool keys have no order line, so the
+        # pool's (or file's) product counts; a key tied to no product matches none.
         if product_id:
-            if license_key.order_item and license_key.order_item.product_id != product_id:
+            if not license_key.is_for_product(product_id):
                 return Response(
                     {
                         "valid": False,
@@ -159,6 +177,13 @@ def validate_license(request):
     - Dispatches webhook events
     - Syncs to external providers (if configured)
 
+    Safe to call every time the software starts: a device that already holds the
+    key gets a success response ("Device already activated") without using another
+    slot, and a device that was deactivated can activate again while a slot is free.
+
+    Send product_id to make sure the key is for your product: a key for another
+    product, or tied to no product, is refused.
+
     **Public endpoint** - no authentication required.
 
     **Device Fingerprint:** Should be a unique, stable identifier for the device.
@@ -173,6 +198,7 @@ def validate_license(request):
 )
 @api_view(["POST"])
 @permission_classes([AllowAny])
+@throttle_classes(LICENSE_DEVICE_THROTTLES)
 @csrf_exempt
 def activate_license(request):
     """
@@ -202,127 +228,12 @@ def activate_license(request):
     device_fingerprint = serializer.validated_data["device_fingerprint"]
     device_name = serializer.validated_data.get("device_name", "")
     device_info = serializer.validated_data.get("device_info", {})
+    product_id = serializer.validated_data.get("product_id")
 
     try:
-        # Get license key
-        license_key = LicenseKey.objects.select_related("order_item__product").get(key=key)
-
-        # Validate license status
-        if license_key.status != "active":
-            return Response(
-                {
-                    "success": False,
-                    "message": f"License is {license_key.status}",
-                    "license_info": LicenseKeySerializer(license_key).data,
-                },
-                status=status.HTTP_400_BAD_REQUEST,
-            )
-
-        # Check expiration
-        if not license_key.is_lifetime and license_key.expires_at:
-            if timezone.now() > license_key.expires_at:
-                license_key.status = "expired"
-                license_key.save(update_fields=["status"])
-
-                return Response(
-                    {
-                        "success": False,
-                        "message": "License has expired",
-                        "license_info": LicenseKeySerializer(license_key).data,
-                    },
-                    status=status.HTTP_400_BAD_REQUEST,
-                )
-
-        # Check if device already activated
-        existing_activation = LicenseActivation.objects.filter(
-            license_key=license_key, device_identifier=device_fingerprint, is_active=True
-        ).first()
-
-        if existing_activation:
-            # Update last verified timestamp
-            existing_activation.last_verified_at = timezone.now()
-            existing_activation.save(update_fields=["last_verified_at"])
-
-            return Response(
-                {
-                    "success": True,
-                    "message": "Device already activated",
-                    "activation": LicenseActivationSerializer(existing_activation).data,
-                    "license_info": LicenseKeySerializer(license_key).data,
-                }
-            )
-
-        # Check activation limits
-        if license_key.current_activations >= license_key.max_activations:
-            return Response(
-                {
-                    "success": False,
-                    "message": f"Maximum activations ({license_key.max_activations}) reached",
-                    "license_info": LicenseKeySerializer(license_key).data,
-                },
-                status=status.HTTP_400_BAD_REQUEST,
-            )
-
-        # Get client IP
-        ip_address = request.META.get("REMOTE_ADDR", "")
-
-        # Create activation
-        activation = LicenseActivation.objects.create(
-            license_key=license_key,
-            device_identifier=device_fingerprint,
-            device_name=device_name or device_fingerprint[:50],
-            ip_address=ip_address,
-            device_info=device_info,
-            is_active=True,
-        )
-
-        # Update license key counts
-        license_key.current_activations += 1
-        if not license_key.first_activated_at:
-            license_key.first_activated_at = timezone.now()
-        license_key.last_activated_at = timezone.now()
-        license_key.save(
-            update_fields=["current_activations", "first_activated_at", "last_activated_at"]
-        )
-
-        # Dispatch webhook event
-        try:
-            LicenseWebhookDispatcher.dispatch(
-                LicenseWebhookEvents.LICENSE_ACTIVATED, license_key, activation=activation
-            )
-        except Exception as e:
-            logger.exception(f"Error dispatching license activation webhook: {e}")
-
-        # Sync to external provider if configured
-        try:
-            from .models import LicenseProvider
-
-            active_providers = LicenseProvider.objects.filter(
-                is_active=True, sync_on_activation=True
-            )
-
-            for provider in active_providers:
-                if license_key.order_item:
-                    product_id_str = str(license_key.order_item.product_id)
-                    if provider.product_mapping and product_id_str not in provider.product_mapping:
-                        continue
-
-                sync_service = LicenseProviderService(provider)
-                adapter = sync_service.adapter
-                if hasattr(adapter, "activate_device"):
-                    adapter.activate_device(license_key, device_fingerprint, device_info)
-        except Exception as e:
-            logger.exception(f"Error syncing activation to external providers: {e}")
-
-        return Response(
-            {
-                "success": True,
-                "message": "License activated successfully",
-                "activation": LicenseActivationSerializer(activation).data,
-                "license_info": LicenseKeySerializer(license_key).data,
-            }
-        )
-
+        license_key = LicenseKey.objects.select_related(
+            "order_item", "license_pool", "digital_asset"
+        ).get(key=key)
     except LicenseKey.DoesNotExist:
         return Response(
             {
@@ -331,6 +242,58 @@ def activate_license(request):
             },
             status=status.HTTP_404_NOT_FOUND,
         )
+
+    if product_id and not license_key.is_for_product(product_id):
+        return Response(
+            {
+                "success": False,
+                "message": "License key is not valid for this product",
+                "license_info": None,
+            },
+            status=status.HTTP_400_BAD_REQUEST,
+        )
+
+    try:
+        # Status, expiry, the device's own record and the device limit are all
+        # checked under a lock on the key, so parallel requests cannot overshoot it.
+        activation, newly_active = license_key.activate_device(
+            device_fingerprint,
+            device_name=device_name or device_fingerprint[:50],
+            ip_address=request.META.get("REMOTE_ADDR", ""),
+            device_info=device_info,
+        )
+    except LicenseActivationError as refusal:
+        return Response(
+            {
+                "success": False,
+                "message": str(refusal),
+                "license_info": LicenseKeySerializer(license_key).data,
+            },
+            status=status.HTTP_400_BAD_REQUEST,
+        )
+
+    if not newly_active:
+        return Response(
+            {
+                "success": True,
+                "message": "Device already activated",
+                "activation": LicenseActivationSerializer(activation).data,
+                "license_info": LicenseKeySerializer(license_key).data,
+            }
+        )
+
+    transaction.on_commit(
+        lambda: announce_device_activated(license_key, activation, device_fingerprint, device_info)
+    )
+
+    return Response(
+        {
+            "success": True,
+            "message": "License activated successfully",
+            "activation": LicenseActivationSerializer(activation).data,
+            "license_info": LicenseKeySerializer(license_key).data,
+        }
+    )
 
 
 @extend_schema(
@@ -342,6 +305,10 @@ def activate_license(request):
     This frees up an activation slot for use on another device.
     Requires the device fingerprint that was used during activation.
 
+    A key can be deactivated at most twice its device limit times a day (UTC)
+    through this endpoint; the key's owner can always manage devices from their
+    account.
+
     **Public endpoint** - no authentication required.
     """),
     request=LicenseDeactivationRequestSerializer,
@@ -349,10 +316,12 @@ def activate_license(request):
         200: LicenseDeactivationResponseSerializer,
         400: OpenApiResponse(description=_("Invalid request or deactivation failed")),
         404: OpenApiResponse(description=_("License or activation not found")),
+        429: OpenApiResponse(description=_("Too many deactivations of this key today")),
     },
 )
 @api_view(["POST"])
 @permission_classes([AllowAny])
+@throttle_classes(LICENSE_DEVICE_THROTTLES)
 @csrf_exempt
 def deactivate_license(request):
     """
@@ -376,69 +345,7 @@ def deactivate_license(request):
     device_fingerprint = serializer.validated_data["device_fingerprint"]
 
     try:
-        # Get license key
         license_key = LicenseKey.objects.get(key=key)
-
-        # Find activation
-        activation = LicenseActivation.objects.filter(
-            license_key=license_key, device_identifier=device_fingerprint, is_active=True
-        ).first()
-
-        if not activation:
-            return Response(
-                {
-                    "success": False,
-                    "message": "No active activation found for this device",
-                    "license_info": LicenseKeySerializer(license_key).data,
-                },
-                status=status.HTTP_404_NOT_FOUND,
-            )
-
-        # Deactivate
-        activation.is_active = False
-        activation.save(update_fields=["is_active"])
-
-        # Update license key count
-        license_key.current_activations = max(0, license_key.current_activations - 1)
-        license_key.save(update_fields=["current_activations"])
-
-        # Dispatch webhook event
-        try:
-            LicenseWebhookDispatcher.dispatch(
-                LicenseWebhookEvents.LICENSE_DEACTIVATED, license_key, activation=activation
-            )
-        except Exception as e:
-            logger.exception(f"Error dispatching license deactivation webhook: {e}")
-
-        # Sync to external provider if configured
-        try:
-            from .models import LicenseProvider
-
-            active_providers = LicenseProvider.objects.filter(
-                is_active=True, sync_on_deactivation=True
-            )
-
-            for provider in active_providers:
-                if license_key.order_item:
-                    product_id_str = str(license_key.order_item.product_id)
-                    if provider.product_mapping and product_id_str not in provider.product_mapping:
-                        continue
-
-                sync_service = LicenseProviderService(provider)
-                adapter = sync_service.adapter
-                if hasattr(adapter, "deactivate_device"):
-                    adapter.deactivate_device(license_key, device_fingerprint)
-        except Exception as e:
-            logger.exception(f"Error syncing deactivation to external providers: {e}")
-
-        return Response(
-            {
-                "success": True,
-                "message": "License deactivated successfully",
-                "license_info": LicenseKeySerializer(license_key).data,
-            }
-        )
-
     except LicenseKey.DoesNotExist:
         return Response(
             {
@@ -448,6 +355,42 @@ def deactivate_license(request):
             status=status.HTTP_404_NOT_FOUND,
         )
 
+    # Under a lock on the key; the key's device count is taken from its records.
+    # Anyone with the key can call this, so it is capped per key per day.
+    try:
+        activation = license_key.deactivate_device(device_fingerprint, limit_per_day=True)
+    except LicenseDeactivationLimitReached as refusal:
+        return Response(
+            {
+                "success": False,
+                "message": str(refusal),
+                "license_info": LicenseKeySerializer(license_key).data,
+            },
+            status=status.HTTP_429_TOO_MANY_REQUESTS,
+        )
+
+    if activation is None:
+        return Response(
+            {
+                "success": False,
+                "message": "No active activation found for this device",
+                "license_info": LicenseKeySerializer(license_key).data,
+            },
+            status=status.HTTP_404_NOT_FOUND,
+        )
+
+    transaction.on_commit(
+        lambda: announce_device_deactivated(license_key, activation, device_fingerprint)
+    )
+
+    return Response(
+        {
+            "success": True,
+            "message": "License deactivated successfully",
+            "license_info": LicenseKeySerializer(license_key).data,
+        }
+    )
+
 
 @extend_schema(
     tags=["Licenses"],
@@ -455,7 +398,8 @@ def deactivate_license(request):
     description=_("""
     Retrieve detailed information about a license key.
 
-    Returns license status, activation details, expiration info, and activation history.
+    Returns license status, product, activation counts and expiration info. The
+    devices holding the key are not listed.
 
     **Public endpoint** - no authentication required.
     """),
@@ -468,6 +412,7 @@ def deactivate_license(request):
 )
 @api_view(["POST"])
 @permission_classes([AllowAny])
+@throttle_classes(LICENSE_CHECK_THROTTLES)
 @csrf_exempt
 def get_license_info(request):
     """
@@ -489,7 +434,9 @@ def get_license_info(request):
     key = serializer.validated_data["key"]
 
     try:
-        license_key = LicenseKey.objects.prefetch_related("activations").get(key=key)
+        license_key = LicenseKey.objects.select_related(
+            "order_item", "license_pool", "digital_asset"
+        ).get(key=key)
         serializer = LicenseKeySerializer(license_key)
         return Response(serializer.data)
 
@@ -566,7 +513,7 @@ def bulk_generate_licenses(request):
         "count": 100  # Optional, defaults to pool.total_keys - pool.keys_generated
     }
     """
-    from django.db import transaction
+    from django.core.exceptions import ValidationError as DjangoValidationError
 
     from .services.license_generator import LicenseKeyGenerator
 
@@ -593,13 +540,20 @@ def bulk_generate_licenses(request):
             status=status.HTTP_400_BAD_REQUEST,
         )
 
+    # Get template
+    template = pool.license_template or pool.product.license_template
+
+    # A template saved before the strength check could give guessable keys
+    if template is not None and not template.is_strong_enough:
+        return Response(
+            {"success": False, "message": str(template.strength_error())},
+            status=status.HTTP_400_BAD_REQUEST,
+        )
+
     # Update pool status
     pool.status = "generating"
     pool.generation_started_at = timezone.now()
     pool.save(update_fields=["status", "generation_started_at"])
-
-    # Get template
-    template = pool.license_template or pool.product.license_template
 
     # Generate keys
     generator = LicenseKeyGenerator()
@@ -636,8 +590,13 @@ def bulk_generate_licenses(request):
                     generated_count += 1
                     pool.keys_generated += 1
 
+                except DjangoValidationError as e:
+                    # The template's own rule (e.g. key too long): worth showing as is
+                    errors.append("; ".join(e.messages))
+                    logger.exception(f"Error generating license key {i + 1}: {e}")
+                    break
                 except Exception as e:
-                    errors.append(str(e))
+                    errors.append(f"Key {i + 1} could not be generated")
                     logger.exception(f"Error generating license key {i + 1}: {e}")
                     break
 
@@ -672,6 +631,6 @@ def bulk_generate_licenses(request):
 
         logger.exception(f"Error during bulk license generation: {e}")
         return Response(
-            {"success": False, "message": f"Bulk generation failed: {str(e)}"},
+            {"success": False, "message": "Bulk generation failed"},
             status=status.HTTP_500_INTERNAL_SERVER_ERROR,
         )

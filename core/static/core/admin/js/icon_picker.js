@@ -123,7 +123,8 @@
 
       // Update preview
       if (this.previewEl) {
-        this.previewEl.innerHTML = '<i class="' + iconStyle + ' ' + iconClass + '"></i>';
+        this.previewEl.innerHTML =
+          '<i class="' + AdminUtils.escapeHtml(iconStyle + ' ' + iconClass) + '"></i>';
       }
       if (this.labelEl) {
         this.labelEl.textContent = iconLabel;

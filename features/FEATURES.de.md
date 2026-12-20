@@ -1,142 +1,142 @@
 # Spwig Features
 
-> 280 Merkmale · 20 Kategorien. Jeder Eintrag stammt aus realen, code-verifizierten Fähigkeiten. Automatisch aus dem Spwig-Quellcode generiert.
+> 270 Merkmale · 20 Kategorien. Jeder Eintrag stammt aus realen, code-verifizierten Fähigkeiten. Automatisch aus dem Spwig-Quellcode generiert.
 
 ## Kategorien
 
 - [Produktkatalog](#produktkatalog) (18)
-- [3D-Produkt-Konfigurator](#3d-produkt-konfigurator) (2)
-- [Warenkorb & Kasse](#warenkorb-kasse) (17)
+- [3D-Produkt-Konfigurator](#3d-produkt-konfigurator) (3)
+- [Warenkorb & Kasse](#warenkorb-kasse) (19)
 - [Zahlungen](#zahlungen) (13)
 - [Bestellungen und Rückgaben](#bestellungen-und-rückgaben) (8)
 - [Versand und Erfüllung](#versand-und-erfüllung) (10)
-- [Point of Sale](#point-of-sale) (24)
+- [Point of Sale](#point-of-sale) (21)
 - [Abonnements und Wiederkehrend](#abonnements-und-wiederkehrend) (7)
 - [Kundenanalysen](#kundenanalysen) (13)
 - [Marketing & Wachstum](#marketing-wachstum) (42)
-- [E-Mail und Kommunikation](#e-mail-und-kommunikation) (12)
+- [E-Mail und Kommunikation](#e-mail-und-kommunikation) (10)
 - [Blog & Inhalt](#blog-inhalt) (12)
 - [Design & Storefront](#design-storefront) (16)
 - [Seiten-Builder](#seiten-builder) (10)
 - [Medienbibliothek](#medienbibliothek) (5)
 - [Suche & Entdeckung](#suche-entdeckung) (6)
-- [Internationalisierung](#internationalisierung) (17)
-- [Agentic Commerce](#agentic-commerce) (8)
+- [Internationalisierung](#internationalisierung) (12)
+- [Agentic Commerce](#agentic-commerce) (6)
 - [Enterprise & Security](#enterprise-security) (7)
-- [Plattform & Administration](#plattform-administration) (33)
+- [Plattform & Administration](#plattform-administration) (32)
 
 ## Produktkatalog
 
-- **Wiederlager-Benachrichtigungen** — Kunden abonnieren ausverkaufte Artikel und werden einmalig benachrichtigt, sobald der Artikel wieder vorrätig ist.
-- **Buchbare Produkte** — Verkaufen Sie Termine, Kurse, Vermietungen und Events mit Verfügbarkeitsprüfungen, Slot-Reservierungen, Umbuchungen, Stornierungen, Statuswechsel und Wartelisten.
-- **Individuelle Designs im Warenkorb & Checkout** — Ein validiertes Designentwurf überträgt seinen berechneten Preis in den Warenkorb und läuft automatisch ab, wenn er nicht gekauft wird.
+- **Wiederlager-Benachrichtigungen** — Kunden abonnieren nicht vorrätige Artikel und werden einmalig benachrichtigt, sobald das Produkt wieder auf Lager ist.
+- **Buchbare Produkte** — Verkaufen Sie Termine, Kurse, Vermietungen und Events mit Verfügbarkeitsprüfungen, Slot-Reservierungen, Bestätigungen, Umbuchungen, Stornierungen, Wartelisten und Kalendereinladungen.
 - **Benutzerdefinierte Felder** — Definieren und organisieren Sie zusätzliche Datenfelder, gruppiert nach Record-Typ, für Produkte, Kategorien, Bestellungen und Kundenprofile.
-- **Einrichtung individueller Produkte** — Mitarbeiter konfigurieren, welche Produkte anpassbar sind, ihre Druckflächen, Editor-Optionen, Startvorlagen und Design-Gebührensätze.
-- **Preise für Designgebühren** — Gebühren pro Design werden automatisch aus den verwendeten Flächen, hochgeladenen Bildern, Cliparts und Textobjekten berechnet.
-- **Digitale Downloads** — Stellen Sie gekaufte digitale Dateien über zeitlich begrenzte, signierte Download-Links bereit.
-- **Geschenkkarten** — Verkaufen, einlösen und erstatten Sie aufgeladene Geschenkkarten mit Saldoabfragen und Zahlungsmittel am Checkout.
-- **Lizenzschlüssel-Verwaltung** — Stellen Sie Lizenzschlüssel aus, verwalten Sie Geräteaktivierungen innerhalb eines Limits, lösen Sie Lizenz-Webhooks aus und synchronisieren Sie Lizenzen mit externen Anbietern.
-- **Mehrlager-Lagerbestand** — Verfolgen und bewegen Sie Lagerbestände über mehrere Lager hinweg mit Zuweisung, Fulfillment, Transfers, Schadensabschreibungen und physischen Bestandszählungen.
-- **Druckfertige Auftragsdateien** — Bei einer Bestellung wird jedes individuelle Design auf einen unveränderlichen Snapshot gesperrt und zu druckfertigen Dateien für die Produktion zusammengesetzt.
-- **Produktabhängigkeiten** — Fordern Sie, dass ein Kunde bereits ein Voraussetzungsprodukt besitzt oder kauft, bevor ein abhängiges Produkt gekauft werden kann.
-- **Produkt-Design-Editor** — Kunden personalisieren Produkte in einem Canvas-Editor mit Text, hochgeladenen Bildern, Cliparts und Schriftarten auf mehreren Flächen.
+- **Konfigurations-Setup** — Händler markieren Produkte als anpassbar und definieren ihre Druckflächen, Abmessungen, Vorlagen, Cliparts, Schriftarten und Editor-Einstellungen.
+- **Designgebühren-Preise** — Die Designkosten werden anhand der verwendeten Flächen, Bilduploads, Cliparts und Texte berechnet und in den Warenkorbpreis übernommen.
+- **Digitale Produkte** — Stellen Sie gekaufte Dateien über signierte URLs bereit, mit Prüfungen für Eigentum, Ablaufdatum, Ratenbegrenzung und Downloadanzahl, während bezahlte Assets in privater Speicherung bleiben.
+- **Geschenkkarten** — Stellen Sie bei Kauf finanzierte Geschenkkarten aus, lösen Sie sie gegen Bestellungen ein, nutzen Sie sie als Zahlungsmittel an der Kasse und erstatten Sie ungenutzte Guthaben, wenn eine Bestellung erstattet wird.
+- **Lizenzschlüssel-Verwaltung** — Erstellen und bereitstellen Sie Lizenzschlüssel im Bulk, erzwingen Sie Geräteaktivierungslimits und Ablaufdaten, spiegeln Sie den Status an externe Anbieter und senden Sie Lizenz-Webhooks.
+- **Erfüllungs-Routing über mehrere Lager** — Weisen Sie jede Bestellzeile einem oder mehreren Lagern zu, basierend auf Region, Priorität, Nähe und verfügbarem Bestand.
+- **Bestandsverwaltung über mehrere Lager** — Verfolgen und passen Sie den Bestand über mehrere Lager hinweg an, mit Zuweisung, Erfüllung, Transfers, Abschreibungen für Schäden, Nachzählungen und Rückführung in verkaufsfähigen Bestand.
+- **Online-Design-Studio** — Kunden personalisieren Produkte in einem Canvas-Editor im Shop mit Texten, hochgeladenen Bildern, Cliparts und Schriftarten auf den konfigurierten Flächen.
+- **Druckfertige Auftragsdateien** — Das Design jeder Bestellung wird in einen unveränderlichen Snapshot eingefroren und in druckfertige Grafiken für die Produktion gerendert, mit der Möglichkeit, übersehene Aufträge in Massen neu zu rendern.
+- **Produktabhängigkeiten & Zugangskontrolle** — Blockieren Sie den Kauf eines Produkts, bis der Käufer eine erforderliche Voraussetzung über einen bezahlten Kauf, eine aktive Lizenz oder den aktuellen Warenkorb besitzt.
 - **Papierkorb & Wiederherstellung** — Gelöschte Felder und Gruppen werden in einen Papierkorb verschoben, wo sie wiederhergestellt oder dauerhaft entfernt werden können, wenn sie nicht mehr benötigt werden.
-- **Gespeicherte Designs** — Angemeldete Kunden speichern, laden, aktualisieren und löschen ihre eigenen Produktdesigns mit Thumbnails pro Fläche.
-- **Bestandsreservierung** — Temporäre Bestandsreservierungen auf Warenkorb-Ebene verhindern Überverkäufe zwischen dem Hinzufügen zum Warenkorb und dem Checkout.
+- **Gespeicherte Designs & Warenkorb-Entwürfe** — Kunden speichern ihre eigenen Designs und übernehmen einen validierten Sieben-Tage-Entwurf aus dem Editor in den Warenkorb.
+- **Bestandsreservierung** — Halten Sie Bestand vorübergehend vom Hinzufügen zum Warenkorb bis zur Kasse zurück, damit Artikel nicht überverkauft werden, während ein Kunde kauft.
 - **Anzeige benutzerdefinierter Felder im Storefront** — Zeigen Sie ausgewählte benutzerdefinierte Felder für Käufer an, gruppiert und formatiert, mit Sichtbarkeitssteuerung pro Gruppe und pro Feld im Storefront.
 - **Validierte Feldeingabe** — Eingewertete Werte werden erzwungen und anhand des Typs und der Regeln jedes Felds überprüft; wenn kein Wert festgelegt ist, wird der Standardwert der Definition angewendet.
 
 ## 3D-Produkt-Konfigurator
 
-- **3D-Produktansicht** — Käufer sehen ein Produkt als interaktives 3D-Modell mit vom Händler gewähltem Kamerawinkel, Beleuchtung, Hintergrund, Belichtung, Auto-Rotation und Augmented-Reality-Ansicht.
-- **Live-3D-Konfigurator** — Während ein Käufer Konfigurationsoptionen auswählt, aktualisiert sich das 3D-Modell, um die gewählten Basiskolor, Materialoberfläche, Texturen, ausgetauschte Teile sowie angezeigte oder versteckte Komponenten zu zeigen.
+- **3D-Modell- & Textur-Assets** — Hochladen und Verwalten alternativer 3D-Modelldateien und Texturbilder sowie deren Zuordnung zu den Konfigurationsoptionen eines Produkts.
+- **3D-Produktansicht** — Produkte werden als interaktives 3D-Modell mit festgelegter Kamera, Beleuchtung, Umgebung, Schatten, Auto-Rotation und Augmented-Reality-Ansicht angezeigt.
+- **Live-3D-Produktkonfigurator** — Kunden wählen Konfigurationsoptionen und das 3D-Modell aktualisiert sich in Echtzeit – Farben, Materialien, Oberflächenfinish, ausgetauschte Teile und ein-/ausgeblendete Teile.
 
 ## Warenkorb & Kasse
 
-- **Buchungs-Checkout** — Wandelt Buchungsartikel im Warenkorb in bestätigte Buchungsdatensätze um, wenn die Bestellung aufgegeben wird.
-- **Warenkorb-Empfehlungen** — Ein leerer oder aktiver Warenkorb zeigt beschriftete, deduplizierte Empfehlungssektionen, darunter kürzlich angesehen, verwandte, im Angebot, trendige und empfohlene Produkte.
-- **Checkout & Bestellaufgabe** — Kunden geben Liefer- und Rechnungsadressen ein, wählen Versand und Zahlung, und ein validierter Warenkorb wird zu einer Bestellung mit endgültigen Gesamtbeträgen konvertiert.
-- **Checkout & Bestellaufgabe** — Wandelt einen validierten Warenkorb in eine aufgebene Bestellung um, erfasst Liefer- und Rechnungsadressen, prüft die Bereitschaft und berechnet den Gesamtbetrag bei der Aufgabung neu, bevor die Bestellung festgelegt wird.
-- **Geschenkkarten- & Teilzahlung** — Geschenkkarten- und Wallet-Saldos werden auf den Bestellwert angerechnet, sodass nur der verbleibende Betrag beim Zahlungsanbieter abgebucht wird.
-- **Gutschein- & Guthabenzahlung** — Käufer können mit Gutschein-Guthaben oder Wallet-Guthaben als Zahlungsmittel bezahlen, diese mit einer Gateway-Abrechnung für den Restbetrag kombinieren und vollständig gedeckte Bestellungen ohne Kartenzahlung abrechnen.
-- **Gast- & Konto-Checkout** — Käufer können als Gast einkaufen oder während des Checkouts ein Konto erstellen, und Gäste können anschließend ihre eigene Bestellbestätigung einsehen.
-- **Auswahl der Zahlungsmethode** — Zeigt die für das ermittelte Land und die Währung des Käufers verfügbaren Zahlungsanbieter an und protokolliert den gewählten Anbieter für den Checkout.
-- **Sitzungs- & Benutzer-Warenkörbe** — Käufer erstellen einen Warenkorb als Gast oder angemeldeter Benutzer, wobei Artikel, Mengen und Währung konsistent gehalten werden und anonyme Warenkörbe bei der Anmeldung in das Konto übernommen werden.
-- **Auswahl von Versand & Abholung** — Zeigt die für die Zieladresse verfügbaren Versandmethoden und Abholmöglichkeiten im Geschäft mit regelbasiert angepassten Sätzen und Lieferprognosen an und protokolliert die Wahl des Käufers.
-- **Versandberechnung** — Der Warenkorb gibt die für das Ziel verfügbaren Versandmethoden mit regelbasierten Kosten und geschätzten Lieferdaten zurück, bereit zur Auswahl im Checkout.
-- **Abo-Checkout** — Erstellt wiederkehrende Abonnements aus Abo-Warenkorbpositionen, wenn die Bestellung aufgegeben wird, verknüpft mit der Ursprungsbestellung.
-- **Steuern & Bestellsummen** — Berechnet den Bestellzwischensumme, den Gutscheinrabatt, die Versandkosten und die adressbasierte jurisdiktionale Steuer zu einer Endsumme, die im Warenkorb gespeichert wird.
-- **Steuerberechnung** — Warenkörbe berechnen zielbasierte Steuern pro Zeile und auf den Versand, mit Ein-Klick-Regionaleinstellungen wie EU-MwSt.
-- **Gutscheine & Rabattcodes** — Wendet Rabattgutscheine auf den Warenkorb an und validiert jeden von ihnen bei der Bestellaufgabe neu mit Nutzungserfassung, wobei die Bestellung abgebrochen wird, wenn ein Gutschein nicht mehr gültig ist.
-- **Gutschein-Anwendung** — Kunden wenden am Checkout Rabattcodes an oder entfernen sie, wobei Währungs-, Nutzungs-, Kombinations-, Angebots- und Mindestbestellregeln durchgesetzt werden.
-- **Wunschlisten** — Kunden führen mehrere benannte Wunschlisten mit Notizen und Priorität, teilen sie über öffentliche Links und verschieben gespeicherte Artikel in den Warenkorb.
+- **Agent-Kanal-Checkout (UCP)** — Ein externer Agent kann eine verifizierte Checkout-Sitzung aus bereitgestellten Positionen und Käuferdaten öffnen und stornieren.
+- **Buchungs-Checkout** — Warenkorbpositionen für Buchungsprodukte werden bei der Bestellung zu bestätigten Buchungsdatensätzen.
+- **Warenkorb-Empfehlungen & Kürzlich angesehen** — Ein leerer Warenkorb zeigt beschriftete Empfehlungssektionen – kürzlich angesehen, verwandt, im Angebot, im Trend und ausgewählte Fallbacks.
+- **Kasse** — Eine Kassen-Sitzung erfasst Adressen, Versand und Zahlung, berechnet Summen neu, prüft die Bestellbereitschaft und wandelt den Warenkorb unter Sperre in eine Bestellung um.
+- **Checkout & Bestellabwicklung** — Käufer wechseln vom Warenkorb zur aufgegebenen Bestellung mit neu berechneten Gesamtbeträgen, Lagerzuweisung unter Sperre sowie automatischem erneuten Versuch oder Aufräumen nicht bezahlter Versuche.
+- **Geschenkkarten- & Wallet-Zahlung** — Geschenkkarten- und Wallet-Zahlungsmittel werden gegen die Kasse gehalten und verrechnen den fälligen Betrag, während Zahlungsdienstleister nach Zielland, Währung und Betrag gefiltert werden.
+- **Geschenkkarten- & Wallet-Zahlung** — Geschenkkarten- und Guthabenbeträge werden gegen den fälligen Betrag gebucht und begleichen die Bestellung ohne Gateway-Gebühr, wenn sie den Gesamtbetrag abdecken.
+- **Gast-Kasse** — Kunden können ohne Konto bezahlen, indem sie temporäre Liefer- und Rechnungsadressen in der Sitzung speichern.
+- **Gast-Checkout** — Käufer können einen Kauf ohne Konto abschließen, optional während des Checkouts eines erstellen und ihre eigene Bestellbestätigung weiterhin einsehen.
+- **Zahlungsmethodenauswahl** — Es werden nur Zahlungsdienstleister angeboten, die für das Land, die Währung und den Betrag des Käufers gültig sind, und die gewählte Methode wird im Checkout gespeichert.
+- **Sitzungs- & Benutzer-Warenkörbe** — Anonyme Warenkörbe werden beim Login in das Kundenkonto übernommen, mit Heilung doppelter Warenkörbe und Neupreisung der Zeilen, wenn die operative Währung geändert wird.
+- **Versand im Checkout** — Kunden geben eine Lieferadresse ein und wählen aus verfügbaren Versandmethoden mit regelbasiert angepassten Sätzen und Lieferprognosen.
+- **Versandberechnung** — Qualifizierte Versandmethoden werden für den Warenkorb und das Ziel aufgeführt, mit regel- und promotionsangepassten Kosten und geschätzten Lieferdaten.
+- **Warenkorb** — Kunden können jeden Produkttyp hinzufügen, aktualisieren und entfernen – einschließlich Bundles, konfigurierbarer Produkte, Buchungen, Geschenkkarten und Abonnements – und das Leeren oder Bearbeiten von Zeilen gibt den gehaltenen Bestand frei.
+- **Steuer & Bestellsummen** — Die Bestellung zeigt eine jurisdiktionsbasierte Steuerübersicht und eine korrekte laufende Summe für den Rechnungsstellungsort.
+- **Steuerberechnung** — Steuer wird pro Zeile und auf den Versand berechnet, basierend auf Zielgeografie und Priorität, mit zusammengesetzten Sätzen und Ein-Klick-Regionaleinstellungen wie EU-MwSt.
+- **Gutschein-Anwendung** — Kunden können Rabattcodes anwenden und entfernen, wobei Währungs-, Kundenlimits-, Kombinations-, Angebotsartikel- und Mindestbestellregeln durchgesetzt werden.
+- **Gutschein-Einlösung** — Angewendete Rabattcodes werden bei der Bestellerstellung gegen Nutzungsgrenzen und Kundengrenzen neu validiert, wobei die Nutzung atomar gezählt wird.
+- **Wunschlisten** — Kunden führen mehrere benannte Wunschlisten mit Priorität, Notizen und Verfügbarkeitsbenachrichtigungen, teilen öffentliche über eine URL und verschieben Artikel in den Warenkorb.
 
 ## Zahlungen
 
-- **3DS / Starke Kundenauthentifizierung** — Erfasst den 3DS/SCA-Zweitfaktor und wechselt den Zahlungsstatus, sobald der Kunde die erforderliche Aktion abgeschlossen hat.
-- **Kunden-Guthaben-Wallet** — Jeder Kunde erhält ein Wallet für eine Währung, das er aufladen, einsehen und Transaktion für Transaktion verfolgen kann.
-- **Hosted & Integrierter Checkout** — Erstellt einen anbieterneutralen Checkout, erzeugt eine Zahlung für den fälligen Betrag, bestätigt sie und markiert die Bestellung als bezahlt.
-- **Unveränderliches Wallet-Verzeichnis & Abgleich** — Jeder Wallet-Eintrag ist unveränderlich und jeder Saldo wird mit der Summe des Verzeichnisses abgeglichen, um Abweichungen zu erkennen und zu melden.
-- **Bezahlung mit Wallet an der Kasse** — Kunden geben ihr Wallet-Guthaben an der Kasse aus; während der Sitzung werden Mittel durch Reservierungen zurückgehalten und bei Zahlung der Bestellung abgerechnet.
-- **Zahlungsanalysen** — Berichtet datumsgefilterte Metriken zu Transaktionen, Anbietern, Umsatz, Zahlungsmethoden, Webhooks und Rückerstattungen mit Vergleich zum Vorzeitraum.
-- **Zahlungsanbieter** — Verbindet Anbieterkonten, testet Zugangsdaten, setzt einen Standard und bietet geeignete Anbieter beim Checkout nach Versandland an.
-- **Zahlungsabgleich & Wiederherstellung** — Abfragt Anbieter, um abweichende Zahlungsstatus abzugleichen, protokolliert Fehler für spätere Wiederholung, storniert veraltete Intents und warnt Administratoren bei SDK-Ladefehlern.
-- **Zahlungsmethoden nach Land** — Synchronisiert verfügbare Zahlungsmethoden pro Land vom Anbieter und aktiviert oder deaktiviert jede global oder nach Land.
-- **Rückerstattung als Shop-Guthaben** — Rückerstattungen können als separates, rückholbares Guthaben auf das Wallet des Kunden zurückgebucht werden, das von anderen Aufladungen getrennt bleibt.
-- **Transaktionslebenszyklus** — Rechnet Abrechnungen ab und führt vollständige oder teilweise Rückerstattungen, Stornierungen und Stornos vor der Erfassung mit verknüpften Datensätzen durch.
-- **Wallet-Verwaltung** — Mitarbeiter können Kunden-Wallets durchsuchen und prüfen, manuelle Saldo-Korrekturen vornehmen und ein Wallet einfrieren, um Geldbewegungen zu blockieren.
-- **Webhook-Verifizierung** — Nimmt Anbieter-Webhooks mit Signaturverifizierung und idempotenter Verarbeitung entgegen und wiederholt fehlgeschlagene Ereignisse.
+- **3DS / Starke Kundenauthentifizierung** — Vollständige 3DS/SCA-Kundenaktionsabläufe durchführen und die Zahlung in ihren Endzustand überführen.
+- **Aufräumen verwaister Bestellungen** — Nicht bezahlte verwaiste Bestellungen automatisch stornieren, sobald der Dienstleister die Schließung bestätigt, und gesperrte Lagerbestände sowie Zahlungsautorisierungen freigeben.
+- **Hosted & Integrierter Checkout** — Einen dienstleisterneutralen Checkout erstellen, Zahlungen beim gewählten Dienstleister starten und SDK-Ladeausfälle an den Händler melden.
+- **Bezahlung mit Wallet im Checkout** — Kunden können ihr Guthaben im Checkout einlösen. Dabei werden Beträge bis zur Zahlung des Bestells reserviert und bei Abbruch des Checkouts wieder freigegeben.
+- **Zahlungsanalysen** — Datumsgefilterte Zahlungsleistung mit Kennzahlen pro Dienstleister, Umsatzentwicklung sowie Aufschlüsselung nach Status und Methode anzeigen.
+- **Zahlungsdienstleister** — Dienstleisterkonten verbinden, Zugangsdaten verifizieren und berechtigte Dienstleister im Checkout nach Versandland anbieten.
+- **Zahlungsmethoden pro Land** — Verfügbare Zahlungsmethoden pro Land vom Dienstleister synchronisieren und sie selektiv aktivieren oder deaktivieren.
+- **Rückerstattung auf Wallet** — Abgerechnete Bestell- und Wallet-Zahlungen können als Shopguthaben auf das Wallet des Kunden zurückgebucht werden, und fehlerhafte Gutschriften können rückgängig gemacht werden.
+- **Wallet-Verwaltung für Mitarbeiter** — Mitarbeiter mit Zahlungsberechtigung können Kunden-Wallets durchsuchen, Kontenübersichten anzeigen, manuelle Guthabenkorrekturen vornehmen und Wallets einfrieren, um alle Aktivitäten zu blockieren.
+- **Shopguthaben-Wallet** — Jeder Kunde erhält ein Shopguthaben pro Währung, das er einsehen und ausgeben kann, inklusive einer vollständigen Historie seiner eigenen Transaktionen.
+- **Transaktionslebenszyklus** — Zahlungen abrechnen, abgleichen, erstatten, stornieren, annullieren und Fehler mit vollständiger Gebühren-Prüfspur protokollieren.
+- **Wallet-Konto & Abgleich** — Jede Wallet-Änderung wird in einem nur anfügbaren Konto (Ledger) erfasst, das mit den gespeicherten Salden abgeglichen wird, um Abweichungen zu erkennen und zu melden.
+- **Webhook-Verifizierung** — Dienstleisterereignisse mit kryptografischer Signaturverifizierung, idempotenter Entduplizierung und erneuter Übermittlung fehlgeschlagener Ereignisse verarbeiten.
 
 ## Bestellungen und Rückgaben
 
-- **Mehrwährungs-Bestellungen** — Bestellungen und Erstattungen speichern Basiswährungs-Äquivalente, berechnet aus dem gesperrten Wechselkurs der Bestellung, für konsistente Berichte.
-- **Ein-Klick-Nachbestellung** — Kunden erstellen aus einer früheren Bestellung einen Warenkorb neu, wobei jedes Produkt und jede Variante auf Existenz und verfügbaren oder nachbestellbaren Bestand überprüft wird.
-- **Bestell- & Umsatz-Einblicke** — Fassen Sie die Bestellanzahl, den Basiswährungs-Ausgaben, den durchschnittlichen Bestellwert und die Statusverteilung eines Kunden zusammen und halten Sie die Produktumsatzzahlen aus bezahlten Bestellungen aktuell.
-- **Bestelllebenszyklus** — Mitarbeiter bewegen Bestellungen durch validierte Status mit Sendungsverfolgungsnummern und Audit-Notizen und stornieren berechtigte Bestellungen innerhalb des Kundenfensters, während reservierter Bestand freigegeben wird.
-- **Bestellnotizen** — Fügen Sie einer Bestellung interne oder kunden sichtbare Notizen hinzu, zugeordnet zum erstellenden Benutzer.
-- **Erstattungs-Workflow** — Stellen Sie Erstattungen aus, die über die ursprünglichen Zahlungsmittel geplant werden (Geschenkkarte/Wallet vor Gateway), einmal pro Bestellung unter Sperre ausgeführt und in Basiswährung erfasst werden.
-- **Rücksendungen (RMA)** — Kunden beantragen Rücksendungen für zugestellte Bestellungen, Mitarbeiter genehmigen oder lehnen sie ab, inspizieren erhaltene Artikel mit Zustandsbewertungen und Restocking-Gebühren und verfolgen Rücksendungen vom Label bis zum Wareneingang.
-- **Versionierte Adressen** — Kunden speichern wiederverwendbare Liefer- und Rechnungsadressen mit einer Standardadresse pro Typ; Bearbeitungen erstellen neue Versionen, sodass frühere Bestellungen weiterhin auf die Adresse verweisen, an die geliefert wurde.
+- **Mehrwährungs-Bestellungen** — Jede Bestellung speichert Basiskurs-Äquivalente ihrer Geldfelder zu einem gesperrten Wechselkurs neben der Währung des Kunden.
+- **Bestelllebenszyklus & -verwaltung** — Mitarbeiter erstellen, bearbeiten, ändern den Status, stornieren und setzen den Zahlungsstatus von Bestellungen über ihren gesamten Lebenszyklus, wobei unbezahlte Stornierungen automatisch rückgängig gemacht werden.
+- **Bestand & Erfüllung von Bestellungen** — Bestand wird für offene Bestellungen reserviert, bei Versand abgezogen und bei Stornierung, Erstattung oder Wiedereröffnung freigegeben oder neu reserviert.
+- **Verkaufsverfolgung von Produkten** — Bezahlte Bestellmengen erhöhen die Produktverkaufsanzahlen für Bestseller-Rankings, wobei Bundle-Komponenten und Testbestellungen ausgeschlossen sind.
+- **Schnellnachbestellung** — Kunden erstellen aus einer früheren Bestellung einen Warenkorb neu, wobei jeder Artikel auf aktuelle Verfügbarkeit, Bestand und Nachbestellstatus geprüft wird.
+- **Erstattungs-Workflow** — Vollständige oder teilweise Erstattungen werden berechnet, auf erfasste Zahlungsmittel verteilt, ausgeführt, mit dem Anbieter abgerechnet oder bei manueller Auszahlung erfasst.
+- **Rücksendungen & RMA** — Kunden beantragen Rücksendungen für zugestellte Bestellungen. Das Personal genehmigt, lehnt ab, inspiziert, erstattet den Betrag und verfolgt den Rückversand von Anfang bis Ende.
+- **Versionierte Kundenadressen** — Kunden speichern wiederverwendbare Liefer- und Rechnungsadressen mit einer Standardadresse pro Typ. Änderungen erstellen neue Versionen, sodass frühere Bestellungen ihre ursprüngliche Adresse beibehalten.
 
 ## Versand und Erfüllung
 
-- **Abholung im Geschäft** — Bieten Sie Abholung an aktiven Standorten mit 30-Minuten-Slots an, die durch Öffnungszeiten, Kapazität und Vorbereitungszeit begrenzt sind.
-- **Live-Versandtarife & Etiketten** — Rufen Sie Live-Tarife von verbundenen Versandkonten ab und kaufen Sie Versandetiketten mit Sendungsverfolgungsnummern und dokumentierten Versandkosten.
-- **Lokale Zustellung** — Bestimmen Sie, ob eine Lieferadresse innerhalb des konfigurierten Radius eines Standorts liegt, unter Verwendung der Großkreis-Distanz.
-- **Versand aus mehreren Lagern** — Wählen Sie das Versandlager pro Zielland anhand einer primären Quelle mit priorisierten Fallbacks.
-- **Tariftabellen** — Erheben Sie gestaffelte Versandkosten aus Abfragetabellen basierend auf Warenkorbgewicht, Zwischensumme oder Artikelanzahl.
-- **Rücksende-Etiketten** — Erstellen Sie ein PDF für das RMA-Rücksende-Etikett mit einer Liste der zurückgesendeten Artikel und Rücksendeanweisungen für den Kunden.
-- **Sendungsverfolgung** — Halten Sie die Sendungs- und Bestellverfolgung synchron und aktualisieren Sie den Bestellstatus, während Versand-Webhooks und Abfragen Meilensteine bis zur Zustellung melden.
-- **Versanddokumente** — Erstellen Sie Packlisten sowie Handelsrechnungen und CN22/CN23-Zollformulare für internationale Sendungen als PDFs.
-- **Versandregeln & Rabatte** — Passen Sie die Versandkosten mit priorisierten Regeln an, die kostenlosen Versand, Rabatte, Überschreibungen oder Zuschläge pro Warenkorb, Adresse, Methode und Kunde anwenden.
-- **Versandzonen** — Ordnen Sie Ziele geografischen Zonen nach Land, Bundesland und Postleitzahlenmuster zu und halten Sie die Zahlungsoptionen an der Kasse synchron.
+- **Spediteur-Konten & Live-Preise** — Verbinden Sie Spediteur-Konten, um Live-Versandpreise abzurufen und vorbezahlte Etiketten zu kaufen, inklusive Verbindungstest.
+- **Abholung im Geschäft** — Bieten Sie die Abholung an physischen Standorten mit buchbaren Zeitfenstern an, die an Öffnungszeiten und tägliche Kapazität gebunden sind.
+- **Lokale Lieferung** — Bieten Sie die Lieferung nur an Adressen innerhalb eines konfigurierten Radius von einem Versandstandort an.
+- **Versand aus mehreren Lagern** — Versand aus dem richtigen Lager je nach Zielland unter Verwendung einer priorisierten Fallback-Kette.
+- **Preislisten** — Erheben Sie gestaffelte Versandkosten, die anhand des Gewichts, des Zwischensummenbetrags oder der Menge im Warenkorb ausgewählt werden.
+- **Rücksende-Etiketten** — Erstellen Sie PDFs mit RMA-Rücksende-Etiketten für Rücksendeanfragen.
+- **Sendungsverfolgung** — Verfolgen Sie Sendungen über Spediteur-Abfragen und Webhooks und halten Sie den Bestellstatus sowie die Sendungsnummern synchron.
+- **Versanddokumente** — Erstellen Sie Packlisten, Handelsrechnungen und CN22/CN23-Zollformulare für Sendungen.
+- **Versandaktionen** — Passen Sie die Versandkosten mit kostenlosem Versand, Rabatten, Überschreibungen oder Zuschlägen an, die durch priorisierte Regeln angewendet werden.
+- **Versandzonen** — Definieren Sie geografische Versandzonen nach Land, Bundesland und Postleitzahlenmuster und halten Sie die Filterung der Zahlungsmethoden im Checkout damit synchron.
 
 ## Point of Sale
 
-- **Kartenlesegeräte-Integration** — Verbinden Sie Stripe-Terminal-Lesegeräte und senden Sie korrekt dimensionierte, mit dem Store-Logo erstellte Branding-Splashscreens an jeden Lesertyp.
-- **Kartenlesegeräte-Zahlungen** — Nehmen Sie Kartenzahlungen über ein verbundenes Stripe-Terminal-Lesegerät vor, einschließlich Erfassung und Stornierung.
-- **Kasse & Zahlungsmittel** — Schließen Sie einen POS-Verkauf mit Bargeld, Karte, Geschenkkarte oder mehreren Zahlungsmitteln ab, die auf einen Verkauf aufgeteilt werden, einschließlich Wechselgeld- und Überzahlungsbearbeitung.
-- **Kasse & Aufgeteilte Zahlungen** — Erfassen Sie Artikel per Katalogdurchsuchung oder Barcode-Scan, wenden Sie Gutscheine und Geschenkkarten an und nehmen Sie die Zahlung in einem Verkauf über Bargeld, Karte und Geschenkkarte vor.
-- **Kundenverwaltung an der Kasse** — Suchen Sie Kunden mit Bestell- und Treuehistorie oder erstellen Sie einen Laufkunden während eines Verkaufs.
-- **Kundendisplay** — Verbinden Sie einen zweiten Bildschirm mit einem Terminal über einen zeitlich begrenzten, einmalig verwendbaren 6-stelligen Code, um Kunden die Transaktion anzuzeigen.
-- **Digitale & Öffentliche Belege** — Senden Sie Belege per E-Mail, SMS oder WhatsApp und geben Sie Kunden eine tokenisierte öffentliche Belegseite, die sie ohne Anmeldung anzeigen können.
-- **Treueprogramm an der Kasse** — Vorschau der für einen Betrag verdienten Punkte und Vergabe von Treuepunkten an das Mitglied bei einem abgeschlossenen Verkauf.
-- **Offline-Modus & Synchronisation** — Verkaufen und passen Sie den Bestand offline an, synchronisieren Sie dann die gepufferten Verkäufe und Anpassungen nach der Rekonnektierung idempotent zurück.
-- **Bestellabfrage & Digitale Belege** — Suchen Sie POS-Bestellungen und Belegdaten ab und senden Sie Belege per E-Mail, SMS oder WhatsApp.
-- **Geparkte Warenkörbe** — Speichern Sie einen laufenden Warenkorb und stellen Sie ihn später wieder her, um einen anderen Kunden zu bedienen.
-- **Geparkte Warenkörbe** — Speichern Sie einen Warenkorb während einer Transaktion und stellen Sie ihn später wieder her, um einen anderen Kunden zu bedienen, mit automatischer Ablaufzeit für verlassene geparkte Warenkörbe.
-- **Rückerstattungen & Stornierungen** — Verarbeiten Sie vollständige oder teilweise Rückerstattungen und stornieren Sie Bestellungen, wobei Zahlungen rückgängig gemacht und Schichtsummen aktualisiert werden.
-- **Rückerstattungen & Stornierungen** — Stellen Sie vollständige oder teilweise Rückerstattungen für POS- oder Web-Bestellungen aus und stornieren Sie Verkäufe derselben Schicht, wobei Schichtsummen und Anbietergebühren rückgängig gemacht werden.
-- **Verkaufsberichte** — Aggregieren Sie die täglichen Verkaufs- und Rückerstattungssummen eines Terminals, die Transaktionsanzahl, den durchschnittlichen Transaktionswert und die Aufschlüsselung nach Zahlungsmethode.
-- **Schicht- & Bargeldverwaltung** — Öffnen und schließen Sie Schichten auf einem Terminal und erfassen Sie Bargeldeingänge und -ausgänge für die offene Schicht.
-- **Schichtverwaltung & Bargeldabgleich** — Öffnen und schließen Sie Kassierschichten mit Startbestand, Bargeldeingängen/-ausgängen und Abgleich zwischen erwartetem und gezähltem Bargeld.
-- **Mitarbeiter-Rabattkontrollen** — Kassierer wenden Artikel- oder Warenkorb-Rabatte innerhalb ihres Limits an, und Rabatte über dem Limit erfordern eine Manager-PIN-Genehmigung.
-- **Mitarbeiter-Rabattkontrollen** — Wenden Sie Mitarbeiter-Rabatte innerhalb der benutzerbezogenen Limits an und erfordern Sie eine Manager-PIN zur Genehmigung von Rabatten, die diese Limits überschreiten.
-- **Store-Bestand & Bestandsanpassungen** — Sehen Sie die Bestandsstände des Terminals und über Standorte hinweg und erfassen Sie Anpassungen für Eingang, Schaden, Nachzählung und Rückgabe mit einem Audit-Trail.
-- **Terminalverwaltung** — Verbinden Sie ein Gerät mit einem POS-Terminal und laden Sie dessen Lager und Konfiguration, mit Heartbeat-Tracking.
-- **Terminalverwaltung & Kopplung** — Registrieren und koppeln Sie Tablets oder Registrierkassen mit einem Store, und entdecken und synchronisieren Sie dann deren verbundene Kartenlesegeräte automatisch.
-- **Terminal-Entsperrung & Biometrische Sicherheit** — Mitarbeiter melden sich an und entsperren Terminals per PIN, Kartenschwippen oder biometrisch, mit nur für Manager verfügbarer Entsperrung nach wiederholten Fehlversuchen.
-- **Terminal-Entsperrung & Sicherheit** — Entsperren Sie Terminals per PIN, Mitarbeiterkarte oder Biometrie, mit Manager-Eskalation und Sperre nach drei fehlgeschlagenen Versuchen.
+- **Kartenlesegerät-Integration** — Kartenzahlungen über ein integriertes Lesegerät durchführen, einschließlich Erfassung und Stornierung.
+- **Kartenlesegerät-Integration** — Stripe-Kartenlesegeräte werden mit einem Terminal gekoppelt, zeigen einen markenkonformen Startbildschirm und melden den getesteten Verbindungsstatus.
+- **Kasse & Verkäufe** — Kassierer durchsuchen das Sortiment, scannen Barcodes, erstellen einen Warenkorb, fügen einen Kunden hinzu und schließen einen bezahlten Verkauf ab.
+- **Kundendisplay** — Koppeln Sie einen sekundären Kundendisplay mit einem Terminal über Einweg-Kopplungscodes.
+- **Kundendisplay** — Ein sekundärer Bildschirm wird mit einem Terminal über einen kurzlebigen 6-stelligen Code gekoppelt, um Kunden ihre Transaktion und Aktionen anzuzeigen.
+- **Digitale Belege** — Kunden erhalten einen POS-Beleg per E-Mail, SMS oder WhatsApp und können ihn ohne Konto über eine öffentliche Beleg-URL einsehen.
+- **Tagesumsatz-Reporting** — Erstellen Sie die täglichen Verkaufssummen eines Terminals mit Aufschlüsselung nach Zahlungsmethode und Top-Produkten nach Umsatz.
+- **Lagerbestand & Bestandskontrolle** — Anzeigen der Lagerbestände und Bewegungsverläufe pro Lager sowie Erfassung von Wareneingängen, Schäden, Zählungen und Retouren.
+- **Offline-Modus** — Sortiment, Kunden und Bestellungen für den Offline-Betrieb zwischenspeichern und gepufferte Offline-Verkäufe nach der Rekonnektion wiedergeben, dedupliziert nach lokaler ID.
+- **Geparkte Warenkörbe** — Einen Warenkorb während einer Transaktion parken und später wiederherstellen, um mehrere Kunden gleichzeitig zu bedienen.
+- **Geparkte Warenkörbe** — Kassierer speichern einen laufenden Warenkorb, um einen anderen Kunden zu bedienen, und stellen ihn später wieder her; abgelaufene geparkte Warenkörbe werden automatisch gelöscht.
+- **Belege & Bestelldaten** — POS-Bestellungen abrufen, Thermobelege drucken und digitale Belege per E-Mail, SMS oder WhatsApp senden.
+- **Rückerstattungen & Stornierungen** — Vollständige oder teilweise Rückerstattungen auf die ursprüngliche Zahlungsmethode oder Geschenkkarte verarbeiten und Bargeldverkäufe der aktuellen Schicht stornieren, während der Bestand zurückgeführt wird.
+- **Schicht- & Kassenmanagement** — Kassierschichten mit Bargeldein- und -ausgängen sowie Abgleich zwischen erwartetem und tatsächlichem Kassenbestand öffnen und schließen.
+- **Schichtverwaltung & Kassenabgleich** — Kassierer öffnen und schließen Schichten mit einem Anfangsbestand, erfassen Bargeldein- und -ausgänge und gleichen den gezählten mit dem erwarteten Bargeldbestand beim Schließen ab.
+- **Geteilte Zahlungen** — Ein einzelner Verkauf kann über Bargeld, Karte, Geschenkkarte oder mehrere Zahlungsmittel bezahlt werden.
+- **Mitarbeiter-Rabattsteuerung** — Mitarbeiter wenden Gutscheine und manuelle Rabatte innerhalb festgelegter Grenzen an, mit Manager-PIN-Override für Beträge über dem Limit.
+- **Mitarbeiter-Rabattsteuerung** — Manuelle Rabatte werden mit den pro Kassierer festgelegten Grenzen abgeglichen und erfordern eine Manager-PIN, wenn diese Grenzen überschritten werden.
+- **Mitarbeiter-Login & Terminal-Entsperrung** — Mitarbeiter authentifizieren sich und entsperren ein Terminal per PIN, ID-Karte oder WebAuthn-Biometrie, mit Eskalation zum Manager nach wiederholten Fehlversuchen.
+- **Terminal-Sperre & Mitarbeiter-Entsperrung** — Gesperrte Terminals werden per PIN, Kartenzugriff oder Biometrie entsperrt, mit Sperre bei wiederholten Fehlversuchen und einem vollständigen Audit-Trail der Sperrereignisse.
+- **Terminal-Verwaltung** — Ein POS-Gerät über einen Kopplungscode mit einem Terminal koppeln, sein Lager und seine Konfiguration laden und Heartbeats verfolgen.
 
 ## Abonnements und Wiederkehrend
 
@@ -168,30 +168,30 @@
 
 - **Erfolgsabzeichen** — Mitglieder erhalten automatisch Abzeichen für Verhaltensweisen wie Bestellanzahl, Ausgaben, Bewertungen und Serien, mit optionalen Punktbelohnungen.
 - **Partnerauszahlungen** — Genehmigte Provisionen über einem Mindestschwellenwert werden zu Auszahlungen gebündelt, die Partner anfordern und das Personal über PayPal oder Airwallex abwickeln kann, mit vollständiger Statusverfolgung.
-- **Affiliate-Auszahlungen** — Zahlt Affiliates einzeln oder in Chargen über das richtige Anbieterkonto aus, mit Stornierung nicht abgeholter oder nicht finanzieller Auszahlungen.
+- **Affiliate-Auszahlungen** — Affiliate-Provisionen über verbundene Dienstleister einzeln oder in nativen Chargen auszahlen, mit Gebühren- und Ankunftsschätzungen sowie Stornierung laufender Auszahlungen.
 - **Partnerprogramme** — Erstellen und verwalten Sie mehrere Partnerprogramme mit prozentualen oder festen Provisionen und wechseln Sie diese zwischen den Zuständen aktiv, pausiert und archiviert.
 - **Partnerregistrierung & Genehmigung** — Partner registrieren sich und bewerben sich um Programme; das Personal genehmigt, lehnt, suspendiert oder reaktiviert sie mit automatischen Benachrichtigungen.
 - **Zuordnungsprüfung & Genehmigung** — Ausstehende Empfehlungs-Zuordnungen werden anhand von Berechtigungsregeln validiert und genehmigt, abgelehnt oder automatisch abgelaufen, bevor Belohnungen freigegeben werden.
 - **Automatisierte Feed-Synchronisation** — Erzeugt und liefert Feeds stündlich, täglich oder wöchentlich neu, schiebt Updates an unterstützte Anbieter und räumt veraltete zwischengespeicherte Feeddateien auf.
 - **Automatisches & Massen-SEO-Füllen** — Füllt fehlende Meta-Titel und -Beschreibungen automatisch beim Speichern oder in Massen über ausgewählte Inhaltstypen, ohne vorhandene Werte zu überschreiben.
 - **Automatische Registrierung** — Neue Kunden werden bei der Registrierung als Treue-Mitglieder aufgenommen und erhalten den konfigurierten Anmeldebonus.
-- **Guthaben-Verwaltung im Bulk** — Generieren Sie bis zu 1.000 Codes auf einmal und aktivieren, deaktivieren oder duplizieren Sie Gutscheine im Bulk aus der Verwaltung.
+- **Massenimport und -export von Gutscheinen** — Händler importieren, validieren, vorschauen und exportieren große Gutschein-Sets als CSV oder XLSX mit sicherer Rundlauf-Kompatibilität der Spalten sowie Handhabung von Überspringen, Überschreiben und Fehlschlagen.
 - **Provisionsverwaltung** — Provisionen werden für berechtigte Bestellungen berechnet, vom Personal genehmigt oder abgelehnt und bei Erstattung oder Stornierung automatisch rückgängig gemacht; der Partner wird bei jedem Schritt per E-Mail informiert.
-- **Kunden-Teileaktivität** — Angemeldete Kunden können ihre Gesamtteilungen, die Aufschlüsselung nach Plattform und die letzten Teilevents einsehen.
 - **Beidseitige Belohnungen** — Belohnungen für Empfehler und Empfohlene (Guthaben, Gutscheine oder Vorteile) werden erstellt, ausgestellt, eingelöst und abgelaufen, mit Status-E-Mails und automatischer Rückabwicklung bei stornierten oder erstatteten Bestellungen.
 - **Feed-Anbieterkonten** — Verbindet mehrere Marketplace-Feed-Konten pro Shop mit getesteten, verschlüsselten Zugangsdaten, einem festgelegten Hauptkonto sowie Funktionen zum Aktivieren, Deaktivieren oder Löschen.
-- **Geschenkkarten-Saldo & Einlösung** — Rufen Sie den verbleibenden und ursprünglichen Saldo einer Geschenkkarte ab und lösen Sie sie ein, bis der Saldo null erreicht.
+- **Geschenkkarten** — Geschenkkarten auf Gutscheinbasis (Legacy) melden ihr verbleibendes und ursprüngliches Guthaben und werden bei Käufen abgezogen, bis sie aufgebraucht sind.
 - **Installierbare Feed-Anbieter** — Installiert und aktualisiert Marketplace-Feed-Anbieterkomponenten vom Spwig-Update-Server.
-- **Installierbare Auszahlungsanbieter** — Installiert und aktualisiert Auszahlungsanbieter-Integrationen als paketierte Komponenten vom Spwig-Update-Server.
 - **Treuekampagnen** — Ereignisgesteuerte, mehrstufige Treuekampagnen führen gezielte Aktionen nach Segment und Stufe aus, mit Abklingzeiten, Verzweigungen und A/B-Kontrollgruppen.
 - **Treuepunkte** — Mitglieder verdienen, halten und verlieren Punkte in einem unveränderbaren Ledger, das Verdienst durch Bestellungen und Aktionen, Boni, Admin-Anpassungen, Ablauf, ausstehende Freigabe und Rückabwicklungen abdeckt.
 - **Treuestufen** — Mitglieder werden automatisch zwischen Stufen befördert oder herabgestuft, basierend auf ihren Ausgaben, der Bestellanzahl und den lebenslangen Punkten.
 - **Marketplace-Feed-Erstellung** — Wandelt Ihren veröffentlichten Katalog in standardisierte Produktfeeds in XML, CSV oder JSON für Google Shopping, Facebook und andere Marketplaces um, mit Vorschau und Download.
 - **Mitgliedersegmente** — Mitglieder werden in dynamische, regelbasierte Segmente nach Stufe, Punkten, Bestellungen, Ausgaben, Aktualität und Einlösekriterien gruppiert, um sie gezielt anzusprechen.
 - **Monatliche Partnerberichte** — Jeder aktive Partner erhält einen geplanten Monatsbericht über seine Provisionen des Vormonats, Top-Bestellungen und ausstehendes Guthaben.
-- **Auszahlungsanbieter-Konten** — Verbindet, testet, aktiviert und entfernt mehrere Auszahlungsanbieter-Konten mit verschlüsselten Zugangsdaten und einem Standardkonto pro Anbieterart.
-- **Auszahlungsstatus-Verfolgung** — Verfolgt jede Auszahlung bis zu einem Endstatus über signaturverifizierte Anbieter-Webhooks und geplante Status-Synchronisationen.
+- **Auszahlungsdienstleister-Konten** — Ein oder mehrere Auszahlungsdienstleisterkonten mit verschlüsselten Zugangsdaten und einem Standardkonto pro Dienstleistertyp verbinden, testen und verwalten.
+- **Installation & Updates von Auszahlungsdienstleistern** — Auszahlungsdienstleister-Pakete vom Komponentenserver installieren und auf deren neueste Version aktualisieren.
+- **Auszahlungsstatus-Verfolgung** — Auszahlungsdatensätze über signaturverifizierte Dienstleister-Webhooks und geplante Statussynchronisation aktuell halten.
 - **Programmleistungs-Dashboard** — Datumsbegrenzte Dashboard-Metriken umfassen den Empfehlungs-Trichter, Konversionsraten, ausstehende Arbeitslast, Risiko, Belohnungswerte und Top-Empfehlende, wobei alte, wertarme Ereignisse nach einem Aufbewahrungsplan bereinigt werden.
+- **Einlösungsbeschränkungen & Nutzungserfassung** — Gutscheine erzwingen Gesamt- und Kundengrenzen atomar zum Bestellzeitpunkt und geben ihre Nutzung frei, wenn eine unbezahlte Bestellung storniert wird.
 - **Empfehlungs-Betrugserkennung** — Jede Empfehlung wird für Risiken aus geteilten IPs, Geräten, Geschwindigkeit und Berechtigungsprüfungen bewertet; Hochrisiko-Fälle werden erneut geprüft und automatisch abgelehnt.
 - **Empfehlungstrichter-Verfolgung** — Klicks, Registrierungen und erste Bestellungen von jedem Empfehlungslink werden aufgezeichnet und in pro-Empfehlende-Zählungen zusammengefasst.
 - **Empfehlungslinks & Einladungen** — Jeder Kunde erhält einen eindeutigen Empfehlungslink, den er als URL, QR-Code oder personalisierte Einladungse-Mail teilen kann.
@@ -199,45 +199,43 @@
 - **SEO-Content-Generator** — Erzeugt Meta-Titel, Meta-Beschreibungen und Schlüsselwörter für ein Produkt, eine Kategorie oder ein anderes Inhaltsobjekt aus dessen vorhandenen Feldern.
 - **SEO-Abdeckungs-Dashboard** — Zeigt die SEO-Vollständigkeit der gesamten Website, Status-Flags pro Element und welche Objekte noch Metadaten fehlen, mit Links zum Bearbeiten.
 - **SEO-Anbieter-Einrichtung** — Verbindet, testet, installiert und aktualisiert SEO-Generierungsanbieter mit verschlüsselten Zugangsdaten und fällt auf einen integrierten Anbieter zurück.
-- **Teile-Tracking & Zähler** — Jede Teilung durch angemeldete oder Gastkäufer wird validiert und protokolliert. Die Plattformgesamtwerte werden gepflegt und im Shop öffentlich angezeigt.
-- **Belohnungen für das Teilen** — Treuekunden erhalten automatisch Abzeichen, wenn sie teilen, basierend auf den social_share-Abzeichenkriterien.
-- **Teile-Analysen** — Mitarbeiter erhalten ein Dashboard mit Teilegesamtwerten, Trends, Plattformverteilung, Top-Inhalten und -Teiler sowie filterbaren Berichten zu Teilezählern und -events.
-- **Soziale Teilbuttons** — Käufer können Produkte, Kategorien, Blogbeiträge und Seiten über konfigurierbare, positionierbare Buttons auf Social-Media-Plattformen oder per E-Mail teilen. Diese werden nur dort angezeigt, wo der Händler sie aktiviert hat.
+- **Teilen-Belohnungen & Mitgliedshistorie** — Treue-Mitglieder erhalten Abzeichen für das Teilen in sozialen Medien und können ihre Gesamtzahl der geteilten Inhalte, die Aufschlüsselung nach Plattform sowie ihre jüngste Teilhistorie einsehen.
+- **Teilen-Tracking & Zähler** — Jedes Teilen durch Gäste und angemeldete Kunden wird erfasst und in öffentliche Zähler pro Plattform sowie in die Gesamtzahl der geteilten Inhalte zusammengefasst, die auf den Inhalten angezeigt werden.
+- **Soziale Teilen-Buttons** — Kunden erhalten Teilen-Buttons auf Produkten, Kategorien, Blogbeiträgen und Seiten. Der Händler steuert dabei, welche Plattformen, die Platzierung und das Erscheinungsbild verwendet werden.
+- **Soziale Teilen-Analytik** — Mitarbeiter sehen Gesamtzahlen, Trends, Aufschlüsselungen nach Plattform, die beliebtesten Inhalte und die aktivsten Teiler, mit filterbaren Berichten zu Teilen-Ereignissen und Zählern.
 - **Tracking-Links & Zuordnung** — Partner erstellen eindeutige Tracking-Links, und Klicks werden mit einem programmbezogenen Cookie aufgezeichnet, um abgeschlossene Bestellungen dem empfehlenden Partner zuzuordnen.
-- **Gutschein-Einlösung an der Kasse** — Kunden wenden einen berechtigten Gutschein auf ihren Warenkorb an und sehen den berechneten und auf der Bestellung protokollierten Rabatt.
-- **Gutschein-Import & Export** — Importieren und exportieren Sie Gutscheine als CSV oder XLSX für Bulk-Bearbeitung mit Validierung beim Hochladen.
-- **Gutschein-Nutzungsberichte** — Sehen Sie Gesamtverwendungen, eindeutige Kunden, Rabattsummen, verbleibende Kapazität und kürzliche Einlösungen pro Gutschein.
-- **Gutscheine & Coupons** — Erstellen Sie Rabattcodes in Prozent, Festbeträgen oder als Geschenkkarten mit Gültigkeitszeiträumen, Nutzungslimits und erweiterten Einschränkungen.
+- **Gutschein-Einlösung im Checkout** — Kunden können Rabattcodes in ihrem Warenkorb hinzufügen und entfernen; der Rabatt wird validiert und der Bestellung zugeordnet.
+- **Gutschein-Kampagnen-Zuordnung** — Wenn ein eingelöster Gutschein einer Kampagne zugeordnet ist, wird dieser Kampagne der Umsatz als Berührungspunkt gutgeschrieben.
+- **Gutschein-Beschränkungen & Berechtigung** — Händler steuern, wer einen Code einlösen darf und wann, unter Verwendung von Gültigkeitszeiträumen sowie erweiterten Regeln wie Benutzergruppe, E-Mail-Domain, Land, Zahlungsmethode und Tag/Zeit.
+- **Gutscheine & Rabattcodes** — Händler erstellen Rabattcodes in Prozent, mit festem Wert oder als Geschenkkarte, mit Rabattregeln pro Code und einer einzigen ausgestellten Währung.
 
 ## E-Mail und Kommunikation
 
 - **KI-Übersetzung von E-Mail-Vorlagen** — Übersetzt E-Mail-Vorlagen in Zielsprachen mithilfe von KI-Übersetzungsaufträgen, die die Ergebnisse direkt in die Vorlage zurücküberschreiben.
 - **Tracking von Zustellung und Interaktion** — Verfolgt Öffnungen, Klicks, Bounces und Beschwerden über Tracking-Pixel, Klick-Umleitungen, UTM-Link-Tagging und verifizierte Provider-Webhooks.
+- **Zustellstatus & Sandbox-Test** — Erfassen Sie den Zustellstatus gesendeter Nachrichten und leiten Sie Empfänger außerhalb der Whitelist im Sandbox-Modus an einen protokollierten, nicht sendenden Pfad weiter.
 - **DNS & E-Mail-Authentifizierung** — Liefert empfohlene SPF/DMARC-Einträge, validiert MX/SPF/DKIM/DMARC über verschiedene Resolver und signiert ausgehende E-Mails mit DKIM für eine authentifizierte Zustellung.
 - **E-Mail-Warteschlange & Zustellung** — Stellt ausgehende E-Mails in die Warteschlange, sendet, wiederholt, gibt zurückgehaltene Nachrichten frei und plant Sendezeitpunkte – inklusive Wiederherstellung bei festgefahrenen Nachrichten und Drosselung von Marketing-Sendungen.
 - **Bearbeitung & Versionierung von E-Mail-Vorlagen** — Passen Sie transaktionale und Marketing-E-Mail-Vorlagen an, klonen und versionieren Sie diese, mit gerendertem MJML-Output und der Möglichkeit, zu früheren Versionen zurückzukehren.
-- **Nachrichten-Ausgang & Lieferprotokoll** — Überprüfung kürzlicher Nachrichten im durchsuchbaren Mitarbeiter-Ausgangsordner, gefiltert nach Text, Status und Typ, mit Zustandsinformationen pro Nachricht.
-- **Nachrichteneinstellungen & Sandbox** — Ehrt die Kommunikationsvorlieben jedes Kunden und beschränkt den Versand auf eine Whitelist, während im Sandboxmodus getestet wird.
-- **Anbieter-Komponenten & Updates** — Installieren Sie SMS- und WhatsApp-Anbieterkomponenten vom Update-Server und aktualisieren Sie sie, wenn neuere Versionen verfügbar sind.
+- **Abmeldung & Nachrichtenschutz** — Überspringen Sie das Senden an Kunden, die diesen Nachrichtentyp deaktiviert haben, und maskieren Sie Anmelde- und Bestätigungscode beim Anzeigen gesendeter Nachrichten.
 - **Absenderkonten & Routing** — Leitet E-Mails je nach transaktionaler oder Marketing-Zweck an das passende Absenderkonto weiter, testet die Konnektivität der Konten und verhindert das Löschen des letzten transaktionalen Absenders.
-- **SMS- & WhatsApp-Anbieterkonten** — Verknüpfen Sie Gateway-Konten mit verschlüsselten Anmeldeinformationen, testen Sie die Verbindung und legen Sie pro Kanal ein Standardanbieter fest.
-- **SMS-Nachrichten** — Senden Sie SMS an Kunden mit wiederverwendbaren Vorlagen mit Variablenersetzung, die vom Versand bis zum Erfolg oder Fehlschlag verfolgt werden.
-- **WhatsApp-Nachrichten** — Senden Sie vorab genehmigte WhatsApp-Vorlagen mit Parametern über einen verbundenen WhatsApp-Anbieter.
+- **SMS- & WhatsApp-Messaging** — Senden Sie transaktionale SMS und vorab genehmigte WhatsApp-Vorlagen an Kunden, mit Variablensubstitution und einem Standardkonto pro Kanal.
+- **Einrichtung & Verwaltung von SMS-Anbietern** — Installieren Sie SMS-/WhatsApp-Anbieterkomponenten, speichern Sie verschlüsselte Zugangsdaten, testen Sie die Verbindung und halten Sie Anbieter aktuell.
 
 ## Blog & Inhalt
 
-- **Ankündigungslinks** — Verknüpfen Sie eine Ankündigung mit einem Produkt, einer Kategorie, einem Blogbeitrag, einer Seite oder einer benutzerdefinierten URL als klickbares Ziel.
-- **Ankündigungsverwaltung & Planung** — Mitarbeiter erstellen, bearbeiten, suchen, priorisieren, aktivieren und setzen Ablaufdaten für Ankündigungen und können Sichtbarkeitsregelgruppen zuordnen.
-- **Ankündigungs-Pop-ups** — Öffnen Sie eine modale Ankündigung mit vollem Textinhalt und einem Bild, das als Banner oder überlagertem Hintergrund angezeigt wird.
+- **Ankündigungs-Links** — Verweisen Sie eine Ankündigung auf ein Produkt, eine Kategorie, einen Blogbeitrag, eine Seite oder eine benutzerdefinierte URL als klickbares Ziel.
+- **Ankündigungs-Pop-ups** — Öffnen Sie eine ausgewählte Ankündigung als Modal mit Banner- oder Hintergrundbild, Fließtext und einem Call-to-Action-Link.
 - **Blog-Entdeckung & Suche** — Leser können veröffentlichte Beiträge durchsuchen, paginieren, per Text suchen und nach Kategorie, Tag und Auswahl als Featured filtern.
 - **E-Mail-Abonnenten** — Leser abonnieren mit Double Opt-in und erhalten sofortige, wöchentliche oder monatliche E-Mails zu neuen Beiträgen, gefiltert nach Kategorie, mit Selbstverwaltung von Einstellungen und Abmeldung.
-- **Mehrsprachige Ankündigungen** — Bereitstellung von Übersetzungen für Ankündigungstitel, Text und Linktext basierend auf der Sprache des Besuchers.
 - **Beitrags-Erstellung & Veröffentlichung** — Mitarbeiter können Beiträge erstellen, bearbeiten, dauerhaft löschen, veröffentlichen und in den Entwurfsstatus zurückversetzen, während öffentliche Leser nur veröffentlichte Inhalte sehen.
 - **Reader-Engagement-Metriken** — Jeder Beitrag erfasst eine nach Session deduplizierte Aufrufanzahl und zeigt eine geschätzte Lesezeit an.
 - **RSS-Feed** — Ein konfigurierbarer RSS-Feed veröffentlicht aktuelle Beiträge als Volltext oder Auszüge mit Autor- und Taxonomie-Metadaten.
+- **Geplante Ankündigungen** — Legen Sie ein optionales Ablaufdatum fest, damit eine Ankündigung automatisch nicht mehr angezeigt wird, sobald dieses Datum überschritten ist.
 - **Geplante Veröffentlichung** — Einem Beitrag kann eine validierte zukünftige Veröffentlichungszeit zugewiesen werden, und er wird automatisch veröffentlicht, wenn die Zeit erreicht ist.
 - **Automatisches Social-Sharing** — Verbundene Social-Accounts veröffentlichen jeden neuen Beitrag automatisch mit kampagnengetaggten Links, und Shares werden bei Fehlschlägen per Token-Refresh wiederholt.
-- **Shop-Ankündigungen** — Anzeige aktiver Ankündigungen im Shop, sortiert nach Priorität, mit Scroll-, Zyklus- oder Fade-Rotation und Schließen pro Sitzung.
+- **Shop-Ankündigungsleiste** — Zeigen Sie aktive Ankündigungen im Benachrichtigungsbereich des Shop-Headers an, mit Rotation und der Möglichkeit für Kunden, sie für die Sitzung zu schließen.
+- **Übersetzte Ankündigungen** — Zeigen Sie Titel, Fließtext und Linktext einer Ankündigung in der Sprache des Besuchers an, sofern eine Übersetzung vorhanden ist.
 
 ## Design & Storefront
 
@@ -290,34 +288,27 @@
 
 ## Internationalisierung
 
-- **KI-Inhaltstranslation** — Übersetzt Produkt-, Seiten- und E-Mail-Inhalte automatisch in Ihre aktiven Sprachen mit KI-Übersetzungsjobs.
-- **Automatische Wechselkurs-Updates** — Wechselkurse aktualisieren sich im Zeitplan von aktiven Anbietern in Prioritätsreihenfolge, mit aufgezeichnetem Synchronisierungsstatus und Bereinigung veralteter zwischengespeicherter Wechselkurse.
-- **Währungsumrechnung** — Wandeln Sie Beträge mit einem gelösten Kurs um, mit optionaler Prozentsatz-Erhöhung und Rundung pro Währung, wobei auf manuelle, Anbieter- und zwischengespeicherte Kurse zurückgegriffen wird.
-- **Wechselkurs-Anbieter** — Verknüpfen Sie einen oder mehrere Live-Wechselkurs-Feeds, testen Sie deren Anmeldeinformationen, wählen Sie einen primären aus und aktivieren, deaktivieren oder löschen Sie sie.
-- **Geo-Geschäftsregeln** — Lösen Sie Storefront-Aktionen wie das Setzen der Währung, das Anzeigen eines Banners oder das Weiterleiten basierend auf Besucherland, Region, Gerät oder VPN-Status aus.
-- **GeoIP-Erkennung & Auto-Lokalisierung** — Erkennt Land, Region und Stadt jedes Besuchers anhand seiner IP-Adresse und setzt Währung und Sprache automatisch, mit manueller Überschreibung und Korrekturen durch Besucher.
-- **GeoIP-Anbieterverwaltung** — Konfigurieren, testen, priorisieren und aktivieren oder deaktivieren Sie mehrere Geolokalisierungsanbieter über ein Administrationskonsolens für Mitarbeiter.
-- **Sprachverwaltung** — Aktivieren, deaktivieren, neu anordnen und legen Sie die Standard-Webseitensprache fest.
-- **Gesperrte Bestell-Wechselkurse** — Jede Bestellung speichert ein unveränderliches Abbild des verwendeten Kurses und dessen Quelle, sodass historische Bestellungen stets den Kurs widerspiegeln, der beim Kauf angewandt wurde.
-- **Manuelle Wechselkurse** — Legen Sie, bearbeiten Sie, bulk-importieren, aktivieren oder löschen Sie Ihre eigenen Währungspaare, einschließlich des Festlegens ausgewählter Kurse gegen Anbieter-Überschreibungen.
-- **Konfiguration pro Land** — Verwalten Sie länderspezifische Standardwerte – Standard- und akzeptierte Währungen, Standard- und unterstützte Sprachen sowie EU-Mitgliedschaft – die die Lokalisierung steuern.
-- **Anbieter-Erweiterungen** — Installieren Sie neue Wechselkurs-Anbieter-Komponenten aus dem Marketplace und aktualisieren Sie sie auf die neueste Version.
-- **Storefront-Text-Übersetzungen** — Passen Sie beliebige Storefront-UI-Zeichenfolgen pro Sprache an und übersetzen Sie sie, mit herunterladbaren Import-/Export-Paketen und Echtzeit-Auflösung.
-- **Übersetzungsabdeckungsberichte** — Sehen Sie sich die aggregierte und pro-Sprache-Übersetzungsabdeckung über Inhalt, E-Mail-Vorlagen und Storefront-UI-Zeichenfolgen an.
-- **Übersetzungsanbieter** — Verknüpfen Sie, testen Sie und aktivieren Sie externe Übersetzungsanbieter-Konten mit verschlüsselten Anmeldeinformationen.
-- **Übersetzungs-Warteschlange & Fortschritt** — Überwachen Sie den Fortschritt von Übersetzungsarbeiten und versuchen Sie, eine Übersetzungs-Serie zu wiederholen, zu stornieren oder die Größe eines Übersetzungs-Laufs zu schätzen.
-- **Besucher- & Traffic-Analyse** — Mitarbeiter-Dashboard für Besuchertraffic mit KPIs, Absprungrate, Trends und Top-/Landingpages, einschließlich Kampagnen-Zuordnung, Bot- und Geräteklassifizierung, täglichen Zusammenfassungen und Datenhaltung.
+- **KI-Inhaltstranslation** — Übersetzen Sie Produkt-, Seiten- und E-Mail-Inhalte in Ihre aktiven Sprachen mit KI, auf Abruf oder im Bulk, mit einer Abdeckungsansicht, die den Rest anzeigt.
+- **Kursanbieter** — Verbinden Sie externe Kursanbieter, testen Sie deren Zugangsdaten, wählen Sie einen Primäranbieter und synchronisieren Sie Kurse automatisch mit einer Prioritäts-Fallback-Kette.
+- **Geo-Geschäftsregeln** — Führt von Händlern definierte Regeln aus, die Währung, Banner oder Weiterleitung basierend auf Land, Region, Gerätetyp oder VPN-Status eines Besuchers festlegen.
+- **GeoIP-Erkennung** — Erkennt Land, Region und Stadt eines Besuchers anhand seiner IP und setzt automatisch dessen Währung und Sprache, mit Anbieterkonfiguration, Live-Test, Genauigkeitskorrektur und manueller Besucherüberschreibung.
+- **Gesperrte Bestellkurse** — Erfassen Sie den exakten Kurs, das Währungspaar und die Quelle zum Zeitpunkt der Bestellung für eine überprüfbare historische Spur.
+- **Manuelle Kursüberschreibungen** — Legen Sie eigene feste Kurse pro Währungspaar fest, die Vorrang vor Anbietern haben, und sperren Sie sie, damit die automatische Synchronisation sie nicht überschreibt.
+- **Mehrwährungsumrechnung** — Wandeln Sie Beträge zwischen Währungen mit konfigurierbarem Aufschlag und Rundung der Zielwährung um, aufgelöst über Cache-, manuelle und Anbieterkurse.
+- **Shop-Sprachen** — Schalten Sie Shop-Sprachen ein oder aus und legen Sie die Standardsprache fest; die Aktivierung einer Sprache führt automatisch zur Übersetzung von UI-Strings in die Warteschlange.
+- **Übersetzung von Shop-UI-Strings** — Übersetzen und überschreiben Sie alle Shop-Oberflächen-Strings pro Sprache, importieren Sie Übersetzungs-Packs und sperren Sie bestimmte Schlüssel vor automatischer Übersetzung.
+- **Übersetzungs-Editor & Feldsperre** — Bearbeiten Sie Quell- und übersetzte Feldwerte pro Sprache und sperren Sie einzelne Felder, damit automatische Übersetzung manuelle Formulierungen nicht überschreibt.
+- **Übersetzungsanbieter** — Verbinden Sie externe maschinelle Übersetzungsanbieter-Konten mit gespeicherten Zugangsdaten und testen Sie die Verbindung vor der Verwendung.
+- **Besucher- & Traffic-Analyse** — Erfasst Seitenaufrufe und berichtet über Traffic-Trends, Top- und Landingpages, UTM-Kampagnen-Zuordnung und Verweiser in einem gewählten Datumsbereich, mit automatischer Datenhaltung.
 
 ## Agentic Commerce
 
-- **Agent-Aktivitätsprotokoll** — Erfasst jede Agentenaktion in einem manipulationssicheren, nur ergänzbaren Protokoll, das der Händler überprüfen kann.
-- **Agenten-Checkout & Bestellungen** — KI-Agenten können Checkouts erstellen, aktualisieren, abschließen, stornieren und abrufen, wobei bei bezahlten Bestellungen signierte Bestellmandate angehängt werden.
-- **Agenten-Handel aktivieren** — Schaltet das Einkaufen durch KI-Agenten im Shop ein oder aus, mit Notausschalter und Live-Bereitschaftsstatus für Zahlung, Versand und wichtige Einstellungen.
-- **Agenten-Entdeckung & Protokoll-Endpunkte** — Veröffentlicht das Entdeckungsdokument, den Funktionsumfang und die öffentlichen Schlüssel des Shops, damit KI-Agenten den Shop und seine Protokoll-Endpunkte finden können.
-- **Agenten-Identität & Vertrauen** — Identifiziert aufrufende Agenten über signierte Anfragen, stuft vertrauenswürdige Agenten als verifiziert ein und blockiert oder entblockt Agenten manuell.
-- **Agenten-Ausgaben- & Berechtigungssteuerung** — Legt pro Agenten Grenzen für Ausgaben, Zahlungsmittel, erlaubte Waren und Anfragefrequenz fest.
-- **Agenten-sichtbarer Katalog** — Ermöglicht es KI-Agenten, die verkäuflichen Produkte des Shops zu durchsuchen, abzurufen und als Push-Feed in Standardformat zu erhalten.
-- **Verwaltung von Signierschlüsseln** — Erzeugt, veröffentlicht vorab, rotiert und stilllegt die Signierschlüssel des Shops, damit das Agentenvertrauen über Rotationen hinweg gültig bleibt.
+- **Agent-Identität & Ausgabenkontrolle** — Jeder aufrufende Agent wird identifiziert und authentifiziert, mit pro-Agent-Ausgabenlimits, erlaubten Zahlungsmitteln und Ratenlimits, die Sie überprüfen oder blockieren können.
+- **Agenten-Katalog & Entdeckung** — KI-Einkaufsagenten können Ihren Shop entdecken und Produkte in einem Standardformat durchsuchen, filtern und anzeigen.
+- **Agenten-Checkout & Bestellungen** — KI-Agenten können einen Warenkorb erstellen, Adresse und Versand festlegen, bezahlen und eine Bestellung aufgeben, mit einem signierten Protokoll über die erteilte Genehmigung.
+- **Agenten-Handelskontrollen & Bereitschaft** — Agenten-Handel pro Protokoll aktivieren oder deaktivieren, einen Not-Aus-Schalter verwenden und einen einzelnen Bereitschaftsstatus für den Shop anzeigen.
+- **Händler-Signaturschlüssel** — Der Shop verwaltet die kryptografischen Schlüssel, die Agenten-Transaktionen und Mandate signieren, mit Rotation, Ruhestandsetzung und einem veröffentlichten öffentlichen Schlüsselset.
+- **Manipulationssicheres Agenten-Audit-Protokoll** — Jede Agentenaktion wird in ein nur anfügbares, hash-verkettetes Protokoll geschrieben, das nicht verändert oder gelöscht werden kann.
 
 ## Enterprise & Security
 
@@ -331,36 +322,35 @@
 
 ## Plattform & Administration
 
+- **Admin-API-Zugriffstokens** — Erstellen, Authentifizieren und Widerrufen von Bearer-Tokens für den Admin-API-Zugriff mit Token-Ablauf, IP-Allowlisting und Least-Privilege-Berechtigungen.
 - **Erweiterter Produkttyp-Import** — Importiert komplexe WooCommerce-Produkttypen – Bundles, Composite-Produkte, Add-ons, Geschenkkarten, Buchungen und Abonnements – und löst Produktverweise nach dem ersten Durchlauf auf.
-- **API-Zugriff & Tokens** — Ausgabe von bereichsbezogenen, ablaufenden API-Tokens für Integrationen und Verfolgung der Nutzung jedes Tokens.
-- **Automatisches HTTPS & SSL** — Erhalten Sie ein kostenloses Let's Encrypt-Zertifikat, das installiert und automatisch erneuert wird, damit der Shop über HTTPS ausgeliefert wird.
 - **Automatische Wiederholungen & Endpunkt-Status** — Fehlgeschlagene Zustellungen werden mit exponentiellem Backoff wiederholt, wiederholt fehlerhafte Endpunkte werden automatisch deaktiviert und können aus einer Statusansicht zurückgesetzt und reaktiviert werden.
-- **Eigene Zertifikate verwenden** — Laden Sie Ihr eigenes PEM-Zertifikat und Ihren Schlüssel hoch oder verwenden Sie ein extern verwaltetes Zertifikat anstelle von automatisch ausgestelltem SSL.
-- **Komponenteninstallation** — Händler installieren kostenlose oder lizenzierte Komponenten direkt aus dem Marketplace in einer gewählten Version.
-- **Komponenten-Marketplace** — Durchsuchen Sie den Komponenten-Katalog und installieren Sie Themes, Dienstprogramme, Anbieter und Sprachpakete mit Prüfsummenverifizierung.
-- **Durchsuchen des Komponenten-Marketplaces** — Händler können Marketplace-Komponenten durchsuchen, nach Typ filtern und deren lokalen Installationsstatus einsehen.
-- **Komponenten-Bewertungen & Rezensionen** — Händler lesen Komponenten-Rezensionen und veröffentlichen eigene, dem Shop zugeordnete Bewertungen von 1 bis 5 Sternen.
-- **Komponenten-Updates & Rollback** — Prüfen Sie installierte Komponenten auf Updates, führen Sie nach der Installation Updates und Gesundheitschecks durch und rollen Sie eine Version zurück oder entfernen Sie sie.
-- **Einwilligungs- & Lizenz-Auditprotokolle** — Führen Sie Audit-Protokolle für GDPR-Cookie-Einwilligungen und die Annahme von Softwarelizenzen mit Versionierung.
+- **Komponenten-Marktplatz** — Durchsuchen Sie den Katalog des Update-Servers mit Themes, Widgets und Anbieterkomponenten, inklusive Suche und Filtern, installieren Sie beliebige Elemente und sehen Sie deren Versionshistorie.
+- **Komponenten-Marktplatz** — Händler können Themes, Widgets und Anbieterkomponenten durchsuchen, filtern und suchen, mit vollständigen Details vor der Installation.
+- **Komponenten-Bewertungen & Rezensionen** — Händler lesen Bewertungen und Rezensionen anderer Shops und geben ihre eigene Bewertung und ihr Feedback zu installierten Komponenten ab.
+- **Komponenten-Updates & Rollback** — Halten Sie installierte Themes, Widgets und Anbieterkomponenten auf dem neuesten Stand mit prüfsummenverifizierten Downloads, Abhängigkeitsprüfungen, Post-Installations-Status und Ein-Klick-Rollback auf eine frühere Version.
 - **Inhalts- und Link-Umschreibung** — Lädt nach dem Import eingebettete Bilder herunter und findet Links zur alten Website, damit diese überprüft und auf den neuen Shop umgeleitet werden können.
-- **Einrichtung benutzerdefinierter Domains** — Verweisen Sie Ihre eigene Domain auf den Shop, mit DNS-Prüfungen und automatischer Webserver-Konfiguration.
+- **Cookie-Einwilligungsverwaltung** — Die Cookie-Einstellungen von Besuchern in den Kategorien Notwendig, Analyse, Marketing und Funktion werden als DSGVO-Artikel-7(1)-Einwilligungsprotokoll aufgezeichnet.
+- **Einrichtung benutzerdefinierter Domains** — Verweisen Sie Ihre eigene Domain auf den Shop. Die DNS-Auflösung wird validiert und der Webserver konfiguriert und neu geladen, um die Domain bereitzustellen.
 - **Zustellungsprotokolle & Überwachung** — Durchsuchen und prüfen Sie jeden Zustellungsversuch mit Nutzlast, Status, Antwort und Zeitangabe, sehen Sie 24-Stunden-Endpunktstatistiken und lassen Sie alte Datensätze automatisch bereinigen.
-- **Fehlerberichte & Telemetrie** — Erfassen und senden Sie deduplizierte Fehlerberichte, Bug-Reports und anonymisierte Nutzungs-Telemetrie (mit Opt-out-Option) gebündelt an den Update-Server.
-- **Hilfezentrum & Kontextuelle Hilfe** — Durchsuchbare mehrsprachige Hilfetopics mit Vektor- und Stichwortsuche, Vorschlägen auf der Seite, Aufrufverfolgung und Feedback.
-- **Hotfix-Verwaltung** — Wenden Sie nummerierte Plattform-Hotfixes zwischen vollständigen Releases an und rollen Sie sie bei Bedarf zurück.
+- **Fehler- & Bug-Meldungen** — Python- und Browser-Fehler werden erfasst, dedupliziert und an den Spwig-Update-Server gesendet; Mitarbeiter können detaillierte Bug-Reports über einen geführten Assistenten einreichen.
+- **Hotfixes & Patches** — Sehen Sie, welche nummerierten Plattform-Hotfixes fehlen, wenden Sie sie an und rollen Sie sie bei Bedarf zurück.
 - **Import-Rollback & Wiederherstellung** — Stornieren, wiederholen oder vollständig rückgängig machen Sie einen Import – bis hin zu einzelnen fehlgeschlagenen Elementen – und stellen Sie Jobs wieder her, die von einem abgestürzten Worker zurückgelassen wurden.
-- **Installation von Sprachpaketen** — Installieren Sie Sprachpakete, die Locale-Dateien, UI-String-Überschreibungen, Hilfeinhalte und E-Mail-Vorlagen-Übersetzungen hinzufügen.
-- **Lizenzierung & Aktivierung** — Registrieren Sie die Installation selbst, um Anmeldedaten zu erhalten und signierte Lizenzen sowie Dienstschlüssel aktuell zu halten.
-- **Verwaltete Domains für gehostete Shops** — Bei Spwig-gehosteten Plänen können Sie eine benutzerdefinierte Domain über den Hosting-Steuerungsserver anhängen, verifizieren und entfernen.
+- **Integriertes Help-Center** — Kunden und Mitarbeiter erhalten semantische Suche über veröffentlichte Hilfethemen, kontextbezogene Vorschläge je Seite, Beliebtheitsrangfolge und ein Feedback-System für hilfreich/nicht hilfreich.
+- **Sprachpakete** — Installieren Sie ein fertiges Sprachpaket, das Locale-Dateien, UI-String-Überschreibungen, Hilfeinhalte und übersetzte E-Mail-Vorlagen für eine neue Shop-Sprache hinzufügt.
+- **Lizenz & Installationsregistrierung** — Registrieren Sie die Installation auf dem Update-Server und halten Sie ihre Lizenz durch signaturverifizierte Aktualisierungen auf dem neuesten Stand.
+- **Lizenzierung & Installationsintegrität** — Die Annahme der Softwarelizenz wird protokolliert und ist überprüfbar, Installationsdaten werden auf Manipulation geprüft und die Plattform-Zugangsdaten werden gegenüber dem Lizenzserver aktuell gehalten.
+- **Live-Verkaufsaktivitätsfeed** — Verkäufe, Erstattungen und Entwickler-Registrierungen werden einem nur-ergänzenden Aktivitätsfeed mit Betrag, Währung, Produkt und Identitätsdetails hinzugefügt.
+- **Gemanagte benutzerdefinierte Domains (Hosted)** — Bei Spwig-gehosteten Tarifen können Mitarbeiter eine benutzerdefinierte Domain über den Hosting-Steuerungsserver hinzufügen, verifizieren, prüfen und entfernen.
+- **Ein-Klick-Komponenteninstallation** — Händler installieren kostenlose oder lizenzierte Komponenten direkt in ihren Shop in einer gewählten Version.
 - **Ausgehende Webhooks** — Registrieren Sie Endpunkte, die JSON-Ereignisse empfangen, wenn sich Bestellungen, Produkte, Bestände, Kunden, Sendungen, Abonnements oder Zahlungen ändern.
-- **Kauf & Berechtigungen für kostenpflichtige Komponenten** — Händler sehen, welche kostenpflichtigen Komponenten ihre Lizenz abdeckt, und erhalten einen Kauf-Link, um den Rest zu kaufen und zu installieren.
-- **Plattformintegrität & Lizenzierung** — Erkennen Sie Manipulationen der Installation über einen signierten Fingerabdruck und halten Sie die Lizenz-Geheimnisse der Plattform aktuell.
-- **Plattform-Updates** — Aktualisieren Sie die Plattform auf ein neues Release mit gestaffeltem Download, Vorabprüfungen und Blue-Green-Umschaltung, die zurückgerollt werden kann.
-- **Verkaufsaktivitäts-Feed** — Protokollieren Sie Verkaufs-, Erstattungs- und Entwickler-Anmeldungsereignisse mit Betrag, Währung und Produkt in einen HQ-Ereignis-Feed.
+- **Bezahlte Komponenten & Lizenzen** — Händler kaufen Premium-Komponenten und ihre Installation wird für den Installationszugriff als berechtigt anerkannt.
+- **Plattform-Upgrades** — Upgrade der Shop-Plattform auf eine neue Version in einem gewählten Kanal über einen verwalteten Blue-Green-Prozess, mit Live-Fortschritt, Release-Notes, Abbruch und Rollback.
 - **Signierte & gesicherte Zustellung** — Jedes Ereignis wird mit einem Endpunkt-spezifischen Geheimnis per HMAC signiert und nur an validierte HTTPS-Ziele zugestellt, sodass Empfänger die Echtheit überprüfen und interne Adressen blockiert werden.
-- **Soft Delete & Wiederherstellung** — Gelöschte Datensätze werden ausgeblendet, sind aber wiederherstellbar, mit einer Wiederherstellungsoption und einer expliziten Option zur endgültigen Löschung.
 - **Spwig-zu-Spwig-Migration & Synchronisation** — Migriert oder synchronisiert einen kompletten Shop zwischen zwei Spwig-Instanzen mit einer Diff-Vorschau vor Änderungen und gestaffeltem Medientransfer.
-- **SSL-Monitoring** — Sehen Sie die aktuelle Domain, den SSL-Modus, das Zertifikatsablaufdatum, die Gültigkeit und ob eine Erneuerung fällig ist.
+- **SSL & HTTPS** — Bereitstellung des Shops über HTTPS mit einem kostenlosen Let's Encrypt-Zertifikat, einem eigenen hochgeladenen Zertifikat, einem extern verwalteten Zertifikat oder einem selbstsignierten Zertifikat.
+- **SSL-Monitoring & automatische Verlängerung** — Ablaufdatum, Gültigkeit und Verlängerungsstatus der Zertifikate werden überwacht, und berechtigte Let's Encrypt-Zertifikate werden automatisch verlängert, bevor sie ablaufen.
 - **Shop-Import-Assistent** — Importiert Kataloge, Kunden und Bestellungen aus WooCommerce, Shopify, Magento oder CSV mit Vorkontrollen, Feldzuordnung und Bildtransfer.
 - **Test- & Sandbox-Modus** — Senden Sie ein Live-Testereignis, um zu prüfen, ob ein Endpunkt erreichbar ist, und arbeiten Sie im Sandbox-Modus, in dem externe Zustellungen protokolliert, aber nicht versendet werden.
-- **Vertrauenswürdige Geräte für 2FA** — Mitarbeiter können ein Gerät als vertrauenswürdig markieren, um 2FA für einen bestimmten Zeitraum zu überspringen, mit Widerruf und automatischem Ablauf.
+- **Papierkorb & Wiederherstellung** — Gelöschte Datensätze werden weich gelöscht und in normalen Ansichten ausgeblendet, anstatt entfernt zu werden, und können später intakt wiederhergestellt werden.
+- **Zwei-Faktor-Authentifizierung & Vertrauenswürdige Geräte** — Mitarbeiter-Anmeldungen werden durch einen zweiten Faktor geschützt, mit der Option, ein Browser- oder Mobilgerät zu vertrauen, sodass es 2FA überspringen kann, bis das Vertrauen abläuft oder widerrufen wird.

@@ -1,9 +1,10 @@
-import csv
+import logging
 from collections import defaultdict
 from datetime import datetime, timedelta
 
 from django.contrib.admin.views.decorators import staff_member_required
 from django.contrib.auth import get_user_model
+from django.db import transaction
 from django.db.models import Avg, OuterRef, Prefetch, Q, Subquery, Sum
 from django.http import Http404, HttpResponse, JsonResponse
 from django.shortcuts import get_object_or_404, redirect, render
@@ -30,6 +31,8 @@ from core.api.api_descriptions import (
     INTERNAL_SERVER_ERROR,
 )
 from core.api.authentication import HeadlessAPIMixin
+from core.client_ip import client_ip
+from core.spreadsheet_safety import safe_csv_writer
 from staff_roles.decorators import requires_category_access
 
 from .models import (
@@ -56,20 +59,12 @@ from .services import CustomerService, RecommendationService, SavingsService
 from .services.cohort_service import CohortService
 from .services.probabilistic_ltv_service import ProbabilisticLTVService
 
+logger = logging.getLogger(__name__)
+
+# What a 500 says instead of the exception's text, which is logged instead
+UNEXPECTED_ERROR = _("An unexpected error occurred. Please try again.")
+
 User = get_user_model()
-
-
-def _sanitize_csv_cell(value):
-    """Neutralize spreadsheet formula injection in an externally controlled cell.
-
-    Prefixes a leading formula trigger (=, +, -, @, tab, carriage return) with an
-    apostrophe so the value opens as text rather than executing as a formula in
-    common spreadsheet software. Non-string values pass through unchanged.
-    """
-    text = value if isinstance(value, str) else str(value)
-    if text and text[0] in ("=", "+", "-", "@", "\t", "\r"):
-        return "'" + text
-    return value
 
 
 @staff_member_required
@@ -454,7 +449,7 @@ def export_customers(request):
     response = HttpResponse(content_type="text/csv")
     response["Content-Disposition"] = 'attachment; filename="customers_export.csv"'
 
-    writer = csv.writer(response)
+    writer = safe_csv_writer(response)
     writer.writerow(
         [
             _("Username"),
@@ -566,9 +561,14 @@ class CustomerDashboardViewSet(HeadlessAPIMixin, viewsets.ViewSet):
 
             return Response({"success": True, "data": serializer.data})
 
-        except Exception as e:
+        except Exception:
+            logger.exception("Unexpected error in CustomerDashboardViewSet.list")
             return Response(
-                {"success": False, "message": _("Failed to load dashboard data"), "error": str(e)},
+                {
+                    "success": False,
+                    "message": _("Failed to load dashboard data"),
+                    "error": UNEXPECTED_ERROR,
+                },
                 status=status.HTTP_500_INTERNAL_SERVER_ERROR,
             )
 
@@ -591,9 +591,14 @@ class CustomerDashboardViewSet(HeadlessAPIMixin, viewsets.ViewSet):
 
             return Response({"success": True, "data": serializer.data})
 
-        except Exception as e:
+        except Exception:
+            logger.exception("Unexpected error in CustomerDashboardViewSet.stats")
             return Response(
-                {"success": False, "message": _("Failed to load statistics"), "error": str(e)},
+                {
+                    "success": False,
+                    "message": _("Failed to load statistics"),
+                    "error": UNEXPECTED_ERROR,
+                },
                 status=status.HTTP_500_INTERNAL_SERVER_ERROR,
             )
 
@@ -616,9 +621,14 @@ class CustomerDashboardViewSet(HeadlessAPIMixin, viewsets.ViewSet):
 
             return Response({"success": True, "data": serializer.data})
 
-        except Exception as e:
+        except Exception:
+            logger.exception("Unexpected error in CustomerDashboardViewSet.insights")
             return Response(
-                {"success": False, "message": _("Failed to load insights"), "error": str(e)},
+                {
+                    "success": False,
+                    "message": _("Failed to load insights"),
+                    "error": UNEXPECTED_ERROR,
+                },
                 status=status.HTTP_500_INTERNAL_SERVER_ERROR,
             )
 
@@ -681,12 +691,13 @@ class CustomerAnalyticsViewSet(HeadlessAPIMixin, viewsets.ViewSet):
 
             return Response({"success": True, "data": serializer.data})
 
-        except Exception as e:
+        except Exception:
+            logger.exception("Unexpected error in CustomerAnalyticsViewSet.lifetime_value")
             return Response(
                 {
                     "success": False,
                     "message": _("Failed to load lifetime value data"),
-                    "error": str(e),
+                    "error": UNEXPECTED_ERROR,
                 },
                 status=status.HTTP_500_INTERNAL_SERVER_ERROR,
             )
@@ -709,9 +720,14 @@ class CustomerAnalyticsViewSet(HeadlessAPIMixin, viewsets.ViewSet):
 
             return Response({"success": True, "data": serializer.data})
 
-        except Exception as e:
+        except Exception:
+            logger.exception("Unexpected error in CustomerAnalyticsViewSet.loyalty_status")
             return Response(
-                {"success": False, "message": _("Failed to load loyalty status"), "error": str(e)},
+                {
+                    "success": False,
+                    "message": _("Failed to load loyalty status"),
+                    "error": UNEXPECTED_ERROR,
+                },
                 status=status.HTTP_500_INTERNAL_SERVER_ERROR,
             )
 
@@ -733,9 +749,14 @@ class CustomerAnalyticsViewSet(HeadlessAPIMixin, viewsets.ViewSet):
 
             return Response({"success": True, "data": serializer.data})
 
-        except Exception as e:
+        except Exception:
+            logger.exception("Unexpected error in CustomerAnalyticsViewSet.savings")
             return Response(
-                {"success": False, "message": _("Failed to load savings data"), "error": str(e)},
+                {
+                    "success": False,
+                    "message": _("Failed to load savings data"),
+                    "error": UNEXPECTED_ERROR,
+                },
                 status=status.HTTP_500_INTERNAL_SERVER_ERROR,
             )
 
@@ -829,9 +850,14 @@ class CustomerPreferencesViewSet(HeadlessAPIMixin, viewsets.ViewSet):
 
             return Response({"success": True, "data": serializer.data})
 
-        except Exception as e:
+        except Exception:
+            logger.exception("Unexpected error in CustomerPreferencesViewSet.favorites")
             return Response(
-                {"success": False, "message": _("Failed to load favorites"), "error": str(e)},
+                {
+                    "success": False,
+                    "message": _("Failed to load favorites"),
+                    "error": UNEXPECTED_ERROR,
+                },
                 status=status.HTTP_500_INTERNAL_SERVER_ERROR,
             )
 
@@ -853,9 +879,14 @@ class CustomerPreferencesViewSet(HeadlessAPIMixin, viewsets.ViewSet):
 
             return Response({"success": True, "data": serializer.data})
 
-        except Exception as e:
+        except Exception:
+            logger.exception("Unexpected error in CustomerPreferencesViewSet.recommendations")
             return Response(
-                {"success": False, "message": _("Failed to load recommendations"), "error": str(e)},
+                {
+                    "success": False,
+                    "message": _("Failed to load recommendations"),
+                    "error": UNEXPECTED_ERROR,
+                },
                 status=status.HTTP_500_INTERNAL_SERVER_ERROR,
             )
 
@@ -1245,13 +1276,10 @@ class CustomerDigitalProductsViewSet(HeadlessAPIMixin, viewsets.ViewSet):
                 {"success": True, "count": len(digital_products), "data": serializer.data}
             )
 
-        except Exception as e:
+        except Exception:
+            logger.exception("Error loading digital products for user %s", request.user.pk)
             return Response(
-                {
-                    "success": False,
-                    "message": _("Failed to load digital products"),
-                    "error": str(e),
-                },
+                {"success": False, "message": _("Failed to load digital products")},
                 status=status.HTTP_500_INTERNAL_SERVER_ERROR,
             )
 
@@ -1334,13 +1362,12 @@ class CustomerDigitalProductsViewSet(HeadlessAPIMixin, viewsets.ViewSet):
 
         except Http404:
             raise
-        except Exception as e:
+        except Exception:
+            logger.exception(
+                "Error generating download link for asset %s, user %s", pk, request.user.pk
+            )
             return Response(
-                {
-                    "success": False,
-                    "message": _("Failed to generate download link"),
-                    "error": str(e),
-                },
+                {"success": False, "message": _("Failed to generate download link")},
                 status=status.HTTP_500_INTERNAL_SERVER_ERROR,
             )
 
@@ -1381,9 +1408,10 @@ class CustomerDigitalProductsViewSet(HeadlessAPIMixin, viewsets.ViewSet):
 
             return Response({"success": True, "count": len(licenses), "data": response_data})
 
-        except Exception as e:
+        except Exception:
+            logger.exception("Error loading license keys for user %s", request.user.pk)
             return Response(
-                {"success": False, "message": _("Failed to load license keys"), "error": str(e)},
+                {"success": False, "message": _("Failed to load license keys")},
                 status=status.HTTP_500_INTERNAL_SERVER_ERROR,
             )
 
@@ -1399,9 +1427,10 @@ class CustomerDigitalProductsViewSet(HeadlessAPIMixin, viewsets.ViewSet):
             "device_info": {"os": "macOS", "version": "14.0"}
         }
         """
-        try:
-            from catalog.models import LicenseKey
+        from catalog.models import LicenseActivationError, LicenseKey
+        from catalog.services.license_device_events import announce_device_activated
 
+        try:
             from .serializers import LicenseActivationRequestSerializer, LicenseActivationSerializer
 
             # Validate request data
@@ -1419,34 +1448,55 @@ class CustomerDigitalProductsViewSet(HeadlessAPIMixin, viewsets.ViewSet):
             # Get license key
             license_key = get_object_or_404(LicenseKey, pk=license_id, user=request.user)
 
-            # Activate license
-            activation = license_key.activate(
-                device_identifier=serializer.validated_data["device_identifier"],
+            device_identifier = serializer.validated_data["device_identifier"]
+            device_info = serializer.validated_data.get("device_info")
+            if not isinstance(device_info, dict):
+                device_info = {}
+
+            # Locked on the key: the same device activating again is fine even
+            # when every slot is taken, and parallel requests cannot overshoot
+            activation, newly_active = license_key.activate_device(
+                device_identifier,
                 device_name=serializer.validated_data.get("device_name", ""),
                 ip_address=self._get_client_ip(request),
+                device_info=device_info,
             )
 
-            # Update device info if provided
-            if "device_info" in serializer.validated_data:
-                activation.update_device_info(**serializer.validated_data["device_info"])
+            # The merchant's webhooks and licence providers hear of every new
+            # device, whichever way it was activated; not of repeat activations
+            if newly_active:
+                transaction.on_commit(
+                    lambda: announce_device_activated(
+                        license_key, activation, device_identifier, device_info
+                    )
+                )
 
             activation_serializer = LicenseActivationSerializer(activation)
 
             return Response(
                 {
                     "success": True,
-                    "message": _("License activated successfully"),
+                    # Same wording as the public licence API for a repeat activation
+                    "message": (
+                        _("License activated successfully")
+                        if newly_active
+                        else _("Device already activated")
+                    ),
                     "data": activation_serializer.data,
                 }
             )
 
-        except ValueError as e:
+        except Http404:
+            raise
+        except LicenseActivationError as e:
             return Response(
-                {"success": False, "message": str(e)}, status=status.HTTP_400_BAD_REQUEST
+                {"success": False, "message": f"Cannot activate license: {e}"},
+                status=status.HTTP_400_BAD_REQUEST,
             )
-        except Exception as e:
+        except Exception:
+            logger.exception("Error activating license %s for user %s", license_id, request.user.pk)
             return Response(
-                {"success": False, "message": _("Failed to activate license"), "error": str(e)},
+                {"success": False, "message": _("Failed to activate license")},
                 status=status.HTTP_500_INTERNAL_SERVER_ERROR,
             )
 
@@ -1462,6 +1512,7 @@ class CustomerDigitalProductsViewSet(HeadlessAPIMixin, viewsets.ViewSet):
         """
         try:
             from catalog.models import LicenseKey
+            from catalog.services.license_device_events import announce_device_deactivated
 
             # Get device identifier from request
             device_identifier = request.data.get("device_identifier")
@@ -1475,13 +1526,17 @@ class CustomerDigitalProductsViewSet(HeadlessAPIMixin, viewsets.ViewSet):
             license_key = get_object_or_404(LicenseKey, pk=license_id, user=request.user)
 
             # Deactivate license
-            success = license_key.deactivate(device_identifier)
+            activation = license_key.deactivate_device(device_identifier)
 
-            if not success:
+            if activation is None:
                 return Response(
                     {"success": False, "message": _("Device not found or already deactivated")},
                     status=status.HTTP_404_NOT_FOUND,
                 )
+
+            transaction.on_commit(
+                lambda: announce_device_deactivated(license_key, activation, device_identifier)
+            )
 
             return Response(
                 {
@@ -1491,17 +1546,20 @@ class CustomerDigitalProductsViewSet(HeadlessAPIMixin, viewsets.ViewSet):
                 }
             )
 
-        except Exception as e:
+        except Http404:
+            raise
+        except Exception:
+            logger.exception(
+                "Error deactivating license %s for user %s", license_id, request.user.pk
+            )
             return Response(
-                {"success": False, "message": _("Failed to deactivate license"), "error": str(e)},
+                {"success": False, "message": _("Failed to deactivate license")},
                 status=status.HTTP_500_INTERNAL_SERVER_ERROR,
             )
 
     def _get_client_ip(self, request):
-        """Get client IP address from request"""
-        x_forwarded_for = request.META.get("HTTP_X_FORWARDED_FOR")
-        ip = x_forwarded_for.split(",")[0] if x_forwarded_for else request.META.get("REMOTE_ADDR")
-        return ip
+        """The visitor's IP address (core.client_ip), or None when there is none."""
+        return client_ip(request)
 
 
 @staff_member_required
@@ -1537,8 +1595,9 @@ def add_customer_note(request):
             {"success": True, "message": _("Note added successfully"), "note_id": note.pk}
         )
 
-    except Exception as e:
-        return JsonResponse({"success": False, "message": str(e)}, status=500)
+    except Exception:
+        logger.exception("Unexpected error in add_customer_note")
+        return JsonResponse({"success": False, "message": UNEXPECTED_ERROR}, status=500)
 
 
 @staff_member_required
@@ -1574,8 +1633,9 @@ def customer_profile_actions(request, object_id):
             CustomerMetrics.calculate_for_user(customer_profile.user)
 
             return JsonResponse({"success": True, "message": _("Metrics refreshed successfully")})
-        except Exception as e:
-            return JsonResponse({"success": False, "message": str(e)}, status=500)
+        except Exception:
+            logger.exception("Unexpected error in customer_profile_actions")
+            return JsonResponse({"success": False, "message": UNEXPECTED_ERROR}, status=500)
 
     elif action == "export":
         # Export customer data to CSV
@@ -1584,13 +1644,12 @@ def customer_profile_actions(request, object_id):
             f'attachment; filename="customer_{customer_profile.user.username}.csv"'
         )
 
-        writer = csv.writer(response)
+        writer = safe_csv_writer(response)
         writer.writerow(["Field", "Value"])
-        # User-controlled fields are sanitised to neutralise CSV formula injection.
-        writer.writerow(["Username", _sanitize_csv_cell(customer_profile.user.username)])
-        writer.writerow(["Email", _sanitize_csv_cell(customer_profile.user.email)])
-        writer.writerow(["Name", _sanitize_csv_cell(customer_profile.user.get_full_name())])
-        writer.writerow(["Phone", _sanitize_csv_cell(customer_profile.phone or "")])
+        writer.writerow(["Username", customer_profile.user.username])
+        writer.writerow(["Email", customer_profile.user.email])
+        writer.writerow(["Name", customer_profile.user.get_full_name()])
+        writer.writerow(["Phone", customer_profile.phone or ""])
         writer.writerow(["Total Orders", customer_profile.total_orders])
         writer.writerow(["Total Spent", customer_profile.total_spent])
         writer.writerow(["Average Order Value", customer_profile.average_order_value])
@@ -1632,13 +1691,16 @@ def customer_profile_actions(request, object_id):
                     "redirect": f"/admin/affiliate/affiliate/{affiliate.pk}/change/",
                 }
             )
-        except Exception as e:
-            return JsonResponse({"success": False, "message": str(e)}, status=500)
+        except Exception:
+            logger.exception("Unexpected error in customer_profile_actions")
+            return JsonResponse({"success": False, "message": UNEXPECTED_ERROR}, status=500)
 
     elif action == "send_account_invitation":
         try:
-            # Check if user is a guest
-            if not customer_profile.is_guest_user:
+            # Check if user is a guest: a guest_ username alone is not enough
+            from accounts.services.guest_accounts import is_guest_account
+
+            if not is_guest_account(customer_profile.user):
                 return JsonResponse(
                     {"success": False, "message": _("Customer already has a registered account")},
                     status=400,
@@ -1713,8 +1775,9 @@ def customer_profile_actions(request, object_id):
                     status=500,
                 )
 
-        except Exception as e:
-            return JsonResponse({"success": False, "message": str(e)}, status=500)
+        except Exception:
+            logger.exception("Unexpected error in customer_profile_actions")
+            return JsonResponse({"success": False, "message": UNEXPECTED_ERROR}, status=500)
 
     return JsonResponse({"success": False, "message": _("Invalid action")}, status=400)
 
@@ -1743,8 +1806,9 @@ def set_address_default(request, address_id):
 
     except Address.DoesNotExist:
         return JsonResponse({"success": False, "message": _("Address not found")}, status=404)
-    except Exception as e:
-        return JsonResponse({"success": False, "message": str(e)}, status=500)
+    except Exception:
+        logger.exception("Unexpected error in set_address_default")
+        return JsonResponse({"success": False, "message": UNEXPECTED_ERROR}, status=500)
 
 
 # ============================================================================
@@ -1794,8 +1858,9 @@ def ltv_settings(request):
 
             return JsonResponse({"success": True, "message": _("Settings saved successfully")})
 
-        except Exception as e:
-            return JsonResponse({"success": False, "message": str(e)}, status=500)
+        except Exception:
+            logger.exception("Unexpected error in ltv_settings")
+            return JsonResponse({"success": False, "message": UNEXPECTED_ERROR}, status=500)
 
     # Check data quality for probabilistic method
     data_quality = ProbabilisticLTVService.check_data_quality()
@@ -1970,8 +2035,9 @@ def recalculate_ltv(request):
 
     except Http404:
         raise
-    except Exception as e:
-        return JsonResponse({"success": False, "message": str(e)}, status=500)
+    except Exception:
+        logger.exception("Unexpected error in recalculate_ltv")
+        return JsonResponse({"success": False, "message": UNEXPECTED_ERROR}, status=500)
 
 
 @staff_member_required
@@ -2069,5 +2135,6 @@ def cohort_data_api(request):
                 }
             )
 
-    except Exception as e:
-        return JsonResponse({"success": False, "message": str(e)}, status=500)
+    except Exception:
+        logger.exception("Unexpected error in cohort_data_api")
+        return JsonResponse({"success": False, "message": UNEXPECTED_ERROR}, status=500)

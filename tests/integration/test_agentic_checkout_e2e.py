@@ -23,7 +23,7 @@ from unittest import mock
 
 import pytest
 
-from agentic.models import AgenticSettings, AgentIdentity
+from agentic.models import AgenticSettings, AgentIdentity, AgentPolicy
 from agentic.services import checkout_service as acs
 from tests.factories import PaymentProviderAccountFactory
 
@@ -80,12 +80,16 @@ def _stub_payment_provider():
 
 @pytest.fixture
 def agent_identity(db):
-    return AgentIdentity.objects.create(
+    agent = AgentIdentity.objects.create(
         directory="agent.example.com",
         key_thumbprint="kid-e2e",
         algorithm="ed25519",
         public_jwk={"kty": "OKP", "crv": "Ed25519", "x": "x"},
     )
+    # These flows buy a digital product. A capped agent may do so only when its
+    # policy allows digital goods (off by default).
+    AgentPolicy.objects.create(agent=agent, allow_digital_goods=True)
+    return agent
 
 
 @pytest.fixture
@@ -93,6 +97,9 @@ def enabled(db):
     s = AgenticSettings.get_settings()
     s.is_enabled = True
     s.allow_unverified_checkout = True  # isolate the checkout flow from auth
+    # Unsigned checkouts are held to the store's default limits; these flows buy
+    # a digital product.
+    s.default_allow_digital_goods = True
     s.save()
     return s
 

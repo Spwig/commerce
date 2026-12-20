@@ -269,7 +269,7 @@ class PayoutWebhookLog(models.Model):
 
     provider_account = models.ForeignKey(
         PayoutProviderAccount,
-        on_delete=models.CASCADE,
+        on_delete=models.PROTECT,
         related_name="webhook_logs",
         null=True,
         blank=True,

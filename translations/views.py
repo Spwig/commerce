@@ -1733,9 +1733,15 @@ def test_translation_api(request):
         return JsonResponse({"success": False, "error": str(e)}, status=500)
 
 
+# The largest reply read from a custom translation API under test.
+TEST_RESPONSE_MAX_BYTES = 1024 * 1024
+
+
 def _test_custom_translation(request, text, source_lang, target_lang):
     """Test translation via a custom/self-hosted API."""
     import requests as http_requests
+
+    from core.outbound_http import fetch_public_url
 
     api_key = request.POST.get("api_key", "").strip()
     api_endpoint = request.POST.get("api_endpoint", "").strip()
@@ -1755,7 +1761,15 @@ def _test_custom_translation(request, text, source_lang, target_lang):
         test_data["api_key"] = api_key
 
     try:
-        response = http_requests.post(api_endpoint, json=test_data, headers=headers, timeout=10)
+        # Public addresses only, pinned to the checked address, never redirected.
+        response = fetch_public_url(
+            "POST",
+            api_endpoint,
+            timeout=10,
+            max_bytes=TEST_RESPONSE_MAX_BYTES,
+            json=test_data,
+            headers=headers,
+        )
         if response.status_code == 200:
             data = response.json()
             translated = data.get("translatedText", data.get("translated_text", str(data)))
@@ -1784,6 +1798,8 @@ def _test_custom_provider(request):
     """Test a custom/self-hosted translation API (built-in, not a component)."""
     import requests as http_requests
 
+    from core.outbound_http import fetch_public_url
+
     api_key = request.POST.get("api_key", "").strip()
     api_endpoint = request.POST.get("api_endpoint", "").strip()
 
@@ -1802,7 +1818,15 @@ def _test_custom_provider(request):
         test_data["api_key"] = api_key
 
     try:
-        response = http_requests.post(api_endpoint, json=test_data, headers=headers, timeout=10)
+        # Public addresses only, pinned to the checked address, never redirected.
+        response = fetch_public_url(
+            "POST",
+            api_endpoint,
+            timeout=10,
+            max_bytes=TEST_RESPONSE_MAX_BYTES,
+            json=test_data,
+            headers=headers,
+        )
         if response.status_code == 200:
             return JsonResponse(
                 {
@@ -2652,7 +2676,12 @@ def ui_translations_api(request, language_code):
 def ui_translations_save_api(request, language_code):
     """Save UI translations for a specific language."""
     from translations.models import SiteLanguage, UITranslationOverride
-    from translations.ui_string_registry import UI_STRING_REGISTRY, get_total_string_count
+    from translations.ui_string_registry import (
+        MAX_UI_TRANSLATION_LENGTH,
+        UI_STRING_REGISTRY,
+        get_total_string_count,
+        is_valid_ui_translation,
+    )
 
     try:
         site_lang = SiteLanguage.objects.get(code=language_code, is_active=True)
@@ -2667,6 +2696,21 @@ def ui_translations_save_api(request, language_code):
     translations = data.get("translations", {})
     if not isinstance(translations, dict):
         return JsonResponse({"success": False, "error": "translations must be a dict"}, status=400)
+
+    # Each translation must be text of a sensible length.
+    invalid = sorted(
+        key for key, value in translations.items() if not is_valid_ui_translation(value)
+    )
+    if invalid:
+        return JsonResponse(
+            {
+                "success": False,
+                "error": _("Translations must be text of at most %(max)d characters.")
+                % {"max": MAX_UI_TRANSLATION_LENGTH},
+                "invalid_keys": invalid[:20],
+            },
+            status=400,
+        )
 
     # Validate keys exist in registry
     valid_translations = {}
@@ -2882,7 +2926,11 @@ def _validate_import_file(request, language_code):
 def ui_translations_import_preview_api(request, language_code):
     """Validate an import file and return a preview summary without applying."""
     from translations.models import UITranslationOverride
-    from translations.ui_string_registry import UI_STRING_REGISTRY, get_total_string_count
+    from translations.ui_string_registry import (
+        UI_STRING_REGISTRY,
+        get_total_string_count,
+        is_valid_ui_translation,
+    )
 
     pack, site_lang, error = _validate_import_file(request, language_code)
     if error:
@@ -2901,7 +2949,7 @@ def ui_translations_import_preview_api(request, language_code):
     skipped_keys = []
 
     for key, value in strings.items():
-        if key not in UI_STRING_REGISTRY:
+        if key not in UI_STRING_REGISTRY or not is_valid_ui_translation(value):
             skipped_keys.append(key)
             continue
         if not value:
@@ -2937,7 +2985,11 @@ def ui_translations_import_preview_api(request, language_code):
 def ui_translations_import_apply_api(request, language_code):
     """Apply an imported translation pack to the language."""
     from translations.models import UITranslationOverride
-    from translations.ui_string_registry import UI_STRING_REGISTRY, get_total_string_count
+    from translations.ui_string_registry import (
+        UI_STRING_REGISTRY,
+        get_total_string_count,
+        is_valid_ui_translation,
+    )
 
     pack, site_lang, error = _validate_import_file(request, language_code)
     if error:
@@ -2954,8 +3006,8 @@ def ui_translations_import_apply_api(request, language_code):
     for key, value in pack["strings"].items():
         if key not in UI_STRING_REGISTRY:
             continue
-        if not value:
-            continue
+        if not value or not is_valid_ui_translation(value):
+            continue  # empty, or not text of a sensible length
         existing[key] = value
         meta_info[key] = {
             "auto": False,

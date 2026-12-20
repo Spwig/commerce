@@ -92,6 +92,9 @@ class TokenSyncService:
             if not isinstance(category_tokens, dict):
                 continue
             for token_data in cls._flatten_tokens(category, category_tokens):
+                if not token_data["value"].strip():
+                    # An empty value (a cleared token, say) leaves the system's to apply
+                    continue
                 desired_tokens[token_data["name"]] = token_data
 
         # Fetch all existing theme tokens for this theme in one query
@@ -212,6 +215,10 @@ class TokenSyncService:
             "animations": branding.animation_tokens or {},
         }
 
+        # Tokens whose value can't be written into a stylesheet are left out (and their old
+        # rows removed) rather than undoing the whole sync: see design.services.token_validation
+        refused = []
+
         with transaction.atomic():
             for category, category_tokens in branding_fields.items():
                 if not isinstance(category_tokens, dict) or not category_tokens:
@@ -221,6 +228,13 @@ class TokenSyncService:
 
                 for token_data in flattened:
                     token_name = token_data["name"]
+                    if not token_data["value"].strip():
+                        # No customisation (or one that was cleared): the theme's applies
+                        continue
+                    probe = DesignToken(name=token_name, value=token_data["value"])
+                    if probe.value_problem():
+                        refused.append(token_name)
+                        continue
                     processed_names.add(token_name)
 
                     # Create or update DesignToken
@@ -272,6 +286,13 @@ class TokenSyncService:
             f"Synced branding tokens: "
             f"{created_count} created, {updated_count} updated, {deleted_count} deleted"
         )
+        branding.token_sync_refused = refused
+        if refused:
+            logger.error(
+                "Branding tokens left out of the design tokens, their values are not plain "
+                "CSS values: %s",
+                ", ".join(refused),
+            )
 
         return (created_count, updated_count, deleted_count)
 
@@ -391,31 +412,33 @@ class TokenSyncService:
         """
         key_lower = key.lower()
 
-        # Check for color indicators
-        if any(x in key_lower for x in ["color", "bg", "background", "-light", "-dark", "-hover"]):
-            return "color"
+        # What the token is comes first; a state suffix (-hover, -light, -dark) only says
+        # which variant: "shadow-hover" is a shadow and "size-hover" a size, not colours
+        if "shadow" in key_lower:
+            return "shadow"
 
-        # Check for font indicators
-        if any(x in key_lower for x in ["font", "line-height", "letter-spacing", "text-transform"]):
+        if any(
+            x in key_lower
+            for x in ["font", "line-height", "letter-spacing", "text-transform", "text-decoration"]
+        ):
             return "font"
 
-        # Check for spacing indicators
+        if any(x in key_lower for x in ["duration", "easing", "timing", "transition", "animation"]):
+            return "animation"
+
+        if any(x in key_lower for x in ["color", "colour", "bg", "background"]):
+            return "color"
+
         if any(
             x in key_lower for x in ["padding", "margin", "gap", "space", "height", "width", "size"]
         ):
             return "spacing"
 
-        # Check for border indicators
         if any(x in key_lower for x in ["border", "radius", "rounded"]):
             return "border"
 
-        # Check for shadow indicators
-        if "shadow" in key_lower:
-            return "shadow"
-
-        # Check for animation indicators
-        if any(x in key_lower for x in ["duration", "easing", "timing", "transition", "animation"]):
-            return "animation"
+        if any(x in key_lower for x in ["-light", "-dark", "-hover"]):
+            return "color"
 
         return None
 

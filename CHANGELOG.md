@@ -5,6 +5,340 @@ All notable changes to the Spwig eCommerce Platform will be documented in this f
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.9.2] - 2026-12-20
+
+A security release, plus fixes for tills, subscriptions, loyalty points and carrier rates. It also
+makes product pages faster for stores with a separate storefront and lets you change a payment
+account's keys, and it upgrades Django and the sign-in library.
+
+**Read "Before and after you upgrade" below first.** Several fixes need a setting or a command
+from you, and stores behind Cloudflare must set one variable.
+
+### Before and after you upgrade
+
+**Before you upgrade**
+
+- **Tills: don't clear their browser data.** From 1.7.3 to 1.9.1, offline till sales that included
+  tax or a voucher were refused when the till uploaded them. After 10 tries the till gave up and
+  kept them on the device, so no order, stock movement, shift total or payment was recorded.
+  1.9.2 prices offline sales the way the online till does, and the updated till app sends the kept
+  sales again by itself. That only works if the till's browser data is still there. Update every
+  till, let it reconnect, and check that your sales for that period are complete.
+- **Stores behind Cloudflare: set `SPWIG_BEHIND_CLOUDFLARE=true`.** Spwig now ignores visitor-address
+  headers it can't trust. Without the setting, every visitor looks like one address and shares one set
+  of rate limits. Behind another proxy or load balancer, set `SPWIG_TRUSTED_PROXY_NETWORKS` to its
+  addresses. Installs with no proxy need no change. Installs made with our installer get the matching
+  web server rules.
+- **Stores that talk to servers on their own network.** Spwig now refuses to connect to private
+  addresses from webhooks, store migrations, backups, licence servers, translation services and mail
+  relays. If you need one, set the matching variable: `SPWIG_COMPONENT_ALLOW_PRIVATE_HOSTS=1` (for
+  provider components such as a licence server, translation API or a mail relay on the same machine),
+  `SPWIG_MIGRATION_ALLOW_PRIVATE_HOSTS=1` (only while migrating from a shop on your own network) or
+  `SPWIG_BACKUP_ALLOW_PRIVATE_HOSTS=1` (remote backup targets).
+- **Installed from source with the shipped `docker-compose.yml`?** Read the secret-key section in
+  UPGRADING.md. Your store was running on a secret key published in the repository, so anyone could
+  forge download links and email confirmations, and anyone who saw the database or a backup could read
+  saved provider passwords. From 1.9.2 the store makes its own keys on first start, keeps them in a new
+  `secrets` volume and moves its saved data to them. Everyone signs in again once, and links sent
+  before the upgrade stop working. A new key can't take back what was readable before: make new API keys
+  at your payment, payout and shipping providers and a new SSO client secret, run
+  `manage.py agentic_rotate_keys --overlap-days 0` if agentic commerce was on, and delete or lock away
+  database dumps and backups made before 1.9.2, including remote copies. After restoring such a backup,
+  keep the store's current key and run `manage.py rotate_secret_key --from-published --resign`.
+  Installer, bundle and hosted stores are not affected.
+- **Stores using their own web server or a bundle install.** Add the new rules for the `/media/`
+  folder (below), or take `default.conf` and `docker-compose.yml` from the 1.9.2 bundle.
+
+**After you upgrade**
+
+Run these from your Spwig folder with `docker compose exec shop python manage.py <command>`:
+
+- `find_suspect_guest_accounts` (read-only). Lists accounts that look like checkout guests but were
+  taken over or can sign in, and takeovers that already finished. Review the list.
+- `list_trials_charged_twice`. Lists customers whose trial plan was charged at checkout and again
+  when the trial ended, so you can refund them.
+- `expiry_backlog`, then `expiry_backlog --apply`. Loyalty points and referral credit now expire as
+  your rules say, but only from this upgrade on. The command shows what would expire first.
+- `sanitize_stored_media`, then `sanitize_stored_media --apply`. Shows media saved by earlier
+  versions that isn't safe (web pages saved as posters, SVGs kept as uploaded, file types the media
+  library no longer takes). `--apply` cleans the SVGs and moves the other files to a quarantine
+  folder; their entries go to the recycle bin. Files listed as "check by hand" are outside the media
+  library.
+- `sanitize_stored_rich_text`. Reports formatted text saved before 1.9.2 (product descriptions, blog
+  posts, text elements, form labels) that cleaning would change. At start it only reports and writes
+  nothing. Pages Spwig shows clean this text as they show it, and text is cleaned when it is next
+  saved, but the storefront API returns stored text as it is: **a separate storefront keeps showing
+  the older text until you run `sanitize_stored_rich_text --apply`.** That rewrites it after saving
+  the original values to a file only the store can read, in the private data folder (the path is
+  printed, with a warning if that folder isn't on its own volume: then copy the file somewhere
+  safe). `sanitize_stored_rich_text --restore <file>` puts them back. YouTube, Vimeo and VideoPress
+  players are kept, but the scripts some editors added to resize them are removed: if your separate
+  storefront doesn't limit frame widths, give video frames `max-width: 100%` and
+  `aspect-ratio: 16 / 9` first, or they can be wider than a phone screen.
+- `sync_ui_string_registry`. Registers the new storefront texts.
+- `review_subscription_offers` and the **Needs review** filter in Subscriptions. Review held
+  subscriptions, fix the plan or product, then set them active again. Subscriptions moved to a plan
+  that isn't sold with their product are held at their next renewal; approve legitimate ones as
+  grandfathered.
+- `find_gift_card_value_vouchers`. Lists "Gift Card Value" vouchers (see below).
+- `find_unmatchable_voucher_restrictions`. Lists vouchers whose payment-method rule can't match.
+- `check_review_images`. Lists reviews with images that aren't store media; `--apply` sends those
+  reviews back to pending.
+- `recount_license_activations`. Run once so licence keys show the right number of devices.
+- Affiliates: `allocate_payout_commissions` (a dry run), then `--apply`. Restart your Celery workers
+  after upgrading.
+- If you use Entra single sign-on, turn on **My identity provider only issues verified email
+  addresses** (single-tenant, no guests), or make Entra send the verified-email claim. Until then
+  staff can't sign in with it. `/admin/login/?password=1` still works.
+- **Custom scripts.** Custom page scripts and custom-code widgets can now be added only by the owner,
+  and any that load libraries from jsdelivr, cdnjs or unpkg are blocked by the store's content
+  security policy. Review yours, and host the files in the media library instead.
+- **Payment providers.** **Reconfigure Credentials** used to add a second account. If you have used it,
+  open **Settings > Payment Providers** and switch off the account you no longer need. Don't delete
+  it: you need it to refund the orders paid with it.
+- **Media rules for the web server.** Installs made with our installer get them at the next start (the
+  old file is kept as `default.conf.before-spwig-media-rules`, nginx checks the result, and the change
+  is undone if it rejects it). Otherwise run `ensure_media_rules --print-snippet`, paste it inside
+  `location /media/`, reload the web server, and set `SPWIG_MEDIA_RULES_ADDED=true`. Stores whose
+  `/media/` goes through a proxy such as MinIO need the rules added by hand; the dashboard says so.
+- **Component signing key.** The private key used to sign components moves out of the public media
+  folder and is replaced at the next start. If your store ever signed or verified a component, treat the
+  old key as exposed, and send the new public key to anyone who had the old one.
+- **Customer SMS verification is off by default.** It never worked before 1.9.2 (no code was sent).
+  Turn it on in SMS settings if you want it.
+- **AI shopping.** Existing capped assistants are now refused digital products (including gift cards)
+  until you allow them, and caps must be in the store's currency. Stores that allow unverified
+  checkout should tick **Allow digital goods by default** if they sell digital goods that way.
+- Files uploaded before 1.9.2 are not cleaned again except by the commands above.
+
+### Security
+
+Fixes are grouped by area, most serious first.
+
+**Accounts and sign-in**
+
+- **Checkout guests can't be taken over.** Anyone could register or convert an account under a
+  `guest_` or walk-in name and receive the orders, vouchers and receipts meant for a customer. These
+  names are reserved, accounts with a password never receive guest orders, and guests convert only
+  through the emailed link.
+- **Single sign-on needs a verified email.** A first sign-in can no longer take over an account whose
+  address was never confirmed, and each identity links once. SSO now uses PKCE, and the owner gets a
+  **Linked Sign-ins** list to see and remove links.
+- **A password change ends every sign-in.** Storefront tokens, Merchant app and till sign-ins and
+  trusted devices all end. Disabling password sign-in or anonymising an account does the same.
+- **Storefront tokens no longer work on staff APIs,** and a staff member's storefront token acts as a
+  customer only.
+- **Sign-in attempts are limited per account.** Wrong passwords are counted per account: 10 a
+  minute and 60 an hour from one address, and 300 an hour from all addresses. Signing in correctly never
+  counts.
+- **The till asks for the second factor too.** Till sessions from before the upgrade end, and a Merchant
+  app sign-in can't be renewed through the till, nor the other way round.
+- **Manager and cashier PINs can't be guessed at speed:** 10 checks a minute and 30 wrong PINs or
+  unknown cards an hour per till account.
+- **Customer SMS codes** verify only the number they were sent to, and texts go only to the verified
+  number.
+
+**Payments and money**
+
+- **Prices and vouchers are checked when the order is placed,** not only when added to the cart. Gift
+  cards, store credit and vouchers are charged before an order counts as paid, and a voucher's rules
+  hold from applying it to placing the order.
+- **Subscriptions and memberships are granted only after a payment is on record,** and a charge whose
+  outcome is unknown is confirmed or handed to staff, never repeated blindly.
+- **Affiliate payouts can't be paid twice,** and tracking links lead only to the store or partner sites
+  you list. The anonymous conversion postback endpoint is gone.
+- **AI shopping limits are enforced at checkout,** each signed request can be used once, and a store-wide
+  daily cap is available.
+- **Licence keys** can't be activated on more devices than allowed, the public licence API no longer
+  shows device details, and activations are rate limited.
+- **Spreadsheet exports can't carry formulas.** A cell that starts like a formula gets an apostrophe in
+  front.
+
+**Till**
+
+- **Card readers.** A reader payment pays for one sale on the till it was raised for, and is
+  confirmed before the sale is paid.
+- **Customer displays** pair only with their own till, wrong pairing codes pause pairing, and a
+  signed-out or disabled till closes its display at once.
+- Gift card sales and balance checks need till permissions, and the till spends only what online
+  checkouts haven't reserved.
+
+**Email**
+
+- **Email links go only where the email pointed.** Click tracking no longer redirects to made-up
+  addresses, and links to other sites are counted only in campaigns.
+- **Confirming or unsubscribing takes a button click,** so mail scanners can't do it. Nothing is sent
+  to addresses that bounced, complained or are on the do-not-mail list.
+- **Only the owner changes email templates that carry sign-in links, invitations or keys,** how
+  transactional email and verification texts are sent, and the store's web addresses. Other staff can't
+  readdress or refill a scheduled email. Customer text can't break out of an email template.
+- **Staff can't read licence keys, reset links or confirmation tokens.** Only the owner reads the text of
+  sensitive emails and whole licence keys. Other staff see the last four characters of a key.
+- **Blog subscriptions can't be used to mail-bomb an address.** One confirmation email per address per 10
+  minutes, and 5 attempts a minute per visitor.
+
+**Storefront content**
+
+- **Formatted text staff write keeps only its formatting.** Scripts in product descriptions, blog
+  posts, text elements, form labels and announcements are removed together with their contents, and
+  text is escaped wherever scripts build markup. YouTube, Vimeo and VideoPress players are kept in a
+  sandbox and keep a 16:9 shape on store pages.
+- **Page builder writes need the CSRF token and a JSON body.** Before, another site could change a
+  published page while a merchant was signed in.
+- Search redirects and marketplace links lead only to http(s) addresses or store pages.
+- Hidden page elements stay hidden everywhere except in the page builder opened by staff.
+
+**Uploads and media**
+
+- **Uploads are checked by content everywhere.** SVGs are rebuilt by one sanitiser, and HTML and XML
+  uploads are refused. Broken images and images over 40 million pixels (16 million for customers) are
+  refused, and customer design uploads are rate limited.
+- **The web server serves media safely.** Scripts and pages under `/media/` download, and SVGs are
+  sandboxed.
+- **The component signing key moves out of public media** (see above). Developer submissions are kept
+  privately.
+- **Backups keep private uploads,** and encrypted ones keep the signing keys.
+
+**Admin permissions**
+
+- Staff views now check what the staff member may do, not only that they are staff. Subscription
+  actions, outbox emails, SMS accounts, store web addresses and similar settings are owner-only or need
+  the matching permission.
+- **Installs from source no longer run on a published secret key.** The store makes its own secret key
+  and email encryption key on first start. SSO client secrets saved in plain text are encrypted.
+
+**Outbound requests**
+
+- **Webhooks, store migrations, AI-assistant key lookups, translation and GeoIP test buttons,
+  licence providers, backups and provider components can't reach internal addresses,** including cloud
+  metadata and carrier-grade NAT. Each connection is pinned to the address that was checked, and
+  redirects aren't followed. The webhook test button shows status and timing only.
+
+**Rate limits and visitor address**
+
+- **The visitor's address is the one they can't choose.** Audit logs, allowlists and rate limits no
+  longer trust headers a visitor can send. The store's own port answers only on the server itself in
+  installs from source, and the development setup no longer opens the database and Redis to the network.
+- Address search has per-visitor and per-store limits (429 with Retry-After), so visitors can't use up
+  the store's quota. The licence API is limited to 30 requests a minute per address for activation.
+- Sign-in, PIN and SMS limits are described above.
+
+**Libraries**
+
+- **Django 5.2.20**, with the fixes Django released since 5.2.17.
+- **django-allauth 65.23.1** (from 0.63.6), the library behind sign-in, social login and 2FA. What it
+  changes for staff and customers is under "Changes in behaviour and API". It adds one database
+  migration (`mfa.0003`), applied when you upgrade. The unused `dj-rest-auth` package is removed.
+- fido2 2.3.0, msal 1.40.0 and google-api-python-client 2.204.1. The Stripe library stays at 11.6.0,
+  and Spwig now fixes the Stripe API version it talks to (`2025-02-24.acacia`, the version it already
+  used), so a later library update can't change Stripe's answers without a matching code change.
+
+**Reporting a security issue**
+
+- Reports now go to **support@spwig.com** (the old security address bounced). There is no bug bounty,
+  and we reply to new findings only. See `SECURITY.md`. Each store's `/.well-known/security.txt` names
+  the same address and links to that policy.
+
+### Fixed
+
+- **Offline till sales with tax or a voucher** are recorded again (see above), and a difference is
+  accepted and flagged for staff instead of the sale being refused.
+- **Till manual discounts** are taken off the amount charged. Before 1.9.2 they were recorded but the
+  customer paid the full price.
+- **Subscription trials are no longer charged twice.** A trial plan was charged at checkout and again
+  when the trial ended. `list_trials_charged_twice` finds the customers affected.
+- **Carrier rates are never priced at 0.** A real-time rate that couldn't be read no longer shows as free
+  shipping.
+- **Loyalty points are earned only on paid orders,** on what was paid for the goods.
+- **Points and credit expire.** Loyalty points expire per lot, only the unspent part, and referral credit
+  expires the same way. Reminders follow the same rules. Expiry starts at this upgrade.
+- **Subscription payments are handled carefully.** Retries and dunning cycles are fulfilled, a charge that
+  went through is never marked failed or repeated, no "payment failed" email is sent for a charge that
+  went through, upgrades and downgrades prorate correctly, and customers see a plain reason for a failed
+  payment instead of the provider's text.
+- **Checkout stops** when a product went off sale or the chosen shipping method no longer fits. Draft,
+  discontinued and in-store-only products can't be bought online.
+- **Gift cards** can't pay for a gift card, and orders paid in full by gift card charge it when placed.
+- **Affiliate payouts reach PayPal and Airwallex,** which always failed before. Request payouts use the
+  store currency instead of USD.
+- **Reviews.** **Auto-approve reviews** works, and editing an approved review sends it back for approval.
+  Cancelling a fixed-value loyalty redemption works and returns the credit.
+- **Customers can withdraw a pending return** and can't change one already made.
+- **SMS verification codes are sent** (none were before).
+- **Single sign-on settings save,** and Merchant app SSO can complete.
+- **Stores under a market or sub-path** (such as `/nz/` or `/shop/`) get admin access rules, hosted
+  limits and maintenance mode like any other store. A cancelled hosted store's admin shows a clear
+  page instead of looping.
+- **Page builder dialogs work again,** and reverting or syncing a page keeps who may see each element.
+- **Storefront messages from scripts** (cart, checkout, wishlist, search) use your translations
+  instead of always English.
+- **Products load much faster through the API.** Each view saved the product and searched the whole
+  cache, twice. Views are now only counted, and none is lost if several people open a product at once.
+  This concerns stores with a separate storefront.
+- **Opening a product no longer sends a webhook.** Each view through the API was reported as
+  **product.updated**.
+- **Old visitor sessions are deleted** every day when they have expired, and a storefront's own
+  server or a search engine no longer starts a new one on each product.
+- **Reconfigure Credentials changes the account.** You can renew its keys, add a webhook secret or
+  switch to live payments. Its orders, refunds and payment methods stay with it. Saved keys are not
+  shown, and empty fields keep them.
+- **Live keys are enough.** Connecting Stripe, Square or Airwallex for live payments no longer asks for
+  test keys.
+- **Webhook events Spwig doesn't need are no longer shown as failed.** Until now they also kept events
+  about subscriptions that Stripe renews by itself from being handled.
+- **Visitors don't wait for our location service.** Your store pauses for a while if the service
+  refuses or doesn't answer.
+- **The lists of products on sale and in clearance work** in the API. They always failed.
+- **The till says when there have been too many attempts** instead of retrying and using up another.
+- **Address suggestions are no longer kept by a CDN.** An error could be cached and shown to every
+  customer.
+- Licence key export, spreadsheet exports of customer totals, and the setup wizard's favicon work again.
+
+### Changes in behaviour and API
+
+- **Subscriptions can't be created through the API.** `POST /api/subscriptions/subscriptions/` always
+  answers 403 `subscription_requires_checkout`. Subscriptions start through checkout. The SDK's
+  `subscriptions.create()` and the React `useCreateSubscription` get this 403.
+- **Blog subscription verify and unsubscribe are POST requests,** and the SDK's
+  `blog.verifySubscription` must POST.
+- **Storefront tokens are refused on `/api/admin/` and `/api/pos/`.** Use the Bearer app or till sign-in.
+- **Gift Card Value vouchers are refused at checkout.** They bought gift cards and their balance was never
+  reduced. Give holders a gift card for the balance.
+- **Voucher payment-method rules** must name provider keys (`stripe`, `paypal_checkout`, ...). `card`,
+  `apple_pay` and `bank_transfer` no longer match. A voucher's minimum order counts goods only.
+- **Prices are re-checked at order time.** If a price changed since it was added to the cart, the
+  customer is asked to review the cart. Cart responses can carry `voucher_notices`.
+- **Owner-only settings:** credential email templates, how transactional email and verification texts are
+  sent, outbox editing, store web addresses, SSO links.
+- **Custom page scripts and custom-code widgets are owner-only** and load as files; CDN hosts (jsdelivr,
+  cdnjs, unpkg) are blocked in custom code.
+- **Media library file types:** jpg, png, gif, webp, avif, ico, svg, mp4, mov, webm, mkv, avi, glb, gltf
+  and hdr, checked by content. BMP, TIFF, PDF and similar now answer 400 through the API.
+- **Return requests:** customers get 405 on PUT, PATCH and DELETE, and can cancel with
+  `POST /api/return-requests/{id}/cancel/`. `merchant_notes` is no longer returned.
+- **Reviews** can't be moved to another product (400). Review images must be store media links.
+- **Licence API:** device details are limited in size and shape (400), `license_info` includes
+  `product_id`, public deactivations are capped per key per day (429), and licence webhooks are now
+  delivered. Webhook and licence webhook URLs must be public HTTPS.
+- **AI shopping:** `403 order_limit_exceeded`, `daily_limit_exceeded`, `digital_goods_not_allowed`,
+  `limit_currency_mismatch`, `store_daily_limit_exceeded`, and `409 limit_busy`. Each checkout POST
+  must be signed afresh (`401 signature already used`), a wrong Content-Digest is refused, and requests
+  with a query string must sign `@query`. Retries must be re-signed.
+- **Affiliates:** payouts are whole commissions, oldest first, and can't be edited afterwards. Mark as
+  paid is removed (create a payout instead). Partner sites must be domain names.
+- **`X-Script-Name` is no longer read.** Sub-path installs need `SUBPATH` (the installer sets it).
+- **Secret key variable:** it is `SPWIG_SECRET_KEY`. Older docs named it differently.
+- **Exports** quote text cells and neutralise formulas. The system upgrade and hotfix screens accept only
+  real version numbers.
+- **Migrations added** in several apps; going back to an earlier version needs a database restore once
+  loyalty or wallet reversals exist. Restart your Celery workers after upgrading.
+- **Sign-in (allauth 65):** turning 2FA on or off and managing recovery codes always ask for the
+  password first; having just signed in no longer counts. That page also offers "Send me a sign-in
+  code", for accounts without a password. The new-password page has a "Cancel" button. Verification
+  emails for accounts the store creates itself (not through the sign-up form) are now sent; before,
+  they never went out. A secondary address that isn't verified no longer blocks 2FA setup, but the
+  primary address must be verified.
+
 ## [1.9.1] - 2026-12-08
 
 A security release. We recommend that every store upgrades, especially stores

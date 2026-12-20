@@ -388,17 +388,30 @@ class WidgetConfigView(View):
 
     def post(self, request, widget_id):
         """Update widget configuration"""
+        from .services.custom_widgets import CUSTOM_WIDGET_TYPE, can_edit_custom_widgets
+
         widget = get_object_or_404(Widget, pk=widget_id)
+        if widget.widget_type == CUSTOM_WIDGET_TYPE and not can_edit_custom_widgets(request.user):
+            # A custom widget's code runs on the storefront: owner only.
+            return JsonResponse(
+                {"success": False, "error": "Only a superuser can change a custom widget"},
+                status=403,
+            )
 
         try:
             data = json.loads(request.body)
-            widget.config = data.get("config", {})
+            config = data.get("config", {}) if isinstance(data, dict) else None
+            if not isinstance(config, dict):
+                return JsonResponse(
+                    {"success": False, "error": "Invalid configuration"}, status=400
+                )
+            widget.config = config
             widget.save()
 
             return JsonResponse({"success": True, "message": "Widget configuration saved"})
 
-        except Exception as e:
-            return JsonResponse({"success": False, "error": str(e)}, status=400)
+        except ValueError:
+            return JsonResponse({"success": False, "error": "Invalid JSON"}, status=400)
 
     def get(self, request, widget_id):
         """Get widget configuration"""

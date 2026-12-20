@@ -1,5 +1,5 @@
 {% extends "page_builder/base.html" %}
-{% load i18n static merchant_trans %}
+{% load i18n static merchant_trans script_json %}
 
 {% block title %}{{ product.name }} - {{ site_settings.site_name|default:'Shop' }}{% endblock %}
 
@@ -55,7 +55,7 @@
 {% endblock %}
 
 <!-- Hidden variant data for JavaScript -->
-<script id="variants-data" type="application/json">{{ variants_json|safe }}</script>
+<script id="variants-data" type="application/json">{{ variants_json|script_json }}</script>
 
 {% if template_options.floating_add_to_cart and not membership_cta %}
 {% include "page_builder/product/_floating_add_to_cart.html" %}

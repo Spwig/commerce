@@ -141,13 +141,16 @@
         })
         .then(function (data) {
           if (data.success) {
-            button.innerHTML = '<i class="fas fa-check"></i> ' + (data.message || 'Sync complete!');
+            button.innerHTML =
+              '<i class="fas fa-check"></i> ' +
+              AdminUtils.escapeHtml(data.message || 'Sync complete!');
             setTimeout(function () {
               window.location.reload();
             }, 1500);
           } else {
             button.innerHTML =
-              '<i class="fas fa-exclamation-triangle"></i> ' + (data.error || 'Sync failed');
+              '<i class="fas fa-exclamation-triangle"></i> ' +
+              AdminUtils.escapeHtml(data.error || 'Sync failed');
             button.disabled = false;
             setTimeout(function () {
               button.innerHTML = origHtml;

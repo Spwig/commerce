@@ -101,8 +101,8 @@ def resolve_location(request):
     if page:
         track_page_view(request, page, source="headless")
 
-    # Get client IP for cache key. Resolution can return None when there is no
-    # valid forwarded header and no valid REMOTE_ADDR. The geo cache is keyed
+    # Get client IP for cache key. It is None when the request has no address
+    # (core.client_ip). The geo cache is keyed
     # per IP, so without one we skip the cache entirely rather than collapsing
     # every IP-less request onto a shared key (which would serve the first
     # such request's location to all the others).

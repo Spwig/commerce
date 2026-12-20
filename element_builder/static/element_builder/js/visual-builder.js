@@ -124,7 +124,7 @@
                 <div class="element-category">
                     <h4 class="element-category-title">
                         <i class="fas fa-chevron-down"></i>
-                        ${catLabel}
+                        ${AdminUtils.escapeHtml(catLabel)}
                     </h4>
                     <div class="element-category-items">
                         ${items
@@ -132,12 +132,12 @@
                             p => `
                             <div class="element-library-item"
                                  draggable="true"
-                                 data-type="${p.type}"
-                                 data-label="${p.name}"
-                                 data-icon="${p.icon}"
-                                 title="${p.description || ''}">
-                                <i class="${p.icon}"></i>
-                                <span>${p.name}</span>
+                                 data-type="${AdminUtils.escapeHtml(p.type)}"
+                                 data-label="${AdminUtils.escapeHtml(p.name)}"
+                                 data-icon="${AdminUtils.escapeHtml(p.icon)}"
+                                 title="${AdminUtils.escapeHtml(p.description || '')}">
+                                <i class="${AdminUtils.escapeHtml(p.icon)}"></i>
+                                <span>${AdminUtils.escapeHtml(p.name)}</span>
                             </div>
                         `
                           )
@@ -347,8 +347,8 @@
     dropdown.innerHTML = items
       .map(
         item => `
-            <div class="preview-item-option" data-id="${item.id}" data-label="${item.label.replace(/"/g, '&quot;')}">
-                ${item.label}
+            <div class="preview-item-option" data-id="${AdminUtils.escapeHtml(item.id)}" data-label="${AdminUtils.escapeHtml(item.label)}">
+                ${AdminUtils.escapeHtml(item.label)}
             </div>
         `
       )
@@ -371,7 +371,7 @@
     const selectedEl = document.getElementById('preview-item-selected');
     if (selectedEl) {
       selectedEl.innerHTML = `
-                <span class="selected-item-label">${item.label}</span>
+                <span class="selected-item-label">${AdminUtils.escapeHtml(item.label)}</span>
                 <button type="button" class="clear-preview-btn" title="Clear selection">
                     <i class="fas fa-times"></i>
                 </button>
@@ -1096,8 +1096,8 @@
     const header = document.createElement('div');
     header.className = 'properties-element-header';
     header.innerHTML = `
-            <i class="${elementConfig?.icon || 'fas fa-cube'}"></i>
-            <span>${elementConfig?.name || element.element_type}</span>
+            <i class="${AdminUtils.escapeHtml(elementConfig?.icon || 'fas fa-cube')}"></i>
+            <span>${AdminUtils.escapeHtml(elementConfig?.name || element.element_type)}</span>
         `;
     panel.appendChild(header);
 
@@ -1213,11 +1213,13 @@
       const fields = fieldsByGroup[group];
       if (!fields || fields.length === 0) return;
 
-      fieldOptions += `<optgroup label="${groupLabels[group] || group}">`;
+      fieldOptions += `<optgroup label="${AdminUtils.escapeHtml(groupLabels[group] || group)}">`;
       fields.forEach(field => {
         const selected = binding && binding.model_field === field.name ? 'selected' : '';
-        const title = field.description ? ` title="${field.description}"` : '';
-        fieldOptions += `<option value="${field.name}" ${selected}${title}>${field.label || field.name}</option>`;
+        const title = field.description
+          ? ` title="${AdminUtils.escapeHtml(field.description)}"`
+          : '';
+        fieldOptions += `<option value="${AdminUtils.escapeHtml(field.name)}" ${selected}${title}>${AdminUtils.escapeHtml(field.label || field.name)}</option>`;
       });
       fieldOptions += '</optgroup>';
     });
@@ -1268,7 +1270,7 @@
     return presets
       .map(
         p =>
-          `<option value="${p.slug}" ${p.slug === selectedPreset ? 'selected' : ''}>${p.name} (${p.width}x${p.height})</option>`
+          `<option value="${AdminUtils.escapeHtml(p.slug)}" ${p.slug === selectedPreset ? 'selected' : ''}>${AdminUtils.escapeHtml(p.name)} (${AdminUtils.escapeHtml(p.width)}x${AdminUtils.escapeHtml(p.height)})</option>`
       )
       .join('');
   }
@@ -1301,7 +1303,7 @@
       html += `
                 <div class="property-field">
                     <label for="prop-text">Text</label>
-                    <textarea id="prop-text" class="property-input" data-prop="text">${content.text || ''}</textarea>
+                    <textarea id="prop-text" class="property-input" data-prop="text">${AdminUtils.escapeHtml(content.text || '')}</textarea>
                 </div>
             `;
     }
@@ -1310,7 +1312,7 @@
       html += `
                 <div class="property-field">
                     <label for="prop-src">Source URL</label>
-                    <input type="text" id="prop-src" class="property-input" data-prop="src" value="${content.src || ''}">
+                    <input type="text" id="prop-src" class="property-input" data-prop="src" value="${AdminUtils.escapeHtml(content.src || '')}">
                 </div>
             `;
     }

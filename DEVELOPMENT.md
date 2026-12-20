@@ -155,7 +155,7 @@ Spwig reads a `.env` file at the repo root via `django-environ`
 (`core/settings.py`). Start from the example:
 
 ```bash
-cp .env.example .env
+cp .env.example .env && chmod 600 .env
 ```
 
 Then edit `.env`. The minimum for a working local install:
@@ -163,7 +163,7 @@ Then edit `.env`. The minimum for a working local install:
 ```dotenv
 # --- Django ---
 DEBUG=True                                   # serves static files + shows tracebacks
-DJANGO_SECRET_KEY=<paste a generated key>    # see command below
+SPWIG_SECRET_KEY=<paste a generated key>     # see command below; needed once DEBUG is off
 DJANGO_ALLOWED_HOSTS=localhost,127.0.0.1
 DJANGO_CSRF_TRUSTED_ORIGINS=http://localhost:8000,http://127.0.0.1:8000
 
@@ -194,8 +194,8 @@ EMAIL_BACKEND=django.core.mail.backends.console.EmailBackend
 Generate the two keys:
 
 ```bash
-# Django secret key
-python -c "from django.core.management.utils import get_random_secret_key; print(get_random_secret_key())"
+# Secret key
+python -c "import secrets; print(secrets.token_urlsafe(50))"
 
 # Fernet encryption key (for EMAIL_ENCRYPTION_KEY / SHIPPING_ENCRYPTION_KEY)
 python -c "from cryptography.fernet import Fernet; print(Fernet.generate_key().decode())"
@@ -205,9 +205,10 @@ python -c "from cryptography.fernet import Fernet; print(Fernet.generate_key().d
 > bootstraps a signed **Community** licence to `LICENSE_PATH`. Once a valid
 > licence file exists, `ActivationMiddleware` becomes a no-op and you skip the
 > `/activate/` redirect. Bootstrapping is non-fatal if it can't write, but a
-> local writable path gives you a clean Community edition out of the box. The
-> keys `SPWIG_SECRET_KEY` / `SPWIG_ALLOWED_HOSTS` are also accepted and take
-> precedence over the `DJANGO_*` names if you prefer them.
+> local writable path gives you a clean Community edition out of the box.
+> `SPWIG_ALLOWED_HOSTS` is also accepted and takes precedence over
+> `DJANGO_ALLOWED_HOSTS`. The older name `DJANGO_SECRET_KEY` still works when
+> `SPWIG_SECRET_KEY` is not set.
 
 ---
 
@@ -321,7 +322,8 @@ directory).
 | `redis.exceptions.ConnectionError` | Redis isn't running or `REDIS_*` are wrong. `redis-cli ping` should return `PONG`. |
 | Redirected to `/activate/` in a loop | The Community licence didn't bootstrap. Set `LICENSE_PATH` to a writable local path (§5) and run `./manage.py bootstrap_community_licence`. |
 | Static files 404 with `DEBUG=False` | Run `./manage.py collectstatic --noinput`, or set `DEBUG=True` for dev. |
-| `SECRET_KEY` insecure warning | Set `DJANGO_SECRET_KEY` in `.env` (§5). |
+| `Spwig needs a secret key of its own to run with DEBUG off` | Set `SPWIG_SECRET_KEY` in `.env` to 50+ random characters (§5), or set `DEBUG=True` for dev. |
+| `SECRET_KEY` insecure warning | Set `SPWIG_SECRET_KEY` in `.env` (§5). |
 
 ---
 

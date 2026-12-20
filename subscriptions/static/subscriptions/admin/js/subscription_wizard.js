@@ -363,10 +363,12 @@
 
     const tiersHtml = [];
     document.querySelectorAll('.tier-card').forEach(function (card) {
-      const name = card.querySelector('.tier-name').value;
-      const cycle = card.querySelector('.tier-cycle').selectedOptions[0].textContent;
+      // Form input and option text: escape before building markup.
+      const esc = AdminUtils.escapeHtml;
+      const name = esc(card.querySelector('.tier-name').value);
+      const cycle = esc(card.querySelector('.tier-cycle').selectedOptions[0].textContent);
       const interval = card.querySelector('.tier-interval').value;
-      const discountVal = card.querySelector('.tier-discount').value;
+      const discountVal = esc(card.querySelector('.tier-discount').value);
       const isDefault = card.classList.contains('default');
 
       tiersHtml.push(
@@ -378,7 +380,7 @@
             ? '<span class="review-badge review-badge-inline">' + i18n.defaultLabel + '</span>'
             : '') +
           '<div class="review-tier-detail">' +
-          (interval > 1 ? i18n.every + ' ' + interval + ' ' : '') +
+          (interval > 1 ? i18n.every + ' ' + esc(interval) + ' ' : '') +
           cycle +
           ' \u2022 ' +
           discountVal +

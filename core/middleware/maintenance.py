@@ -17,6 +17,7 @@ Bypass:
 """
 
 import logging
+import re
 
 from django.conf import settings
 from django.core.cache import cache
@@ -34,6 +35,12 @@ MAINTENANCE_CACHE_TTL = 10  # seconds
 # Payment providers try again later when they get a 503.
 STORE_PAUSED_KEY = "store_paused_for_restore"
 
+# The API and webhooks, also under a market (/nz/api/…), whose segment
+# MarketMiddleware strips only later. Any leading segment counts, because telling a
+# market from anything else needs the database; a page that merely looks like this
+# (/en/api/) is closed for the few minutes of a restore as well.
+_API_OR_WEBHOOK_RE = re.compile(r"^(?:/[^/]+)?/(?:api|webhooks)/")
+
 
 class StorePausedMiddleware(MiddlewareMixin):
     """
@@ -41,15 +48,17 @@ class StorePausedMiddleware(MiddlewareMixin):
     request that could change something.
 
     Must come before anything that uses the database, which is unreachable for up to 15
-    seconds when the restored one takes over.
+    seconds when the restored one takes over. That includes MarketMiddleware, which
+    looks market slugs up in the database, so this one recognises a market prefix on
+    the API itself rather than running after it.
     """
 
     def process_request(self, request):
         if request.path_info.startswith("/health/"):
             return None
         # GET is not safe on the API: fetching a payment can settle it.
-        could_write = request.method not in ("GET", "HEAD", "OPTIONS") or (
-            request.path_info.startswith(("/api/", "/webhooks/"))
+        could_write = request.method not in ("GET", "HEAD", "OPTIONS") or bool(
+            _API_OR_WEBHOOK_RE.match(request.path_info)
         )
         if not could_write or not cache.get(STORE_PAUSED_KEY):
             return None
@@ -182,7 +191,10 @@ class MaintenanceModeMiddleware(MiddlewareMixin):
         """
         from django.utils.translation import get_language_from_path
 
-        path = request.path
+        # Decide on path_info, the path the URL resolver routes: request.path
+        # also carries a market segment or deployment subpath (/shop/en/admin/),
+        # which would put the admin and the API behind the maintenance page.
+        path = request.path_info
 
         # Check allowed paths (also handles language-prefixed paths like /en/theme/)
         # Strip the language prefix if present, recognising prefixes exactly the

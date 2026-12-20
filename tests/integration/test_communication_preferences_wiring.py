@@ -19,10 +19,17 @@ from django.http import QueryDict
 from django.urls import reverse
 from django.utils.datastructures import MultiValueDict
 
-from accounts.models import CommunicationPreference
+from accounts.models import CommunicationPreference, CustomerProfile
 from accounts.services.preference_service import PreferenceService
 from core.models import SiteSettings
 from tests.factories import UserFactory
+
+
+def _give_verified_number(prefs, number="+12025550101"):
+    """SMS counts as verified only for the verified number on the profile, so give one."""
+    CustomerProfile.objects.update_or_create(user=prefs.user, defaults={"phone": number})
+    prefs.sms_verified_phone = number
+
 
 pytestmark = [pytest.mark.django_db, pytest.mark.integration]
 
@@ -219,6 +226,7 @@ def test_sms_blocked_until_verified_when_required(settings_row):
     assert prefs.should_send_sms("promotional_offers") is False
 
     prefs.sms_verified = True
+    _give_verified_number(prefs)
     prefs.save()
     assert prefs.should_send_sms("promotional_offers") is True
 

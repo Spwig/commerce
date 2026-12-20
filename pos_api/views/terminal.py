@@ -1,23 +1,47 @@
+from decimal import Decimal, InvalidOperation
+
 from django.utils import timezone
 from django.utils.translation import gettext_lazy as _
 from drf_spectacular.utils import OpenApiResponse, extend_schema
 from rest_framework import status
-from rest_framework.decorators import api_view, authentication_classes, permission_classes
+from rest_framework.decorators import (
+    api_view,
+    authentication_classes,
+    permission_classes,
+    throttle_classes,
+)
 from rest_framework.permissions import AllowAny
 from rest_framework.response import Response
 
 from admin_api.authentication import MobileTokenAuthentication
 from core.api.api_descriptions import TERMINAL_NOT_FOUND, VALIDATION_ERROR
+from core.api.throttling import PIN_THROTTLES
+from core.client_ip import client_ip
 from pos_api.permissions import IsStaffUser
+from pos_api.pin_limits import limit_wrong_pins
 from pos_api.serializers.terminal import POSTerminalRegisterSerializer, POSTerminalSerializer
 
 
 def _get_client_ip(request):
-    """Extract client IP from request."""
-    x_forwarded_for = request.META.get("HTTP_X_FORWARDED_FOR")
-    if x_forwarded_for:
-        return x_forwarded_for.split(",")[0].strip()
-    return request.META.get("REMOTE_ADDR")
+    """The till's IP address (core.client_ip), never one a header claims."""
+    return client_ip(request)
+
+
+def _count_from_till(value, most=100_000):
+    """A count the till reports, kept to what the audit record can hold."""
+    try:
+        return min(max(int(value), 0), most)
+    except (TypeError, ValueError, OverflowError):
+        return 0
+
+
+def _amount_from_till(value):
+    """An amount the till reports, or None if it isn't one the audit record can hold."""
+    try:
+        amount = Decimal(str(value)).quantize(Decimal("0.01"))
+    except (InvalidOperation, TypeError, ValueError):
+        return None
+    return amount if amount.is_finite() and abs(amount) < Decimal("100000000") else None
 
 
 def _log_lock_event(
@@ -45,9 +69,9 @@ def _log_lock_event(
         performed_by=performed_by_user,
         locked_by=locked_by_user,
         manager_override=manager_override,
-        failed_attempt_count=failed_count,
-        cart_item_count=cart_items,
-        cart_total=cart_total,
+        failed_attempt_count=_count_from_till(failed_count),
+        cart_item_count=_count_from_till(cart_items),
+        cart_total=_amount_from_till(cart_total),
         ip_address=_get_client_ip(request),
         unlock_method=unlock_method,
     )
@@ -421,7 +445,12 @@ def promo_slides(request):
 @authentication_classes([MobileTokenAuthentication])
 @permission_classes([IsStaffUser])
 def generate_display_pairing_code(request):
-    """Generate a new pairing code for customer display authentication."""
+    """Generate a new pairing code for customer display authentication.
+
+    The code is for the terminal the till signed in on, which its token records,
+    not for whichever terminal the X-Terminal-UUID header names: a till can pair a
+    display only to itself.
+    """
     terminal_uuid = request.headers.get("X-Terminal-UUID")
     if not terminal_uuid:
         return Response(
@@ -435,11 +464,33 @@ def generate_display_pairing_code(request):
             status=status.HTTP_400_BAD_REQUEST,
         )
 
+    from pos_app.display_access import (
+        NO_POS_ACCESS,
+        NOT_ASSIGNED,
+        SIGNED_OUT,
+        TERMINAL_GONE,
+        till_display_refusal,
+        till_terminal_uuid,
+    )
     from pos_app.models import DisplayPairingCode, POSTerminal
 
-    try:
-        terminal = POSTerminal.objects.get(uuid=terminal_uuid, is_active=True)
-    except POSTerminal.DoesNotExist:
+    signed_in_on = till_terminal_uuid(request.auth.device_id)
+    refusal = till_display_refusal(request.user, request.auth.device_id, terminal_uuid)
+    if refusal is None:
+        terminal = POSTerminal.objects.filter(uuid=signed_in_on, is_active=True).first()
+        if terminal is not None:
+            # Create a new pairing code (invalidates any existing unused codes)
+            pairing = DisplayPairingCode.create_for_terminal(terminal)
+            return Response(
+                {
+                    "success": True,
+                    "code": pairing.code,
+                    "expires_at": pairing.expires_at.isoformat(),
+                }
+            )
+        refusal = TERMINAL_GONE
+
+    if refusal == TERMINAL_GONE:
         return Response(
             {
                 "success": False,
@@ -448,15 +499,28 @@ def generate_display_pairing_code(request):
             status=status.HTTP_404_NOT_FOUND,
         )
 
-    # Create a new pairing code (invalidates any existing unused codes)
-    pairing = DisplayPairingCode.create_for_terminal(terminal)
-
+    if refusal == SIGNED_OUT:
+        message = "This till has been signed out. Sign in again to pair a customer display."
+    elif refusal == NO_POS_ACCESS:
+        message = "Your role does not have POS access."
+    elif refusal == NOT_ASSIGNED:
+        message = "You are not assigned to this terminal."
+    elif signed_in_on is None:
+        message = (
+            "This sign-in was not made on a POS terminal. "
+            "Sign in on the till to pair its customer display."
+        )
+    else:
+        message = (
+            "You are signed in on a different terminal. "
+            "Pair the customer display from the till it belongs to."
+        )
     return Response(
         {
-            "success": True,
-            "code": pairing.code,
-            "expires_at": pairing.expires_at.isoformat(),
-        }
+            "success": False,
+            "error": {"code": "TERMINAL_NOT_AUTHORIZED", "message": message},
+        },
+        status=status.HTTP_403_FORBIDDEN,
     )
 
 
@@ -537,12 +601,15 @@ def list_managers(request):
         200: OpenApiResponse(description=_("PIN verified successfully")),
         400: OpenApiResponse(description=_("Invalid PIN")),
         404: OpenApiResponse(description=TERMINAL_NOT_FOUND),
+        429: OpenApiResponse(description=_("Too many wrong PINs; try again later")),
     },
     tags=["POS - Terminal"],
 )
 @api_view(["POST"])
 @authentication_classes([MobileTokenAuthentication])
 @permission_classes([IsStaffUser])
+@throttle_classes(PIN_THROTTLES)
+@limit_wrong_pins
 def verify_unlock_pin(request):
     """Verify PIN for terminal unlock."""
     terminal_uuid = request.headers.get("X-Terminal-UUID")
@@ -811,12 +878,15 @@ def log_lock_event(request):
         200: OpenApiResponse(description=_("Card verified successfully")),
         400: OpenApiResponse(description=_("Card not recognized")),
         404: OpenApiResponse(description=TERMINAL_NOT_FOUND),
+        429: OpenApiResponse(description=_("Too many wrong PINs; try again later")),
     },
     tags=["POS - Terminal"],
 )
 @api_view(["POST"])
 @authentication_classes([MobileTokenAuthentication])
 @permission_classes([IsStaffUser])
+@throttle_classes(PIN_THROTTLES)
+@limit_wrong_pins
 def verify_unlock_card(request):
     """Verify card swipe for terminal unlock."""
     terminal_uuid = request.headers.get("X-Terminal-UUID")
@@ -860,7 +930,10 @@ def verify_unlock_card(request):
         )
 
     locked_by_user_id = request.data.get("locked_by_user_id")
-    failed_attempts = request.data.get("failed_attempts", 0)
+    try:
+        failed_attempts = int(request.data.get("failed_attempts") or 0)
+    except (TypeError, ValueError):
+        failed_attempts = 0
     cart_items = request.data.get("cart_item_count", 0)
     cart_total = request.data.get("cart_total")
     manager_override = request.data.get("manager_override", False)
@@ -968,12 +1041,15 @@ def verify_unlock_card(request):
     responses={
         200: OpenApiResponse(description=_("Card registered successfully")),
         409: OpenApiResponse(description=_("Card already registered to another user")),
+        429: OpenApiResponse(description=_("Too many wrong PINs; try again later")),
     },
     tags=["POS - Terminal"],
 )
 @api_view(["POST"])
 @authentication_classes([MobileTokenAuthentication])
 @permission_classes([IsStaffUser])
+@throttle_classes(PIN_THROTTLES)
+@limit_wrong_pins
 def register_staff_card(request):
     """Register a card for quick terminal unlock."""
     from pos_app.models import POSStaffDiscount

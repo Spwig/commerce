@@ -5,7 +5,6 @@ Provides Django admin interface for loyalty program management with comprehensiv
 search, filtering, and management capabilities.
 """
 
-import csv
 import uuid
 
 from django.contrib import admin, messages
@@ -20,6 +19,7 @@ from django.utils.html import conditional_escape, format_html
 from django.utils.safestring import mark_safe
 from django.utils.translation import gettext_lazy as _
 
+from core.spreadsheet_safety import safe_csv_writer
 from core.widgets import IconPickerWidget
 from loyalty.models import (
     LoyaltyBadge,
@@ -39,17 +39,6 @@ from loyalty.models import (
 from loyalty.services.ledger_service import LedgerService
 from loyalty.services.redemption_engine import RedemptionEngine
 from media_library.widgets import MediaLibrarySelectWidget
-
-# Characters that make a spreadsheet treat a cell as a formula.
-_CSV_FORMULA_MARKERS = ("=", "+", "-", "@")
-
-
-def _neutralize_csv_value(value):
-    """Prefix formula-leading strings so spreadsheets don't execute exported cells."""
-    if isinstance(value, str) and value[:1] in _CSV_FORMULA_MARKERS:
-        return "'" + value
-    return value
-
 
 # ============================================
 # Inline Admin Classes
@@ -380,7 +369,7 @@ class LoyaltyMemberAdmin(admin.ModelAdmin):
         response = HttpResponse(content_type="text/csv")
         response["Content-Disposition"] = 'attachment; filename="loyalty_members_export.csv"'
 
-        writer = csv.writer(response)
+        writer = safe_csv_writer(response)
         writer.writerow(
             [
                 "Member ID",
@@ -410,10 +399,8 @@ class LoyaltyMemberAdmin(admin.ModelAdmin):
                 [
                     member.id,
                     str(member.uuid),
-                    _neutralize_csv_value(
-                        member.customer.get_full_name() or member.customer.username
-                    ),
-                    _neutralize_csv_value(member.customer.email),
+                    member.customer.get_full_name() or member.customer.username,
+                    member.customer.email,
                     member.current_tier.name if member.current_tier else "",
                     _("Active") if member.is_active else _("Inactive"),
                     member.enrolled_at.strftime("%Y-%m-%d %H:%M:%S") if member.enrolled_at else "",
@@ -1565,7 +1552,9 @@ class LoyaltyRedemptionAdmin(admin.ModelAdmin):
             # Route through the service so spent points are refunded, limited
             # reward inventory is restored, and any issued benefit is revoked —
             # directly flipping status leaves all of that inconsistent.
-            success, message = engine.cancel_redemption(redemption, reason="Cancelled by admin")
+            success, message = engine.cancel_redemption(
+                redemption, reason="Cancelled by admin", cancelled_by=request.user
+            )
             if success:
                 cancelled += 1
             else:
@@ -1677,6 +1666,15 @@ class LoyaltyCampaignAdmin(admin.ModelAdmin):
         if not change:
             obj.created_by = request.user
         super().save_model(request, obj, form, change)
+
+    def render_change_form(self, request, context, *args, **kwargs):
+        # The emails a campaign may send, for the email action's picker
+        from loyalty.campaign_emails import campaign_email_template_choices
+
+        context["campaign_email_templates"] = [
+            {"value": value, "label": label} for value, label in campaign_email_template_choices()
+        ]
+        return super().render_change_form(request, context, *args, **kwargs)
 
     def trigger_event_display(self, obj):
         """Display trigger event with badge styling"""

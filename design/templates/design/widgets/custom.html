@@ -1,17 +1,16 @@
-{% load i18n %}
-{# Custom widget - renders raw content with optional wrapper #}
+{% load i18n style_css %}
+{# Custom widget - the owner's HTML, with an optional wrapper. Only a superuser can create or edit one. #}
 <div class="widget-custom {{ widget.css_classes }}" {% if config.id %}id="{{ config.id }}"{% endif %}>
     {{ content|safe }}
 </div>
 
-{% if config.javascript %}
-<script nonce="{{ request.csp_nonce }}">
-    {{ config.javascript|safe }}
-</script>
+{# The widget's script is served as a file: no inline script on the page. #}
+{% if custom_script_url %}
+<script src="{{ custom_script_url }}"></script>
 {% endif %}
 
 {% if widget.custom_css %}
 <style>
-    {{ widget.custom_css|safe }}
+    {{ widget.custom_css|style_css }}
 </style>
 {% endif %}

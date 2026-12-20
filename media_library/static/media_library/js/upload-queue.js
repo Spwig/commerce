@@ -152,7 +152,7 @@ class UploadQueueManager {
             <div class="queue-item-info">
                 <span class="queue-item-icon">${icon}</span>
                 <div class="queue-item-details">
-                    <div class="queue-item-name">${this.truncateFilename(item.file.name, 30)}</div>
+                    <div class="queue-item-name"></div>
                     <div class="queue-item-size">${this.formatFileSize(item.file.size)}</div>
                 </div>
             </div>
@@ -166,6 +166,12 @@ class UploadQueueManager {
                 <button class="queue-item-cancel" title="Cancel">×</button>
             </div>
         `;
+
+    // The file name is the uploader's own text: set it as text, not markup.
+    element.querySelector('.queue-item-name').textContent = this.truncateFilename(
+      item.file.name,
+      30
+    );
 
     // Add cancel handler
     element.querySelector('.queue-item-cancel').addEventListener('click', () => {

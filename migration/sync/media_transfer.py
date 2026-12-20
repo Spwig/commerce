@@ -8,6 +8,7 @@ Works with both local filesystem and S3/MinIO storage backends.
 
 import hashlib
 import logging
+import posixpath
 
 from django.core.files.base import ContentFile
 from django.core.files.storage import default_storage
@@ -100,9 +101,35 @@ def stream_media_file(file_field):
         raise
 
 
+# Where synced media may be written, relative to MEDIA_ROOT.
+IMPORT_MEDIA_PREFIXES = ("synced_media/", "media_library/")
+
+
+def safe_import_path(target_path):
+    """Normalise ``target_path`` and check it stays in a media folder for synced files.
+
+    Returns the normalised relative path, or None: absolute paths, "..", backslashes
+    and folders other than IMPORT_MEDIA_PREFIXES are refused.
+    """
+    if not target_path or "\\" in target_path or "\x00" in target_path:
+        return None
+    if target_path.startswith("/") or posixpath.isabs(target_path):
+        return None
+    normalised = posixpath.normpath(target_path)
+    if normalised.startswith("../") or normalised == ".." or "/../" in f"/{normalised}/":
+        return None
+    if not normalised.startswith(IMPORT_MEDIA_PREFIXES):
+        return None
+    return normalised
+
+
 def import_media_file(file_content, target_path, expected_checksum=None):
     """
     Save a downloaded media file to the target storage.
+
+    The path must stay inside a folder for synced media (see safe_import_path),
+    and the file must be a type the media library accepts, checked by content;
+    it is saved under the detected type's extension (an SVG sanitised).
 
     Args:
         file_content: bytes or file-like object
@@ -112,22 +139,29 @@ def import_media_file(file_content, target_path, expected_checksum=None):
     Returns:
         dict: {success, saved_path, error}
     """
+    from media_library.upload_validation import InvalidMedia, check_media_content
+
     try:
+        normalised = safe_import_path(target_path)
+        if normalised is None:
+            return {
+                "success": False,
+                "saved_path": None,
+                "error": f"Target path not allowed: {target_path!r}",
+            }
+
         if isinstance(file_content, bytes):
-            content_file = ContentFile(file_content)
+            data = file_content
         else:
-            content_file = file_content
+            data = (
+                b"".join(file_content.chunks())
+                if hasattr(file_content, "chunks")
+                else file_content.read()
+            )
 
         # Verify checksum if provided
         if expected_checksum:
-            if isinstance(file_content, bytes):
-                actual_checksum = hashlib.md5(file_content).hexdigest()
-            else:
-                hasher = hashlib.md5()
-                for chunk in file_content.chunks():
-                    hasher.update(chunk)
-                actual_checksum = hasher.hexdigest()
-
+            actual_checksum = hashlib.md5(data).hexdigest()
             if actual_checksum != expected_checksum:
                 return {
                     "success": False,
@@ -135,8 +169,15 @@ def import_media_file(file_content, target_path, expected_checksum=None):
                     "error": f"Checksum mismatch: expected {expected_checksum}, got {actual_checksum}",
                 }
 
+        try:
+            name, data, _mime_type = check_media_content(data, posixpath.basename(normalised))
+        except InvalidMedia as exc:
+            return {"success": False, "saved_path": None, "error": str(exc)}
+
         # Save using Django's storage API (works for local and S3)
-        saved_path = default_storage.save(target_path, content_file)
+        saved_path = default_storage.save(
+            posixpath.join(posixpath.dirname(normalised), name), ContentFile(data)
+        )
 
         return {
             "success": True,

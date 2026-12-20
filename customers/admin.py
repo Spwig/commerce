@@ -1,5 +1,3 @@
-import csv
-
 from django.contrib import admin, messages
 from django.contrib.auth import get_user_model
 from django.db.models import Q
@@ -11,6 +9,7 @@ from django.utils.translation import gettext_lazy as _
 
 from accounts.models import CustomerProfile
 from core.admin_mixins import MoneyFieldCurrencyMixin
+from core.spreadsheet_safety import safe_csv_writer
 from core.utils import get_default_currency
 from custom_fields.mixins import CustomFieldsAdminMixin
 
@@ -221,6 +220,7 @@ class EnhancedCustomerProfileAdmin(CustomFieldsAdminMixin, admin.ModelAdmin):
         from django.conf import settings as django_settings
         from django.contrib.sites.models import Site
 
+        from accounts.services.guest_accounts import is_guest_account
         from accounts.services.guest_links import guest_path
 
         try:
@@ -236,7 +236,7 @@ class EnhancedCustomerProfileAdmin(CustomFieldsAdminMixin, admin.ModelAdmin):
 
         for profile in queryset:
             user = profile.user
-            if not user.username.startswith("guest_"):
+            if not is_guest_account(user):
                 skipped_count += 1
                 continue
 
@@ -564,7 +564,7 @@ class EnhancedCustomerProfileAdmin(CustomFieldsAdminMixin, admin.ModelAdmin):
         response = HttpResponse(content_type="text/csv")
         response["Content-Disposition"] = 'attachment; filename="customers_export.csv"'
 
-        writer = csv.writer(response)
+        writer = safe_csv_writer(response)
         writer.writerow(
             [
                 str(_("Username")),

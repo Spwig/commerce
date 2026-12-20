@@ -2,12 +2,27 @@
 (function () {
   'use strict';
 
+  // Rows hold whatever customers typed. A cell that starts like a formula (= + - @, or a
+  // tab or line break) runs as one when the file is opened in a spreadsheet, so it gets an
+  // apostrophe in front, as in the store's other exports. Plain numbers such as "-12.50" or
+  // "-1,234.50" stay numbers (the same rule as the server). Every cell is quoted, so a ";"
+  // inside a value can't start a new cell either.
+  const PLAIN_NUMBER = /^[+-]?(?:[0-9]{1,3}(?:,[0-9]{3})+|[0-9]+)(?:\.[0-9]+)?$/;
+  const FORMULA_START = /^\s*[=+\-@]|^[\t\r\n]/;
+
+  function csvCell(text) {
+    if (FORMULA_START.test(text) && !PLAIN_NUMBER.test(text)) {
+      text = "'" + text;
+    }
+    return '"' + text.replace(/"/g, '""') + '"';
+  }
+
   function exportTable() {
     const table = document.getElementById('dataTable');
     if (!table) return;
     let csv = '';
     const headers = Array.from(table.querySelectorAll('thead th')).map(function (th) {
-      return th.textContent;
+      return csvCell(th.textContent);
     });
     csv += headers.join(',') + '\n';
     const rows = table.querySelectorAll('tbody tr');
@@ -15,10 +30,7 @@
       const cells = Array.from(row.querySelectorAll('td')).map(function (td) {
         let text = td.textContent.trim();
         if (text === 'NULL') text = '';
-        if (text.indexOf(',') !== -1 || text.indexOf('"') !== -1) {
-          text = '"' + text.replace(/"/g, '""') + '"';
-        }
-        return text;
+        return csvCell(text);
       });
       csv += cells.join(',') + '\n';
     });

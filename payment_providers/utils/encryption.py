@@ -49,12 +49,13 @@ def _get_multi_fernet() -> MultiFernet:
     return MultiFernet([Fernet(_derive_fernet_key(secret_key)) for secret_key in secret_keys])
 
 
-def encrypt_credentials(credentials: dict[str, Any]) -> dict[str, Any]:
+def encrypt_credentials(credentials: dict[str, Any], secret_fields=()) -> dict[str, Any]:
     """
     Encrypt credential dictionary for storage.
 
     Args:
         credentials: Plain credential dictionary
+        secret_fields: Names of fields to encrypt besides those whose name gives them away
 
     Returns:
         Dictionary with encrypted values:
@@ -69,7 +70,7 @@ def encrypt_credentials(credentials: dict[str, Any]) -> dict[str, Any]:
     for key, value in credentials.items():
         # Determine if field should be encrypted (secret fields)
         # For now, encrypt all string values that look like secrets
-        if isinstance(value, str) and len(value) > 0 and _is_secret_field(key):
+        if isinstance(value, str) and value and (key in secret_fields or is_secret_field(key)):
             encrypted_value = fernet.encrypt(value.encode()).decode()
             encrypted[key] = {"encrypted": True, "value": encrypted_value}
         else:
@@ -108,7 +109,7 @@ def decrypt_credentials(encrypted_credentials: dict[str, Any]) -> dict[str, Any]
     return decrypted
 
 
-def _is_secret_field(field_name: str) -> bool:
+def is_secret_field(field_name: str) -> bool:
     """
     Determine if a field should be encrypted based on its name.
 
@@ -151,7 +152,7 @@ def redact_credentials(credentials: dict[str, Any]) -> dict[str, Any]:
     redacted = {}
 
     for key, value in credentials.items():
-        if isinstance(value, str) and _is_secret_field(key):
+        if isinstance(value, str) and is_secret_field(key):
             # Show first 3 and last 3 characters
             if len(value) > 6:
                 redacted[key] = f"{value[:3]}***{value[-3:]}"

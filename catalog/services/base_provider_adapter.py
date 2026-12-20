@@ -9,6 +9,9 @@ from abc import ABC, abstractmethod
 
 logger = logging.getLogger(__name__)
 
+# The largest reply read from a licence provider's API.
+PROVIDER_RESPONSE_MAX_BYTES = 10 * 1024 * 1024
+
 
 class BaseLicenseProviderAdapter(ABC):
     """
@@ -167,6 +170,8 @@ class BaseLicenseProviderAdapter(ABC):
         """
         import requests
 
+        from core.outbound_http import fetch_public_url
+
         url = f"{self.api_endpoint.rstrip('/')}/{endpoint.lstrip('/')}"
 
         # Build headers with authentication
@@ -178,8 +183,20 @@ class BaseLicenseProviderAdapter(ABC):
             request_headers.update(headers)
 
         try:
-            response = requests.request(
-                method=method, url=url, json=data, headers=request_headers, timeout=30
+            # The API endpoint is configured by staff: public addresses only,
+            # pinned to the checked address, each redirect hop checked again.
+            # Redirects are followed only within the same host: the request
+            # carries the provider's credentials (often a custom header such
+            # as X-API-Key, which requests does not strip on a host change).
+            response = fetch_public_url(
+                method,
+                url,
+                timeout=30,
+                max_bytes=PROVIDER_RESPONSE_MAX_BYTES,
+                max_redirects=3,
+                same_host_redirects=True,
+                json=data,
+                headers=request_headers,
             )
 
             response.raise_for_status()

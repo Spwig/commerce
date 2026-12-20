@@ -255,7 +255,7 @@
         sel.dataset.attributeSlug = attr.slug;
         const placeholder = document.createElement('option');
         placeholder.value = '';
-        placeholder.textContent = '\u2014 Choose ' + escapeHtml(attr.name) + ' \u2014';
+        placeholder.textContent = '\u2014 Choose ' + attr.name + ' \u2014';
         sel.appendChild(placeholder);
         attr.values.forEach(function (val) {
           const opt = document.createElement('option');
@@ -617,10 +617,15 @@
     return symbols[code] || code + ' ';
   }
 
+  // Safe in text and in quoted attribute values (escapes quotes too).
   function escapeHtml(str) {
-    const div = document.createElement('div');
-    div.textContent = str;
-    return div.innerHTML;
+    if (str === null || str === undefined) return '';
+    return String(str)
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;')
+      .replace(/'/g, '&#39;');
   }
 
   // Initialize on DOM ready

@@ -7,6 +7,7 @@ Provides SMS/WhatsApp provider accounts, message templates, and delivery trackin
 import re
 
 from django.contrib.sites.models import Site
+from django.core.exceptions import PermissionDenied
 from django.db import models
 from django.utils import timezone
 from django.utils.translation import gettext_lazy as _
@@ -122,7 +123,41 @@ class SMSProviderAccount(models.Model):
             pass
         return self.provider_key
 
+    OWNER_ONLY_TRANSPORT_ERROR = _(
+        "Only the store owner can change how verification codes and the store's other texts "
+        "are sent, or make an account the default for them."
+    )
+
+    # Who is saving the account, when a person is: set by the views that change accounts,
+    # for the owner-only check and the audit log (see services.account_transport)
+    changed_by = None
+
     def save(self, *args, **kwargs):
+        """Save the account, keeping one default per channel.
+
+        Only the owner changes how the store's texts (verification codes among them) are
+        sent: a save by someone else (``changed_by``) that would is refused, and every such
+        change is recorded and the owner told (see ``sms_system.services.account_transport``).
+        """
+        from sms_system.services import account_transport
+
+        update_fields = kwargs.get("update_fields")
+        checks_transport = update_fields is None or bool(
+            {"component", *account_transport.TRANSPORT_FIELDS} & set(update_fields)
+        )
+        before = account_transport.stored_transport(self) if checks_transport else None
+        if (
+            checks_transport
+            and self.changed_by is not None
+            and not account_transport.may_change_transport(self.changed_by, before, self)
+        ):
+            raise PermissionDenied(self.OWNER_ONLY_TRANSPORT_ERROR)
+        recorded = (
+            account_transport.should_record_transport_change(before, self)
+            if checks_transport
+            else []
+        )
+
         # Ensure only one default per type
         if self.is_default_sms:
             SMSProviderAccount.objects.filter(
@@ -137,6 +172,11 @@ class SMSProviderAccount(models.Model):
             ).exclude(pk=self.pk).update(is_default_whatsapp=False)
 
         super().save(*args, **kwargs)
+
+        if recorded:
+            account_transport.record_transport_change(
+                self, recorded, user=self.changed_by, before=before
+            )
 
     def get_credentials(self):
         """Get decrypted credentials as dict."""
@@ -214,6 +254,26 @@ class SMSProviderAccount(models.Model):
             is_active=True,
             is_default_whatsapp=True,
         ).first()
+
+
+# Template types that carry a code or link someone could act on: only the owner changes them
+OWNER_ONLY_TEMPLATE_TYPES = frozenset({"verification_code", "password_reset"})
+
+# Message types known to carry no code. A text of any other type is masked for staff.
+CODE_FREE_MESSAGE_TYPES = frozenset(
+    {
+        "pos_receipt",
+        "order_confirmation",
+        "shipping_update",
+        "delivery_notification",
+        "marketing",
+    }
+)
+
+
+def message_carries_code(message_type) -> bool:
+    """Whether a text of this type may carry a sign-in or verification code."""
+    return (message_type or "") not in CODE_FREE_MESSAGE_TYPES
 
 
 class SMSTemplate(models.Model):
@@ -355,6 +415,12 @@ class SMSOutbox(models.Model):
         default=0,
         verbose_name=_("Retry Count"),
     )
+    # Decided when the text is sent: staff other than the owner never see its digits
+    carries_code = models.BooleanField(
+        default=True,
+        verbose_name=_("carries a code"),
+        help_text=_("Whether this text may carry a sign-in or verification code"),
+    )
     created_at = models.DateTimeField(auto_now_add=True)
     queued_at = models.DateTimeField(
         null=True,
@@ -385,9 +451,10 @@ class SMSOutbox(models.Model):
     @property
     def message_without_codes(self):
         """The message as staff may see it, with sign-in and verification codes masked."""
-        carries_code = self.template is None or self.template.template_type in (
-            "password_reset",
-            "verification_code",
+        # Decided when the text was sent. A text linked to a template that isn't a code
+        # template carries none.
+        carries_code = self.carries_code and (
+            self.template is None or self.template.template_type in OWNER_ONLY_TEMPLATE_TYPES
         )
         return re.sub(r"\d{4,8}", "••••", self.message) if carries_code else self.message
 

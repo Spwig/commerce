@@ -6,6 +6,10 @@ There is one cookie and one validator. The storefront 2FA step
 and ``MFAEnforcementMiddleware`` all go through this module, so trust set on one
 path is honoured on the others, and revocation (password change, 2FA removal,
 the staff-profile revoke buttons) applies everywhere.
+
+The Merchant app's sign-in (``admin_api.views.auth``) trusts a device by its
+app device id instead of a cookie, through ``trusted_app_device`` and
+``trust_app_device`` below, under the same store setting and duration.
 """
 
 import logging
@@ -74,3 +78,41 @@ def is_trusted_device(request, user):
     if not enabled:
         return False
     return TrustedDevice.validate_web_token(user, raw_token) is not None
+
+
+def trusted_app_device(user, device_id):
+    """
+    Return the ``TrustedDevice`` that lets this Merchant app device skip 2FA, or ``None``.
+
+    Always ``None`` when the merchant has trusted devices turned off, even for a
+    device trusted before.
+    """
+    from core.models import TrustedDevice
+
+    if not device_id or user is None or not getattr(user, "pk", None):
+        return None
+    enabled, _days = _trust_settings()
+    if not enabled:
+        return None
+    return TrustedDevice.is_device_trusted(user, device_id)
+
+
+def trust_app_device(user, device_id, device_name="", ip_address=None):
+    """
+    Trust a Merchant app device for ``user``'s 2FA for the store's trusted-device period.
+
+    Returns the ``TrustedDevice``, or ``None`` when the merchant has trusted
+    devices turned off.
+    """
+    from core.models import TrustedDevice
+
+    enabled, duration_days = _trust_settings()
+    if not enabled:
+        return None
+    return TrustedDevice.trust_device(
+        user=user,
+        device_id=device_id,
+        device_name=device_name,
+        ip_address=ip_address,
+        trust_days=duration_days,
+    )

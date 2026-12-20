@@ -22,6 +22,7 @@ from core.api.api_descriptions import (
     STAFF_ACCESS_REQUIRED,
 )
 from core.api.authentication import HeadlessAPIMixin
+from core.client_ip import client_ip
 from staff_roles.permissions import category_access_permission
 
 from .models import Form, FormField, FormResponse
@@ -379,11 +380,9 @@ class FormSubmitView(HeadlessAPIMixin, APIView):
 
     def get_client_ip(self, request):
         """Get client IP address from request"""
-        # Use the proxy-aware helper so a spoofed X-Forwarded-For can't poison
-        # the stored IP (it skips private/invalid hops).
-        from geoip.utils.ip_utils import get_client_ip as _trusted_client_ip
-
-        return _trusted_client_ip(request)
+        # The visitor's address (core.client_ip): a spoofed X-Forwarded-For
+        # can't poison the stored IP.
+        return client_ip(request)
 
 
 class SavePartialView(HeadlessAPIMixin, APIView):
@@ -510,11 +509,9 @@ class SavePartialView(HeadlessAPIMixin, APIView):
         )
 
     def get_client_ip(self, request):
-        # Use the proxy-aware helper so a spoofed X-Forwarded-For can't poison
-        # the stored IP (it skips private/invalid hops).
-        from geoip.utils.ip_utils import get_client_ip as _trusted_client_ip
-
-        return _trusted_client_ip(request)
+        # The visitor's address (core.client_ip): a spoofed X-Forwarded-For
+        # can't poison the stored IP.
+        return client_ip(request)
 
 
 class FileUploadView(HeadlessAPIMixin, APIView):

@@ -100,6 +100,8 @@ Use the date range selector in the top-right to switch between **Last 7 days**, 
 
 Click **Export CSV** to download the channel breakdown for the currently selected model and date range — useful for pulling numbers into a spreadsheet or sharing with a partner agency.
 
+> **Opening exports safely:** Text in an exported CSV that starts with `=`, `+`, `-` or `@` gets an apostrophe in front of it, so a spreadsheet never runs it as a formula. You may see a leading `'` on such cells. Numbers, prices and dates are not changed.
+
 ## How touches get recorded
 
 Spwig automatically captures a touch whenever a visitor arrives at your store carrying a recognizable source signal, and only when the visitor has given **Analytics** consent in your store's cookie banner (if you don't run a consent banner, tracking is on by default, as your store's own policy dictates). This keeps revenue attribution on the same privacy footing as the rest of your storefront's analytics.

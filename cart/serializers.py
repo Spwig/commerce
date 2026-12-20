@@ -199,14 +199,17 @@ class CartItemSerializer(serializers.ModelSerializer):
         """
         Recurring per-cycle unit price for subscription lines.
 
-        The stored unit_price already carries the tier-discounted recurring
-        price (see CartService.add_item), so the storefront can render
-        "<price> / <interval>" from these two fields without any client-side
-        money maths.
+        The stored unit_price carries the tier-discounted recurring price (see
+        CartService.add_item), except on a line priced for a trial: that costs
+        the trial price now, and this is what each cycle costs once the trial
+        ends. The storefront renders "<price> / <interval>" from these two
+        fields without any client-side money maths.
         """
         if not obj.is_subscription:
             return None
-        amount = obj.unit_price
+        from subscriptions.trials import recurring_unit_price
+
+        amount = recurring_unit_price(obj)
         return str(amount.amount) if hasattr(amount, "amount") else str(amount)
 
     # IDs are both read+write: clients send them when adding to cart, and the
@@ -330,72 +333,6 @@ class CartItemSerializer(serializers.ModelSerializer):
             "sku",
             "currency",
         ]
-
-    def validate(self, data):
-        """Validate subscription-related data"""
-        is_subscription = data.get("is_subscription", False)
-        subscription_plan_id = data.get("subscription_plan_id")
-        payment_token_id = data.get("payment_token_id")
-
-        if is_subscription:
-            if not subscription_plan_id:
-                raise serializers.ValidationError(
-                    {
-                        "subscription_plan_id": "Subscription plan is required when is_subscription is True"
-                    }
-                )
-            if not payment_token_id:
-                raise serializers.ValidationError(
-                    {"payment_token_id": "Payment token is required for subscription purchases"}
-                )
-
-            # Verify subscription plan exists
-            from subscriptions.models import SubscriptionPlan
-
-            try:
-                plan = SubscriptionPlan.objects.get(plan_id=subscription_plan_id, is_active=True)
-                data["subscription_plan"] = plan
-            except SubscriptionPlan.DoesNotExist:
-                raise serializers.ValidationError(
-                    {"subscription_plan_id": "Invalid or inactive subscription plan"}
-                )
-
-            # Verify payment token exists and belongs to user
-            from subscriptions.models import PaymentToken
-
-            try:
-                token = PaymentToken.objects.get(
-                    token_id=payment_token_id, user=self.context["request"].user, is_active=True
-                )
-                data["payment_token"] = token
-            except PaymentToken.DoesNotExist:
-                raise serializers.ValidationError(
-                    {"payment_token_id": "Invalid or inactive payment token"}
-                )
-
-            # Verify pricing tier (optional — falls back to plan default)
-            pricing_tier_id = data.get("pricing_tier_id")
-            if pricing_tier_id:
-                from subscriptions.models import PlanPricingTier
-
-                try:
-                    tier = PlanPricingTier.objects.get(tier_id=pricing_tier_id, plan=plan)
-                    data["pricing_tier"] = tier
-                except PlanPricingTier.DoesNotExist:
-                    raise serializers.ValidationError(
-                        {
-                            "pricing_tier_id": "Pricing tier not found or does not belong to selected plan"
-                        }
-                    )
-            else:
-                tier = plan.get_default_tier()
-                if not tier:
-                    raise serializers.ValidationError(
-                        {"pricing_tier_id": "No pricing tier available for this plan"}
-                    )
-                data["pricing_tier"] = tier
-
-        return data
 
 
 class CartAppliedVoucherSerializer(serializers.ModelSerializer):
@@ -833,44 +770,59 @@ class AddToCartSerializer(serializers.Serializer):
                     }
                 )
 
-            # Validate product supports subscriptions
-            from catalog.models import SUBSCRIBABLE_PRODUCT_TYPES, Product
+            from catalog.models import Product
 
             try:
                 product = Product.objects.get(id=data["product_id"])
             except Product.DoesNotExist:
                 raise serializers.ValidationError({"product_id": _("Product not found")})
 
-            if not product.is_subscription_enabled:
+            # The product must be sold as a subscription, with this plan (shared with
+            # plan changes, so neither can pair a dear plan with a cheap product), and
+            # customers only get plans the store shows them
+            from catalog.models import ProductVariant
+            from staff_roles.permissions import staff_has_category
+            from subscriptions.models import PlanPricingTier, SubscriptionPlan
+            from subscriptions.offers import PlanNotOffered, ensure_plan_offered
+
+            plan = SubscriptionPlan.objects.filter(plan_id=data["subscription_plan_id"]).first()
+            # The tier asked for, or else the plan's default (falls back if none is given)
+            pricing_tier_id = data.get("pricing_tier_id")
+            if pricing_tier_id:
+                tier = PlanPricingTier.objects.filter(tier_id=pricing_tier_id).first()
+            else:
+                tier = plan.get_default_tier() if plan else None
+            variant_id = data.get("variant_id")
+            variant = ProductVariant.objects.filter(pk=variant_id).first() if variant_id else None
+            if variant_id and variant is None:
                 raise serializers.ValidationError(
-                    {"is_subscription": _("This product does not support subscriptions")}
+                    {"variant_id": _("This product variant is not available")}
                 )
-
-            # Defence in depth against the product-type gate on Product.clean():
-            # never let an unsupported type reach the recurring-billing path.
-            if product.product_type not in SUBSCRIBABLE_PRODUCT_TYPES:
-                raise serializers.ValidationError(
-                    {"is_subscription": _("This product type cannot be sold as a subscription")}
-                )
-
-            # Validate plan exists, is active, and is linked to this product
-            from subscriptions.models import SubscriptionPlan
-
+            unlisted_ok = staff_has_category(request.user, "payments", level="full")
             try:
-                plan = SubscriptionPlan.objects.get(
-                    plan_id=data["subscription_plan_id"], is_active=True
+                ensure_plan_offered(
+                    product,
+                    plan,
+                    tier=tier,
+                    tier_required=bool(pricing_tier_id),
+                    variant=variant,
+                    unlisted_ok=unlisted_ok,
                 )
-            except SubscriptionPlan.DoesNotExist:
+            except PlanNotOffered as e:
+                field = {
+                    "product": "is_subscription",
+                    "plan": "subscription_plan_id",
+                    "tier": "pricing_tier_id",
+                    "variant": "variant_id",
+                }[e.field]
+                raise serializers.ValidationError({field: e.message})
+            if tier is None:
                 raise serializers.ValidationError(
-                    {"subscription_plan_id": _("Invalid or inactive subscription plan")}
-                )
-
-            if not product.subscription_plans.filter(plan_id=plan.plan_id).exists():
-                raise serializers.ValidationError(
-                    {"subscription_plan_id": _("This plan is not available for this product")}
+                    {"pricing_tier_id": _("No pricing tier available for this plan")}
                 )
 
             data["subscription_plan"] = plan
+            data["pricing_tier"] = tier
 
             # Payment token is OPTIONAL at add-to-cart. A shopper browsing a
             # product has no saved card yet; the reusable PaymentToken is minted
@@ -890,30 +842,6 @@ class AddToCartSerializer(serializers.Serializer):
                     raise serializers.ValidationError(
                         {"payment_token_id": _("Invalid or inactive payment token")}
                     )
-
-            # Validate pricing tier (optional — falls back to plan default)
-            pricing_tier_id = data.get("pricing_tier_id")
-            if pricing_tier_id:
-                from subscriptions.models import PlanPricingTier
-
-                try:
-                    tier = PlanPricingTier.objects.get(tier_id=pricing_tier_id, plan=plan)
-                    data["pricing_tier"] = tier
-                except PlanPricingTier.DoesNotExist:
-                    raise serializers.ValidationError(
-                        {
-                            "pricing_tier_id": _(
-                                "Pricing tier not found or does not belong to selected plan"
-                            )
-                        }
-                    )
-            else:
-                tier = plan.get_default_tier()
-                if not tier:
-                    raise serializers.ValidationError(
-                        {"pricing_tier_id": _("No pricing tier available for this plan")}
-                    )
-                data["pricing_tier"] = tier
 
         return data
 
@@ -1072,12 +1000,30 @@ class ShippingMethodSerializer(serializers.ModelSerializer):
         # Kept for backward compatibility
         return self.get_final_cost(obj)
 
+    @staticmethod
+    def _calculation(obj, cart, address, user):
+        """The method's shipping calculation, or None for a carrier method with no rate."""
+        from shipping.services import ShippingRuleService
+        from shipping.services.carrier_rates import CarrierRateUnavailable
+
+        try:
+            return ShippingRuleService.calculate_shipping_for_cart(
+                cart=cart, shipping_method=obj, address=address, user=user
+            )
+        except CarrierRateUnavailable:
+            return None
+
     def get_base_cost(self, obj) -> float | None:
         """Get base shipping cost before rules"""
+        from shipping.services.carrier_rates import CarrierRateUnavailable
+
         cart = self.context.get("cart")
         address = self.context.get("address")
         if cart:
-            return float(obj.calculate_cost(cart, address))
+            try:
+                return float(obj.calculate_cost(cart, address))
+            except CarrierRateUnavailable:
+                return None
         return None
 
     def get_final_cost(self, obj) -> float | None:
@@ -1089,11 +1035,9 @@ class ShippingMethodSerializer(serializers.ModelSerializer):
         if not cart:
             return None
 
-        from shipping.services import ShippingRuleService
-
-        calculation = ShippingRuleService.calculate_shipping_for_cart(
-            cart=cart, shipping_method=obj, address=address, user=user
-        )
+        calculation = self._calculation(obj, cart, address, user)
+        if calculation is None:
+            return None
 
         return float(calculation["final_cost"].amount)
 
@@ -1106,11 +1050,9 @@ class ShippingMethodSerializer(serializers.ModelSerializer):
         if not cart:
             return []
 
-        from shipping.services import ShippingRuleService
-
-        calculation = ShippingRuleService.calculate_shipping_for_cart(
-            cart=cart, shipping_method=obj, address=address, user=user
-        )
+        calculation = self._calculation(obj, cart, address, user)
+        if calculation is None:
+            return []
 
         return [
             {
@@ -1130,11 +1072,9 @@ class ShippingMethodSerializer(serializers.ModelSerializer):
         if not cart:
             return None
 
-        from shipping.services import ShippingRuleService
-
-        calculation = ShippingRuleService.calculate_shipping_for_cart(
-            cart=cart, shipping_method=obj, address=address, user=user
-        )
+        calculation = self._calculation(obj, cart, address, user)
+        if calculation is None:
+            return None
 
         return float(calculation["total_discount"].amount)
 
@@ -1147,11 +1087,9 @@ class ShippingMethodSerializer(serializers.ModelSerializer):
         if not cart:
             return None
 
-        from shipping.services import ShippingRuleService
-
-        calculation = ShippingRuleService.calculate_shipping_for_cart(
-            cart=cart, shipping_method=obj, address=address, user=user
-        )
+        calculation = self._calculation(obj, cart, address, user)
+        if calculation is None:
+            return None
 
         return float(calculation["total_surcharge"].amount)
 
@@ -1163,13 +1101,16 @@ class ShippingMethodSerializer(serializers.ModelSerializer):
         if not cart:
             return None
 
-        cart_available, _ = obj.is_available_for_cart(cart)
+        cart_available, _ = obj.is_available_for_cart(cart, address=address)
         if not cart_available:
             return False
 
         if address:
             # This now includes Phase 2 zone checking
             address_available, _ = obj.is_available_for_address(address)
+            if address_available and obj.method_type == "real_time":
+                # Not offered without a carrier rate for the cart
+                return self.get_final_cost(obj) is not None
             return address_available
 
         return True
@@ -1516,6 +1457,16 @@ def validate_lenient_phone(value: str) -> str:
     return phone
 
 
+def _validate_country(value):
+    """A checkout country as an ISO code. Names and three-letter codes are mapped."""
+    from core.utils.countries import country_code
+
+    code = country_code(value)
+    if not code:
+        raise serializers.ValidationError(_("Please choose a country from the list."))
+    return code
+
+
 class SetShippingAddressSerializer(serializers.Serializer):
     """Serializer for setting shipping address during checkout"""
 
@@ -1534,6 +1485,9 @@ class SetShippingAddressSerializer(serializers.Serializer):
 
     def validate_phone(self, value):
         return validate_lenient_phone(value)
+
+    def validate_country(self, value):
+        return _validate_country(value)
 
     def validate(self, data):
         """Ensure either address_id or full address is provided.
@@ -1585,6 +1539,9 @@ class SetBillingAddressSerializer(serializers.Serializer):
 
     def validate_phone(self, value):
         return validate_lenient_phone(value)
+
+    def validate_country(self, value):
+        return _validate_country(value)
 
     def validate(self, data):
         if not data.get("same_as_shipping", True) and not data.get("address_id"):

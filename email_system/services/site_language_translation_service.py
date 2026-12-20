@@ -7,6 +7,8 @@ import logging
 
 from django.conf import settings
 
+from email_system.confidential import CREDENTIAL_TEMPLATE_TYPES
+
 logger = logging.getLogger(__name__)
 
 
@@ -75,11 +77,17 @@ class SiteLanguageTranslationService:
             }
 
         # Check if base templates already exist for this language
-        existing_count = EmailTemplate.objects.filter(
-            language_code=target_language, is_system=True
-        ).count()
+        existing_count = (
+            EmailTemplate.objects.filter(
+                language_code=target_language,
+                is_system=True,
+                template_type__in=self.TEMPLATE_TYPES,
+            )
+            .exclude(template_type__in=CREDENTIAL_TEMPLATE_TYPES)
+            .count()
+        )
 
-        if existing_count >= len(self.TEMPLATE_TYPES):
+        if existing_count >= len(set(self.TEMPLATE_TYPES) - CREDENTIAL_TEMPLATE_TYPES):
             logger.info(
                 f"Base templates already exist for {target_language} "
                 f"({existing_count} templates). Skipping auto-translation."
@@ -94,9 +102,11 @@ class SiteLanguageTranslationService:
             }
 
         # Get all English base templates
+        # Not the templates whose emails carry credentials: a change of the site language
+        # may be made by staff, and those are the owner's to translate
         base_templates = EmailTemplate.objects.filter(
             language_code="en", is_system=True, template_type__in=self.TEMPLATE_TYPES
-        )
+        ).exclude(template_type__in=CREDENTIAL_TEMPLATE_TYPES)
 
         if not base_templates.exists():
             return {

@@ -12,10 +12,177 @@ from djmoney.models.fields import MoneyField
 from djmoney.money import Money
 
 from core.utils.codes import generate_unique_code
+from core.utils.countries import country_code
 
 logger = logging.getLogger(__name__)
 
 User = get_user_model()
+
+# An order the customer paid for: it took their money, even if it went back later
+PAID_PAYMENT_STATUSES = ("paid", "partially_paid", "partially_refunded", "refunded")
+
+# Payment provider names merchants type that are not the provider's own key or name
+PAYMENT_METHOD_ALIASES = {"paypal": "paypal checkout"}
+
+# Restrictions about who the customer is, rather than about the order
+CUSTOMER_RESTRICTIONS = ("user_group", "user_email_domain")
+
+GIFT_CARD_VALUE_REFUSAL = _(
+    "This gift card code can't be used at checkout. Please contact the store about its balance."
+)
+
+# Why a voucher is refused when the reason would tell something about someone:
+# whether an email address has paid here, or how often a code was used with it
+NOT_FOR_THIS_ORDER = _("This voucher can't be used on this order.")
+
+
+def store_now():
+    """The date and time where the store is, in the time zone set in Site Settings."""
+    from zoneinfo import ZoneInfo
+
+    from core.models import SiteSettings
+
+    try:
+        zone = ZoneInfo(SiteSettings.get_settings().default_timezone or "UTC")
+    except (KeyError, ValueError):
+        zone = ZoneInfo("UTC")
+    return timezone.localtime(timezone.now(), zone)
+
+
+def payment_method_names(provider_account=None, method_type=""):
+    """
+    Every name a payment-method restriction may give for how an order is paid.
+
+    The provider's key ("paypal_checkout"), its name ("PayPal Checkout") and the
+    store's own name for the connection, plus the type of payment when one is
+    known after paying ("card").
+    """
+    names = [method_type]
+    if provider_account is not None:
+        component = provider_account.component
+        names += [component.slug, component.name, provider_account.display_name]
+    return [name for name in names if name]
+
+
+def _payment_method_key(value) -> str:
+    """Compare loosely: "PayPal Checkout", "paypal_checkout" and "paypal" are one provider."""
+    key = " ".join(str(value or "").lower().replace("_", " ").replace("-", " ").split())
+    return PAYMENT_METHOD_ALIASES.get(key, key)
+
+
+def payment_method_matches(value, names) -> bool:
+    """
+    Say whether a payment-method restriction value names one of ``names``.
+
+    The one comparison for payment methods: checkout uses it on the names of the
+    provider paying, and the admin warning on the names of every provider the
+    store has, so the two can't disagree.
+    """
+    return _payment_method_key(value) in {_payment_method_key(name) for name in names if name}
+
+
+def _signed_in_account(user) -> bool:
+    """A customer's own account: signed in, not the guest record checkout makes."""
+    return bool(
+        user is not None
+        and getattr(user, "is_authenticated", False)
+        and not str(getattr(user, "username", "")).startswith("guest_")
+    )
+
+
+def _email_is_theirs(user) -> bool:
+    """
+    Whether a user's email is proven to be theirs: an account's confirmed address,
+    or the guest record's own, which is nothing but that address.
+    """
+    if not _signed_in_account(user):
+        return user is not None and str(getattr(user, "username", "")).startswith("guest_")
+    from accounts.services.email_ownership import owns_email
+
+    return owns_email(user)
+
+
+def _verified_emails(user) -> list[str]:
+    """The addresses an account has verified, none for a guest."""
+    if not _signed_in_account(user):
+        return []
+    from allauth.account.models import EmailAddress
+
+    return list(
+        EmailAddress.objects.filter(user=user, verified=True).values_list("email", flat=True)
+    )
+
+
+WEEKDAYS = ("monday", "tuesday", "wednesday", "thursday", "friday", "saturday", "sunday")
+
+
+def parse_restriction_values(raw) -> list[str]:
+    """The values of a restriction: a JSON list, or comma-separated. Always text, never empty."""
+    text = str(raw or "")
+    if text.lstrip().startswith("["):
+        try:
+            parsed = json.loads(text)
+        except json.JSONDecodeError:
+            parsed = None
+        if isinstance(parsed, list):
+            return [
+                str(value).strip()
+                for value in parsed
+                if not isinstance(value, dict | list) and str(value).strip()
+            ]
+    return [value.strip() for value in text.split(",") if value.strip()]
+
+
+def _time_window(value):
+    """The (start, end) of "09:00-17:00", or None when it isn't one."""
+    from datetime import time
+
+    parts = value.split("-")
+    if len(parts) != 2:
+        return None
+    try:
+        start_h, start_m = map(int, parts[0].strip().split(":"))
+        end_h, end_m = map(int, parts[1].strip().split(":"))
+        return time(start_h, start_m), time(end_h, end_m)
+    except (TypeError, ValueError):
+        return None
+
+
+def validate_restriction_value(restriction_type, raw):
+    """
+    Refuse a restriction value checkout could not read.
+
+    Raises:
+        ValidationError: on the restriction_value field, saying what is wrong.
+    """
+    from django.core.exceptions import ValidationError
+
+    def refuse(message):
+        raise ValidationError({"restriction_value": message})
+
+    text = str(raw or "").strip()
+    if text.startswith("["):
+        try:
+            parsed = json.loads(text)
+        except json.JSONDecodeError:
+            parsed = None
+        if not isinstance(parsed, list) or any(isinstance(v, dict | list) for v in parsed):
+            refuse(_("Write the values as a JSON list of text, or separate them with commas."))
+    values = parse_restriction_values(text)
+    if not values:
+        refuse(_("Give at least one value."))
+    if restriction_type == "time_of_day":
+        bad = [value for value in values if _time_window(value) is None]
+        if bad:
+            refuse(_("Write each time as 09:00-17:00: %(values)s") % {"values": ", ".join(bad)})
+    elif restriction_type == "day_of_week":
+        bad = [value for value in values if value.lower() not in WEEKDAYS]
+        if bad:
+            refuse(_("Not a day of the week: %(values)s") % {"values": ", ".join(bad)})
+    elif restriction_type == "shipping_country":
+        bad = [value for value in values if not country_code(value)]
+        if bad:
+            refuse(_("Not a country: %(values)s") % {"values": ", ".join(bad)})
 
 
 class VoucherCode(models.Model):
@@ -283,27 +450,38 @@ class VoucherCode(models.Model):
             own_uses: Uses held by the cart's own order that is not paid yet. They don't
                 count against it. See Cart.voucher_uses_held.
         """
-        if not self.is_active:
+        if self.date_problem() is not None:
             return False
+
+        # Check usage limits
+        return not (self.max_uses_total and self.current_uses - own_uses >= self.max_uses_total)
+
+    def date_problem(self):
+        """
+        Say why this voucher can't be used today, or None when it can.
+
+        Switched off, not started yet, past its end date, or past its days valid.
+        """
+        if not self.is_active:
+            return _("This voucher is no longer active.")
 
         now = timezone.now()
 
         # Check start date
         if self.start_date and now < self.start_date:
-            return False
+            return _("This voucher can't be used yet.")
 
         # Check end date
         if self.end_date and now > self.end_date:
-            return False
+            return _("This voucher has expired.")
 
         # Check days_valid (days from creation)
         if self.days_valid and self.created_at:
             expiry = self.created_at + timedelta(days=self.days_valid)
             if now > expiry:
-                return False
+                return _("This voucher has expired.")
 
-        # Check usage limits
-        return not (self.max_uses_total and self.current_uses - own_uses >= self.max_uses_total)
+        return None
 
     @property
     def is_gift_card(self):
@@ -319,9 +497,15 @@ class VoucherCode(models.Model):
 
     @staticmethod
     def _same_customer(user):
-        """Match rows of this user, and of a guest who ordered with the same email."""
+        """
+        Match rows of this user, and of a guest who ordered with the same email.
+
+        Only for an email that is the customer's: an account's address once they
+        have confirmed it, or the guest record's own. Anyone can open an account
+        with someone else's address, and must not learn what that person used.
+        """
         match = models.Q(user=user)
-        if user.email:
+        if user.email and _email_is_theirs(user):
             match |= models.Q(user__email__iexact=user.email)
         return match
 
@@ -329,15 +513,42 @@ class VoucherCode(models.Model):
         """Count how often this customer has used the code, signed in or as a guest."""
         return self.uses.filter(self._same_customer(user)).count()
 
-    def can_be_used_by_customer(self, user, order_total=None, context=None, own_uses=0):
+    def count_uses_for_order(self, user, email=""):
+        """
+        Count the uses that stand against an order being placed.
+
+        The customer's own, and every use made with the order's email or the
+        account's, confirmed or not: a code used as a guest must not be used again
+        by opening an account with the same address. Only checkout and staff ask
+        this, and checkout refuses without saying why (see count_uses_by for what a
+        customer may be told).
+        """
+        match = models.Q(user=user) if user is not None else models.Q(pk__in=[])
+        for address in {a.lower() for a in (email, getattr(user, "email", "")) if a}:
+            match |= models.Q(user__email__iexact=address) | models.Q(order__email__iexact=address)
+        return self.uses.filter(match).count()
+
+    def can_be_used_by_customer(
+        self,
+        user,
+        order_total=None,
+        context=None,
+        own_uses=0,
+        cart=None,
+        others=None,
+        currency=None,
+    ):
         """
         Check if customer can use this voucher.
 
         Args:
             user: The user attempting to use the voucher
-            order_total: Optional Money object for min_order_value check
-            context: Optional dict for restriction evaluation (shipping_country, payment_method, etc.)
+            order_total: Optional Money object for min_order_value check, when there is no cart
+            context: What is known about the order, see check_rules
             own_uses: See is_usable
+            cart: The cart it would go on, see check_rules
+            others: The vouchers it would be combined with, see check_rules
+            currency: The order's currency when there is no cart, see check_rules
 
         Returns:
             tuple: (bool, str) - (can_use, message)
@@ -345,65 +556,198 @@ class VoucherCode(models.Model):
         if not self.is_usable(own_uses):
             return False, _("Voucher is not valid")
 
-        # A guest (user=None or AnonymousUser) has no identity to check
-        # per-customer rules against. Callers must not skip this method for
-        # guests — treat "no identity" as failing any rule that needs one,
-        # rather than as passing it.
-        is_identified = bool(user is not None and getattr(user, "is_authenticated", False))
-
-        # Check recipient binding. A code earned by a specific customer
-        # (loyalty redemption, referral reward) must not be usable by whoever
-        # else learns the string — max_uses_total=1 alone would make it
-        # first-come-first-served, so the earner can lose their own reward.
-        if self.issued_to_id is not None:
-            if not is_identified or user.pk != self.issued_to_id:
-                return False, _("This voucher was issued to a different customer")
-
-        # Check first-time customer restriction
-        if self.first_time_customers_only and (
-            is_identified
-            and hasattr(user, "orders")
-            and user.orders.model.objects.filter(
-                self._same_customer(user), status="delivered"
-            ).exists()
-        ):
-            return False, _("This voucher is only for first-time customers")
+        reason = self.check_rules(
+            cart=cart,
+            customer=user,
+            context=context,
+            order_total=order_total,
+            others=others,
+            currency=currency,
+        )
+        if reason:
+            return False, reason
 
         # Check per-customer usage limit. Only meaningful for an identified
         # customer — VoucherUsage rows for guests carry user=None, so counting
-        # them would pool every guest together.
+        # them would pool every guest together. Checkout counts again, guests
+        # included, when the use is recorded.
+        is_identified = bool(user is not None and getattr(user, "is_authenticated", False))
         if self.max_uses_per_customer and is_identified:
             if self.count_uses_by(user) - own_uses >= self.max_uses_per_customer:
                 return False, _("You have reached the usage limit for this voucher")
 
-        # Check minimum order value
-        if order_total is not None and self.min_order_value:
-            if order_total < self.min_order_value:
-                return False, _("Order total does not meet the minimum required for this voucher")
-
-        # Evaluate advanced restrictions.
-        #
-        # NOTE: these are only evaluated when the caller supplies `context`.
-        # Cart apply, the order-apply util, the order admin form and the voucher
-        # API all currently pass none, so shipping-country, payment-method,
-        # day-of-week, time-of-day, user-group and email-domain restrictions are
-        # NOT enforced on those paths. Do not describe this method as enforcing
-        # "all" restrictions without also passing context — see the callers.
-        if context is not None:
-            ctx = dict(context)
-            ctx.setdefault("user", user)
-            for restriction in self.restrictions.all():
-                if not restriction.evaluate(ctx):
-                    return False, _("This voucher cannot be used due to restrictions")
-        elif self.restrictions.exists():
-            logger.warning(
-                "Voucher %s has %d restriction(s) that were not evaluated: caller "
-                "passed no context. Restriction rules are unenforced on this path.",
-                self.code,
-                self.restrictions.count(),
-            )
-
         return True, _("Valid")
+
+    def check_rules(
+        self,
+        cart=None,
+        customer=None,
+        context=None,
+        others=None,
+        order_total=None,
+        check_customer=True,
+        currency=None,
+        placed_order=None,
+    ):
+        """
+        Say why this voucher can't be used on an order, or None when it can.
+
+        Every rule except whether it is still valid and how often it has been used:
+        the currency it was issued in, who it was issued to, first orders only, the
+        minimum order, combining with other vouchers or with sale items, and the
+        restrictions set in the admin. Applying a voucher, changing the cart and
+        placing the order all ask this, so a cart can't keep a voucher it no longer
+        qualifies for.
+
+        A restriction is checked only when what it needs is known: the shipping
+        country, the payment method or the email. Until then it is skipped. Placing
+        the order passes all of them, so nothing is skipped there.
+
+        Args:
+            cart: The cart it goes on. Gives the currency, the total and the sale items.
+            customer: The user, or None or an anonymous user for a guest. A guest
+                fails the rules that need to know who they are.
+            context: What is known about the order: "shipping_country",
+                "payment_method" (a name or a list of names, see
+                payment_method_names), "email", and "customer_known" once who the
+                customer is can no longer change (see VoucherRestriction.can_evaluate).
+            others: The vouchers it would be combined with. Defaults to the others on
+                the cart.
+            order_total: Money to hold against the minimum order when there is no cart.
+            check_customer: False to leave out the rules about who the customer is.
+                Nothing about that changes when a cart changes.
+            currency: The order's currency when there is no cart (staff editing an
+                order). The cart's otherwise.
+            placed_order: The order being placed, when it exists already. It does not
+                make its own customer a returning one (the till makes its orders paid).
+        """
+        ctx = dict(context or {})
+        identified = bool(customer is not None and getattr(customer, "is_authenticated", False))
+
+        # A "Gift Card Value" voucher is not stored value: its balance was never
+        # debited, it came off gift cards in the cart too, and nothing gave it back
+        # on a refund, so one code paid for any number of orders. Gift cards are sold
+        # and redeemed as gift cards (catalog.GiftCard). See the command
+        # find_gift_card_value_vouchers to find any still issued.
+        if self.discount_type == "gift_card":
+            return GIFT_CARD_VALUE_REFUSAL
+
+        # Vouchers and gift cards are only redeemable in the currency they
+        # were issued in — no cross-currency conversion, by design.
+        if cart is not None:
+            currency = str(cart.effective_currency)
+        if currency and self.currency and self.currency != str(currency):
+            return _("This voucher can only be used for orders in %(currency)s.") % {
+                "currency": self.currency
+            }
+
+        if check_customer:
+            # A code earned by a specific customer (loyalty redemption, referral
+            # reward) must not be usable by whoever else learns the string —
+            # max_uses_total=1 alone would make it first-come-first-served, so
+            # the earner can lose their own reward.
+            if self.issued_to_id is not None and (
+                not identified or customer.pk != self.issued_to_id
+            ):
+                return _("This voucher was issued to a different customer")
+
+            if self.first_time_customers_only:
+                if ctx.get("customer_known"):
+                    # Placing the order (or staff editing one): the account and the
+                    # order's email. Refused without saying why, so placing an order
+                    # can't be used to learn whether an address has paid here.
+                    if self._has_paid_order(
+                        customer if identified else None, ctx.get("email"), exclude=placed_order
+                    ):
+                        return NOT_FOR_THIS_ORDER
+                elif identified and self._has_paid_order(
+                    customer, None, by_email=False, exclude=placed_order
+                ):
+                    # Before that, only the signed-in account's own orders: never an
+                    # email typed at checkout, which anyone can type.
+                    return _("This voucher is only for first-time customers")
+
+        # The goods the voucher could take something off: not gift cards, which are
+        # money, and not sale items when it leaves those out
+        total = cart.voucher_goods_total(self) if cart is not None else order_total
+        if total is not None and self.min_order_value and total < self.min_order_value:
+            from core.utils.currency_helpers import format_money
+
+            return _("This voucher needs a minimum order of %(amount)s.") % {
+                "amount": format_money(
+                    self.min_order_value.amount, str(self.min_order_value.currency)
+                )
+            }
+
+        if others is None:
+            others = (
+                [applied.voucher for applied in cart.applied_vouchers.select_related("voucher")]
+                if cart is not None
+                else []
+            )
+        others = [other for other in others if other.pk != self.pk]
+        if others and self.cannot_combine_with_other_vouchers:
+            return _("This voucher cannot be combined with other vouchers")
+        for other in others:
+            if other.cannot_combine_with_other_vouchers:
+                return _("This voucher cannot be combined with %(code)s.") % {"code": other.code}
+
+        if cart is not None and self.cannot_combine_with_sale_items:
+            if any(item.savings > Money(0, item.savings.currency) for item in cart.items.all()):
+                return _("This voucher cannot be used with sale items")
+
+        if check_customer:
+            ctx.setdefault("user", customer if identified else None)
+        else:
+            ctx.pop("user", None)
+            ctx.pop("email", None)
+            ctx.pop("customer_known", None)
+        for restriction in self.restrictions.all():
+            if not check_customer and restriction.restriction_type in CUSTOMER_RESTRICTIONS:
+                continue
+            try:
+                passes = not restriction.can_evaluate(ctx) or restriction.evaluate(ctx)
+            except Exception:
+                # A value saved before it was checked: refuse this voucher, never
+                # fail the cart or the sign-in it is checked on
+                logger.exception(
+                    "Voucher %s restriction %s could not be checked", self.code, restriction.pk
+                )
+                passes = False
+            if not passes:
+                return restriction.refusal(ctx)
+
+        return None
+
+    @staticmethod
+    def _has_paid_order(user, email, by_email=True, exclude=None):
+        """
+        Whether this customer, or anyone ordering with this email, has paid for an order.
+
+        ``by_email=False`` looks at the account's own orders only.
+        ``exclude``: an order not to count, the one being placed.
+        """
+        from orders.models import Order
+
+        matches = []
+        emails = (
+            {address.lower() for address in (email, getattr(user, "email", "")) if address}
+            if by_email
+            else set()
+        )
+        if user is not None:
+            matches.append(models.Q(user=user))
+        for address in emails:
+            matches.append(models.Q(user__email__iexact=address) | models.Q(email__iexact=address))
+        if not matches:
+            return False
+        match = matches[0]
+        for other in matches[1:]:
+            match |= other
+        orders = Order.objects.filter(match, payment_status__in=PAID_PAYMENT_STATUSES)
+        if exclude is not None:
+            orders = orders.exclude(pk=exclude.pk)
+        return orders.exists()
 
     def calculate_discount(self, cart_total, eligible_amount=None, own_uses=0):
         """Calculate discount amount for given cart total. ``own_uses``: see is_usable."""
@@ -426,9 +770,10 @@ class VoucherCode(models.Model):
             return min(fixed_discount, base_amount)
 
         elif self.discount_type == "gift_card":
-            # Gift card discount cannot exceed balance or cart total
+            # Never more than the balance, nor than the goods it may come off: the
+            # eligible amount leaves out gift cards. (check_rules refuses this type.)
             if self.gift_card_balance:
-                return min(self.gift_card_balance, cart_total)
+                return min(self.gift_card_balance, base_amount)
             return Money(0, cart_total.currency)
 
         from core.utils import get_default_currency
@@ -503,69 +848,114 @@ class VoucherRestriction(models.Model):
     def __str__(self):
         return f"{self.voucher.code} - {self.restriction_type}"
 
+    def values(self) -> list[str]:
+        """The values the merchant gave: a JSON list, or comma-separated. Always text."""
+        return parse_restriction_values(self.restriction_value)
+
+    def clean(self):
+        super().clean()
+        validate_restriction_value(self.restriction_type, self.restriction_value)
+
+    def can_evaluate(self, context) -> bool:
+        """
+        Say whether ``context`` holds what this restriction is checked against.
+
+        The day and time are always known. The rest come with the order: who the
+        customer is, the shipping country and the payment method. Once the order
+        is known in full ("customer_known" in the context: placing it, or staff
+        editing one) who the customer is is known too, even when it is nobody: a
+        guest or an order without an account fails a restriction to some groups.
+        """
+        if self.restriction_type in ("day_of_week", "time_of_day"):
+            return True
+        user = context.get("user")
+        identified = bool(user is not None and getattr(user, "is_authenticated", False))
+        known = identified or bool(context.get("customer_known"))
+        if self.restriction_type == "user_group":
+            return known
+        if self.restriction_type == "user_email_domain":
+            # Needs a signed-in account; without one it fails, and says so
+            return True
+        return context.get(self.restriction_type) is not None
+
+    def refusal(self, context=None):
+        """What a customer is told when this restriction keeps a voucher off their order."""
+        if self.restriction_type == "user_email_domain" and self.is_inclusive:
+            if not _signed_in_account((context or {}).get("user")):
+                return _("Sign in to use this voucher.")
+        if self.restriction_type == "shipping_country":
+            return _("This voucher cannot be used due to restrictions on the delivery country.")
+        if self.restriction_type == "payment_method":
+            return _("This voucher cannot be used due to restrictions on the payment method.")
+        if self.restriction_type in ("day_of_week", "time_of_day"):
+            return _("This voucher cannot be used due to restrictions on the day or time.")
+        return _("This voucher cannot be used due to restrictions on who can use it.")
+
     def evaluate(self, context):
         """
         Evaluate this restriction against the given context.
 
         Args:
-            context: dict with keys like 'user', 'shipping_country', 'payment_method',
-                     'current_time', 'current_day'
+            context: dict with keys like 'user', 'email', 'shipping_country',
+                     'payment_method' (a name or a list of names),
+                     'current_time', 'current_day'. The day and time default to the
+                     store's, in the time zone set in Site Settings.
 
         Returns:
             bool: True if the restriction passes (voucher can be used)
         """
-        try:
-            values = (
-                json.loads(self.restriction_value)
-                if self.restriction_value.startswith("[")
-                else [v.strip() for v in self.restriction_value.split(",")]
-            )
-        except (json.JSONDecodeError, AttributeError):
-            values = [v.strip() for v in self.restriction_value.split(",")]
-
+        values = self.values()
         match = False
 
         if self.restriction_type == "user_group":
+            # Only a customer's own account is in a group. The guest record checkout
+            # finds by email belongs to whoever types that email.
             user = context.get("user")
-            if user and hasattr(user, "groups"):
+            if _signed_in_account(user):
                 user_groups = set(user.groups.values_list("name", flat=True))
                 match = bool(user_groups & set(values))
 
         elif self.restriction_type == "user_email_domain":
+            # Only a verified address proves someone is at a domain: anyone can type
+            # one at checkout or put one on an account. So "only these domains" is met
+            # only by a signed-in account with a verified address there. "Not these
+            # domains" bars any address the customer has given, verified or not.
             user = context.get("user")
-            if user and hasattr(user, "email") and user.email:
-                domain = user.email.split("@")[-1].lower()
-                match = domain in [v.lower() for v in values]
+            emails = set(_verified_emails(user))
+            if not self.is_inclusive:
+                emails |= {getattr(user, "email", "") if user else "", context.get("email") or ""}
+            domains = {v.lower() for v in values}
+            match = any(email.split("@")[-1].lower() in domains for email in emails if email)
 
         elif self.restriction_type == "shipping_country":
-            country = context.get("shipping_country", "")
-            match = country.upper() in [v.upper() for v in values]
+            # A country may be stored or typed as a code or as a name
+            country = country_code(context.get("shipping_country"))
+            if not country:
+                # Not a country this can recognise: refused whichever way the rule
+                # goes, or "USA" would pass a rule barring the US
+                return False
+            match = country in {country_code(v) for v in values}
 
         elif self.restriction_type == "payment_method":
-            method = context.get("payment_method", "")
-            match = method.lower() in [v.lower() for v in values]
+            # The names of how the order is paid; see payment_method_names
+            methods = context.get("payment_method") or ""
+            if isinstance(methods, str):
+                methods = [methods]
+            match = any(payment_method_matches(value, methods) for value in values)
 
         elif self.restriction_type == "day_of_week":
-            current_day = context.get("current_day") or timezone.now().strftime("%A")
+            # The store's day, not the server's
+            current_day = context.get("current_day") or store_now().strftime("%A")
             match = current_day.lower() in [v.lower() for v in values]
 
         elif self.restriction_type == "time_of_day":
-            current_time = context.get("current_time") or timezone.now().time()
+            # The store's clock, not the server's: "09:00-17:00" means opening hours
+            current_time = context.get("current_time") or store_now().time()
             for value in values:
-                parts = value.split("-")
-                if len(parts) == 2:
-                    try:
-                        from datetime import time as dt_time
-
-                        start_h, start_m = map(int, parts[0].strip().split(":"))
-                        end_h, end_m = map(int, parts[1].strip().split(":"))
-                        start = dt_time(start_h, start_m)
-                        end = dt_time(end_h, end_m)
-                        if start <= current_time <= end:
-                            match = True
-                            break
-                    except (ValueError, IndexError):
-                        continue
+                window = _time_window(value)
+                if window and window[0] <= current_time <= window[1]:
+                    match = True
+                    break
 
         # is_inclusive=True means must match; is_inclusive=False means must NOT match
         return match if self.is_inclusive else not match

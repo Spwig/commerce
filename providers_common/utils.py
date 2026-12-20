@@ -226,19 +226,38 @@ def validate_credential_fields(credential_schema, post_data):
     return credentials, errors
 
 
+ENVIRONMENT_PREFIXES = ("test_", "live_")
+
+
+def credential_environment(field_name):
+    """Return "test_" or "live_" for a key of one environment, and "" for any other field."""
+    if field_name == "test_mode":
+        return ""
+    return next((prefix for prefix in ENVIRONMENT_PREFIXES if field_name.startswith(prefix)), "")
+
+
+def is_credential_needed(credential_schema, field_name):
+    """Whether a field has to be filled in whenever its environment is used.
+
+    Manifests mark the test keys as required and the live keys as optional, because an account
+    can start with test keys only. With live payments, the same live keys are needed.
+    """
+    prefix = credential_environment(field_name)
+    if not prefix:
+        return credential_schema[field_name].get("required", False)
+    name = field_name.removeprefix(prefix)
+    return any(
+        credential_schema.get(other + name, {}).get("required", False)
+        for other in ENVIRONMENT_PREFIXES
+    )
+
+
 def validate_dual_environment_credentials(credential_schema, post_data):
     """
-    Validate dual-environment credentials (test + live in single account).
+    Validate credentials of an account that can hold test keys and live keys.
 
-    This function validates payment provider credentials that support both test
-    and production environments in a single account. It ensures:
-    - At least one complete credential set exists (test or live)
-    - All required fields for the active environment are provided
-    - Basic validation rules (type, length) are enforced
-
-    The active environment is determined by the test_mode field. When test_mode=True,
-    test credentials (test_* fields) are validated. When test_mode=False, live
-    credentials (live_* fields) are validated.
+    Only the environment that is switched on has to be complete: test keys in test mode, live
+    keys otherwise. Fields that belong to neither follow their own rules.
 
     Args:
         credential_schema: dict from manifest's 'credential_schema' key.
@@ -248,41 +267,26 @@ def validate_dual_environment_credentials(credential_schema, post_data):
     Returns:
         tuple of (cleaned_credentials: dict, errors: list[str])
     """
-    # First, run basic validation for all fields (handles type conversion, etc.)
-    credentials, basic_errors = validate_credential_fields(credential_schema, post_data)
-    errors = list(basic_errors)
+    # Types and lengths for every field. Which keys are required depends on the mode, below.
+    schema = {
+        name: {**config, "required": False} if credential_environment(name) else config
+        for name, config in credential_schema.items()
+    }
+    credentials, errors = validate_credential_fields(schema, post_data)
 
-    # Determine active environment
     test_mode = credentials.get("test_mode", True)
     active_prefix = "test_" if test_mode else "live_"
     mode_name = "test" if test_mode else "production"
 
-    # Find all required fields for the active environment
-    active_required_fields = []
     for field_name, field_config in credential_schema.items():
-        # Skip test_mode itself and fields from other environment
-        if field_name == "test_mode":
+        if credential_environment(field_name) != active_prefix:
             continue
-        if not field_name.startswith(active_prefix):
+        if credentials.get(field_name) or not is_credential_needed(credential_schema, field_name):
             continue
-        if field_config.get("required", False):
-            active_required_fields.append(field_name)
-
-    # Validate that all required fields for active environment are provided
-    for field_name in active_required_fields:
-        value = (
-            credentials.get(field_name, "").strip()
-            if isinstance(credentials.get(field_name), str)
-            else credentials.get(field_name)
+        field_label = field_config.get("label") or field_config.get("title", field_name)
+        errors.append(
+            _("%(field)s is required when in %(mode)s mode.")
+            % {"field": field_label, "mode": mode_name}
         )
-        if not value:
-            # Get field label for error message
-            field_label = credential_schema[field_name].get("label") or credential_schema[
-                field_name
-            ].get("title", field_name)
-            errors.append(
-                _("%(field)s is required when in %(mode)s mode.")
-                % {"field": field_label, "mode": mode_name}
-            )
 
     return credentials, errors

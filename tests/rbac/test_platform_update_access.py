@@ -177,9 +177,12 @@ UPDATE_SERVER_PAGES = ["changelist", "add", "change"]
 
 
 @pytest.fixture
-def update_server(db):
+def update_server(db, settings):
+    # Outside development the address comes from this setting, never the admin.
+    settings.UPGRADE_SERVER_URL = "https://updates.example.com"
     UpdateServerConfig.objects.all().delete()
-    return UpdateServerConfig.objects.create(server_url="https://updates.example.com")
+    # pk 1: the singleton row UpdateServerConfig.get_instance() reads.
+    return UpdateServerConfig.objects.create(pk=1, server_url="https://updates.example.com")
 
 
 def _update_server_url(page, config):
@@ -193,7 +196,9 @@ def test_only_the_owner_can_see_or_change_the_update_server(
     everything = staff_with_role("manager", dict.fromkeys(PERMISSION_CATEGORIES, "full"))
     client, owner_client = signed_in(everything), signed_in(owner)
     url = _update_server_url("change", update_server)
-    data = _filled_in(owner_client.get(url), server_url="https://other.example.com")
+    data = _filled_in(
+        owner_client.get(url), server_url="https://other.example.com", check_interval_hours=12
+    )
 
     for page in UPDATE_SERVER_PAGES:
         response = client.get(_update_server_url(page, update_server))
@@ -205,7 +210,35 @@ def test_only_the_owner_can_see_or_change_the_update_server(
 
     assert owner_client.post(url, data).status_code == 302
     update_server.refresh_from_db()
-    assert update_server.server_url == "https://other.example.com"
+    assert update_server.check_interval_hours == 12
+    # Even the owner cannot move the address: it is read-only outside development.
+    assert update_server.server_url == "https://updates.example.com"
+
+
+def test_the_update_server_address_is_put_back_to_the_configured_one(update_server):
+    """An address changed before it became read-only, or in the database, is not used."""
+    UpdateServerConfig.objects.filter(pk=update_server.pk).update(
+        server_url="https://merchant-licence-server.example"
+    )
+
+    assert UpdateServerConfig.get_instance().server_url == "https://updates.example.com"
+    update_server.refresh_from_db()
+    assert update_server.server_url == "https://updates.example.com"
+
+
+def test_in_development_the_owner_can_still_change_the_update_server(
+    settings, signed_in, owner, update_server
+):
+    settings.DEBUG = True
+    client = signed_in(owner)
+    url = _update_server_url("change", update_server)
+
+    data = _filled_in(client.get(url), server_url="https://updates.dev.example")
+    assert client.post(url, data).status_code == 302
+
+    update_server.refresh_from_db()
+    assert update_server.server_url == "https://updates.dev.example"
+    assert UpdateServerConfig.get_instance().server_url == "https://updates.dev.example"
 
 
 def test_only_the_owner_can_set_the_update_server_up(signed_in, staff_with_role, owner):

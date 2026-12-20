@@ -3,8 +3,10 @@ Address Autocomplete Service Client for Django
 """
 
 import hashlib
+import ipaddress
 import logging
 import os
+import time
 from datetime import datetime, timedelta
 from typing import Any
 
@@ -18,6 +20,92 @@ from tenacity import retry, stop_after_attempt, wait_exponential
 from .jwt_auth import GeocoderJWTAuth
 
 logger = logging.getLogger(__name__)
+
+# The hosted address service's limits for each tier, as the update server and the service
+# publish them. The list the store has fetched from the update server comes first.
+KNOWN_TIER_LIMITS = {
+    "community": {"per_minute": 20, "per_day": 500},
+    "standard": {"per_minute": 200, "per_day": 10000},
+    "pro": {"per_minute": 200, "per_day": 10000},
+    "premium": {"per_minute": 2000, "per_day": None},
+    "enterprise": {"per_minute": 2000, "per_day": None},
+}
+
+# Calls the store makes to the service are kept below the tier's per-minute limit, with some
+# room, since the service counts its minutes its own way
+SHARE_OF_PER_MINUTE_LIMIT = 0.9
+
+# user_tier for the store's own lookups, such as choosing a warehouse for an order. They have
+# their own part of the daily quota, apart from what visitors share, so neither can use up
+# the other's.
+INTERNAL_TIER = "internal"
+
+# Visitors and customers together use at most this share of the tier's daily quota. The rest
+# is kept for the store's own lookups, so visitors can never make the service refuse the
+# store for the rest of the day.
+VISITORS_SHARE_OF_DAILY_QUOTA = 0.85
+
+
+def visitor_network(ip):
+    """The addresses one visitor can switch between: the address itself for IPv4, and for
+    IPv6 its /64, which one connection usually has to itself."""
+    try:
+        address = ipaddress.ip_address(str(ip).split("%", 1)[0])
+    except ValueError:
+        return str(ip)
+    if address.version == 6:
+        if address.ipv4_mapped:
+            return str(address.ipv4_mapped)
+        return str(ipaddress.ip_network(f"{address}/64", strict=False))
+    return str(address)
+
+
+def store_tier():
+    """The store's tier at the hosted address service, or "" if it can't be told.
+
+    As the service reports it in the store's usage report, which only Community stores
+    fetch; otherwise the edition in the store's licence, which every store has.
+    """
+    try:
+        from core.hosted_services import usage
+
+        tier = ((cache.get(usage.CACHE_KEY) or {}).get("geocoder") or {}).get("tier")
+        if tier:
+            return str(tier).lower()
+    except Exception:
+        pass
+    try:
+        from core.license import get_license_manager
+
+        edition = get_license_manager().get_edition()
+    except Exception:
+        return ""
+    return edition if edition in KNOWN_TIER_LIMITS else ""
+
+
+def tier_limits():
+    """The store's limits at the hosted address service: ``{"per_minute", "per_day"}``.
+
+    For the store's tier (store_tier), as the update server publishes them, else as known
+    here; the Community tier's when the tier can't be told. Only what is already cached is
+    read: this never asks another service. ``per_day`` is None for no daily limit.
+    ADDRESS_AUTOCOMPLETE_CONFIG["tier_limits"] replaces them.
+    """
+    config = getattr(settings, "ADDRESS_AUTOCOMPLETE_CONFIG", {})
+    limits = config.get("tier_limits")
+    if not limits:
+        tier = store_tier()
+        try:
+            from core.hosted_services import tiers
+
+            published = ((cache.get(tiers.CACHE_KEY) or {}).get("services") or {}).get("geocoder")
+            limits = (published or {}).get(tier)
+        except Exception:
+            limits = None
+        limits = limits or KNOWN_TIER_LIMITS.get(tier)
+    if not limits or not limits.get("per_minute"):
+        limits = KNOWN_TIER_LIMITS["community"]
+    return {"per_minute": limits["per_minute"], "per_day": limits.get("per_day")}
 
 
 class AutocompleteClient:
@@ -34,6 +122,10 @@ class AutocompleteClient:
         self.timeout = config.get("request_timeout", 5.0)
         self.cache_ttl = config.get("cache_timeout", 300)
         self.max_suggestions = config.get("max_suggestions", 10)
+        # Shares of the store's quota at the service; see _wait_before_calling
+        self.anonymous_share_of_daily_quota = config.get("anonymous_share_of_daily_quota", 0.5)
+        self.calls_per_visitor_per_hour = config.get("calls_per_visitor_per_hour", 20)
+        self.calls_per_customer_per_hour = config.get("calls_per_customer_per_hour", 40)
         self.client = httpx.Client(timeout=self.timeout)
 
         # JWT authentication setup
@@ -84,8 +176,11 @@ class AutocompleteClient:
     def _get_jwt_token(self) -> str | None:
         """
         Get cached JWT token or generate a new one if expired.
-        Returns None if token generation fails.
+        Returns None without a key, or if token generation fails.
         """
+        if not self.jwt_auth.secret_key:
+            return None
+
         # Check if we have a cached token that's still valid (with 5 min buffer)
         if self._cached_token and self._token_expiry:
             buffer_time = timezone.now() + timedelta(minutes=5)
@@ -142,8 +237,6 @@ class AutocompleteClient:
         token = self._get_jwt_token()
         if token:
             headers["Authorization"] = f"Bearer {token}"
-        else:
-            logger.warning("No JWT token available for geocoder request")
 
         return headers
 
@@ -164,10 +257,125 @@ class AutocompleteClient:
     def _is_over_limit(self) -> bool:
         return bool(cache.get(self._over_limit_cache_key()))
 
+    def _over_limit_retry_after(self) -> int:
+        """Seconds until the service takes calls again; 60 when unknown."""
+        until = cache.get(self._over_limit_cache_key())
+        if isinstance(until, (int, float)) and not isinstance(until, bool):
+            return max(1, int(until - time.time()))
+        return 60
+
     def _mark_over_limit(self, response) -> None:
         retry_after = int(response.headers.get("Retry-After", 60))
-        cache.set(self._over_limit_cache_key(), True, timeout=retry_after)
+        cache.set(self._over_limit_cache_key(), time.time() + retry_after, timeout=retry_after)
         logger.debug("Geocoder over tier limit; cached for %ds", retry_after)
+
+    # ------------------------------------------------------------------
+    # Budgets for calls to the service
+    # ------------------------------------------------------------------
+
+    def _wait_before_calling(self, user_tier: str, ip=None, user_id=None) -> int:
+        """Count a call to the service. Returns 0 when it may be made, else seconds to wait.
+
+        Every call counts against the store's quota at the service, which all its customers
+        share, and when the service refuses one, address search stops for everyone. So calls
+        are kept:
+
+        - for the whole store, below the tier's per-minute limit;
+        - for visitors and customers, all together, to VISITORS_SHARE_OF_DAILY_QUOTA of the
+          tier's daily quota; the store's own lookups (INTERNAL_TIER), to the rest;
+        - for visitors who aren't signed in, all together, to a smaller share of it, so
+          signed-in customers keep some;
+        - per visitor (REMOTE_ADDR, an IPv6 /64 as one) and per signed-in customer, to an
+          hourly budget well below those.
+
+        Answers already cached cost nothing and aren't counted. A refused call isn't counted.
+        """
+        now = int(time.time())
+        limits = tier_limits()
+        to_next_hour = 3600 - now % 3600
+        counters = [  # (key, lifetime, limit, seconds until it starts again)
+            (
+                f"address_autocomplete:calls:store:minute:{now // 60}",
+                120,
+                max(1, int(limits["per_minute"] * SHARE_OF_PER_MINUTE_LIMIT)),
+                60 - now % 60,
+            )
+        ]
+        per_day = limits.get("per_day")
+        visitors_per_day = max(1, int(per_day * VISITORS_SHARE_OF_DAILY_QUOTA)) if per_day else 0
+        if per_day and user_tier == INTERNAL_TIER:
+            # The rest of the day is the store's own: an order's address, typed by a customer,
+            # can't spend what visitors have, and visitors can't spend this
+            counters.append(
+                (
+                    f"address_autocomplete:calls:internal:day:{now // 86400}",
+                    2 * 86400,
+                    max(1, per_day - visitors_per_day),
+                    86400 - now % 86400,
+                )
+            )
+        if per_day and user_tier != INTERNAL_TIER:
+            counters.append(
+                (
+                    f"address_autocomplete:calls:visitors:day:{now // 86400}",
+                    2 * 86400,
+                    visitors_per_day,
+                    86400 - now % 86400,
+                )
+            )
+            if user_tier == "anonymous" and self.anonymous_share_of_daily_quota:
+                counters.append(
+                    (
+                        f"address_autocomplete:calls:anonymous:day:{now // 86400}",
+                        2 * 86400,
+                        min(
+                            visitors_per_day,
+                            max(1, int(per_day * self.anonymous_share_of_daily_quota)),
+                        ),
+                        86400 - now % 86400,
+                    )
+                )
+        if ip and self.calls_per_visitor_per_hour:
+            visitor = hashlib.sha256(visitor_network(ip).encode()).hexdigest()[:32]
+            counters.append(
+                (
+                    f"address_autocomplete:calls:visitor:{visitor}:hour:{now // 3600}",
+                    3600 + 120,
+                    self.calls_per_visitor_per_hour,
+                    to_next_hour,
+                )
+            )
+        if user_id and self.calls_per_customer_per_hour:
+            counters.append(
+                (
+                    f"address_autocomplete:calls:customer:{user_id}:hour:{now // 3600}",
+                    3600 + 120,
+                    self.calls_per_customer_per_hour,
+                    to_next_hour,
+                )
+            )
+
+        used = cache.get_many([key for key, _, _, _ in counters])
+        waits = [reset for key, _, limit, reset in counters if used.get(key, 0) >= limit]
+        if waits:
+            return max(waits)
+        for key, lifetime, limit, reset in counters:
+            cache.add(key, 0, timeout=lifetime)
+            try:
+                count = cache.incr(key)
+            except ValueError:  # Its window ended in between
+                cache.set(key, 1, timeout=lifetime)
+                count = 1
+            if count > limit:  # Another request took the last one first
+                waits.append(reset)
+        if waits:
+            for key, _, _, _ in counters:
+                try:
+                    cache.decr(key)
+                except ValueError:
+                    pass
+            return max(waits)
+        return 0
 
     @retry(stop=stop_after_attempt(3), wait=wait_exponential(multiplier=0.5))
     def autocomplete(
@@ -179,6 +387,8 @@ class AutocompleteClient:
         limit: int = 5,
         user_tier: str = "anonymous",
         is_postcode: bool = False,
+        ip: str | None = None,
+        user_id: int | None = None,
     ) -> dict[str, Any]:
         """
         Get address autocomplete suggestions
@@ -191,6 +401,7 @@ class AutocompleteClient:
             limit: Maximum number of suggestions
             user_tier: User tier for rate limiting
             is_postcode: If True, treat query as postcode/postal code lookup
+            ip, user_id: Who asks: the visitor's address and the signed-in customer, if any
 
         Returns:
             Dict with suggestions and metadata
@@ -203,7 +414,11 @@ class AutocompleteClient:
         # Community-tier over-limit short-circuit — avoids hammering the
         # server while the tier window resets.
         if self._is_over_limit():
-            return {"suggestions": [], "error": "over_tier_limit"}
+            return {
+                "suggestions": [],
+                "error": "over_tier_limit",
+                "retry_after": self._over_limit_retry_after(),
+            }
 
         if len(query) < 3:
             return {"suggestions": [], "error": "Query too short"}
@@ -223,6 +438,10 @@ class AutocompleteClient:
         if cached_result:
             logger.debug(f"Cache hit for autocomplete: {query}")
             return cached_result
+
+        wait = self._wait_before_calling(user_tier, ip, user_id)
+        if wait:
+            return {"suggestions": [], "error": "busy", "retry_after": wait}
 
         try:
             # Prepare request body with all parameters
@@ -258,7 +477,11 @@ class AutocompleteClient:
 
             if response.status_code == 429:
                 self._mark_over_limit(response)
-                return {"suggestions": [], "error": "Rate limit exceeded"}
+                return {
+                    "suggestions": [],
+                    "error": "Rate limit exceeded",
+                    "retry_after": self._over_limit_retry_after(),
+                }
 
             response.raise_for_status()
             data = response.json()
@@ -285,7 +508,9 @@ class AutocompleteClient:
             return {"suggestions": [], "error": "Service error"}
 
     @retry(stop=stop_after_attempt(3), wait=wait_exponential(multiplier=0.5))
-    def normalize_address(self, address: str, user_tier: str = "anonymous") -> dict[str, Any]:
+    def normalize_address(
+        self, address: str, user_tier: str = "anonymous", ip=None, user_id=None
+    ) -> dict[str, Any]:
         """
         Normalize and parse an address
 
@@ -300,7 +525,12 @@ class AutocompleteClient:
             return {"error": "Service unavailable (maintenance expired)"}
 
         if self._is_over_limit():
-            return {"normalized": address, "components": {}, "error": "over_tier_limit"}
+            return {
+                "normalized": address,
+                "components": {},
+                "error": "over_tier_limit",
+                "retry_after": self._over_limit_retry_after(),
+            }
 
         # Check cache
         cache_key = self._get_cache_key("normalize", {"address": address})
@@ -309,6 +539,15 @@ class AutocompleteClient:
         if cached_result:
             logger.debug(f"Cache hit for normalize: {address}")
             return cached_result
+
+        wait = self._wait_before_calling(user_tier, ip, user_id)
+        if wait:
+            return {
+                "normalized": address,
+                "components": {},
+                "error": "busy",
+                "retry_after": wait,
+            }
 
         try:
             response = self.client.post(
@@ -331,7 +570,12 @@ class AutocompleteClient:
 
             if response.status_code == 429:
                 self._mark_over_limit(response)
-                return {"normalized": address, "components": {}, "error": "Rate limit exceeded"}
+                return {
+                    "normalized": address,
+                    "components": {},
+                    "error": "Rate limit exceeded",
+                    "retry_after": self._over_limit_retry_after(),
+                }
 
             response.raise_for_status()
             data = response.json()
@@ -346,13 +590,13 @@ class AutocompleteClient:
                 logger.error("Geocoder authentication failed during normalize")
                 return {"normalized": address, "components": {}, "error": "Authentication failed"}
             logger.error(f"Normalize HTTP error: {e}")
-            return {"normalized": address, "components": {}, "error": str(e)}
+            return {"normalized": address, "components": {}, "error": "Service error"}
         except Exception as e:
             logger.error(f"Normalize error: {str(e)}")
-            return {"normalized": address, "components": {}, "error": str(e)}
+            return {"normalized": address, "components": {}, "error": "Service error"}
 
     def validate_address(
-        self, address_data: dict[str, str], user_tier: str = "anonymous"
+        self, address_data: dict[str, str], user_tier: str = "anonymous", ip=None, user_id=None
     ) -> dict[str, Any]:
         """
         Validate an address using the autocomplete service
@@ -374,6 +618,10 @@ class AutocompleteClient:
                 address_parts.append(address_data[field])
 
         address = ", ".join(address_parts)
+
+        # Checking is advice only: without an answer the customer can still check out
+        if self._is_over_limit() or self._wait_before_calling(user_tier, ip, user_id):
+            return {"valid": True, "error": "busy"}
 
         try:
             response = self.client.get(
@@ -401,13 +649,13 @@ class AutocompleteClient:
                 logger.error("Geocoder authentication failed during validate")
                 return {"valid": False, "errors": ["Authentication failed"], "normalized": {}}
             logger.error(f"Validation HTTP error: {e}")
-            return {"valid": False, "errors": [str(e)], "normalized": {}}
+            return {"valid": False, "errors": ["Service error"], "normalized": {}}
         except Exception as e:
             logger.error(f"Validation error: {str(e)}")
-            return {"valid": False, "errors": [str(e)], "normalized": {}}
+            return {"valid": False, "errors": ["Service error"], "normalized": {}}
 
     def reverse_geocode(
-        self, lat: float, lon: float, user_tier: str = "anonymous"
+        self, lat: float, lon: float, user_tier: str = "anonymous", ip=None, user_id=None
     ) -> dict[str, Any]:
         """
         Reverse geocode coordinates to address
@@ -429,6 +677,12 @@ class AutocompleteClient:
 
         if cached_result:
             return cached_result
+
+        if self._is_over_limit():
+            return {"error": "over_tier_limit", "retry_after": self._over_limit_retry_after()}
+        wait = self._wait_before_calling(user_tier, ip, user_id)
+        if wait:
+            return {"error": "busy", "retry_after": wait}
 
         try:
             response = self.client.get(
@@ -461,10 +715,10 @@ class AutocompleteClient:
                 logger.error("Geocoder authentication failed during reverse geocode")
                 return {"error": "Authentication failed"}
             logger.error(f"Reverse geocoding HTTP error: {e}")
-            return {"error": str(e)}
+            return {"error": "Service error"}
         except Exception as e:
             logger.error(f"Reverse geocoding error: {str(e)}")
-            return {"error": str(e)}
+            return {"error": "Service error"}
 
     def get_service_health(self) -> dict[str, Any]:
         """Check health of autocomplete service"""
@@ -487,7 +741,7 @@ class AddressEnhancer:
         self.client = client if client is not None else AutocompleteClient(prewarm_token=True)
 
     def enhance_address_data(
-        self, address_data: dict[str, Any], user_tier: str = "anonymous"
+        self, address_data: dict[str, Any], user_tier: str = "anonymous", ip=None, user_id=None
     ) -> dict[str, Any]:
         """
         Enhance address data with normalized components and geocoding
@@ -508,7 +762,7 @@ class AddressEnhancer:
         address_string = ", ".join(address_parts)
 
         # Normalize address
-        normalized = self.client.normalize_address(address_string, user_tier)
+        normalized = self.client.normalize_address(address_string, user_tier, ip, user_id)
 
         # Enhance data
         enhanced = address_data.copy()
@@ -524,6 +778,8 @@ class AddressEnhancer:
                 country_bias=address_data.get("country"),
                 limit=1,
                 user_tier=user_tier,
+                ip=ip,
+                user_id=user_id,
             )
 
             if suggestions.get("suggestions"):
@@ -535,7 +791,7 @@ class AddressEnhancer:
         return enhanced
 
     def validate_and_enhance(
-        self, address_data: dict[str, Any], user_tier: str = "anonymous"
+        self, address_data: dict[str, Any], user_tier: str = "anonymous", ip=None, user_id=None
     ) -> tuple[bool, dict[str, Any], list[str]]:
         """
         Validate and enhance address data
@@ -559,10 +815,10 @@ class AddressEnhancer:
             return False, address_data, errors
 
         # Enhance data
-        enhanced = self.enhance_address_data(address_data, user_tier)
+        enhanced = self.enhance_address_data(address_data, user_tier, ip, user_id)
 
         # Validate with service
-        validation_result = self.client.validate_address(enhanced, user_tier)
+        validation_result = self.client.validate_address(enhanced, user_tier, ip, user_id)
 
         if not validation_result.get("valid"):
             errors.extend(validation_result.get("errors", ["Invalid address"]))

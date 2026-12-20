@@ -151,7 +151,7 @@
       b.tabIndex = m === model ? 0 : -1;
       b.innerHTML =
         '<div class="m-name">' +
-        (MODEL_NAME[m] || m) +
+        escapeHtml(MODEL_NAME[m] || m) +
         '</div><div class="m-desc">' +
         (MODEL_DESC[m] || '') +
         '</div>';
@@ -204,11 +204,11 @@
         row.dataset.id = c;
         row.innerHTML =
           '<div class="bar-name"><span class="sw ch-' +
-          c +
+          escapeHtml(c) +
           '"></span>' +
-          chName(c) +
+          escapeHtml(chName(c)) +
           '</div><div class="bar-track"><div class="bar-fill ch-' +
-          c +
+          escapeHtml(c) +
           '"></div></div><div class="bar-val"><span class="v">—</span><span class="pct"></span></div>';
         wrap.appendChild(row);
       });
@@ -424,7 +424,7 @@
         '" y="' +
         (n.y + n.h / 2 + 3.5) +
         '" text-anchor="end">' +
-        chName(id) +
+        escapeHtml(chName(id)) +
         '</text>';
     });
     rightIds.forEach(id => {
@@ -446,7 +446,7 @@
         '" y="' +
         (n.y + n.h / 2 - 1) +
         '">' +
-        chName(id) +
+        escapeHtml(chName(id)) +
         '</text>';
       svg +=
         '<text class="sk-val" x="' +

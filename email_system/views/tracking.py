@@ -4,15 +4,17 @@ Handles open and click tracking endpoints
 """
 
 import logging
-from urllib.parse import unquote
+from urllib.parse import urlsplit
 
-from django.conf import settings
 from django.http import Http404, HttpResponse, HttpResponseRedirect
 from django.utils import timezone
 from django.utils.http import url_has_allowed_host_and_scheme
 from django.views.decorators.csrf import csrf_exempt
 from django.views.decorators.http import require_GET
+from django_ratelimit.core import is_ratelimited
 
+from core.client_ip import client_ip
+from email_system.confidential import may_count_clicks
 from email_system.models import EmailEvent, EmailOutbox
 from email_system.services.tracking_service import TrackingService
 
@@ -78,77 +80,101 @@ def track_click(request, tracking_id):
     """
     Track email link click event and redirect to original URL
 
+    Only a link the store wrapped in that email leads off the store: the signature on the
+    link shows it, or, for an email sent before links were signed, the stored email
+    contains it. Any other address leads only to a page of the store, and is not counted.
+
     Query params:
         url: Original URL to redirect to
+        s: Signature of the tracking id and the URL
     """
-    # Get original URL from query params
+    # Decoded once, as the wrapper quoted it once: what is checked is what is opened
     original_url = request.GET.get("url")
 
     if not original_url:
         logger.warning("Click tracking missing URL parameter")
         raise Http404("Invalid tracking URL")
 
-    # Decode URL
-    original_url = unquote(original_url)
+    try:
+        verified, email_outbox = TrackingService().verify_click(
+            tracking_id, original_url, request.GET.get("s", "")
+        )
+    except Exception as e:
+        # Unchecked, the link may still lead within the store
+        logger.error(f"Error checking email click: {e}", exc_info=True)
+        verified, email_outbox = False, None
 
-    # Validate URL to prevent open redirect attacks
-    # Allow the site's own domain and HTTPS URLs only
-    allowed_hosts = set()
+    # Generous, and only for addresses that are not links of the email: it slows a script
+    # trying addresses, never a click on a real link
+    if not verified and is_ratelimited(
+        request,
+        group="email_tracking.track_click",
+        key="ip",
+        rate="300/m",
+        method="GET",
+        increment=True,
+    ):
+        return HttpResponse(status=429)
+
+    if verified:
+        # The wrapper only wraps web links; anything else was not made by it
+        if not _is_web_url(original_url):
+            logger.warning("Click tracking blocked a URL scheme that is not a web one")
+            raise Http404("Invalid tracking URL")
+    elif not url_has_allowed_host_and_scheme(
+        original_url,
+        allowed_hosts=_store_hosts(request),
+        require_https=request.is_secure(),
+    ):
+        logger.warning("Click tracking refused a link that is not in the email")
+        raise Http404("Invalid tracking URL")
+
+    if email_outbox is not None:
+        try:
+            EmailEvent.objects.create(
+                email=email_outbox,
+                event_type="clicked",
+                occurred_at=timezone.now(),
+                user_agent=request.META.get("HTTP_USER_AGENT", ""),
+                ip_address=_get_client_ip(request),
+                # A link of an email with secrets may carry a token in its path too
+                event_data=(
+                    {"url": original_url}
+                    if may_count_clicks(email_outbox.template_type)
+                    else {"host": urlsplit(original_url).netloc}
+                ),
+            )
+
+            # Without the query: a link may carry a token
+            logger.info(
+                f"Email link clicked: outbox_id={email_outbox.id}, "
+                f"to={email_outbox.to_email}, host={urlsplit(original_url).netloc}"
+            )
+        except Exception as e:
+            logger.error(f"Error tracking email click: {e}", exc_info=True)
+
+    # Redirect even when counting failed
+    return HttpResponseRedirect(original_url)
+
+
+def _is_web_url(url):
+    """Whether a URL is an http(s) address or a path."""
+    try:
+        return urlsplit(url).scheme.lower() in ("http", "https", "")
+    except ValueError:
+        return False
+
+
+def _store_hosts(request):
+    """The hosts of the store, where an address not found in the email may still lead."""
+    hosts = {request.get_host()}
     try:
         from django.contrib.sites.models import Site
 
-        current_site = Site.objects.get_current()
-        allowed_hosts.add(current_site.domain)
+        hosts.add(Site.objects.get_current().domain)
     except Exception:
         pass
-
-    if not url_has_allowed_host_and_scheme(
-        original_url,
-        allowed_hosts=allowed_hosts,
-        require_https=not settings.DEBUG,
-    ):
-        # For external URLs in emails (e.g., partner links), allow http(s) schemes
-        # but block javascript:, data:, and other dangerous schemes
-        from urllib.parse import urlparse
-
-        parsed = urlparse(original_url)
-        if parsed.scheme not in ("http", "https", ""):
-            logger.warning(f"Click tracking blocked dangerous URL scheme: {parsed.scheme}")
-            raise Http404("Invalid tracking URL")
-
-    try:
-        # Parse tracking ID to get email_outbox_id
-        tracking_service = TrackingService()
-        email_outbox_id = tracking_service.parse_tracking_id(tracking_id)
-
-        if email_outbox_id:
-            # Get email outbox entry
-            try:
-                email_outbox = EmailOutbox.objects.get(id=email_outbox_id)
-
-                # Record click event
-                EmailEvent.objects.create(
-                    email=email_outbox,
-                    event_type="clicked",
-                    occurred_at=timezone.now(),
-                    user_agent=request.META.get("HTTP_USER_AGENT", ""),
-                    ip_address=_get_client_ip(request),
-                    event_data={"url": original_url},
-                )
-
-                logger.info(
-                    f"Email link clicked: outbox_id={email_outbox_id}, "
-                    f"to={email_outbox.to_email}, url={original_url}"
-                )
-
-            except EmailOutbox.DoesNotExist:
-                logger.warning(f"Email outbox not found: {email_outbox_id}")
-
-    except Exception as e:
-        logger.error(f"Error tracking email click: {e}", exc_info=True)
-
-    # Always redirect to original URL (even on tracking error)
-    return HttpResponseRedirect(original_url)
+    return hosts
 
 
 def _return_pixel():
@@ -167,23 +193,5 @@ def _return_pixel():
 
 
 def _get_client_ip(request):
-    """
-    Get client IP address from request
-
-    Checks X-Forwarded-For header first (for proxies)
-    Falls back to REMOTE_ADDR
-
-    Args:
-        request: Django request object
-
-    Returns:
-        IP address string or empty string
-    """
-    x_forwarded_for = request.META.get("HTTP_X_FORWARDED_FOR")
-    if x_forwarded_for:
-        # Take first IP if multiple (proxy chain)
-        ip = x_forwarded_for.split(",")[0].strip()
-    else:
-        ip = request.META.get("REMOTE_ADDR", "")
-
-    return ip
+    """The visitor's IP address (core.client_ip), or an empty string when there is none."""
+    return client_ip(request) or ""

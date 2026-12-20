@@ -11,10 +11,12 @@ Provides customer-facing and staff endpoints for:
 """
 
 from django.db.models import Count, F, Prefetch, Q
+from django.http import Http404
 from django.shortcuts import get_object_or_404
 from django.utils import timezone
 from django.utils.translation import gettext_lazy as _
 from django_filters.rest_framework import DjangoFilterBackend
+from django_ratelimit.decorators import ratelimit
 from drf_spectacular.utils import (
     OpenApiParameter,
     OpenApiResponse,
@@ -55,6 +57,16 @@ from .serializers import (
     BlogSubscribeSerializer,
     BlogTagSerializer,
     BlogTagWriteSerializer,
+)
+from .subscription_limits import (
+    SUBSCRIBE_ANSWER,
+    SUBSCRIBE_RATE,
+    SUBSCRIBE_RATE_GROUP,
+    TOO_MANY_REQUESTS,
+    TOO_MANY_REQUESTS_TODAY,
+    is_plain_address,
+    queue_verification_email,
+    wait_before_subscribing,
 )
 
 # =============================================================================
@@ -455,21 +467,63 @@ class BlogTagViewSet(HeadlessAPIMixin, viewsets.ModelViewSet):
     description=_(
         "Subscribe an email address to blog notifications. "
         "Handles new subscriptions, resending verification emails, and resubscribes. "
-        "If double opt-in is enabled a verification email will be sent. "
-        "Rate limited to 20 requests per hour per IP."
+        "If double opt-in is enabled a verification email will be sent.\n\n"
+        "Limits: each visitor IP address may make 5 requests a minute, 20 an hour and 50 a "
+        "day, counted together with the storefront subscribe form, signed in or not. Over a "
+        "limit the answer is 429 with a Retry-After header. A verification email goes to one "
+        "address at most once in 10 minutes and 3 times a day, counting its other spellings "
+        "(+tags, dots in Gmail addresses) as the same address; a request in between gets the "
+        "same answer, without a new email."
     ),
     request=BlogSubscribeSerializer,
+    parameters=[
+        OpenApiParameter(
+            name="Retry-After",
+            type=int,
+            location=OpenApiParameter.HEADER,
+            response=[429],
+            description=_("Seconds to wait before trying again"),
+        ),
+    ],
     responses={
-        200: OpenApiResponse(description=_("Success — verification sent or already handled")),
+        200: OpenApiResponse(
+            description=_(
+                "Handled. The answer is the same whether the address was new, subscribed, "
+                "pending or unsubscribed"
+            )
+        ),
         400: OpenApiResponse(description=_("Validation error or subscriptions disabled")),
+        429: OpenApiResponse(
+            description=_("Too many requests from this IP address; see Retry-After")
+        ),
     },
 )
 @api_view(["POST"])
 @authentication_classes(HeadlessAPIMixin.authentication_classes)
 @permission_classes([AllowAny])
 @throttle_classes([PublicWriteThrottle])
+@ratelimit(key="ip", rate=SUBSCRIBE_RATE, group=SUBSCRIBE_RATE_GROUP, method="POST", block=False)
 def blog_subscribe(request):
-    """Subscribe an email address to blog notifications."""
+    """Subscribe an email address to blog notifications.
+
+    Each visitor address (REMOTE_ADDR) may subscribe 5 times a minute, 20 an hour and 50 a day,
+    counted with the storefront form. A verification email goes to one address at most once
+    in 10 minutes and 3 times a day (see blog.subscription_limits).
+    """
+    if getattr(request, "limited", False):
+        return Response(
+            {"success": False, "error": TOO_MANY_REQUESTS},
+            status=status.HTTP_429_TOO_MANY_REQUESTS,
+            headers={"Retry-After": "60"},
+        )
+    wait = wait_before_subscribing(request)
+    if wait:
+        return Response(
+            {"success": False, "error": TOO_MANY_REQUESTS_TODAY},
+            status=status.HTTP_429_TOO_MANY_REQUESTS,
+            headers={"Retry-After": str(wait)},
+        )
+
     blog_settings = BlogSettings.get_settings()
 
     if not blog_settings.enable_subscriptions:
@@ -492,49 +546,25 @@ def blog_subscribe(request):
     category_ids = data.get("category_ids", [])
     language_code = data.get("language_code", "en")
 
-    existing = BlogSubscriber.objects.filter(email=email).first()
+    # One answer whatever the address's state, so the API doesn't tell anyone who subscribes
+    answer = Response({"success": True, "message": SUBSCRIBE_ANSWER})
+    if not is_plain_address(email):
+        # A quoted or look-alike spelling of an address: nothing is sent or stored
+        return answer
+
+    existing = BlogSubscriber.for_address(email)
     if existing:
         if existing.is_active and existing.verification_status == "verified":
-            return Response(
-                {"success": False, "error": "This email is already subscribed."},
-                status=status.HTTP_400_BAD_REQUEST,
-            )
+            pass  # Already subscribed
         elif existing.is_active and existing.verification_status == "pending":
-            from blog.tasks import send_blog_verification_email
-
-            send_blog_verification_email.delay(existing.pk)
-            return Response(
-                {
-                    "success": True,
-                    "message": "A verification email has been sent. Please check your inbox.",
-                }
-            )
+            if not existing.verification_email_blocked():
+                queue_verification_email(existing, renew=True)
         else:
-            # Resubscribe
-            existing.resubscribe()
-            existing.language_code = language_code
-            existing.notification_frequency = frequency
-            existing.save(update_fields=["language_code", "notification_frequency"])
-            if category_ids:
-                existing.subscribed_categories.set(category_ids)
-            if blog_settings.require_double_opt_in:
-                import secrets
-
-                existing.verification_status = "pending"
-                existing.verification_token = secrets.token_urlsafe(32)
-                existing.save(update_fields=["verification_status", "verification_token"])
-                from blog.tasks import send_blog_verification_email
-
-                send_blog_verification_email.delay(existing.pk)
-                return Response(
-                    {
-                        "success": True,
-                        "message": "Please check your email to verify your subscription.",
-                    }
-                )
-            else:
-                existing.verify()
-                return Response({"success": True, "message": "You have been resubscribed!"})
+            # Someone who unsubscribed or bounced asks again. Whatever the double opt-in
+            # setting, nothing changes until they confirm the emailed link
+            if not existing.verification_email_blocked():
+                queue_verification_email(existing, renew=True)
+        return answer
 
     # Create new subscriber
     subscriber = BlogSubscriber.objects.create(
@@ -549,41 +579,40 @@ def blog_subscribe(request):
         subscriber.subscribed_categories.set(category_ids)
 
     if blog_settings.require_double_opt_in:
-        from blog.tasks import send_blog_verification_email
-
-        send_blog_verification_email.delay(subscriber.pk)
-        return Response(
-            {"success": True, "message": "Please check your email to verify your subscription."}
-        )
-
-    subscriber.verify()
-    return Response({"success": True, "message": "You have been subscribed!"})
+        queue_verification_email(subscriber)
+    else:
+        # A blocked address stays pending, unseen: the visitor gets the usual answer
+        if not subscriber.verification_email_blocked():
+            subscriber.verify()
+    return answer
 
 
 @extend_schema(
     tags=["Blog"],
     summary=_("Verify blog subscription"),
     description=_(
-        "Verify an email subscription using the token sent in the verification email. "
-        "The token is single-use and is cleared on successful verification."
+        "Verify an email subscription using the token sent in the verification email, "
+        "with a POST request, for example from a button on the page the link opens. Opening "
+        "the link (GET) is refused with 405, so a mail scanner that fetches it verifies no "
+        "one. The token is single-use, works for 30 days, and is cleared on successful "
+        "verification."
     ),
     responses={
         200: OpenApiResponse(description=_("Subscription verified")),
-        404: OpenApiResponse(description=_("Invalid or already-used token")),
+        404: OpenApiResponse(description=_("Invalid, expired or already-used token")),
+        405: OpenApiResponse(description=_("Not a POST request")),
     },
 )
-@api_view(["GET"])
+@api_view(["POST"])
 @authentication_classes(HeadlessAPIMixin.authentication_classes)
 @permission_classes([AllowAny])
 @throttle_classes([BurstRateThrottle])
 def blog_verify_subscription(request, token):
-    """Verify an email subscription via a token from a verification email."""
-    subscriber = get_object_or_404(
-        BlogSubscriber,
-        verification_token=token,
-        verification_status="pending",
-    )
-    subscriber.verify()
+    """Verify an email subscription with the token from its verification email (POST only)."""
+    subscriber = BlogSubscriber.awaiting_verification(token)
+    if subscriber is None:
+        raise Http404("Invalid or expired verification link")
+    subscriber.confirm_verification_link(request)
     return Response({"success": True, "message": "Your subscription has been verified. Thank you!"})
 
 
@@ -617,6 +646,8 @@ def blog_unsubscribe(request, token):
     """Unsubscribe from blog notifications via an unsubscribe token."""
     subscriber = get_object_or_404(BlogSubscriber, unsubscribe_token=token)
     if not subscriber.is_active:
+        # A link asked for since must not subscribe them again either
+        subscriber.cancel_verification_link()
         return Response({"success": True, "message": "You are already unsubscribed."})
     reason = request.query_params.get("reason", "")
     subscriber.unsubscribe(reason=reason)

@@ -111,7 +111,8 @@ def release(site, email):
 
 def _reflect_on_subscriber(site, email, reason):
     """Best-effort: flip the matching Subscriber's status and, for a complaint,
-    force an unsubscribe so the address also drops out of the consent layer."""
+    force an unsubscribe so the address also drops out of the consent layer. Any
+    unused double opt-in link of the subscriber stops working."""
     from email_marketing.models import Subscriber, SuppressionEntry
 
     try:
@@ -119,20 +120,28 @@ def _reflect_on_subscriber(site, email, reason):
         sub = Subscriber.objects.filter(site=site, email__iexact=email).first()
         if sub is None:
             return
+        changed = []
         if reason == SuppressionEntry.REASON_COMPLAINT:
             if sub.status != Subscriber.STATUS_COMPLAINED or sub.marketing_opt_in:
                 sub.status = Subscriber.STATUS_COMPLAINED
                 sub.marketing_opt_in = False
-                sub.save(update_fields=["status", "marketing_opt_in", "updated_at"])
-            _force_unsubscribe(sub)
+                changed += ["status", "marketing_opt_in"]
         elif reason in (
             SuppressionEntry.REASON_HARD_BOUNCE,
             SuppressionEntry.REASON_SOFT_BOUNCE,
         ):
             if sub.status == Subscriber.STATUS_ACTIVE:
                 sub.status = Subscriber.STATUS_BOUNCED
-                sub.save(update_fields=["status", "updated_at"])
+                changed.append("status")
         # manual: the suppression entry alone gates sending; don't relabel.
+        # Whatever the reason, an unused confirmation link must not opt the address back in
+        if sub.verification_token:
+            sub.verification_token = ""
+            changed.append("verification_token")
+        if changed:
+            sub.save(update_fields=[*changed, "updated_at"])
+        if reason == SuppressionEntry.REASON_COMPLAINT:
+            _force_unsubscribe(sub)
     except Exception:  # noqa: BLE001 — reflection is best-effort
         logger.warning("Suppression subscriber-reflect failed for %s", email, exc_info=True)
 

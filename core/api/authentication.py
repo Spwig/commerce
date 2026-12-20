@@ -1,6 +1,6 @@
-from rest_framework.authentication import SessionAuthentication, TokenAuthentication
+from rest_framework.authentication import SessionAuthentication
 
-from admin_api.authentication import MobileTokenAuthentication
+from admin_api.authentication import MobileTokenAuthentication, StorefrontTokenAuthentication
 
 
 class HeadlessAPIMixin:
@@ -27,7 +27,13 @@ class HeadlessAPIMixin:
             ...
     """
 
-    authentication_classes = [MobileTokenAuthentication, TokenAuthentication, SessionAuthentication]
+    # StorefrontTokenAuthentication is DRF's token authentication that marks the
+    # user, so a staff member's storefront token reaches only their own records.
+    authentication_classes = [
+        MobileTokenAuthentication,
+        StorefrontTokenAuthentication,
+        SessionAuthentication,
+    ]
 
     def finalize_response(self, request, response, *args, **kwargs):
         response = super().finalize_response(request, response, *args, **kwargs)

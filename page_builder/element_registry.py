@@ -717,6 +717,33 @@ def get_element(element_type: str) -> ElementConfig | None:
     return registry.get_element(element_type)
 
 
+def is_known_element_type(element_type) -> bool:
+    """Whether the builder can render ``element_type``.
+
+    Known types are the registered elements and the active custom elements.
+    Anything else is refused on the way in: the type is stored as sent, shown
+    in the builder and used to find the element's template.
+    """
+    return (
+        isinstance(element_type, str)
+        and bool(element_type)
+        and registry.get_element(element_type) is not None
+    )
+
+
+def find_elements_with_unknown_types():
+    """Stored elements whose type the builder doesn't know, so it can't render them."""
+    from .models import Element
+
+    stored_types = Element.objects.order_by().values_list("element_type", flat=True).distinct()
+    unknown = [t for t in stored_types if not is_known_element_type(t)]
+    return (
+        Element.objects.filter(element_type__in=unknown)
+        .select_related("page", "parent_element")
+        .order_by("element_type", "pk")
+    )
+
+
 def get_all_elements() -> dict[str, ElementConfig]:
     """Convenience function to get all elements."""
     return registry.get_all_elements()

@@ -106,9 +106,7 @@ class PaymentMethodFilter:
         )
 
         # Layer 1: Get active provider accounts
-        active_providers = PaymentProviderAccount.objects.filter(
-            is_active=True, connection_status="connected"
-        ).select_related("component")
+        active_providers = PaymentProviderAccount.taking_payments().select_related("component")
 
         # Layer 2: Check if merchant ships to customer's country.
         # Skipped for no-shipping carts (require_ships_to=False).

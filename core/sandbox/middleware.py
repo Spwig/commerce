@@ -20,8 +20,7 @@ from core.license import is_sandbox_mode
 logger = logging.getLogger(__name__)
 
 # Matches a single leading language prefix segment (/en, /zh-hans) so it can be
-# normalized before classifying. The market prefix is stripped separately using
-# request.market_prefix, since market slugs are arbitrary (SalesRegion.slug).
+# normalized before classifying.
 _LOCALE_PREFIX_RE = re.compile(r"^/[a-z]{2}(?:-[a-z]{2,4})?(?=/)", re.IGNORECASE)
 
 # Paths that should NOT get any injection (banner or badge)
@@ -53,20 +52,12 @@ class SandboxBannerMiddleware(MiddlewareMixin):
         if response.status_code != 200 or response.streaming:
             return response
 
-        path = request.path
-
-        # Strip leading market and language prefixes (e.g. /nz/en/admin/ ->
-        # /admin/, /new-zealand/en/affiliate/merchant/ -> /affiliate/merchant/)
-        # so market URLs and multi-part locale codes still classify correctly.
-        # The market segment is an arbitrary SalesRegion slug, so strip the exact
-        # request.market_prefix rather than trying to pattern-match it, then peel
-        # off a single leading language prefix.
+        # path_info has no market segment or deployment subpath (/nz/en/admin/
+        # and /shop/en/admin/ are both /en/admin/ here). Peel off a single
+        # leading language prefix so multi-part locale codes classify correctly
+        # (/en/affiliate/merchant/ -> /affiliate/merchant/).
+        path = request.path_info
         stripped = path
-        market_prefix = getattr(request, "market_prefix", "")
-        if market_prefix and (
-            stripped == market_prefix or stripped.startswith(market_prefix + "/")
-        ):
-            stripped = stripped[len(market_prefix) :] or "/"
         match = _LOCALE_PREFIX_RE.match(stripped)
         if match:
             stripped = stripped[match.end() :]

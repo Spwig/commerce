@@ -248,34 +248,229 @@ def revoke_reward(reward, reason=""):
     return True
 
 
-def expire_old_rewards():
+REFERRAL_CREDIT_EXPIRED = "Referral credit expired (unspent part)"
+
+
+def expire_referral_reward(reward, include_backlog=False):
     """
-    Batch job to expire unredeemed rewards past expiry date.
+    Expire one referral reward past its expiry date, taking back only the store credit still unspent.
+
+    Store credit is pooled in the customer's wallet, so only the part of this
+    reward's credit the customer has not spent is taken back (see
+    ``WalletService.unspent_credit_remaining``): never more than the reward,
+    never below zero. Coupon and percentage rewards need no money movement;
+    their voucher already stops working at its end date.
+
+    Store credit whose expiry date fell on or before the upgrade is the backlog
+    and is left alone unless ``include_backlog`` is set (the merchant-run
+    ``expiry_backlog --apply``).
+
+    Idempotent: the wallet records the take-back against the credit, and an
+    expired reward is not expired again.
 
     Returns:
-        int: Number of rewards expired
+        Money taken back (zero when nothing was left), or None when the reward
+        was not expired by this call.
+
+    Raises:
+        CreditHeldAtCheckout: the credit is being used at checkout right now.
     """
+    from djmoney.money import Money
+
+    from loyalty.services.expiry_enforcement import REFERRAL_CREDIT, is_backlog
+    from wallet.models import CustomerWallet
+    from wallet.services import WalletService
+
     from ..models import ReferralReward
 
-    # Find expired rewards
-    expired_rewards = ReferralReward.objects.filter(status="issued", expires_at__lte=timezone.now())
+    with transaction.atomic():
+        if reward.customer_id:
+            # Wallet first, then the reward: the same order as every wallet
+            # writer, so a concurrent revoke cannot deadlock against expiry.
+            list(CustomerWallet.objects.select_for_update().filter(customer_id=reward.customer_id))
+        reward = ReferralReward.objects.select_for_update().get(pk=reward.pk)
 
-    count = 0
-    for reward in expired_rewards:
-        # Reverse any wallet credits or coupons
-        if reward.kind == "credit" and reward.wallet_transaction_id:
-            reverse_wallet_credit(reward)
-        elif reward.kind in ["coupon", "percent"] and reward.voucher_code_id:
-            disable_coupon_code(reward)
+        if reward.expires_at is None or reward.expires_at > timezone.now():
+            return None
 
-        # Mark as expired
-        reward.expire()
-        count += 1
+        allowed = ("issued", "expired") if include_backlog else ("issued",)
+        if reward.status not in allowed:
+            return None
 
-        # Send expiry notification
-        send_reward_expired_email(reward)
+        currency = str(reward.amount.currency)
+        taken = Money(0, currency)
 
-    return count
+        if reward.kind == "credit":
+            if not include_backlog and is_backlog(REFERRAL_CREDIT, reward.expires_at):
+                return None
+            if reward.wallet_transaction_id:
+                take_back = WalletService.take_back_expired_credit(
+                    reward.wallet_transaction, reason=REFERRAL_CREDIT_EXPIRED
+                )
+                if take_back is not None:
+                    taken = take_back.amount
+
+        if reward.status != "expired":
+            reward.expire()
+
+    logger.info(f"Expired referral reward {reward.id}; took back {taken}")
+    return taken
+
+
+def expire_due_referral_rewards():
+    """
+    Expire every referral reward whose expiry date has passed, taking back unspent store credit.
+
+    Store credit whose expiry date fell on or before the upgrade is skipped (the
+    backlog — see ``expiry_backlog``). Each reward is handled in its own
+    transaction, so one failure (a credit held at checkout, a currency mismatch)
+    is logged and retried on the next run without stopping the others.
+
+    Returns:
+        dict: ``expired`` count, ``failed`` count and ``taken_back`` totals per currency.
+    """
+    from loyalty.services.expiry_enforcement import REFERRAL_CREDIT, expiry_enforced_from
+    from wallet.services import CreditHeldAtCheckout
+
+    from ..models import ReferralReward
+
+    enforced_from = expiry_enforced_from(REFERRAL_CREDIT)
+    due_ids = list(
+        ReferralReward.objects.filter(
+            status="issued", expires_at__isnull=False, expires_at__lt=timezone.now()
+        )
+        .exclude(kind="credit", expires_at__lte=enforced_from)
+        .order_by("expires_at", "pk")
+        .values_list("pk", flat=True)
+    )
+
+    expired = failed = 0
+    taken_back = {}
+    for reward in ReferralReward.objects.filter(pk__in=due_ids).order_by("expires_at", "pk"):
+        try:
+            taken = expire_referral_reward(reward)
+        except CreditHeldAtCheckout:
+            failed += 1
+            logger.warning(f"Referral reward {reward.id} is held at checkout; will retry next run")
+            continue
+        except Exception:
+            failed += 1
+            logger.exception(f"Could not expire referral reward {reward.id}; will retry next run")
+            continue
+        if taken is None:
+            continue
+        expired += 1
+        if taken.amount:
+            key = str(taken.currency)
+            taken_back[key] = taken_back.get(key, 0) + taken.amount
+
+    return {"expired": expired, "failed": failed, "taken_back": taken_back}
+
+
+def unspent_reward_to_remind(reward):
+    """
+    Return the Money a reminder for this reward may mention, or None for no reminder.
+
+    Store credit is reminded only for the part still unspent, and not at all when
+    it is spent, taken back, or expired on or before the upgrade (it will not
+    expire by itself). Coupon and percentage rewards are reminded as before.
+    """
+    from djmoney.money import Money
+
+    from loyalty.services.expiry_enforcement import REFERRAL_CREDIT, is_backlog
+    from wallet.models import WalletTransaction
+    from wallet.services import WalletService
+
+    if reward.kind != "credit":
+        return reward.amount
+    if is_backlog(REFERRAL_CREDIT, reward.expires_at):
+        return None
+    credit = reward.wallet_transaction
+    if (
+        credit is None
+        or credit.status != WalletTransaction.STATUS_COMPLETED
+        or credit.reversed_by_id is not None
+    ):
+        return None
+    unspent = WalletService.unspent_credit_remaining(credit, wallet=credit.wallet)
+    if unspent <= 0:
+        return None
+    return Money(unspent, str(credit.wallet.available_balance.currency))
+
+
+def find_referral_credit_backlog():
+    """
+    List referral store credit that expired on or before the upgrade and is still unspent.
+
+    Read-only. Returns dicts with ``reward``, ``customer`` and ``unspent``
+    (Money), oldest expiry first. The amounts are a snapshot; applying the
+    backlog recomputes each one under the wallet lock.
+    """
+    from djmoney.money import Money
+
+    from loyalty.services.expiry_enforcement import REFERRAL_CREDIT, expiry_enforced_from
+    from wallet.models import WalletTransaction
+    from wallet.services import WalletService
+
+    from ..models import ReferralReward
+
+    candidates = (
+        ReferralReward.objects.filter(
+            kind="credit",
+            status__in=("issued", "expired"),
+            expires_at__isnull=False,
+            expires_at__lte=expiry_enforced_from(REFERRAL_CREDIT),
+            customer__isnull=False,
+            wallet_transaction__status=WalletTransaction.STATUS_COMPLETED,
+            wallet_transaction__reversed_by__isnull=True,
+        )
+        .select_related("customer", "wallet_transaction", "wallet_transaction__wallet")
+        .order_by("expires_at", "pk")
+    )
+
+    backlog = []
+    for reward in candidates:
+        credit = reward.wallet_transaction
+        unspent = WalletService.unspent_credit_remaining(credit, wallet=credit.wallet)
+        if unspent > 0:
+            backlog.append(
+                {
+                    "reward": reward,
+                    "customer": reward.customer,
+                    "unspent": Money(unspent, str(credit.wallet.available_balance.currency)),
+                }
+            )
+    return backlog
+
+
+def expire_referral_credit_backlog():
+    """
+    Take back unspent referral store credit that expired on or before the upgrade.
+
+    Only ever run on the merchant's explicit instruction (``expiry_backlog
+    --apply``). Each reward is its own transaction; a failure is logged and
+    counted, and the rest carry on.
+
+    Returns:
+        dict: ``expired`` count, ``failed`` count and ``taken_back`` totals per currency.
+    """
+    expired = failed = 0
+    taken_back = {}
+    for entry in find_referral_credit_backlog():
+        reward = entry["reward"]
+        try:
+            taken = expire_referral_reward(reward, include_backlog=True)
+        except Exception:
+            failed += 1
+            logger.exception(f"Could not expire backlog referral reward {reward.id}")
+            continue
+        if taken is None:
+            continue
+        expired += 1
+        if taken.amount:
+            key = str(taken.currency)
+            taken_back[key] = taken_back.get(key, 0) + taken.amount
+    return {"expired": expired, "failed": failed, "taken_back": taken_back}
 
 
 def create_wallet_credit(reward):

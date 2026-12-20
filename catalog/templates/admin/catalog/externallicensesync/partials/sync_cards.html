@@ -19,7 +19,7 @@
         <div class="list-row-card-content">
             <h3 class="list-row-card-title">
                 <a href="{% url 'admin:catalog_externallicensesync_change' sync.pk %}">
-                    <code class="code-inline">{{ sync.license_key.key|truncatechars:24 }}</code>
+                    <code class="code-inline">{% if request.user.is_superuser %}{{ sync.license_key.key }}{% else %}•••• {{ sync.license_key.key|slice:"-4:" }}{% endif %}</code>
                     {% if sync.sync_direction == 'outbound' %}
                         <i class="fas fa-arrow-right code-arrow-small"></i>
                     {% else %}
@@ -113,7 +113,7 @@
                 </div>
                 <div class="list-row-card-meta-item">
                     <i class="fas fa-key"></i>
-                    <span>{% trans "License" %}: {{ sync.license_key.key|truncatechars:20 }}</span>
+                    <span>{% trans "License" %}: {% if request.user.is_superuser %}{{ sync.license_key.key }}{% else %}•••• {{ sync.license_key.key|slice:"-4:" }}{% endif %}</span>
                 </div>
                 {% if sync.license_key.user %}
                 <div class="list-row-card-meta-item">

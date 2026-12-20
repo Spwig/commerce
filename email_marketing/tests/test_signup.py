@@ -11,6 +11,7 @@ from django.core.exceptions import ValidationError
 from django.test import Client
 from django.urls import reverse
 
+from accounts.services.email_ownership import confirm_email
 from email_marketing.models import Subscriber
 from email_marketing.services.subscriptions import (
     OUTCOME_ALREADY,
@@ -59,14 +60,19 @@ class SubscribeServiceTests(MarketingTestCase):
         self.assertTrue(sub.marketing_verified)
         self.assertTrue(sub.is_emailable())
 
-    def test_confirm_is_idempotent(self):
+    def test_a_second_click_on_a_confirmation_link_succeeds_and_changes_nothing(self):
         self.set_double_opt_in(True)
         subscribe_email("twice@example.com")
         token = Subscriber.objects.get(email="twice@example.com").verification_token
 
         self.assertIsNotNone(confirm_subscription(token))
-        # Second click on the same link still succeeds, no error.
+        confirmed = Subscriber.objects.get(email="twice@example.com")
+        # A mail scanner may have opened the link first: the person still sees success.
         self.assertIsNotNone(confirm_subscription(token))
+        again = Subscriber.objects.get(email="twice@example.com")
+        self.assertEqual(again.status, Subscriber.STATUS_ACTIVE)
+        self.assertEqual(again.updated_at, confirmed.updated_at)
+        self.assertEqual(again.consent_timestamp, confirmed.consent_timestamp)
 
     def test_confirm_rejects_unknown_or_blank_token(self):
         self.assertIsNone(confirm_subscription("no-such-token"))
@@ -87,6 +93,7 @@ class SubscribeServiceTests(MarketingTestCase):
     def test_confirm_mirrors_consent_to_a_linked_customer(self):
         self.set_double_opt_in(True)
         user = UserFactory(email="member@example.com")
+        confirm_email(user)  # only an account that confirmed the address is linked
 
         subscribe_email("member@example.com")
         sub = Subscriber.objects.get(email="member@example.com")
@@ -221,7 +228,8 @@ class ConfirmEndpointTests(MarketingTestCase):
         subscribe_email("clicker@example.com")
         token = Subscriber.objects.get(email="clicker@example.com").verification_token
 
-        resp = self.client.get(reverse("newsletter:confirm", args=[token]))
+        # The button on the page the link opens
+        resp = self.client.post(reverse("newsletter:confirm", args=[token]))
 
         self.assertEqual(resp.status_code, 200)
         self.assertTrue(Subscriber.objects.get(email="clicker@example.com").marketing_verified)

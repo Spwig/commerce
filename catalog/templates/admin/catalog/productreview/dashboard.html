@@ -1,5 +1,5 @@
 {% extends "admin/base_site.html" %}
-{% load i18n static %}
+{% load i18n static script_json %}
 
 {% block title %}{% trans "Reviews Dashboard" %} | {{ site_settings.site_name|default:site_title }} | Spwig{% endblock %}
 
@@ -146,9 +146,9 @@
 
 <script type="application/json" id="reviews-dashboard-data">
 {
-    "ratingDistribution": {{ rating_distribution_json|safe }},
-    "reviewsSeries": {{ reviews_series_json|safe }},
-    "channelBreakdown": {{ channel_breakdown_json|safe }},
+    "ratingDistribution": {{ rating_distribution_json|script_json }},
+    "reviewsSeries": {{ reviews_series_json|script_json }},
+    "channelBreakdown": {{ channel_breakdown_json|script_json }},
     "translations": {
         "reviews": "{% trans 'Reviews' %}",
         "count": "{% trans 'Count' %}"

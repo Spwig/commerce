@@ -13,6 +13,12 @@ import logging
 
 from django.db import transaction
 
+from design.services.custom_widgets import (
+    CUSTOM_WIDGET_TYPE,
+    guard_placement_config,
+    without_draft_scripts,
+)
+
 from ..file_handler import export_file_field, import_file_field
 from .base import CollectionSyncSerializer
 
@@ -310,16 +316,30 @@ class DesignLayoutSerializer(CollectionSyncSerializer):
         existing = Widget.objects.filter(name=item["name"], widget_type=item["widget_type"]).first()
 
         if existing:
+            stored_config, stored_content = existing.config, existing.content
             for f in WIDGET_FIELDS:
                 if f in item:
                     setattr(existing, f, item[f])
+            self._keep_custom_code(existing, stored_config, stored_content)
             existing.save()
         else:
             widget = Widget()
             for f in WIDGET_FIELDS:
                 if f in item:
                     setattr(widget, f, item[f])
+            self._keep_custom_code(widget, {}, "")
             widget.save()
+
+    @staticmethod
+    def _keep_custom_code(widget, stored_config, stored_content):
+        """A sync never brings in a custom widget's code: this store's own is kept.
+
+        A custom widget's HTML and script run on every storefront page, and only
+        the owner may set them (in the Widgets admin).
+        """
+        widget.config = guard_placement_config(widget.config, stored_config, None)
+        if widget.widget_type == CUSTOM_WIDGET_TYPE:
+            widget.content = stored_content
 
     def _import_header(self, item, files):
         from design.models import HeaderTemplate, Widget, WidgetPlacement
@@ -342,6 +362,9 @@ class DesignLayoutSerializer(CollectionSyncSerializer):
         if file_key and file_key in files:
             import_file_field(header, "preview_image", files[file_key])
 
+        # Builder drafts never bring placement scripts in from a sync.
+        header.draft_data = without_draft_scripts(header.draft_data)
+        header.published_data = without_draft_scripts(header.published_data)
         header.save()
 
         # Import placements
@@ -355,6 +378,10 @@ class DesignLayoutSerializer(CollectionSyncSerializer):
                     for f in WIDGET_PLACEMENT_FIELDS:
                         if f in pd:
                             setattr(placement, f, pd[f])
+                    # A placement script is never brought in by a sync.
+                    placement.override_config = guard_placement_config(
+                        placement.override_config, {}, None
+                    )
                     placement.save()
 
     def _import_footer(self, item, files):
@@ -377,6 +404,9 @@ class DesignLayoutSerializer(CollectionSyncSerializer):
         if file_key and file_key in files:
             import_file_field(footer, "preview_image", files[file_key])
 
+        # Builder drafts never bring placement scripts in from a sync.
+        footer.draft_data = without_draft_scripts(footer.draft_data)
+        footer.published_data = without_draft_scripts(footer.published_data)
         footer.save()
 
         footer.widget_placements.all().delete()
@@ -389,6 +419,10 @@ class DesignLayoutSerializer(CollectionSyncSerializer):
                     for f in WIDGET_PLACEMENT_FIELDS:
                         if f in pd:
                             setattr(placement, f, pd[f])
+                    # A placement script is never brought in by a sync.
+                    placement.override_config = guard_placement_config(
+                        placement.override_config, {}, None
+                    )
                     placement.save()
 
     def _import_menu(self, item):

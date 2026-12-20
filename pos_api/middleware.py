@@ -17,7 +17,7 @@ class POSLicenseMiddleware:
         self.get_response = get_response
 
     def __call__(self, request):
-        if request.path.startswith("/api/pos/"):
+        if request.path_info.startswith("/api/pos/"):
             from pos_app.license import pos_license_is_valid
 
             if not pos_license_is_valid():

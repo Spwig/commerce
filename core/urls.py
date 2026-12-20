@@ -35,6 +35,8 @@ from core.e2e_inspection import inspect_order
 from core.error_reporting import views as error_reporting_views
 from core.sandbox.views import tamper_report
 from design.nav_personalize import personalize_nav
+from design.services.custom_widgets import serve_placement_script
+from page_builder.custom_code import serve_page_script
 from pos_app import views as pos_views
 
 # Health check endpoints (must be accessible without auth, before any middleware)
@@ -214,12 +216,24 @@ urlpatterns += [
     path("api/media/", include("media_library.api_urls")),
     # Vouchers API (non-i18n as it's an API)
     path("api/vouchers/", include("vouchers.api.urls")),
+    # A page's custom script, served as a script file (no inline script)
+    path(
+        "api/page-builder/pages/<int:page_id>/script.js",
+        serve_page_script,
+        name="page_custom_script",
+    ),
     # Page Builder API (non-i18n as it's an API)
     path("api/page-builder/", include("page_builder.api_urls")),
     # Visibility engine API — shared rule-group attach/list/quick-create (non-i18n)
     path("api/visibility/", include("visibility.api_urls")),
     # Deferred (per-visitor) navigation resolver — storefront, read-only (non-i18n)
     path("api/design/personalize-nav/", personalize_nav, name="personalize_nav"),
+    # A custom widget placement's JavaScript, served as a script file (no inline script)
+    path(
+        "api/design/widget-placements/<int:placement_id>/script.js",
+        serve_placement_script,
+        name="custom_widget_script",
+    ),
     # Subscriptions API (non-i18n as it's an API)
     path("api/subscriptions/", include("subscriptions.api_urls")),
     # SEO Generator API (non-i18n as it's an API)
@@ -442,22 +456,34 @@ urlpatterns += i18n_patterns(
     prefix_default_language=True,
 )
 
-# Serve media and static files in development
+# Serve media and static files in development. Uploads get the same protective
+# headers the shipped web-server configs send (see core/media_serving.py).
 if settings.DEBUG:
-    urlpatterns += static(settings.MEDIA_URL, document_root=settings.MEDIA_ROOT)
+    from core.media_serving import serve_media
+
+    urlpatterns += static(settings.MEDIA_URL, view=serve_media, document_root=settings.MEDIA_ROOT)
     urlpatterns += static(settings.STATIC_URL, document_root=settings.STATIC_ROOT)
 
 # API Documentation URLs for Merchants and Developers
 # These provide interactive API documentation for headless frontend development
 from drf_spectacular.views import SpectacularAPIView, SpectacularRedocView, SpectacularSwaggerView
 
+from core.decorators import API_DOCS_CSP, allow_csp_sources
+
 urlpatterns += [
     # OpenAPI 3.0 schema generation (downloadable)
     path("admin/api/schema/", SpectacularAPIView.as_view(), name="schema"),
-    # Interactive Swagger UI documentation (for testing APIs)
+    # Interactive Swagger UI documentation (for testing APIs). Swagger UI and ReDoc
+    # load from their CDN, which only these two pages allow.
     path(
-        "admin/api/swagger/", SpectacularSwaggerView.as_view(url_name="schema"), name="swagger-ui"
+        "admin/api/swagger/",
+        allow_csp_sources(API_DOCS_CSP)(SpectacularSwaggerView.as_view(url_name="schema")),
+        name="swagger-ui",
     ),
     # ReDoc documentation (clean reference documentation)
-    path("admin/api/docs/", SpectacularRedocView.as_view(url_name="schema"), name="redoc"),
+    path(
+        "admin/api/docs/",
+        allow_csp_sources(API_DOCS_CSP)(SpectacularRedocView.as_view(url_name="schema")),
+        name="redoc",
+    ),
 ]

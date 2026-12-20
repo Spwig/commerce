@@ -153,6 +153,7 @@ from allauth.socialaccount.providers.microsoft import views as microsoft_views
 from core.off_site import form_may_leave_the_store
 
 from . import mfa_views
+from .email_views import SpwigEmailView
 
 allauth_urlpatterns = [
     # Custom MFA authenticate view with trusted device support
@@ -171,6 +172,8 @@ allauth_urlpatterns = [
             ("microsoft", microsoft_views),
         )
     ),
+    # The email page, where only a confirmed address can become primary
+    path("email/", SpwigEmailView.as_view(), name="account_email"),
     # All other allauth URLs (login, logout, password reset, etc.)
     path("", include("allauth.urls")),
 ]

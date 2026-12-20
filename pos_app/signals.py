@@ -2,15 +2,33 @@
 Signals for POS app.
 
 Handles automatic splash screen generation when readers are added
-or when the site logo changes.
+or when the site logo changes, and closes a terminal's customer displays
+when the terminal is taken out of use or deleted.
 """
 
 import logging
 
-from django.db.models.signals import post_save
+from django.db.models.signals import post_delete, post_save
 from django.dispatch import receiver
 
 logger = logging.getLogger(__name__)
+
+
+@receiver(post_save, sender="pos_app.POSTerminal")
+def on_terminal_saved(sender, instance, **kwargs):
+    """A terminal taken out of use closes its till's and displays' connections at once."""
+    if not instance.is_active:
+        from pos_app.display_access import close_terminal_displays
+
+        close_terminal_displays(instance.uuid)
+
+
+@receiver(post_delete, sender="pos_app.POSTerminal")
+def on_terminal_deleted(sender, instance, **kwargs):
+    """A deleted terminal closes its till's and displays' connections at once."""
+    from pos_app.display_access import close_terminal_displays
+
+    close_terminal_displays(instance.uuid)
 
 
 @receiver(post_save, sender="pos_app.POSTerminalReader")

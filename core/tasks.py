@@ -237,6 +237,16 @@ def regenerate_thumbnails_task(self):
         raise
 
 
+@shared_task(name="core.delete_expired_sessions", base=BackgroundDBTask, ignore_result=True)
+def delete_expired_sessions():
+    """Delete the sessions of visitors who have not come back before their session expired."""
+    from core.visitor_session import delete_expired_sessions as delete_sessions
+
+    deleted = delete_sessions()
+    logger.info("Deleted %d expired sessions", deleted)
+    return deleted
+
+
 @shared_task(name="core.cleanup_expired_trusted_devices", base=BackgroundDBTask, ignore_result=True)
 def cleanup_expired_trusted_devices():
     """

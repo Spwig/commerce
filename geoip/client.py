@@ -21,6 +21,10 @@ logger = logging.getLogger(__name__)
 # Fallback back-off window (seconds) for a missing or malformed Retry-After.
 DEFAULT_RETRY_AFTER = 60
 
+# How long not to ask again (seconds), because every new visitor would wait for the same answer.
+PAUSE_AFTER_REFUSAL = 15 * 60
+PAUSE_AFTER_NO_ANSWER = 60
+
 
 def parse_retry_after(value: str | None, default: int = DEFAULT_RETRY_AFTER) -> int:
     """Parse an HTTP ``Retry-After`` header into a delay in seconds.
@@ -115,9 +119,10 @@ class GeoIPClient:
 
     def _ensure_token(self):
         """Ensure we have a valid JWT token"""
-        # Check cache for existing token
-        cache_key = f"{self.cache_prefix}jwt_token:{self.merchant_id}"
-        token = cache.get(cache_key)
+        # Without a key there is no token, not even one that an older version signed with
+        # the store's own secret key (it was cached as "jwt_token")
+        cache_key = f"{self.cache_prefix}token:{self.merchant_id}"
+        token = cache.get(cache_key) if self.jwt_secret else None
 
         if not token and self.jwt_secret:
             # Generate new token
@@ -127,6 +132,8 @@ class GeoIPClient:
 
         if token:
             self.session.headers["Authorization"] = f"Bearer {token}"
+        else:
+            self.session.headers.pop("Authorization", None)
 
     def _generate_token(self) -> str:
         """Generate JWT token for authentication"""
@@ -169,6 +176,9 @@ class GeoIPClient:
         Returns:
             Dictionary with geolocation data or None on error
         """
+        # What follows "%" in an IPv6 address can be any text, and is of no use elsewhere
+        ip = ip.split("%", 1)[0]
+
         # Check cache
         if use_cache:
             cache_key = f"{self.cache_prefix}ip:{ip}"
@@ -184,43 +194,31 @@ class GeoIPClient:
             logger.debug("GeoIP over Community-tier limit; skipping call for %s", ip)
             return None
 
+        # The same after a refusal, or while the service does not answer
+        paused_key = f"{self.cache_prefix}paused:{self.merchant_id}"
+        if cache.get(paused_key):
+            return None
+
         try:
-            # Make API request
             url = urljoin(self.base_url, "/api/v1/lookup")
             response = self.session.post(url, json={"ip": ip}, timeout=self.timeout)
 
+            if response.status_code == 401:
+                # The token may only be too old, so try once with a new one
+                cache.delete(f"{self.cache_prefix}token:{self.merchant_id}")
+                self._ensure_token()
+                response = self.session.post(url, json={"ip": ip}, timeout=self.timeout)
+
             if response.status_code == 200:
                 data = response.json()
-
-                # Cache result
                 if use_cache:
                     cache_ttl = {"standard": 3600, "premium": 7200, "enterprise": 14400}.get(
                         self.tier, 3600
                     )
                     cache.set(cache_key, data, timeout=cache_ttl)
-
                 return data
 
-            elif response.status_code == 401:
-                logger.error("GeoIP authentication failed - regenerating token")
-                # Clear cached token and regenerate
-                token_cache_key = f"{self.cache_prefix}jwt_token:{self.merchant_id}"
-                cache.delete(token_cache_key)
-                self._ensure_token()
-                # Retry once with new token
-                response = self.session.post(url, json={"ip": ip}, timeout=self.timeout)
-                if response.status_code == 200:
-                    data = response.json()
-                    if use_cache:
-                        ip_cache_key = f"{self.cache_prefix}ip:{ip}"
-                        cache_ttl = {"standard": 3600, "premium": 7200, "enterprise": 14400}.get(
-                            self.tier, 3600
-                        )
-                        cache.set(ip_cache_key, data, timeout=cache_ttl)
-                    return data
-                return None
-
-            elif response.status_code == 429:
+            if response.status_code == 429:
                 # Community/paid tier hit its quota — cache the over-limit
                 # state so we short-circuit subsequent calls until reset.
                 retry_after = parse_retry_after(response.headers.get("Retry-After"))
@@ -234,12 +232,19 @@ class GeoIPClient:
                 )
                 return None
 
-            else:
-                logger.error(f"GeoIP lookup failed: {response.status_code}")
-                return None
+            if response.status_code in (401, 403) or response.status_code >= 500:
+                cache.set(paused_key, True, timeout=PAUSE_AFTER_REFUSAL)
+                logger.warning(
+                    "GeoIP service answered %s; not asking again for %d minutes",
+                    response.status_code,
+                    PAUSE_AFTER_REFUSAL // 60,
+                )
+            # Anything else is only about this address
+            return None
 
         except requests.RequestException as e:
-            logger.error(f"GeoIP request error: {e}")
+            cache.set(paused_key, True, timeout=PAUSE_AFTER_NO_ANSWER)
+            logger.warning("GeoIP service does not answer: %s", e)
             return None
 
     def bulk_lookup(self, ips: list[str]) -> dict[str, dict[str, Any]]:

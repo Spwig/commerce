@@ -18,7 +18,6 @@ Whitelisted paths (always allowed even for read-only users):
 """
 
 import logging
-import re
 
 from django.contrib import messages
 from django.http import JsonResponse
@@ -26,33 +25,11 @@ from django.shortcuts import redirect
 from django.utils.http import url_has_allowed_host_and_scheme
 from django.utils.translation import gettext as _
 
+from core.middleware.admin_paths import is_admin_api_path, is_admin_path, is_always_open_path
+
 logger = logging.getLogger(__name__)
 
-# Match admin panel paths with optional language prefix
-# e.g. /admin/, /en/admin/, /de/admin/orders/order/1/change/
-ADMIN_PATH_RE = re.compile(r"^(/[a-z]{2}(-[a-z]+)?)?/admin/")
-
-# Match admin API paths
-ADMIN_API_PATH_RE = re.compile(r"^/api/admin/")
-
 WRITE_METHODS = frozenset({"POST", "PUT", "PATCH", "DELETE"})
-
-# Path suffixes (after stripping language prefix) that always allow POST.
-# These are essential operations that don't modify business data.
-WHITELISTED_SUFFIXES = (
-    "/admin/login/",
-    "/admin/logout/",
-    "/admin/jsi18n/",
-)
-
-# Full path patterns that always allow POST (no language prefix).
-WHITELISTED_PATTERNS = ("/i18n/setlang/",)
-
-# Regex patterns for more complex whitelisted paths.
-WHITELISTED_REGEXES = [
-    re.compile(r"^(/[a-z]{2}(-[a-z]+)?)?/admin/password_change/"),
-    re.compile(r"^(/[a-z]{2}(-[a-z]+)?)?/accounts/"),
-]
 
 
 class AdminReadOnlyMiddleware:
@@ -73,8 +50,8 @@ class AdminReadOnlyMiddleware:
         # Use path_info (script prefix stripped) so matching and whitelist
         # checks work when deployed under a URL subpath (FORCE_SCRIPT_NAME).
         path = request.path_info
-        is_admin_panel = bool(ADMIN_PATH_RE.match(path))
-        is_admin_api = bool(ADMIN_API_PATH_RE.match(path))
+        is_admin_panel = is_admin_path(path)
+        is_admin_api = is_admin_api_path(path)
 
         if not is_admin_panel and not is_admin_api:
             return self.get_response(request)
@@ -132,15 +109,4 @@ class AdminReadOnlyMiddleware:
 
     def _is_whitelisted(self, path):
         """Check if a path is whitelisted for write operations."""
-        # Strip language prefix for suffix matching
-        stripped = re.sub(r"^/[a-z]{2}(-[a-z]+)?(?=/)", "", path)
-
-        for suffix in WHITELISTED_SUFFIXES:
-            if stripped.startswith(suffix):
-                return True
-
-        for pattern in WHITELISTED_PATTERNS:
-            if path == pattern or stripped == pattern:
-                return True
-
-        return any(regex.match(path) for regex in WHITELISTED_REGEXES)
+        return is_always_open_path(path)

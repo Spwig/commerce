@@ -5,13 +5,17 @@ Provides template tags for rendering custom elements using page_builder template
 Custom elements are composed of page_builder Elements with data bindings.
 """
 
+import logging
+
 from django import template
 from django.template.loader import render_to_string
 from django.utils.safestring import mark_safe
 
 from element_builder.services import apply_bindings_to_element
+from page_builder.element_registry import is_known_element_type
 
 register = template.Library()
+logger = logging.getLogger(__name__)
 
 
 def _render_element_tree(element, instance, bindings, request=None):
@@ -50,13 +54,17 @@ def _render_element_tree(element, instance, bindings, request=None):
 
     context["children_html"] = mark_safe("".join(children_html))
 
-    # Render this element using page_builder template
+    # Render this element using page_builder template. The type picks the
+    # template, so one the builder doesn't know is skipped, not used or echoed.
+    if not is_known_element_type(element.element_type):
+        logger.warning("Not rendering custom element node %s: unknown element type", element.pk)
+        return ""
     template_path = f"page_builder/elements/{element.element_type}/template.html"
     try:
         return render_to_string(template_path, context)
     except template.TemplateDoesNotExist:
-        # Fallback for unknown element types
-        return f"<!-- Unknown element type: {element.element_type} -->"
+        logger.warning("No template for custom element node %s", element.pk)
+        return ""
 
 
 @register.simple_tag(takes_context=True)

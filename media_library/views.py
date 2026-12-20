@@ -26,6 +26,7 @@ from .serializers import (
     TagSerializer,
 )
 from .services import ImageProcessor
+from .upload_validation import RASTER_IMAGE_EXTENSIONS, InvalidImage, verify_raster_image
 
 logger = logging.getLogger(__name__)
 
@@ -51,12 +52,25 @@ logger = logging.getLogger(__name__)
         tags=["Media Library"],
         summary=_("Set poster image for asset"),
         description=_(
-            "Set a poster/thumbnail image for a media asset (videos and 3D models). "
-            "Upload a poster file via multipart form data. Requires authentication."
+            "Set a poster/thumbnail image for a video or 3D model asset. "
+            "Upload a JPEG, PNG, GIF or WebP image as `poster` via multipart form data; "
+            "the type is checked from the file's content and the stored file is named "
+            "by that type. Requires authentication."
         ),
         responses={
             200: OpenApiResponse(description=_("Poster image set successfully")),
-            400: OpenApiResponse(description=_("No poster file provided")),
+            400: OpenApiResponse(
+                description=_(
+                    "No poster file provided, the file is not a valid JPEG/PNG/GIF/WebP "
+                    "image, or the asset is not a video or 3D model"
+                )
+            ),
+            403: OpenApiResponse(
+                description=_(
+                    "The asset was uploaded by someone else and the caller lacks full "
+                    "access to the media library"
+                )
+            ),
         },
     ),
 )
@@ -224,8 +238,25 @@ class MediaAssetViewSet(viewsets.ModelViewSet):
 
     @action(detail=True, methods=["post"])
     def set_poster(self, request, pk=None):
-        """Set a poster/thumbnail image for a media asset (videos and 3D models)"""
+        """Set the still image shown for a video or 3D model."""
         asset = self.get_object()
+
+        # Any media picker area may set the poster of an asset its user just
+        # uploaded (the 3D thumbnail capture does); changing someone else's asset
+        # needs full access to the media library.
+        if asset.uploaded_by_id != request.user.pk and not staff_has_category(
+            request.user, "media", level="full"
+        ):
+            return Response(
+                {"error": _("You can only set the poster of media you uploaded.")},
+                status=status.HTTP_403_FORBIDDEN,
+            )
+
+        if not (asset.is_video() or asset.is_3d_model()):
+            return Response(
+                {"error": _("Only videos and 3D models have a poster image.")},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
 
         poster_file = request.FILES.get("poster")
         if not poster_file:
@@ -233,8 +264,15 @@ class MediaAssetViewSet(viewsets.ModelViewSet):
                 {"error": _("No poster file provided")}, status=status.HTTP_400_BAD_REQUEST
             )
 
+        # The poster is served from the store's domain: accept only a real
+        # JPEG/PNG/GIF/WebP and name it by the detected type, never the client's.
+        try:
+            detected_mime = verify_raster_image(poster_file)
+        except InvalidImage as exc:
+            return Response({"error": exc.message}, status=status.HTTP_400_BAD_REQUEST)
+
         asset.poster_image.save(
-            f"{asset.id}_poster.{poster_file.name.split('.')[-1]}", poster_file, save=True
+            f"{asset.id}_poster.{RASTER_IMAGE_EXTENSIONS[detected_mime]}", poster_file, save=True
         )
 
         return Response({"success": True, "poster_url": asset.poster_image.url})
@@ -882,8 +920,9 @@ from django.apps import apps
 from django.core.exceptions import FieldDoesNotExist
 from drf_spectacular.utils import inline_serializer
 from rest_framework import serializers as drf_serializers
-from rest_framework.permissions import IsAdminUser
 from rest_framework.views import APIView
+
+from staff_roles.permissions import IsStaffMember
 
 
 class MediaFieldAutoSaveAPIView(APIView):
@@ -904,7 +943,7 @@ class MediaFieldAutoSaveAPIView(APIView):
         asset_id: MediaAsset UUID or null to clear
     """
 
-    permission_classes = [IsAdminUser]
+    permission_classes = [IsStaffMember]
 
     # Whitelist of allowed model.field combinations for security
     # Add new entries as needed: ('app_label', 'model_name'): ['field1', 'field2']
@@ -976,7 +1015,7 @@ class MediaFieldAutoSaveAPIView(APIView):
         except LookupError:
             return Response({"error": _("Model not found")}, status=status.HTTP_404_NOT_FOUND)
 
-        # IsAdminUser only proves the caller is staff; saving also needs change
+        # IsStaffMember only proves the caller is staff; saving also needs change
         # permission on the model being written.
         opts = model_class._meta
         if not request.user.has_perm(f"{opts.app_label}.change_{opts.model_name}"):
@@ -1102,7 +1141,8 @@ def ckeditor_media_library_upload(request):
             return JsonResponse({"url": asset.get_display_url()})
         else:
             logger.error(f"CKEditor upload validation failed: {serializer.errors}")
-            return JsonResponse({"error": {"message": "Upload validation failed."}}, status=400)
+            file_errors = serializer.errors.get("original_file") or ["Upload validation failed."]
+            return JsonResponse({"error": {"message": str(file_errors[0])}}, status=400)
     except Exception as e:
         logger.error(f"CKEditor media library upload failed: {e}")
         return JsonResponse({"error": {"message": "Upload failed. Please try again."}}, status=500)

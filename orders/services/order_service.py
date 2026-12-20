@@ -346,7 +346,12 @@ class OrderService:
 
         # Prepare response message
         if items_added == 0:
-            return False, _("No items could be added to cart"), None
+            message = _("No items could be added to cart")
+            if items_unavailable:
+                message += ". " + _("Unavailable items: {items}").format(
+                    items=", ".join(items_unavailable)
+                )
+            return False, message, None
 
         message = _("{count} items added to cart").format(count=items_added)
         if items_unavailable:

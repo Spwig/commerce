@@ -54,6 +54,18 @@ Subscriptions start when their first order is paid. With bank transfer or cash, 
 
 Refunding or cancelling an order doesn't end a subscription that has already started. Cancel the subscription as well if it should end.
 
+Three review filters help you find subscriptions that need a decision:
+
+- **Needs review** — Subscriptions Spwig is holding. A subscription moved to a plan that isn't sold with its product is held at its next renewal. Fix the plan or the product, then set it active again, or approve a legitimate one as grandfathered (see below).
+- **Payment not confirmed** — A renewal charge whose outcome isn't known yet, for example because the payment provider didn't answer. Spwig never repeats such a charge blindly: it confirms the outcome with the provider, and hands the subscription to you if it can't. Check the payment with your provider, then update the subscription.
+- **Paid after it ended (refund due)** — A charge that was confirmed after the subscription was cancelled or had expired. Spwig doesn't create a renewal order for it, adds a note to the order that started the subscription and flags the billing cycle as refund due. Refund the customer.
+
+### Approving a plan and product as grandfathered
+
+When a held subscription is legitimate, for example a customer who keeps an older plan, select it in the list and choose **Approve plan and product as grandfathered** from the actions menu. The subscription keeps renewing on that pairing and the hold is lifted. Your approval is recorded in the subscription's history.
+
+Subscriptions can only be started through checkout. Spwig's API refuses to create one directly (it answers 403 `subscription_requires_checkout`), so a connected storefront or app must send customers through checkout.
+
 Use the search bar to find subscriptions by customer email address.
 
 ## Subscription statuses
@@ -92,6 +104,8 @@ Click on any subscription to open the detail view. This shows:
 ### Trial details
 
 If the subscription is in trial, the **Trial End Date** shows when the customer's trial expires and full billing begins.
+
+Before version 1.9.2, checkout charged the first cycle of a plan with a trial, and the first cycle was charged again when the trial ended. To list the subscriptions this happened to, with the order, the customer, both amounts and their dates, run `docker exec spwig_shop python manage.py list_trials_charged_twice` (add `--csv` for a spreadsheet). It also lists subscriptions still in such a trial, which are charged again when it ends. Nothing is refunded or changed automatically: refund one of the two charges from its order.
 
 ### Cancellation details
 

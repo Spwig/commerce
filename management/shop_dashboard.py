@@ -4,6 +4,7 @@ Provides the Shop Dashboard view for business metrics
 """
 
 import json
+import logging
 from datetime import datetime
 
 from django.contrib import admin
@@ -20,6 +21,56 @@ from staff_roles.decorators import any_staff
 from staff_roles.permissions import staff_has_category
 
 from .services import ShopAnalyticsService
+
+# Not "logger": the dashboard's methods have local ones of that name.
+_log = logging.getLogger(__name__)
+
+
+def _warn_about_media_rules(request):
+    """Tell the store owner if the web server may serve uploads without Spwig's rules.
+
+    The rules (core/nginx_media.py) are added automatically where the nginx config is
+    mounted into the app. Elsewhere they must be added by hand, unless Spwig runs the
+    web server (hosted stores) or this is a development server.
+    """
+    if not request.user.is_superuser:
+        return
+    import os
+
+    from django.conf import settings
+    from django.contrib import messages
+
+    from core.nginx_media import media_rules_status
+
+    status = media_rules_status()
+    if status == "ok":
+        return
+    if status == "not_mounted":
+        # Spwig can't see this web server's config: the owner says when the rules
+        # are in (SPWIG_MEDIA_RULES_ADDED=true in .env), as the release notes ask.
+        if (
+            settings.DEBUG
+            or getattr(settings, "SPWIG_IS_HQ", False)
+            or os.environ.get("SPWIG_MEDIA_RULES_ADDED", "").lower() in ("1", "true", "yes")
+        ):
+            return
+        try:
+            from core.license import get_license_manager
+
+            if get_license_manager().is_spwig_hosted():
+                return
+        except Exception:
+            pass
+    messages.warning(
+        request,
+        _(
+            "Your web server may serve uploads (/media/) without Spwig's protective rules. "
+            "Add them as described under “Web server rules for uploads” in the "
+            "1.9.2 release notes, then run “sanitize_stored_media --apply” to check "
+            "the files stored before."
+        ),
+    )
+
 
 # Escape the characters that could otherwise break out of a <script> element,
 # mirroring Django's own json_script filter, so JSON containing user-controlled
@@ -93,6 +144,11 @@ class ShopDashboardAdmin(admin.ModelAdmin):
                 "admin/management/shop_dashboard_limited.html",
                 {**self.admin_site.each_context(request), "title": _("Home")},
             )
+
+        try:
+            _warn_about_media_rules(request)
+        except Exception:  # a notice must never keep the owner from the dashboard
+            _log.exception("Could not check the web server's rules for /media/")
 
         # Get filter parameters
         period = request.GET.get("period", "this_year")  # Default to YTD

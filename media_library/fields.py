@@ -1,14 +1,18 @@
 import os
 from urllib.parse import urlparse
 
-import requests
 from django import forms
 from django.core.files.base import ContentFile
 from django.core.files.storage import default_storage
 from django.db import models
 
+from core.outbound_http import fetch_public_url
+
 from .models import MediaAsset
 from .widgets import MediaLibrarySelectWidget
+
+# The largest image downloaded from an external URL.
+EXTERNAL_IMAGE_MAX_BYTES = 20 * 1024 * 1024
 
 
 class MediaLibraryImageField(forms.ImageField):
@@ -61,10 +65,13 @@ class MediaLibraryImageField(forms.ImageField):
                     print(f"Error processing media library selection: {e}")
                     return None
 
-            # If it's an external URL, download it (be careful with this)
+            # If it's an external URL, download it: public addresses only, pinned
+            # to the checked address, redirects re-checked, size capped.
             elif data.startswith("http"):
                 try:
-                    response = requests.get(data)
+                    response = fetch_public_url(
+                        "GET", data, timeout=15, max_bytes=EXTERNAL_IMAGE_MAX_BYTES, max_redirects=3
+                    )
                     if response.status_code == 200:
                         filename = os.path.basename(urlparse(data).path) or "downloaded_image"
                         return ContentFile(response.content, name=filename)

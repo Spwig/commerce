@@ -193,6 +193,16 @@ class PaymentProviderAccount(models.Model):
             ).update(is_default=False)
         super().save(*args, **kwargs)
 
+    @classmethod
+    def taking_payments(cls):
+        """The connections checkout can pay with: switched on and connected."""
+        return cls.objects.filter(is_active=True, connection_status="connected")
+
+    @property
+    def takes_payments(self) -> bool:
+        """Whether checkout can pay with this connection; see taking_payments."""
+        return self.is_active and self.connection_status == "connected"
+
     @property
     def test_mode(self):
         """

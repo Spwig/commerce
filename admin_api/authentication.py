@@ -8,13 +8,59 @@ Supports access tokens with expiry and device tracking.
 from django.utils.translation import gettext_lazy as _
 from rest_framework import authentication, exceptions
 
+from core.authentication import enforce_hosted_account_status
+from core.client_ip import client_ip
+from staff_roles.storefront_tokens import mark_storefront_token_sign_in
+
 POS_API_PREFIX = "/api/pos/"
+ADMIN_API_PREFIX = "/api/admin/"
+
+
+def _request_path(request):
+    """The request's path relative to any deployment subpath, or None."""
+    path = getattr(request, "path_info", None) if request is not None else None
+    return path if isinstance(path, str) else None
 
 
 def _is_pos_api_request(request):
     """Whether ``request`` is for the POS API (path relative to any deployment subpath)."""
-    path = getattr(request, "path_info", None) if request is not None else None
-    return isinstance(path, str) and path.startswith(POS_API_PREFIX)
+    path = _request_path(request)
+    return path is not None and path.startswith(POS_API_PREFIX)
+
+
+def _is_staff_api_request(request):
+    """Whether ``request`` is for the Merchant app API or the POS API."""
+    path = _request_path(request)
+    return path is not None and path.startswith((ADMIN_API_PREFIX, POS_API_PREFIX))
+
+
+class StorefrontTokenAuthentication(authentication.TokenAuthentication):
+    """
+    Storefront API tokens (``Authorization: Token <key>``), kept off the staff APIs.
+
+    Customer sign-in hands these out to anyone with a password, staff who shop
+    included, and they never expire. The Merchant app API (/api/admin/) and the
+    till API (/api/pos/) only take their own sign-ins (MobileAuthToken, with 2FA
+    for the app), so there this authenticator ignores a storefront token and the
+    request goes on as not signed in. Ignoring rather than refusing keeps the
+    staff sign-in endpoints usable for a client that sends its storefront token
+    with every request.
+
+    Everywhere else the user it signs in is marked, and the staff gates treat a
+    marked user as a customer (``staff_roles.storefront_tokens``): the token
+    reaches the caller's own records and nothing a staff role grants. A staff
+    user's token is also held to the hosted account status, as every other
+    credential is (``core.authentication.enforce_hosted_account_status``).
+    """
+
+    def authenticate(self, request):
+        if _is_staff_api_request(request):
+            return None
+        result = super().authenticate(request)
+        if result is not None:
+            enforce_hosted_account_status(request, result[0])
+            mark_storefront_token_sign_in(result[0])
+        return result
 
 
 class MobileTokenAuthentication(authentication.BaseAuthentication):
@@ -79,7 +125,10 @@ class MobileTokenAuthentication(authentication.BaseAuthentication):
             )
 
         token = auth_parts[1]
-        return self.authenticate_credentials(token, request)
+        user, access_token = self.authenticate_credentials(token, request)
+        # The token's user is only known now, after AccountStatusMiddleware ran.
+        enforce_hosted_account_status(request, user)
+        return (user, access_token)
 
     def authenticate_credentials(self, key, request=None):
         """
@@ -120,16 +169,12 @@ class MobileTokenAuthentication(authentication.BaseAuthentication):
         return (token.user, token)
 
     def _get_client_ip(self, request):
-        """Return the trusted client IP, or None.
+        """Return the caller's IP address (core.client_ip), or None.
 
-        Uses REMOTE_ADDR only. The X-Forwarded-For header is not trusted
-        because this installation has no trusted WAF/CDN in front of it: an
-        authenticated client can forge that header with any syntactically
+        Never X-Forwarded-For: an authenticated client could forge it with any
         valid address, which would poison the token's ``inet`` audit field.
         """
-        if not request:
-            return None
-        return request.META.get("REMOTE_ADDR")
+        return client_ip(request)
 
     def authenticate_header(self, request):
         """

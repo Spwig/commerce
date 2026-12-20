@@ -65,7 +65,9 @@ pytestmark = [
     pytest.mark.vouchers,
 ]
 
-USAGE_LIMIT_TEXT = "usage limit"
+# Placing the order refuses without naming the limit: the reason would tell
+# whoever types an email at checkout whether that address used the code
+USAGE_LIMIT_TEXT = "can't be used on this order"
 
 # Intent statuses under which the earlier attempt's order can still be paid,
 # derived from the model so a status added to PaymentIntent later is covered.

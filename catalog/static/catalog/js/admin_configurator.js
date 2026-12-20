@@ -21,9 +21,8 @@
   }
 
   function escapeHtml(text) {
-    const div = document.createElement('div');
-    div.textContent = text || '';
-    return div.innerHTML;
+    // Escapes quotes too, so it is safe inside attribute values.
+    return AdminUtils.escapeHtml(text || '');
   }
 
   function showNotification(message, type) {

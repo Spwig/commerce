@@ -1,5 +1,7 @@
 """Smoke tests for the Revenue Attribution admin dashboard view + data endpoint."""
 
+import csv
+import io
 from datetime import timedelta
 from decimal import Decimal
 
@@ -128,9 +130,9 @@ def test_export_returns_csv(client):
     assert resp.status_code == 200
     assert resp["Content-Type"] == "text/csv"
     assert "attachment" in resp["Content-Disposition"]
-    body = resp.content.decode()
-    assert "Channel,Revenue,Orders,Share %" in body
-    assert "Email" in body
+    rows = list(csv.reader(io.StringIO(resp.content.decode())))
+    assert rows[0] == ["Channel", "Revenue", "Orders", "Share %"]
+    assert "Email" in {row[0] for row in rows[1:]}
 
 
 def test_export_forbidden_for_staff_without_analytics(client):

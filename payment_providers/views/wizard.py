@@ -3,12 +3,16 @@ Provider Connection Wizard Views
 Multi-step wizard for connecting payment API providers
 """
 
+import json
 import logging
 
 from django.contrib import messages
+from django.contrib.admin.models import ADDITION, CHANGE, LogEntry
 from django.contrib.admin.views.decorators import staff_member_required
+from django.core.exceptions import ValidationError
 from django.http import JsonResponse
 from django.shortcuts import redirect, render
+from django.utils.crypto import get_random_string
 from django.utils.decorators import method_decorator
 from django.utils.translation import gettext as _
 from django.views import View
@@ -22,7 +26,13 @@ from component_updates.models import ComponentRegistry
 from payment_providers.models import PaymentProviderAccount
 from payment_providers.providers.loader import load_provider_manifest
 from payment_providers.providers.registry import ProviderRegistry
-from payment_providers.utils.encryption import encrypt_credentials
+from payment_providers.services.account_setup import (
+    changed_fields,
+    credential_form_fields,
+    encrypt_for_account,
+    keep_saved_secrets,
+)
+from payment_providers.utils.encryption import decrypt_credentials
 from providers_common.utils import load_manifest_translations, validate_dual_environment_credentials
 
 
@@ -30,6 +40,9 @@ class WizardSessionMixin:
     """Mixin for managing wizard session data"""
 
     SESSION_KEY = "payment_provider_wizard_data"
+
+    # Whether a form only counts if it belongs to the run in the session
+    needs_current_setup = False
 
     def get_wizard_data(self):
         """Get wizard data from session"""
@@ -51,6 +64,65 @@ class WizardSessionMixin:
         if self.SESSION_KEY in self.request.session:
             del self.request.session[self.SESSION_KEY]
 
+    def start_wizard(self, **data):
+        """Begin anew, for one provider or one account.
+
+        The random ``setup`` goes into the forms. It ties them to this run: two windows share
+        a session, and the keys typed into one must not end up in the account of the other.
+        """
+        self.set_wizard_data({"setup": get_random_string(16), **data})
+
+    def is_current_setup(self):
+        """Whether the submitted form belongs to the run that is in the session."""
+        return self.request.POST.get("setup") == self.get_wizard_data().get("setup")
+
+    def get_account(self):
+        """The existing account whose keys are being changed, or None for a new one."""
+        account_id = self.get_wizard_data().get("account_id")
+        if not account_id:
+            return None
+        return PaymentProviderAccount.objects.select_related("component").get(pk=account_id)
+
+    def get_saved_credentials(self):
+        """The keys entered in this wizard, otherwise those of the account being changed."""
+        saved = self.get_wizard_data().get("credentials")
+        if not saved:
+            account = self.get_account()
+            saved = (account and account.credentials_encrypted) or {}
+        try:
+            return decrypt_credentials(saved)
+        except ValueError:
+            # Saved with another secret key, so every key has to be entered again
+            return {}
+
+    def log_change(self, account, action, change):
+        """Record in the account's history who has changed which keys. Never the keys."""
+        LogEntry.objects.log_actions(
+            self.request.user.pk, [account], action, json.dumps([change]), single_object=True
+        )
+
+    def account_is_gone(self):
+        """Send the user back to the list if the account was deleted in the meantime."""
+        self.clear_wizard_data()
+        messages.error(self.request, _("This payment provider account no longer exists."))
+        return redirect("admin:payment_providers_paymentprovideraccount_changelist")
+
+    def dispatch(self, request, *args, **kwargs):
+        self.request = request
+        if request.method == "POST" and self.needs_current_setup and not self.is_current_setup():
+            messages.error(
+                request,
+                _(
+                    "Another payment provider was opened in a different window. "
+                    "Nothing was saved. Please start again."
+                ),
+            )
+            return redirect("admin:payment_providers_paymentprovideraccount_changelist")
+        try:
+            return super().dispatch(request, *args, **kwargs)
+        except PaymentProviderAccount.DoesNotExist:
+            return self.account_is_gone()
+
 
 @method_decorator(staff_member_required, name="dispatch")
 @method_decorator(requires_category_access("payments"), name="dispatch")
@@ -67,6 +139,9 @@ class ProviderWizardStep1View(WizardSessionMixin, View):
         # Clear any existing wizard data when starting fresh
         self.clear_wizard_data()
 
+        if request.GET.get("account"):
+            return self.change_account(request.GET["account"])
+
         # Auto-skip if provider pre-selected from browse page
         provider_slug = request.GET.get("provider")
         if provider_slug:
@@ -74,7 +149,7 @@ class ProviderWizardStep1View(WizardSessionMixin, View):
                 component = ComponentRegistry.objects.get(
                     slug=provider_slug, component_type="payment_provider"
                 )
-                self.update_wizard_data(
+                self.start_wizard(
                     component_id=component.id,
                     component_name=component.name,
                     component_slug=component.slug,
@@ -152,6 +227,25 @@ class ProviderWizardStep1View(WizardSessionMixin, View):
 
         return render(request, self.template_name, context)
 
+    def change_account(self, account_id):
+        """Start the wizard with an existing account, to change its keys and settings."""
+        try:
+            account = PaymentProviderAccount.objects.select_related("component").get(pk=account_id)
+        except (PaymentProviderAccount.DoesNotExist, ValidationError, ValueError):
+            return self.account_is_gone()
+        self.start_wizard(
+            account_id=str(account.pk),
+            component_id=account.component_id,
+            component_name=account.component.name,
+            component_slug=account.component.slug,
+            display_name=account.display_name,
+            checkout_mode=account.checkout_mode,
+            is_active=account.is_active,
+            is_default=account.is_default,
+            sort_order=account.sort_order,
+        )
+        return redirect("payment_providers:wizard_step3")
+
     def post(self, request):
         """Handle provider selection"""
         component_id = request.POST.get("component_id")
@@ -171,8 +265,8 @@ class ProviderWizardStep1View(WizardSessionMixin, View):
             messages.error(request, _("Invalid provider selected."))
             return redirect("payment_providers:wizard_step1")
 
-        # Store selected component in session
-        self.update_wizard_data(
+        # Nothing from an earlier run may stay: not its account, its keys or its connection test
+        self.start_wizard(
             component_id=component_id,
             component_name=component.name,
             component_slug=component.slug,
@@ -260,6 +354,7 @@ class ProviderWizardStep3View(WizardSessionMixin, View):
     """
 
     template_name = "admin/payment_providers/wizard/step3_credentials.html"
+    needs_current_setup = True
 
     def get(self, request):
         """Display credentials form"""
@@ -287,23 +382,20 @@ class ProviderWizardStep3View(WizardSessionMixin, View):
             messages.error(request, _("Error loading provider: %(error)s") % {"error": str(e)})
             return redirect("payment_providers:wizard_step1")
 
-        # Pre-populate with saved credentials if navigating back
-        saved_credentials = wizard_data.get("credentials", {})
+        # Pre-populate when navigating back, or with the account that is being changed
         saved_display_name = wizard_data.get("display_name", "")
         saved_checkout_mode = wizard_data.get("checkout_mode", "hosted")
-
-        # Inject saved values into credential_schema for template rendering
-        for field_name, field_config in credential_schema.items():
-            if field_name in saved_credentials:
-                field_config["saved_value"] = saved_credentials[field_name]
 
         context = {
             "title": _("Connect Payment Provider - Enter Credentials"),
             "provider": {"component": component},
-            "credential_schema": credential_schema,
+            "credential_schema": credential_form_fields(
+                credential_schema, self.get_saved_credentials()
+            ),
             "component_id": component_id,
+            "account": self.get_account(),
             "step": 3,
-            "saved_credentials": saved_credentials,
+            "setup": wizard_data.get("setup", ""),
             "saved_display_name": saved_display_name,
             "saved_checkout_mode": saved_checkout_mode,
         }
@@ -331,7 +423,8 @@ class ProviderWizardStep3View(WizardSessionMixin, View):
 
         # Validate and collect credentials from POST data
         # Use dual-environment validation for payment providers (supports test + live credentials)
-        credentials, errors = validate_dual_environment_credentials(credential_schema, request.POST)
+        data = keep_saved_secrets(credential_schema, request.POST, self.get_saved_credentials())
+        credentials, errors = validate_dual_environment_credentials(credential_schema, data)
 
         # Get basic configuration
         display_name = request.POST.get("display_name", "").strip()
@@ -361,7 +454,7 @@ class ProviderWizardStep3View(WizardSessionMixin, View):
         # stale connection_test_passed=True would let step 5 save these new,
         # untested credentials as connection_status="connected".
         self.update_wizard_data(
-            credentials=credentials,
+            credentials=encrypt_for_account(credential_schema, credentials),
             display_name=display_name,
             checkout_mode=checkout_mode,
             test_result=None,
@@ -380,6 +473,7 @@ class ProviderWizardStep4View(WizardSessionMixin, View):
     """
 
     template_name = "admin/payment_providers/wizard/step4_test.html"
+    needs_current_setup = True
 
     def get(self, request):
         """Display test connection page"""
@@ -407,6 +501,7 @@ class ProviderWizardStep4View(WizardSessionMixin, View):
             "provider": {"component": component},
             "component_id": component_id,
             "step": 4,
+            "setup": wizard_data.get("setup", ""),
             "test_result": wizard_data.get("test_result"),
         }
 
@@ -416,7 +511,7 @@ class ProviderWizardStep4View(WizardSessionMixin, View):
         """Perform connection test"""
         wizard_data = self.get_wizard_data()
         component_id = wizard_data.get("component_id")
-        credentials = wizard_data.get("credentials", {})
+        credentials = self.get_saved_credentials() if wizard_data.get("credentials") else {}
 
         if not component_id or not credentials:
             return JsonResponse({"success": False, "error": "Missing data"}, status=400)
@@ -490,6 +585,7 @@ class ProviderWizardStep5View(WizardSessionMixin, View):
     """
 
     template_name = "admin/payment_providers/wizard/step5_configure.html"
+    needs_current_setup = True
 
     def get(self, request):
         """Display configuration form"""
@@ -516,6 +612,12 @@ class ProviderWizardStep5View(WizardSessionMixin, View):
             manifest = load_provider_manifest(component_path) if component_path.exists() else None
             settings_schema = manifest.get("settings_schema", {}) if manifest else {}
 
+            # The account's own settings in place of the provider's suggestions
+            account = self.get_account()
+            for name, value in ((account and account.settings) or {}).items():
+                if name in settings_schema:
+                    settings_schema[name]["default"] = value
+
             # Generate webhook URL
             webhook_url = request.build_absolute_uri(f"/webhooks/payments/{component.slug}/")
 
@@ -529,12 +631,14 @@ class ProviderWizardStep5View(WizardSessionMixin, View):
             "component_id": component_id,
             "settings_schema": settings_schema,
             "webhook_url": webhook_url,
+            "account": account,
             "form": {
-                "is_active": wizard_data.get("is_active", True),
-                "is_default": wizard_data.get("is_default", False),
-                "sort_order": wizard_data.get("sort_order", 0),
+                "is_active": {"value": wizard_data.get("is_active", True)},
+                "is_default": {"value": wizard_data.get("is_default", False)},
+                "sort_order": {"value": wizard_data.get("sort_order", 0)},
             },
             "step": 5,
+            "setup": wizard_data.get("setup", ""),
         }
 
         return render(request, self.template_name, context)
@@ -576,12 +680,13 @@ class ProviderWizardStep5View(WizardSessionMixin, View):
         # Load settings_schema to check field types. This must succeed before we
         # read POST data: an empty schema makes multiselect fields collapse to a
         # single value (request.POST.get instead of getlist), corrupting settings.
-        settings_schema = {}
+        settings_schema = credential_schema = {}
         try:
             component = ComponentRegistry.objects.get(id=wizard_data["component_id"])
             component_path = INTEGRATIONS_DIR / "payment_provider" / component.slug / "current"
             manifest = load_provider_manifest(component_path) if component_path.exists() else None
             settings_schema = manifest.get("settings_schema", {}) if manifest else {}
+            credential_schema = manifest.get("credential_schema", {}) if manifest else {}
         except ComponentRegistry.DoesNotExist:
             messages.error(request, _("Provider not found."))
             return redirect("payment_providers:wizard_step1")
@@ -630,34 +735,43 @@ class ProviderWizardStep5View(WizardSessionMixin, View):
             from django.utils import timezone
 
             component = ComponentRegistry.objects.get(id=wizard_data["component_id"])
-            credentials = wizard_data["credentials"]
-            display_name = wizard_data["display_name"]
-            checkout_mode = wizard_data["checkout_mode"]
+            credentials = self.get_saved_credentials()
+            values = {
+                "display_name": wizard_data["display_name"],
+                "credentials_encrypted": encrypt_for_account(credential_schema, credentials),
+                "checkout_mode": wizard_data["checkout_mode"],
+                "is_active": is_active,
+                "is_default": is_default,
+                "sort_order": sort_order,
+                "connection_status": "connected",
+                "connection_error": "",
+                "last_tested_at": timezone.now(),
+            }
 
-            # Encrypt credentials before storing
-            credentials_encrypted = encrypt_credentials(credentials)
-
-            # Create provider account
             # PaymentProviderAccount.save() clears the default flag from the
             # owning user's other accounts, so no manual reset is needed here.
-            provider_account = PaymentProviderAccount.objects.create(
-                component=component,
-                user=request.user,
-                display_name=display_name,
-                credentials_encrypted=credentials_encrypted,
-                settings=settings,
-                checkout_mode=checkout_mode,
-                is_active=is_active,
-                is_default=is_default,
-                sort_order=sort_order,
-                connection_status="connected",
-                last_tested_at=timezone.now(),
-            )
+            provider_account = self.get_account()
+            if provider_account:
+                # Orders, refunds and the chosen payment methods stay with the account
+                values["settings"] = {**(provider_account.settings or {}), **settings}
+                try:
+                    before = decrypt_credentials(provider_account.credentials_encrypted or {})
+                except ValueError:
+                    before = {}
+                fields = changed_fields(credential_schema, before, credentials)
+                for name, value in values.items():
+                    setattr(provider_account, name, value)
+                provider_account.save(update_fields=[*values, "updated_at"])
+                self.log_change(provider_account, CHANGE, {"changed": {"fields": fields}})
+                message = _('Payment provider "%(name)s" was updated.')
+            else:
+                provider_account = PaymentProviderAccount.objects.create(
+                    component=component, user=request.user, settings=settings, **values
+                )
+                self.log_change(provider_account, ADDITION, {"added": {}})
+                message = _('Payment provider "%(name)s" connected successfully!')
 
-            messages.success(
-                request,
-                _('Payment provider "%(name)s" connected successfully!') % {"name": display_name},
-            )
+            messages.success(request, message % {"name": provider_account.display_name})
 
             # Immediately sync the provider's available payment methods so the
             # account is usable from checkout on the very next request. Without
@@ -695,6 +809,8 @@ class ProviderWizardStep5View(WizardSessionMixin, View):
             # Redirect to provider list
             return redirect("admin:payment_providers_paymentprovideraccount_changelist")
 
+        except PaymentProviderAccount.DoesNotExist:
+            raise
         except Exception as e:
             messages.error(request, _("Error saving provider: %(error)s") % {"error": str(e)})
             return self.get(request)

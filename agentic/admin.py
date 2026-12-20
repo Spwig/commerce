@@ -7,11 +7,30 @@ private key can never reach a UI.
 """
 
 from django.contrib import admin
-from django.utils import timezone
 from django.utils.translation import gettext_lazy as _
 from django.utils.translation import ngettext
 
 from agentic.models import AgentEvent, AgenticSettings, AgentIdentity, AgentPolicy, Mandate
+
+
+def _start_on_store_currency(formfield):
+    """
+    Start an empty money field on the store's currency, not the model's USD.
+
+    A cap in another currency than the store's refuses every order checked
+    against it, so the picker should begin where the merchant almost always
+    wants it. A cap that is already set keeps its own currency.
+    """
+    from djmoney.forms.fields import MoneyField
+
+    from core.utils import get_default_currency
+
+    if isinstance(formfield, MoneyField):
+        currency = get_default_currency()
+        if currency:
+            formfield.widget.default_currency = currency
+            formfield.initial = [None, currency]
+    return formfield
 
 
 @admin.register(AgenticSettings)
@@ -46,11 +65,36 @@ class AgenticSettingsAdmin(admin.ModelAdmin):
         (
             _("Agent access"),
             {
-                "fields": ("allow_unverified_read", "allow_unverified_checkout"),
+                "fields": (
+                    "allow_unverified_read",
+                    "allow_unverified_checkout",
+                    "require_signed_body",
+                ),
                 "description": _(
                     "Reading (discovery and browsing) is lower-risk than "
                     "checkout. A store can be discoverable without being "
                     "purchasable by unverified agents."
+                ),
+            },
+        ),
+        (
+            _("Spending limits"),
+            {
+                "fields": (
+                    "store_daily_spend_cap",
+                    "default_max_order_amount",
+                    "default_daily_spend_cap",
+                    "default_allow_digital_goods",
+                ),
+                "description": _(
+                    "The daily cap for all assistants is shared by every assistant that "
+                    "isn't verified, however many keys it signs with. The default max "
+                    "order value and daily spend cap apply to every assistant whose own "
+                    "limit is blank under Agent Identities, including assistants seen "
+                    "before you set them. The digital goods setting is copied to each "
+                    "new assistant. If you allow unverified checkout, checkouts without "
+                    "a signature are held to these limits too, and share one daily cap "
+                    "between them. Assistants you promote to Verified have no limits."
                 ),
             },
         ),
@@ -72,6 +116,9 @@ class AgenticSettingsAdmin(admin.ModelAdmin):
         ),
     )
     readonly_fields = ("created_at", "updated_at")
+
+    def formfield_for_dbfield(self, db_field, request, **kwargs):
+        return _start_on_store_currency(super().formfield_for_dbfield(db_field, request, **kwargs))
 
     def has_add_permission(self, request):
         # Singleton — never more than one row.
@@ -121,6 +168,9 @@ class AgentPolicyInline(admin.StackedInline):
         "allow_digital_goods",
         "rate_limit_per_minute",
     )
+
+    def formfield_for_dbfield(self, db_field, request, **kwargs):
+        return _start_on_store_currency(super().formfield_for_dbfield(db_field, request, **kwargs))
 
 
 @admin.register(AgentIdentity)
@@ -176,18 +226,16 @@ class AgentIdentityAdmin(admin.ModelAdmin):
 
     @admin.action(description=_("Block selected assistants"))
     def block_agents(self, request, queryset):
+        from agentic.services.agent_registry_service import block_agent
+
         blocked = 0
         for agent in queryset.exclude(trust_state=AgentIdentity.TRUST_BLOCKED):
-            agent.trust_state = AgentIdentity.TRUST_BLOCKED
-            agent.blocked_at = timezone.now()
-            agent.blocked_reason = _("Blocked from the admin.")
-            agent.save(update_fields=["trust_state", "blocked_at", "blocked_reason", "updated_at"])
-            AgentEvent.append(
-                AgentEvent.EVENT_AGENT_BLOCKED,
-                agent=agent,
-                detail={"by": request.user.get_username()},
-            )
-            blocked += 1
+            if block_agent(
+                agent,
+                reason=_("Blocked from the admin."),
+                actor=request.user.get_username(),
+            ):
+                blocked += 1
         self.message_user(
             request,
             ngettext("%d assistant blocked.", "%d assistants blocked.", blocked) % blocked,
@@ -195,20 +243,14 @@ class AgentIdentityAdmin(admin.ModelAdmin):
 
     @admin.action(description=_("Unblock selected assistants"))
     def unblock_agents(self, request, queryset):
+        from agentic.services.agent_registry_service import unblock_agent
+
         unblocked = 0
         for agent in queryset.filter(trust_state=AgentIdentity.TRUST_BLOCKED):
             # Unblocking returns an agent to `capped`, never straight to
             # `verified` — lifting the limits is a separate, deliberate step.
-            agent.trust_state = AgentIdentity.TRUST_CAPPED
-            agent.blocked_at = None
-            agent.blocked_reason = ""
-            agent.save(update_fields=["trust_state", "blocked_at", "blocked_reason", "updated_at"])
-            AgentEvent.append(
-                AgentEvent.EVENT_AGENT_UNBLOCKED,
-                agent=agent,
-                detail={"by": request.user.get_username()},
-            )
-            unblocked += 1
+            if unblock_agent(agent, actor=request.user.get_username()):
+                unblocked += 1
         self.message_user(
             request,
             ngettext("%d assistant unblocked.", "%d assistants unblocked.", unblocked) % unblocked,

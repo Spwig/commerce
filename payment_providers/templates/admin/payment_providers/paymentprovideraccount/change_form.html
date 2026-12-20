@@ -369,7 +369,7 @@
                 <strong>{% trans "API Credentials" %}</strong>
             </div>
             <p class="pp-info-card-description">{% trans "API credentials are encrypted and managed through the setup wizard for security. To update your API keys or secrets, use the wizard to reconfigure this provider." %}</p>
-            <a href="{% url 'payment_providers:wizard_step1' %}" class="button">
+            <a href="{% url 'payment_providers:wizard_step1' %}?account={{ original.pk }}" class="button">
                 <i class="fas fa-redo"></i> {% trans "Reconfigure Credentials" %}
             </a>
         </div>

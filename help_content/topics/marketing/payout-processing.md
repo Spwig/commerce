@@ -169,6 +169,34 @@ Pending → Processing → Failed
 
 When a payment fails, the payout status changes to Failed and you must investigate.
 
+## Payouts held for review
+
+Spwig holds a payout for review when it can't be sure where the money is. For example, the payout provider reports that money already paid was refunded or reversed, or it couldn't cancel a payout because it is paid or being paid. A held payout can't be failed or cancelled until you resolve it, so its commissions are never released twice. Use the payouts list filter **Needs checking with provider** to find them.
+
+Check what the affiliate actually received with your provider, then open **Affiliates > Payouts**, select the payout and choose one of these actions (you need permission to change payouts):
+
+| Action | Use it when |
+|--------|-------------|
+| **Resolve review: the money came back (give commissions back)** | The payment was returned. The payout is marked failed and its commissions go back to the affiliate's balance. |
+| **Resolve review: it was paid (keep commissions paid)** | The affiliate was paid. The payout stays completed and its commissions stay paid. |
+
+Both record who decided and why. A reason for the hold must be on record before you can resolve it.
+
+### Matching payouts to commissions
+
+Payouts are made of whole commissions, oldest first, and can't be edited after they are created. Payouts made before 1.9.2 may not list their commissions. Two payout actions help tidy these up:
+
+- **Link the commissions it most likely paid** — Links the approved commissions that add up to the payout, settling older payouts first.
+- **Settle the part no commission accounts for** — Closes off any part of the payout that no commission explains, so it can't make a paid commission payable again.
+
+On **Affiliates > Commissions**, two actions fix a commission that was linked by mistake: **Take out of its completed payout (linked by mistake)** and **Put back in the payout it was taken out of**. A commission taken out of a payout is rejected if its order was refunded.
+
+### What can't be deleted
+
+- A payout can be deleted only after it was cancelled or failed.
+- A commission that is paid or linked to a payout, and a program that has such commissions, can't be deleted. This keeps the record of what each payout paid.
+- A payout provider account that has payouts or webhook records can't be deleted. Switch it off instead.
+
 ## Handling Failed Payouts
 
 Failed payouts require manual intervention. Common failure reasons:

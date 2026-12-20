@@ -22,8 +22,9 @@ from core.api.api_descriptions import (
     POS_LICENSE_REQUIRED,
     PRODUCT_NOT_FOUND,
 )
-from core.api.throttling import POSPINThrottle
-from pos_api.permissions import IsStaffUser
+from core.api.throttling import PIN_THROTTLES
+from pos_api.permissions import IsStaffUser, check_pos_permission
+from pos_api.pin_limits import limit_wrong_pins
 from pos_api.serializers.cart import (
     POSAddToCartSerializer,
     POSApplyDiscountSerializer,
@@ -154,6 +155,14 @@ def add_to_cart(request):
             },
             status=status.HTTP_400_BAD_REQUEST,
         )
+
+    # Selling a gift card issues one: a till permission of its own
+    from catalog.models import Product as _Product
+
+    if _Product.objects.filter(pk=product_id, product_type="gift_card").exists():
+        err = check_pos_permission(request, "pos_gift_card_issue")
+        if err:
+            return err
 
     cart = CartService.get_or_create_cart(user=request.user)
 
@@ -903,13 +912,15 @@ def remove_cart_discount(request):
         200: OpenApiResponse(description=_("PIN verification result")),
         401: OpenApiResponse(description=AUTH_REQUIRED),
         403: OpenApiResponse(description=POS_LICENSE_REQUIRED),
+        429: OpenApiResponse(description=_("Too many wrong PINs; try again later")),
     },
     tags=["POS - Cart"],
 )
 @api_view(["POST"])
 @authentication_classes([MobileTokenAuthentication])
 @permission_classes([IsStaffUser])
-@throttle_classes([POSPINThrottle])
+@throttle_classes(PIN_THROTTLES)
+@limit_wrong_pins
 def verify_manager_pin(request):
     """Verify a manager PIN for discount approval."""
     from pos_app.models import POSStaffDiscount
@@ -974,13 +985,15 @@ def verify_manager_pin(request):
         401: OpenApiResponse(description=AUTH_REQUIRED),
         403: OpenApiResponse(description=POS_LICENSE_REQUIRED),
         404: OpenApiResponse(description=_("Cart item not found")),
+        429: OpenApiResponse(description=_("Too many wrong PINs; try again later")),
     },
     tags=["POS - Cart"],
 )
 @api_view(["POST"])
 @authentication_classes([MobileTokenAuthentication])
 @permission_classes([IsStaffUser])
-@throttle_classes([POSPINThrottle])
+@throttle_classes(PIN_THROTTLES)
+@limit_wrong_pins
 def approve_discount(request):
     """Approve and apply a discount with manager authorization."""
     from decimal import Decimal

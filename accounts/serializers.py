@@ -12,6 +12,7 @@ from rest_framework import serializers
 from orders.models import Address
 
 from .models import CommunicationPreference, CustomerProfile
+from .services.guest_accounts import validate_unreserved_username
 
 User = get_user_model()
 
@@ -36,13 +37,15 @@ class UserRegistrationSerializer(serializers.ModelSerializer):
         fields = ("username", "email", "first_name", "last_name", "password", "password_confirm")
 
     def validate_email(self, value):
-        """Check if email is already registered"""
-        if User.objects.filter(email=value).exists():
+        """Lower-case the email, and refuse one already registered in any letter case"""
+        value = value.strip().lower()
+        if User.objects.filter(email__iexact=value).exists():
             raise serializers.ValidationError(_("A user with this email already exists."))
         return value
 
     def validate_username(self, value):
-        """Check if username is already taken"""
+        """Refuse a username already taken or kept for accounts the store makes (guest_, pos_walkin_)"""
+        validate_unreserved_username(value)
         if User.objects.filter(username=value).exists():
             raise serializers.ValidationError(_("A user with this username already exists."))
         return value
@@ -382,6 +385,13 @@ class CommunicationPreferenceSerializer(serializers.ModelSerializer):
     )
     available_frequencies = serializers.SerializerMethodField(
         help_text=_("Available frequency options for digest preferences")
+    )
+    # Verified means the number on the profile now is the one the customer verified: after the
+    # number changes it has to be verified again
+    sms_verified = serializers.BooleanField(
+        source="sms_current_number_is_verified",
+        read_only=True,
+        help_text=_("Whether SMS number has been verified"),
     )
 
     class Meta:

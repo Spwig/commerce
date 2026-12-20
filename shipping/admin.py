@@ -198,6 +198,16 @@ class CarrierPresetAdmin(admin.ModelAdmin):
     class Media:
         css = {"all": ("shipping/css/admin_carrier_preset.css",)}
 
+    # Logos are served from the store's domain: checked by content, SVG sanitised.
+    def formfield_for_dbfield(self, db_field, request, **kwargs):
+        if db_field.name == "logo":
+            from media_library.forms import CheckedUploadField
+
+            from .models import CARRIER_LOGO_TYPES
+
+            kwargs.update(form_class=CheckedUploadField, allowed_types=CARRIER_LOGO_TYPES)
+        return super().formfield_for_dbfield(db_field, request, **kwargs)
+
     fieldsets = (
         (
             _("Basic Information"),

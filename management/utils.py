@@ -10,7 +10,6 @@ import time
 from datetime import datetime
 
 import psutil
-import tablib
 from django.conf import settings
 from django.contrib.sessions.models import Session
 from django.core.cache import cache
@@ -459,45 +458,3 @@ class FileManager:
             # Different drives / mixed path kinds — treat as outside base.
             pass
         return None
-
-
-class DataExporter:
-    """Data export utilities"""
-
-    @staticmethod
-    def export_table_data(table_name, format="csv"):
-        """Export table data in various formats"""
-        try:
-            # Validate table exists in public schema (prevent SQL injection)
-            with connection.cursor() as cursor:
-                cursor.execute(
-                    "SELECT 1 FROM information_schema.tables "
-                    "WHERE table_schema = 'public' AND table_name = %s",
-                    [table_name],
-                )
-                if not cursor.fetchone():
-                    return "Error: Invalid table name"
-
-            safe_name = connection.ops.quote_name(table_name)
-            with connection.cursor() as cursor:
-                cursor.execute(f"SELECT * FROM {safe_name} LIMIT 1000")
-                columns = [desc[0] for desc in cursor.description]
-                rows = cursor.fetchall()
-
-            # Create tablib dataset
-            data = tablib.Dataset()
-            data.headers = columns
-            for row in rows:
-                data.append(row)
-
-            # Export in requested format
-            format_attr_map = {
-                "csv": "csv",
-                "json": "json",
-                "xlsx": "xlsx",
-                "yaml": "yaml",
-            }
-            return getattr(data, format_attr_map.get(format, "csv"))
-
-        except Exception as e:
-            return f"Error: {str(e)}"

@@ -1,3 +1,5 @@
+from decimal import Decimal
+
 from django.contrib.auth import get_user_model
 from django.contrib.auth.models import UserManager
 from django.db import models
@@ -26,6 +28,12 @@ class StaffMember(User):
         proxy = True
         verbose_name = _("Staff Member")
         verbose_name_plural = _("Staff Members")
+
+
+def _amount(value):
+    """The Decimal amount of a stored Money value, or 0 when there is none."""
+    amount = getattr(value, "amount", value)
+    return Decimal(amount) if amount is not None else Decimal("0")
 
 
 class CustomerProfile(CustomFieldsMixin, DesignMixin):
@@ -130,29 +138,15 @@ class CustomerProfile(CustomFieldsMixin, DesignMixin):
 
     @property
     def lifetime_value(self):
-        """Get customer lifetime value"""
-        from decimal import Decimal, InvalidOperation
-
+        """The customer's lifetime value, as a Decimal amount in the store's currency."""
         metrics = self.customer_metrics
-        if not metrics:
-            return Decimal("0")
-        try:
-            return Decimal(str(metrics.lifetime_value)) if metrics.lifetime_value else Decimal("0")
-        except (InvalidOperation, ValueError, TypeError):
-            return Decimal("0")
+        return _amount(metrics.lifetime_value if metrics else None)
 
     @property
     def total_spent(self):
-        """Get total amount spent by customer"""
-        from decimal import Decimal, InvalidOperation
-
+        """What the customer has spent, as a Decimal amount in the store's currency."""
         metrics = self.customer_metrics
-        if not metrics:
-            return Decimal("0")
-        try:
-            return Decimal(str(metrics.total_spent)) if metrics.total_spent else Decimal("0")
-        except (InvalidOperation, ValueError, TypeError):
-            return Decimal("0")
+        return _amount(metrics.total_spent if metrics else None)
 
     @property
     def total_orders(self):
@@ -469,20 +463,34 @@ class CommunicationPreference(models.Model):
         verbose_name=_("SMS verified at"),
         help_text=_("Timestamp when SMS number was verified"),
     )
+    sms_verified_phone = models.CharField(
+        max_length=20,
+        blank=True,
+        default="",
+        verbose_name=_("Verified SMS number"),
+        help_text=_("The number the customer verified. Texts go only to this number."),
+    )
 
     # SMS verification code (TCPA double opt-in)
     sms_verification_code = models.CharField(
-        max_length=6,
+        max_length=64,
         blank=True,
         default="",
         verbose_name=_("SMS verification code"),
-        help_text=_("6-digit OTP code for SMS verification"),
+        help_text=_("A keyed hash of the 6-digit code sent for SMS verification"),
     )
     sms_verification_sent_at = models.DateTimeField(
         null=True,
         blank=True,
         verbose_name=_("SMS verification sent at"),
         help_text=_("When the verification code was sent"),
+    )
+    sms_verification_phone = models.CharField(
+        max_length=20,
+        blank=True,
+        default="",
+        verbose_name=_("SMS verification number"),
+        help_text=_("The number the verification code was sent to"),
     )
     sms_verification_attempts = models.PositiveIntegerField(
         default=0,
@@ -722,7 +730,68 @@ class CommunicationPreference(models.Model):
         except Exception:
             return True
 
-    def should_send_sms(self, message_type):
+    def current_sms_number(self):
+        """The phone number on the customer's profile, or "" without one.
+
+        Preferences from with_profile_phone() carry it, so a list doesn't ask for each.
+        """
+        if hasattr(self, "profile_phone"):
+            return self.profile_phone or ""
+        return (
+            CustomerProfile.objects.filter(user_id=self.user_id)
+            .values_list("phone", flat=True)
+            .first()
+            or ""
+        )
+
+    @staticmethod
+    def with_profile_phone(queryset):
+        """``queryset`` with each customer's profile phone, for showing a list of preferences."""
+        return queryset.annotate(profile_phone=models.F("user__profile__phone"))
+
+    @classmethod
+    def count_sms_numbers_verified(cls, queryset=None):
+        """How many customers have the number they verified on their profile now."""
+        from .services.sms_verification_service import normalize_phone_number, store_country
+
+        queryset = cls.objects.all() if queryset is None else queryset
+        rows = (
+            queryset.filter(sms_verified=True)
+            .exclude(sms_verified_phone="")
+            .values_list("sms_verified_phone", "user__profile__phone")
+        )
+        region = store_country()
+        count = 0
+        for verified, current in rows:
+            current = normalize_phone_number(current, region)
+            if current and current == normalize_phone_number(verified, region):
+                count += 1
+        return count
+
+    def sms_number_is_verified(self, phone=None):
+        """Whether ``phone`` is the number the customer verified.
+
+        ``phone`` is where a text would go; by default the number on their profile. A number
+        changed after it was verified has to be verified again, and without a number there is
+        nothing verified.
+        """
+        from .services.sms_verification_service import normalize_phone_number
+
+        if not self.sms_verified:
+            return False
+        if phone is None:
+            phone = self.current_sms_number()
+        number = normalize_phone_number(phone)
+        return bool(number) and number == normalize_phone_number(self.sms_verified_phone)
+
+    def sms_current_number_is_verified(self):
+        """Whether the number on the customer's profile is the one they verified.
+
+        False without a number on the profile.
+        """
+        return self.sms_number_is_verified(self.current_sms_number())
+
+    def should_send_sms(self, message_type, phone=None):
         """
         Check if user should receive SMS for given message type.
 
@@ -730,6 +799,7 @@ class CommunicationPreference(models.Model):
 
         Args:
             message_type: SMS type key
+            phone: The number the text would go to; by default the one on the profile
 
         Returns:
             bool: True if SMS should be sent
@@ -740,10 +810,10 @@ class CommunicationPreference(models.Model):
         if not self.sms_enabled:
             return False
 
-        # SMS requires a verified phone when the store enforces it (TCPA).
-        # `require_sms_verification` defaults to True; fails safe to True if the
-        # setting can't be read.
-        if not self.sms_verified and self._sms_verification_required():
+        # SMS requires a verified phone when the store enforces it (TCPA), and only the
+        # number that was verified. `require_sms_verification` defaults to True; fails safe
+        # to True if the setting can't be read.
+        if self._sms_verification_required() and not self.sms_number_is_verified(phone):
             return False
 
         # Get message category

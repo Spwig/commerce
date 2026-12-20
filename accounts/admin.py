@@ -14,7 +14,12 @@ from django.utils.html import conditional_escape, format_html
 from django.utils.safestring import mark_safe
 from django.utils.translation import gettext_lazy as _
 
-from staff_roles.admin_gates import GatedAdminViewMixin, ProtectSuperusersAdminMixin
+from core.spreadsheet_safety import safe_csv_writer
+from staff_roles.admin_gates import (
+    GatedAdminViewMixin,
+    OwnerOnlyFieldsAdminMixin,
+    ProtectSuperusersAdminMixin,
+)
 from staff_roles.decorators import any_staff
 
 from .models import (
@@ -267,7 +272,25 @@ admin.site.register(SocialAccount, CustomSocialAccountAdmin)
 # ============================================================================
 
 
-class CustomUserAdmin(ProtectSuperusersAdminMixin, BaseUserAdmin):
+class RecordStaffSetEmailMixin:
+    """
+    Record an address set on an account in this admin as vouched for, or not.
+
+    Set by a superuser, it counts as confirmed; set by anyone else, it is on record
+    as unconfirmed (record_email_set_by_staff). So a staff member who puts someone
+    else's address on an account, their own included, can't make single sign-on
+    take that account as the address owner's.
+    """
+
+    def save_model(self, request, obj, form, change):
+        super().save_model(request, obj, form, change)
+        if obj.email and (not change or "email" in form.changed_data):
+            from accounts.services.email_ownership import record_email_set_by_staff
+
+            record_email_set_by_staff(obj, acting_user=request.user)
+
+
+class CustomUserAdmin(RecordStaffSetEmailMixin, ProtectSuperusersAdminMixin, BaseUserAdmin):
     """Enhanced User admin with 2FA status column and staff profile link"""
 
     actions = ["anonymise_customers"]
@@ -1060,7 +1083,9 @@ class StaffMemberCreationForm(forms.ModelForm):
 
 
 @admin.register(StaffMember)
-class StaffMemberAdmin(ProtectSuperusersAdminMixin, GatedAdminViewMixin, admin.ModelAdmin):
+class StaffMemberAdmin(
+    RecordStaffSetEmailMixin, ProtectSuperusersAdminMixin, GatedAdminViewMixin, admin.ModelAdmin
+):
     """Dedicated admin for managing staff members."""
 
     change_list_template = "admin/accounts/staffmember/change_list.html"
@@ -1573,7 +1598,11 @@ class StaffMemberAdmin(ProtectSuperusersAdminMixin, GatedAdminViewMixin, admin.M
             token = MobileAuthToken.objects.get(pk=token_id, user_id=user_id, is_revoked=False)
             if self._is_protected(request, token.user):
                 return JsonResponse({"success": False, "error": "forbidden"}, status=403)
-            token.revoke(reason="Revoked by admin from staff management")
+            # The whole device is signed out: revoking only the listed token left its
+            # refresh token, which renewed the session (and a till's display) at once.
+            MobileAuthToken.revoke_all_for_device(
+                token.user, token.device_id, reason="Revoked by admin from staff management"
+            )
             return JsonResponse({"success": True})
         except MobileAuthToken.DoesNotExist:
             return JsonResponse({"success": False, "error": "Session not found"}, status=404)
@@ -1682,8 +1711,11 @@ class StaffMemberAdmin(ProtectSuperusersAdminMixin, GatedAdminViewMixin, admin.M
 
 
 @admin.register(CommunicationPreference)
-class CommunicationPreferenceAdmin(admin.ModelAdmin):
+class CommunicationPreferenceAdmin(OwnerOnlyFieldsAdminMixin, admin.ModelAdmin):
     """Admin interface for customer communication preferences."""
+
+    # Whoever holds the token can unsubscribe the customer from any kind of email
+    owner_only_fields = ("unsubscribe_token",)
 
     change_list_template = "admin/accounts/communicationpreference/change_list.html"
 
@@ -1866,7 +1898,9 @@ class CommunicationPreferenceAdmin(admin.ModelAdmin):
     def verification_status(self, obj):
         """Display verification status for email/SMS."""
         email_badge = "&#10003;" if obj.email_verified else "&#9675;"
-        sms_badge = "&#10003;" if obj.sms_verified else "&#9675;"
+        # Verified only while the number on the profile is the one that was verified
+        sms_verified = obj.sms_current_number_is_verified()
+        sms_badge = "&#10003;" if sms_verified else "&#9675;"
 
         return format_html(
             '<span title="{}: {}">{}</span> <span title="{}: {}">{}</span>',
@@ -1874,7 +1908,7 @@ class CommunicationPreferenceAdmin(admin.ModelAdmin):
             _("Yes") if obj.email_verified else _("No"),
             email_badge,
             _("SMS verified"),
-            _("Yes") if obj.sms_verified else _("No"),
+            _("Yes") if sms_verified else _("No"),
             sms_badge,
         )
 
@@ -1981,14 +2015,12 @@ class CommunicationPreferenceAdmin(admin.ModelAdmin):
     @admin.action(description=_("Export preferences as CSV"), permissions=["view"])
     def export_preferences_csv(self, request, queryset):
         """Export selected preferences as CSV for analysis."""
-        import csv
-
         from django.http import HttpResponse
 
         response = HttpResponse(content_type="text/csv")
         response["Content-Disposition"] = 'attachment; filename="communication_preferences.csv"'
 
-        writer = csv.writer(response)
+        writer = safe_csv_writer(response)
         writer.writerow(
             [
                 "User Email",
@@ -2008,7 +2040,7 @@ class CommunicationPreferenceAdmin(admin.ModelAdmin):
             ]
         )
 
-        for pref in queryset.select_related("user"):
+        for pref in CommunicationPreference.with_profile_phone(queryset.select_related("user")):
             writer.writerow(
                 [
                     pref.user.email,
@@ -2017,7 +2049,7 @@ class CommunicationPreferenceAdmin(admin.ModelAdmin):
                     pref.email_verified,
                     pref.sms_enabled,
                     pref.sms_marketing,
-                    pref.sms_verified,
+                    pref.sms_current_number_is_verified(),
                     pref.app_preferences.get("blog", {}).get("enabled", False),
                     pref.app_preferences.get("loyalty", {}).get("enabled", False),
                     pref.app_preferences.get("referrals", {}).get("enabled", False),
@@ -2064,8 +2096,17 @@ class CommunicationPreferenceAdmin(admin.ModelAdmin):
         return response
 
     def get_queryset(self, request):
-        """Optimize queryset with select_related."""
-        return super().get_queryset(request).select_related("user")
+        """Optimize queryset with select_related, and the profile phone for "SMS verified"."""
+        return CommunicationPreference.with_profile_phone(
+            super().get_queryset(request).select_related("user")
+        )
+
+    def save_model(self, request, obj, form, change):
+        # Ticking "SMS verified" vouches for the number on the customer's profile now. Texts
+        # go only to that number, so a changed number has to be verified again.
+        if "sms_verified" in form.changed_data:
+            obj.sms_verified_phone = obj.current_sms_number() if obj.sms_verified else ""
+        super().save_model(request, obj, form, change)
 
     # Add inline for change logs
     class PreferenceChangeLogInline(admin.TabularInline):

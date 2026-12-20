@@ -31,7 +31,6 @@ from .serializers import (
     CancelSubscriptionSerializer,
     ChangePlanSerializer,
     CreatePaymentTokenSerializer,
-    CreateSubscriptionSerializer,
     CustomerSubscriptionSerializer,
     PauseSubscriptionSerializer,
     PaymentTokenSerializer,
@@ -41,6 +40,22 @@ from .serializers import (
 )
 
 logger = logging.getLogger(__name__)
+
+
+def _unexpected_error():
+    """The answer to an error we didn't expect: a fixed message, never its own text (it
+    can carry provider or internal details). The caller logs the detail."""
+    from django.utils.translation import gettext
+
+    return Response(
+        {
+            "error": gettext(
+                "Something went wrong. Please try again, or contact the store if it "
+                "keeps happening."
+            )
+        },
+        status=status.HTTP_400_BAD_REQUEST,
+    )
 
 
 def _build_client_setup_bundle(provider_account) -> dict:
@@ -66,7 +81,8 @@ def _build_client_setup_bundle(provider_account) -> dict:
         summary=_("List subscription plans"),
         description=_("""Get all available subscription plans.
 
-        **Filtering**: Only returns active and public plans unless user is staff.
+        **Filtering**: Only returns active and public plans, with their active pricing
+        tiers, unless user is staff.
 
         **Use Case**: Display available subscription options to customers during checkout or on pricing pages.
 
@@ -99,8 +115,13 @@ class SubscriptionPlanViewSet(HeadlessAPIMixin, viewsets.ReadOnlyModelViewSet):
         if staff_has_category(self.request.user, "payments"):
             return SubscriptionPlan.objects.prefetch_related("pricing_tiers").all()
 
+        # Customers see only what they can buy: active public plans, active tiers
+        from django.db.models import Prefetch
+
+        from .models import PlanPricingTier
+
         return SubscriptionPlan.objects.filter(is_active=True, is_public=True).prefetch_related(
-            "pricing_tiers"
+            Prefetch("pricing_tiers", queryset=PlanPricingTier.objects.filter(is_active=True))
         )
 
 
@@ -206,7 +227,7 @@ class PaymentTokenViewSet(HeadlessAPIMixin, viewsets.ModelViewSet):
             return Response(output_serializer.data, status=status.HTTP_201_CREATED)
         except Exception as e:
             logger.exception(f"Failed to create payment token: {str(e)}")
-            return Response({"error": str(e)}, status=status.HTTP_400_BAD_REQUEST)
+            return _unexpected_error()
 
     @extend_schema(
         tags=["Subscriptions"],
@@ -257,9 +278,9 @@ class PaymentTokenViewSet(HeadlessAPIMixin, viewsets.ModelViewSet):
             client_params = manager.begin_customer_setup(request.user)
         except NotImplementedError:
             return Response({"supported": False, "provider_key": slug})
-        except Exception as e:
+        except Exception:
             logger.exception("begin_setup failed for provider %s", slug)
-            return Response({"error": str(e)}, status=status.HTTP_400_BAD_REQUEST)
+            return _unexpected_error()
 
         bundle = _build_client_setup_bundle(provider_account)
         return Response(
@@ -325,42 +346,42 @@ class PaymentTokenViewSet(HeadlessAPIMixin, viewsets.ModelViewSet):
     ),
     create=extend_schema(
         tags=["Subscriptions"],
-        summary=_("Create subscription"),
-        description=_("""Create a new subscription.
+        summary=_("Create subscription (not available)"),
+        description=_("""Always refused with 403 and the code `subscription_requires_checkout`.
 
-        **Required Fields**:
-        - `plan_id`: UUID of subscription plan
-        - `payment_token_id`: UUID of saved payment token
+        A subscription starts through checkout: add the product to the cart as a
+        subscription line (`is_subscription`, `subscription_plan_id`, `pricing_tier_id`),
+        attach a saved payment token to the line, and pay for the order. The subscription
+        starts when the order is paid, and then appears in this list.
 
-        **Optional Fields**:
-        - `product_id`: Link subscription to specific product
-        - `variant_id`: Link subscription to specific product variant
+        Up to 1.9.1 this endpoint started a subscription without taking any payment.
 
-        **Use Case**: Subscribe user to a plan during checkout or from pricing page.
-
-        **Security**: Requires authentication. Creates subscription for authenticated user."""),
-        request=CreateSubscriptionSerializer,
+        **Security**: Requires authentication."""),
+        request=None,
         responses={
-            201: OpenApiResponse(
-                description=_("Subscription created successfully"),
-                response=CustomerSubscriptionSerializer,
-            ),
-            400: OpenApiResponse(description=_("Invalid subscription data")),
             401: OpenApiResponse(description=_("Authentication required")),
+            403: OpenApiResponse(
+                description=_(
+                    "Always: subscriptions start through checkout. Body: "
+                    "{success: false, code: 'subscription_requires_checkout', message, error}"
+                )
+            ),
         },
+        deprecated=True,
     ),
 )
 class CustomerSubscriptionViewSet(HeadlessAPIMixin, viewsets.ModelViewSet):
     """
     ViewSet for customer subscriptions.
 
-    Manages customer subscription lifecycle including creation, viewing, and management.
+    Lets customers view and manage their own subscriptions. Creating one is refused:
+    subscriptions start through checkout.
     """
 
     serializer_class = CustomerSubscriptionSerializer
     lookup_field = "subscription_id"
     permission_classes = [permissions.IsAuthenticated]
-    http_method_names = ["get", "post"]  # Create and read only - updates via actions
+    http_method_names = ["get", "post"]  # Read, plus actions (POST); create is refused
 
     def get_queryset(self):
         """Filter subscriptions to current user"""
@@ -390,51 +411,27 @@ class CustomerSubscriptionViewSet(HeadlessAPIMixin, viewsets.ModelViewSet):
         return queryset
 
     def create(self, request, *args, **kwargs):
-        """Create subscription via SubscriptionManager"""
-        serializer = CreateSubscriptionSerializer(data=request.data, context={"request": request})
-        serializer.is_valid(raise_exception=True)
+        """Refuse: a subscription starts when the checkout order for it is paid.
 
-        try:
-            from .models import PlanPricingTier
-
-            # Get plan, pricing tier, and payment token
-            plan = SubscriptionPlan.objects.get(plan_id=serializer.validated_data["plan_id"])
-            pricing_tier = PlanPricingTier.objects.get(
-                tier_id=serializer.validated_data["pricing_tier_id"]
+        Starting one here took no payment: no order, so no tax, invoice or refund
+        either, and a paid membership came with it. Checkout records the subscription
+        on the order (subscriptions.order_subscriptions) and starts it once paid.
+        """
+        message = str(
+            _(
+                "Subscriptions start through checkout. Add the product to your cart as a "
+                "subscription and pay for the order."
             )
-            payment_token = PaymentToken.objects.get(
-                token_id=serializer.validated_data["payment_token_id"], user=request.user
-            )
-
-            # Get product and optional variant
-            from catalog.models import Product
-
-            product = Product.objects.get(id=serializer.validated_data["product_id"])
-
-            variant = None
-            if serializer.validated_data.get("variant_id"):
-                from catalog.models import ProductVariant
-
-                variant = ProductVariant.objects.get(id=serializer.validated_data["variant_id"])
-
-            # Create subscription via manager
-            manager = SubscriptionManager(payment_token.provider_account)
-            subscription = manager.create_subscription(
-                user=request.user,
-                plan=plan,
-                pricing_tier=pricing_tier,
-                payment_token=payment_token,
-                product=product,
-                variant=variant,
-                quantity=serializer.validated_data.get("quantity", 1),
-            )
-
-            output_serializer = CustomerSubscriptionSerializer(subscription)
-            return Response(output_serializer.data, status=status.HTTP_201_CREATED)
-
-        except Exception as e:
-            logger.exception(f"Failed to create subscription: {str(e)}")
-            return Response({"error": str(e)}, status=status.HTTP_400_BAD_REQUEST)
+        )
+        return Response(
+            {
+                "success": False,
+                "code": "subscription_requires_checkout",
+                "message": message,
+                "error": message,
+            },
+            status=status.HTTP_403_FORBIDDEN,
+        )
 
     @extend_schema(
         tags=["Subscriptions"],
@@ -477,9 +474,12 @@ class CustomerSubscriptionViewSet(HeadlessAPIMixin, viewsets.ModelViewSet):
             output_serializer = CustomerSubscriptionSerializer(updated_subscription)
             return Response(output_serializer.data)
 
+        except ValueError as e:
+            # Our own refusal (not active, held for review, ...): its message is for them
+            return Response({"error": str(e)}, status=status.HTTP_400_BAD_REQUEST)
         except Exception as e:
             logger.exception(f"Failed to cancel subscription: {str(e)}")
-            return Response({"error": str(e)}, status=status.HTTP_400_BAD_REQUEST)
+            return _unexpected_error()
 
     @extend_schema(
         tags=["Subscriptions"],
@@ -522,9 +522,12 @@ class CustomerSubscriptionViewSet(HeadlessAPIMixin, viewsets.ModelViewSet):
             output_serializer = CustomerSubscriptionSerializer(updated_subscription)
             return Response(output_serializer.data)
 
+        except ValueError as e:
+            # Our own refusal (not active, held for review, ...): its message is for them
+            return Response({"error": str(e)}, status=status.HTTP_400_BAD_REQUEST)
         except Exception as e:
             logger.exception(f"Failed to pause subscription: {str(e)}")
-            return Response({"error": str(e)}, status=status.HTTP_400_BAD_REQUEST)
+            return _unexpected_error()
 
     @extend_schema(
         tags=["Subscriptions"],
@@ -555,9 +558,12 @@ class CustomerSubscriptionViewSet(HeadlessAPIMixin, viewsets.ModelViewSet):
             output_serializer = CustomerSubscriptionSerializer(updated_subscription)
             return Response(output_serializer.data)
 
+        except ValueError as e:
+            # Our own refusal (not active, held for review, ...): its message is for them
+            return Response({"error": str(e)}, status=status.HTTP_400_BAD_REQUEST)
         except Exception as e:
             logger.exception(f"Failed to resume subscription: {str(e)}")
-            return Response({"error": str(e)}, status=status.HTTP_400_BAD_REQUEST)
+            return _unexpected_error()
 
     @extend_schema(
         tags=["Subscriptions"],
@@ -603,9 +609,12 @@ class CustomerSubscriptionViewSet(HeadlessAPIMixin, viewsets.ModelViewSet):
 
         except PaymentToken.DoesNotExist:
             return Response({"error": "Payment token not found"}, status=status.HTTP_404_NOT_FOUND)
+        except ValueError as e:
+            # Our own refusal (not active, held for review, ...): its message is for them
+            return Response({"error": str(e)}, status=status.HTTP_400_BAD_REQUEST)
         except Exception as e:
             logger.exception(f"Failed to update payment method: {str(e)}")
-            return Response({"error": str(e)}, status=status.HTTP_400_BAD_REQUEST)
+            return _unexpected_error()
 
     @extend_schema(
         tags=["Subscriptions"],
@@ -651,6 +660,16 @@ class CustomerSubscriptionViewSet(HeadlessAPIMixin, viewsets.ModelViewSet):
         - **Upgrades**: By default applied immediately with prorated charge
         - **Downgrades**: By default deferred to next renewal with prorated credit
         - The `mode` parameter overrides plan-configured behavior
+        - **Trials**: an upgrade during a trial is always scheduled for the next renewal,
+          where it is charged (platform-billed subscriptions)
+        - **Another billing period** (e.g. monthly to yearly): starts at the next renewal;
+          `mode=immediate` is refused (400)
+        - **Provider-billed (native) subscriptions**: changes apply right away;
+          `mode=at_renewal` is refused (400)
+        - Proration covers every seat (quantity)
+
+        **Restrictions**: the new plan must be active, public, and offered with the
+        subscription's product; otherwise 400.
 
         **Security**: Requires authentication. Users can only change their own subscriptions."""),
         request=ChangePlanSerializer,
@@ -685,6 +704,9 @@ class CustomerSubscriptionViewSet(HeadlessAPIMixin, viewsets.ModelViewSet):
                 new_plan=new_plan,
                 new_tier=new_tier,
                 mode=serializer.validated_data.get("mode", "auto"),
+                # Customers only move to plans the store shows them; staff who manage
+                # payments see the others in the plan list too
+                unlisted_ok=staff_has_category(request.user, "payments", level="full"),
             )
 
             output_serializer = CustomerSubscriptionSerializer(updated_subscription)
@@ -700,7 +722,7 @@ class CustomerSubscriptionViewSet(HeadlessAPIMixin, viewsets.ModelViewSet):
             return Response({"error": str(e)}, status=status.HTTP_400_BAD_REQUEST)
         except Exception as e:
             logger.exception(f"Failed to change plan: {str(e)}")
-            return Response({"error": str(e)}, status=status.HTTP_400_BAD_REQUEST)
+            return _unexpected_error()
 
     @extend_schema(
         tags=["Subscriptions"],
@@ -708,7 +730,9 @@ class CustomerSubscriptionViewSet(HeadlessAPIMixin, viewsets.ModelViewSet):
         description=_("""Cancel a pending scheduled plan change.
 
         If a plan change is scheduled for the next billing cycle, this action
-        cancels it and keeps the current plan.
+        cancels it and keeps the current plan. Refused (400) while a payment priced for
+        the change is still being confirmed (no outcome yet); after a refused payment it
+        can be cancelled, and the retry is charged at the current plan.
 
         **Use Case**: User changed their mind about a deferred plan change.
 
@@ -718,7 +742,11 @@ class CustomerSubscriptionViewSet(HeadlessAPIMixin, viewsets.ModelViewSet):
             200: OpenApiResponse(
                 description=_("Scheduled change canceled"), response=CustomerSubscriptionSerializer
             ),
-            400: OpenApiResponse(description=_("No scheduled change to cancel")),
+            400: OpenApiResponse(
+                description=_(
+                    "No scheduled change to cancel, or a payment for it is still being confirmed"
+                )
+            ),
             404: OpenApiResponse(description=_("Subscription not found")),
         },
     )
@@ -732,7 +760,11 @@ class CustomerSubscriptionViewSet(HeadlessAPIMixin, viewsets.ModelViewSet):
                 {"error": "No scheduled plan change to cancel"}, status=status.HTTP_400_BAD_REQUEST
             )
 
-        subscription.cancel_scheduled_plan_change()
+        try:
+            subscription.cancel_scheduled_plan_change()
+        except ValueError as e:
+            # A charge priced for the change has no outcome yet
+            return Response({"error": str(e)}, status=status.HTTP_400_BAD_REQUEST)
 
         output_serializer = CustomerSubscriptionSerializer(subscription)
         return Response(output_serializer.data)
@@ -746,9 +778,17 @@ class CustomerSubscriptionViewSet(HeadlessAPIMixin, viewsets.ModelViewSet):
         - `payment_token_id`: UUID of payment token (uses existing if not provided)
 
         **Behavior**:
-        - Starts a new billing period from today
-        - For native providers: creates a new provider subscription
+        - While its next charge is not due yet and no charge is unpaid: carries on where it
+          was (period or trial). Nothing is charged and no new period starts; billing
+          resumes when it was due.
+        - Otherwise (a charge is due, as at the end of a period or a trial): the next
+          period is charged right away, and the subscription reactivates only if that
+          payment succeeds (otherwise 400, and it stays canceled). A billing period whose
+          payment already failed cannot be reactivated (400).
+        - For native providers: creates a new provider subscription, billed by the provider
         - Requires the reactivation deadline to not have passed
+        - `payment_token_id` must be one of the customer's tokens for the subscription's
+          payment provider
 
         **Use Case**: Allow customers to resubscribe after canceling, using the same plan and settings.
 
@@ -797,4 +837,4 @@ class CustomerSubscriptionViewSet(HeadlessAPIMixin, viewsets.ModelViewSet):
             return Response({"error": str(e)}, status=status.HTTP_400_BAD_REQUEST)
         except Exception as e:
             logger.exception(f"Failed to reactivate subscription: {str(e)}")
-            return Response({"error": str(e)}, status=status.HTTP_400_BAD_REQUEST)
+            return _unexpected_error()

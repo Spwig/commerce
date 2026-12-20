@@ -5,7 +5,6 @@ Generates CSV and PDF exports for analytics reports.
 Uses ReportLab for PDF generation (same pattern as shipping/services/document_service.py).
 """
 
-import csv
 import logging
 from datetime import date
 from decimal import Decimal
@@ -20,6 +19,8 @@ from reportlab.lib.units import inch
 from reportlab.platypus import Paragraph, SimpleDocTemplate, Spacer, Table, TableStyle
 
 from admin_api.services.analytics_service import AnalyticsService
+from core.spreadsheet_safety import safe_csv_writer
+from core.utils import get_default_currency
 
 logger = logging.getLogger(__name__)
 
@@ -101,19 +102,6 @@ class AnalyticsExportService:
         )
 
         return styles
-
-    @staticmethod
-    def _sanitize_csv_cell(value):
-        """Neutralize spreadsheet formula injection in an externally controlled cell.
-
-        Prefixes a leading formula trigger (=, +, -, @, tab, carriage return)
-        with an apostrophe so the value opens as text rather than executing as a
-        formula in common spreadsheet software. Non-string values pass through
-        unchanged.
-        """
-        if isinstance(value, str) and value and value[0] in ("=", "+", "-", "@", "\t", "\r"):
-            return "'" + value
-        return value
 
     @staticmethod
     def _format_decimal(value):
@@ -207,7 +195,7 @@ class AnalyticsExportService:
             CSV content as a string
         """
         output = StringIO()
-        writer = csv.writer(output)
+        writer = safe_csv_writer(output)
 
         if report_type == "products":
             cls._csv_products(writer, start_date, end_date)
@@ -266,10 +254,10 @@ class AnalyticsExportService:
         for product in data["results"]:
             writer.writerow(
                 [
-                    cls._sanitize_csv_cell(product["product_name"]),
-                    cls._sanitize_csv_cell(product["sku"]),
-                    cls._sanitize_csv_cell(product["category_name"]),
-                    cls._sanitize_csv_cell(product["brand_name"]),
+                    product["product_name"],
+                    product["sku"],
+                    product["category_name"],
+                    product["brand_name"],
                     product["units_sold"],
                     cls._format_decimal(product["revenue"]),
                     product["orders_count"],
@@ -319,8 +307,8 @@ class AnalyticsExportService:
         for customer in data["top_customers"]:
             writer.writerow(
                 [
-                    cls._sanitize_csv_cell(customer["name"]),
-                    cls._sanitize_csv_cell(customer["email"]),
+                    customer["name"],
+                    customer["email"],
                     customer["segment"],
                     cls._format_decimal(customer["total_spent"]),
                     customer["total_orders"],
@@ -337,7 +325,7 @@ class AnalyticsExportService:
         for geo in data["geo_breakdown"]:
             writer.writerow(
                 [
-                    cls._sanitize_csv_cell(geo["country"]),
+                    geo["country"],
                     geo["order_count"],
                     cls._format_decimal(geo["revenue"]),
                     geo["customer_count"],
@@ -375,7 +363,7 @@ class AnalyticsExportService:
         for cat in data["categories"]:
             writer.writerow(
                 [
-                    cls._sanitize_csv_cell(cat["category_name"]),
+                    cat["category_name"],
                     cls._format_decimal(cat["revenue"]),
                     cls._format_decimal(cat["revenue_percentage"]),
                     cat["units_sold"],
@@ -415,7 +403,7 @@ class AnalyticsExportService:
         for brand in data["brands"]:
             writer.writerow(
                 [
-                    cls._sanitize_csv_cell(brand["brand_name"]),
+                    brand["brand_name"],
                     cls._format_decimal(brand["revenue"]),
                     cls._format_decimal(brand["revenue_percentage"]),
                     brand["units_sold"],
@@ -433,7 +421,7 @@ class AnalyticsExportService:
 
         start_dt = AnalyticsService._date_to_aware_dt(start_date)
         end_dt = AnalyticsService._date_to_aware_dt(end_date, end_of_day=True)
-        currency = AnalyticsService._get_currency()
+        currency = get_default_currency()
 
         orders = (
             Order.objects.filter(
@@ -474,21 +462,21 @@ class AnalyticsExportService:
 
             writer.writerow(
                 [
-                    cls._sanitize_csv_cell(order.order_number),
+                    order.order_number,
                     order.created_at.strftime("%Y-%m-%d %H:%M"),
-                    cls._sanitize_csv_cell(customer_name),
-                    cls._sanitize_csv_cell(order.email),
+                    customer_name,
+                    order.email,
                     order.status,
                     cls._format_decimal(cls._order_total_base(order)),
                     item_count,
-                    cls._sanitize_csv_cell(order.shipping_country),
+                    order.shipping_country,
                 ]
             )
 
     @classmethod
     def _csv_summary(cls, writer, start_date, end_date):
         """Write summary analytics CSV."""
-        currency = AnalyticsService._get_currency()
+        currency = get_default_currency()
         kpi = AnalyticsService.get_sales_kpi(
             period="custom", start_date=start_date, end_date=end_date
         )
@@ -510,7 +498,7 @@ class AnalyticsExportService:
         for cat in cat_data["categories"][:10]:
             writer.writerow(
                 [
-                    cls._sanitize_csv_cell(cat["category_name"]),
+                    cat["category_name"],
                     cls._format_decimal(cat["revenue"]),
                     cat["units_sold"],
                 ]
@@ -522,7 +510,7 @@ class AnalyticsExportService:
         for brand in brand_data["brands"][:10]:
             writer.writerow(
                 [
-                    cls._sanitize_csv_cell(brand["brand_name"]),
+                    brand["brand_name"],
                     cls._format_decimal(brand["revenue"]),
                     brand["units_sold"],
                 ]
@@ -844,7 +832,7 @@ class AnalyticsExportService:
 
         start_dt = AnalyticsService._date_to_aware_dt(start_date)
         end_dt = AnalyticsService._date_to_aware_dt(end_date, end_of_day=True)
-        currency = AnalyticsService._get_currency()
+        currency = get_default_currency()
 
         orders = (
             Order.objects.filter(
@@ -905,7 +893,7 @@ class AnalyticsExportService:
     @classmethod
     def _pdf_summary(cls, story, styles, start_date, end_date):
         """Add summary analytics content to PDF story."""
-        currency = AnalyticsService._get_currency()
+        currency = get_default_currency()
         kpi = AnalyticsService.get_sales_kpi(
             period="custom", start_date=start_date, end_date=end_date
         )

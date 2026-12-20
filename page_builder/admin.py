@@ -1,15 +1,18 @@
 from django.contrib import admin
+from django.db import transaction
 from django.shortcuts import redirect
 from django.urls import reverse
 from django.utils.html import format_html
 from django.utils.safestring import mark_safe
 from django.utils.text import slugify
 from django.utils.translation import gettext_lazy as _
+from django.utils.translation import ngettext
 from modeltranslation.admin import TranslationAdmin
 
 from core.admin_mixins import TranslatableAdminMixin
 from seo_generator.admin_mixin import SEOGeneratorAdminMixin
 
+from .custom_code import guard_page_layout
 from .forms import PageForm
 from .models import (
     Element,
@@ -17,6 +20,7 @@ from .models import (
     Page,
     PageTemplate,
 )
+from .services.publishing import page_has_unpublished_changes, publish_page_changes
 
 
 class ElementInline(admin.TabularInline):
@@ -109,6 +113,11 @@ class PageAdmin(TranslatableAdminMixin, SEOGeneratorAdminMixin, admin.ModelAdmin
             {
                 "fields": ("css_classes", "layout_config", "style_overrides", "responsive_config"),
                 "classes": ("collapse",),
+                "description": _(
+                    "Only the store owner (a superuser) can add or change a page's custom "
+                    'script ("custom_js" in Layout config). It runs for every visitor of the '
+                    "page; changes to it by other staff are not saved."
+                ),
             },
         ),
         (
@@ -233,7 +242,15 @@ class PageAdmin(TranslatableAdminMixin, SEOGeneratorAdminMixin, admin.ModelAdmin
     def save_model(self, request, obj, form, change):
         if not change:
             obj.created_by = request.user
+        # Only the owner may add, change or remove the page's custom script.
+        obj.layout_config = guard_page_layout(obj, obj.layout_config, request.user)
         super().save_model(request, obj, form, change)
+        # Setting the status to published publishes the page as just saved, as the
+        # builder's Publish button does, so a version and publish history exist.
+        if obj.status == "published" and (not change or "status" in form.changed_data):
+            publish_page_changes(
+                obj, user=request.user, notes=str(_("Published from the page admin"))
+            )
         # Flag thumbnail capture for the response page
         if obj.slug:
             request.session["_capture_thumbnail_page_id"] = obj.pk
@@ -401,23 +418,43 @@ class PageAdmin(TranslatableAdminMixin, SEOGeneratorAdminMixin, admin.ModelAdmin
         super().delete_queryset(request, queryset)
 
     def publish_pages(self, request, queryset):
-        from django.utils import timezone
-
-        updated = queryset.update(status="published", published_at=timezone.now())
-        self.message_user(request, _(f"Published {updated} pages."))
+        """Publish the selected pages that are not live yet, keeping their publish history."""
+        notes = str(_("Published from the page list"))
+        published = skipped = 0
+        with transaction.atomic():
+            for page in queryset:
+                if not page_has_unpublished_changes(page):
+                    skipped += 1
+                    continue
+                publish_page_changes(page, user=request.user, notes=notes)
+                published += 1
+        message = ngettext("Published %(count)d page.", "Published %(count)d pages.", published) % {
+            "count": published
+        }
+        if skipped:
+            message += " " + ngettext(
+                "Skipped %(count)d page that was already published.",
+                "Skipped %(count)d pages that were already published.",
+                skipped,
+            ) % {"count": skipped}
+        self.message_user(request, message)
 
     publish_pages.short_description = _("Publish selected pages")
 
     def unpublish_pages(self, request, queryset):
         updated = queryset.update(status="draft")
-        self.message_user(request, _(f"Unpublished {updated} pages."))
+        self.message_user(
+            request,
+            ngettext("Unpublished %(count)d page.", "Unpublished %(count)d pages.", updated)
+            % {"count": updated},
+        )
 
     unpublish_pages.short_description = _("Unpublish selected pages")
 
     def duplicate_pages(self, request, queryset):
         count = 0
         for page in queryset:
-            page.duplicate()
+            page.duplicate(user=request.user)
             count += 1
         self.message_user(request, _(f"Duplicated {count} pages."))
 

@@ -136,7 +136,26 @@
       this.renderItems(items);
       this.renderSummary(data);
       this.renderVouchers(data.applied_vouchers || []);
+      this.showVoucherNotices(data.voucher_notices);
       this.syncBadges(data.total_items || items.length);
+    },
+
+    // Why a voucher was taken off the cart (it no longer qualified after a change).
+    // The server sends each notice once, with the response to the change.
+    showVoucherNotices(notices) {
+      if (!this.els.voucherMessage || !notices || notices.length === 0) return;
+      this.els.voucherMessage.innerHTML = notices
+        .map(notice => `<div class="cart-voucher__error">${this.escapeHtml(notice)}</div>`)
+        .join('');
+    },
+
+    async noticesFrom(response) {
+      try {
+        const data = await response.json();
+        return (data && data.voucher_notices) || [];
+      } catch (error) {
+        return [];
+      }
     },
 
     showEmpty() {
@@ -403,7 +422,9 @@
           body: JSON.stringify({ quantity: newQty }),
         });
         if (!response.ok) throw new Error('Update failed');
+        const notices = await this.noticesFrom(response);
         await this.fetchCart();
+        this.showVoucherNotices(notices);
       } catch (error) {
         console.error('Error updating quantity:', error);
       }
@@ -418,7 +439,9 @@
           },
         });
         if (!response.ok) throw new Error('Remove failed');
+        const notices = await this.noticesFrom(response);
         await this.fetchCart();
+        this.showVoucherNotices(notices);
       } catch (error) {
         console.error('Error removing item:', error);
       }

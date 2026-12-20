@@ -384,6 +384,17 @@ def _run_upgrade(self, upgrade_id, target_version):
     FLEET_INSTANCE = getattr(settings, "FLEET_INSTANCE_NAME", "")
     _params = {"instance": FLEET_INSTANCE} if FLEET_INSTANCE else {}
 
+    from .services.upgrade_version import clean_upgrade_target
+
+    try:
+        target_version = clean_upgrade_target(target_version)
+    except ValueError:
+        logger.error(f"Upgrade {upgrade_id} refused: {target_version!r} is not a platform version")
+        SystemUpgrade.objects.filter(pk=upgrade_id).update(
+            status="failed", error_message="Not a version Spwig can upgrade to"
+        )
+        return {"success": False, "error": "Invalid target version"}
+
     try:
         upgrade = SystemUpgrade.objects.get(pk=upgrade_id)
         upgrade.status = "preflight"

@@ -1,4 +1,4 @@
-{% load i18n static merchant_trans currency_tags %}
+{% load i18n static merchant_trans currency_tags rich_text_tags script_json %}
 {# Product Info Partial - brand, price, variants, add-to-cart, meta, trust badges #}
 {# Context: product, variants, attribute_assignments, has_attribute_mappings, review_stats, template_options #}
 {# Also uses: payments_enabled, express_checkout_methods, show_payment_setup_prompt, show_trial_mode_banner #}
@@ -30,7 +30,7 @@
     </div>
 
     {% if template_options.show_short_description and product.short_description %}
-    <div class="product-info__description">{{ product.short_description|safe }}</div>
+    <div class="product-info__description">{{ product.short_description|rich_text }}</div>
     {% endif %}
 
     {% if product.features %}
@@ -107,7 +107,7 @@
             {% endfor %}
         </div>
     </div>
-    <script id="bundle-items-data" type="application/json">{{ bundle_items_json|safe }}</script>
+    <script id="bundle-items-data" type="application/json">{{ bundle_items_json|script_json }}</script>
     {% endif %}
 
     <!-- Product Dependency Notices -->

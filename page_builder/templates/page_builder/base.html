@@ -1,4 +1,4 @@
-{% load i18n static theme_tags merchant_trans %}
+{% load i18n static theme_tags merchant_trans script_json %}
 <!DOCTYPE html>
 <html lang="en"{% if design_settings.force_light_mode %} data-theme="light"{% endif %}{% if site_settings %} data-error-reporting="{{ site_settings.error_reporting_enabled|yesno:"true,false" }}" data-error-reporting-js="{{ site_settings.error_reporting_include_js|yesno:"true,false" }}"{% endif %}>
 <head>
@@ -118,6 +118,9 @@
 
     <!-- Error Reporter -->
     <script src="{% static 'core/js/error-reporter.js' %}"></script>
+
+    <!-- Dialogs (AdminModal's API on the browser's own dialogs) for this page's scripts -->
+    <script src="{% static 'core/js/site-dialogs.js' %}"></script>
 </head>
 <body class="{% block body_class %}{% endblock %}">
     <!-- Skip to main content for accessibility -->
@@ -215,7 +218,7 @@
     <!-- Merchant UI Translations for JavaScript -->
     {% if js_ui_translations %}
     <script id="ui-translations" type="application/json">
-{{ js_ui_translations|safe }}
+{{ js_ui_translations|script_json }}
     </script>
     {% endif %}
 

@@ -7,8 +7,10 @@ and token lifecycle management.
 """
 
 from datetime import timedelta
+from unittest import mock
 
 import pytest
+from django.urls import reverse
 from django.utils import timezone
 from rest_framework.test import APIClient
 
@@ -19,6 +21,9 @@ pytestmark = [pytest.mark.django_db, pytest.mark.integration, pytest.mark.pos]
 
 LOGIN_URL = "/api/pos/auth/login/"
 REFRESH_URL = "/api/pos/auth/refresh/"
+MANAGER_PIN_URL = "/api/pos/cart/discount/verify-pin/"
+UNLOCK_URL = "/api/pos/terminals/unlock/"
+REGISTER_CARD_URL = "/api/pos/staff/register-card/"
 LOGOUT_URL = "/api/pos/auth/logout/"
 
 
@@ -304,6 +309,18 @@ class TestPOSTokenRefresh:
         )
         assert_pos_error(response, "INVALID_TOKEN", http_status=401)
 
+    def test_a_merchant_app_token_cannot_be_renewed_through_the_till(
+        self, anon_client, pos_staff_user
+    ):
+        """The till only renews its own tokens, as the merchant app only renews its own."""
+        app_refresh = MobileAuthTokenFactory(
+            user=pos_staff_user, refresh=True, device_id="iphone-of-the-owner"
+        )
+
+        response = anon_client.post(REFRESH_URL, {"refresh_token": app_refresh.token})
+
+        assert_pos_error(response, "INVALID_TOKEN", http_status=401)
+
 
 # ============================================================
 # TestPOSLogout
@@ -345,3 +362,222 @@ class TestPOSLogout:
         """Unauthenticated request to logout returns 401."""
         response = anon_client.post(LOGOUT_URL)
         assert response.status_code == 401
+
+
+# ============================================================
+# Two-factor sign-in at the till (reported by a researcher in 1.9.1)
+# ============================================================
+
+
+class TestPOSLoginSecondFactor:
+    """A password alone never signs in an account that has two-factor sign-in."""
+
+    @pytest.fixture
+    def secret(self, pos_staff_user):
+        from tests.auth.conftest import TEST_TOTP_SECRET, enable_totp
+
+        enable_totp(pos_staff_user)
+        return TEST_TOTP_SECRET
+
+    def _login(self, client, user, **extra):
+        return client.post(LOGIN_URL, {"email": user.email, "password": "testpass123", **extra})
+
+    def test_password_alone_is_refused(self, anon_client, pos_staff_user, secret):
+        response = self._login(anon_client, pos_staff_user)
+        assert_pos_error(response, http_status=403, error_code="MFA_REQUIRED")
+        assert not MobileAuthTokenFactory._meta.model.objects.filter(user=pos_staff_user).exists()
+
+    def test_password_and_code_sign_in(self, anon_client, pos_staff_user, secret):
+        from tests.auth.conftest import totp_code
+
+        response = self._login(anon_client, pos_staff_user, code=totp_code(secret))
+        assert "access_token" in assert_pos_success(response, http_status=200)
+
+    def test_a_wrong_code_is_refused_and_the_attempts_are_limited(
+        self, anon_client, pos_staff_user, secret
+    ):
+        from tests.auth.conftest import wrong_code
+
+        codes = [
+            self._login(anon_client, pos_staff_user, code=wrong_code(secret)).status_code
+            for _ in range(6)
+        ]
+        assert codes == [401] * 5 + [429]
+
+    def test_staff_without_a_second_factor_sign_in_as_before(self, anon_client, pos_staff_user):
+        assert_pos_success(self._login(anon_client, pos_staff_user), http_status=200)
+
+
+class TestPOSCodeLeavesTheBrowserSessionAlone:
+    """A code entered at the till must not count for someone else's admin sign-in."""
+
+    def test_admin_still_asks_the_next_person_for_their_code(self, pos_staff_user):
+        from django.contrib.auth import get_user_model
+        from django.test import Client
+
+        from tests.auth.conftest import TEST_TOTP_SECRET, enable_totp, totp_code
+
+        enable_totp(pos_staff_user)
+        owner = get_user_model().objects.create_superuser("owner", "owner@shop.test", "owner-pw-1")
+        enable_totp(owner)
+
+        browser = Client()
+        till = browser.post(
+            "/api/pos/auth/login/",
+            {
+                "email": pos_staff_user.email,
+                "password": "testpass123",
+                "code": totp_code(TEST_TOTP_SECRET),
+            },
+            content_type="application/json",
+        )
+        assert till.status_code == 200
+        browser.force_login(owner, backend="django.contrib.auth.backends.ModelBackend")
+        admin = browser.get("/en/admin/")
+        # Sent to enter the owner's own code, not into the admin
+        assert admin.status_code == 302
+        assert admin.url == reverse("admin:mfa_verify")
+
+
+class TestTillSessionsAndPins:
+    """Till sessions without the second factor end, and PINs can't be guessed at speed."""
+
+    def test_a_till_token_cannot_be_renewed_through_the_merchant_app(
+        self, anon_client, pos_staff_user
+    ):
+        tokens = assert_pos_success(
+            anon_client.post(LOGIN_URL, {"email": pos_staff_user.email, "password": "testpass123"}),
+            http_status=200,
+        )
+        response = anon_client.post(
+            "/api/admin/auth/refresh/", {"refresh_token": tokens["refresh_token"]}, format="json"
+        )
+        assert response.status_code == 401
+        assert (
+            anon_client.post(
+                REFRESH_URL, {"refresh_token": tokens["refresh_token"]}, format="json"
+            ).status_code
+            == 200
+        )
+
+    def test_upgrading_ends_till_sessions_of_accounts_with_a_second_factor(self, pos_staff_user):
+        import importlib
+
+        from allauth.mfa.models import Authenticator
+        from django.apps import apps
+
+        from admin_api.models import MobileAuthToken
+
+        # Turning 2FA on ends the sessions by itself now; these come from before 1.9.2
+        Authenticator.objects.create(
+            user=pos_staff_user, type=Authenticator.Type.TOTP, data={"secret": "x"}
+        )
+        with_code = MobileAuthTokenFactory(user=pos_staff_user, device_id="pos-till-1")
+        other_staff = UserFactory(is_staff=True)
+        without = MobileAuthTokenFactory(user=other_staff, device_id="pos-till-2")
+        app = MobileAuthTokenFactory(user=pos_staff_user, device_id="iphone")
+        migration = importlib.import_module(
+            "admin_api.migrations.0006_end_till_sessions_without_second_factor"
+        )
+        migration.end_till_sessions(apps, None)
+
+        states = dict(
+            MobileAuthToken.objects.filter(pk__in=[with_code.pk, without.pk, app.pk]).values_list(
+                "pk", "is_revoked"
+            )
+        )
+        assert states == {with_code.pk: True, without.pk: False, app.pk: False}
+
+    def test_unlock_pins_are_limited(self, pos_client, pos_terminal):
+        codes = [
+            pos_client.post(
+                "/api/pos/terminals/unlock/",
+                {
+                    "terminal_uuid": str(pos_terminal.uuid),
+                    "pin": f"{n:04d}",
+                    "failed_attempts": "x",
+                },
+                format="json",
+            ).status_code
+            for n in range(11)
+        ]
+        assert 500 not in codes
+        assert codes[-1] == 429
+
+    @pytest.fixture
+    def no_minute_limit(self):
+        from core.api.throttling import POSPINThrottle
+
+        with mock.patch.object(POSPINThrottle, "allow_request", return_value=True):
+            yield
+
+    def test_wrong_manager_pins_are_limited_per_hour(
+        self, pos_client, manager_discount_config, no_minute_limit
+    ):
+        def check(pin):
+            return pos_client.post(MANAGER_PIN_URL, {"pin": pin}, format="json")
+
+        for _ in range(30):
+            assert check("0000").data["valid"] is False
+
+        refused = check("9999")
+        assert refused.status_code == 429
+        assert refused.data["error"]["code"] == "TOO_MANY_ATTEMPTS"
+
+    def test_right_pins_never_count_against_a_busy_till(
+        self, pos_client, manager_discount_config, no_minute_limit
+    ):
+        for _ in range(40):
+            response = pos_client.post(MANAGER_PIN_URL, {"pin": "9999"}, format="json")
+            assert response.status_code == 200
+            assert response.data["valid"] is True
+
+    def test_a_check_that_fails_with_an_error_still_counts(
+        self, pos_client, pos_staff_user, staff_discount_config, no_minute_limit
+    ):
+        from pos_api.pin_limits import WRONG_PINS_PER_HOUR, count_pin_check
+
+        pos_client.raise_request_exception = False
+        with mock.patch("pos_api.views.terminal._log_lock_event", side_effect=RuntimeError):
+            response = pos_client.post(
+                UNLOCK_URL, {"pin": "0000", "locked_by_user_id": pos_staff_user.pk}, format="json"
+            )
+        assert response.status_code == 500
+        # The failed check and the one below
+        assert count_pin_check(pos_staff_user) == 2 <= WRONG_PINS_PER_HOUR
+
+    def test_numbers_the_till_sends_cant_break_the_audit_record(
+        self, pos_client, pos_staff_user, staff_discount_config, no_minute_limit
+    ):
+        from pos_app.models import TerminalLockEvent
+
+        for failed, items, total in ((-5, -1, "x"), (2**40, 2**40, "1e30")):
+            response = pos_client.post(
+                UNLOCK_URL,
+                {
+                    "pin": "0000",
+                    "locked_by_user_id": pos_staff_user.pk,
+                    "failed_attempts": failed,
+                    "cart_item_count": items,
+                    "cart_total": total,
+                },
+                format="json",
+            )
+            assert response.status_code == 400
+            assert response.data["error"]["code"] == "INVALID_PIN"
+        assert TerminalLockEvent.objects.filter(event_type="unlock_failed").count() == 2
+
+    def test_cards_of_others_cant_be_found_by_registering_them(
+        self, pos_client, staff_discount_config, manager_discount_config, no_minute_limit
+    ):
+        from pos_app.models import POSStaffDiscount
+
+        manager_discount_config.card_identifier = POSStaffDiscount.hash_card_data("badge-7")
+        manager_discount_config.save(update_fields=["card_identifier"])
+
+        def register():
+            return pos_client.post(REGISTER_CARD_URL, {"card_data": "badge-7"}, format="json")
+
+        for _ in range(30):
+            assert register().status_code == 409
+        assert register().status_code == 429

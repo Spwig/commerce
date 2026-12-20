@@ -560,7 +560,11 @@ def test_content_only_staff_cannot_search_customers_for_email_addresses(signed_i
 def test_orders_full_role_can_still_discount_restatus_and_search_customers(
     signed_in, staff_with_role, editable_order, cancelled_order
 ):
-    customer = UserFactory(username="jane", email="jane.private@customer.test.invalid")
+    # The order fixtures make customers with random Faker names, so search for a
+    # name Faker never produces: a "Janet" among them would match "jane".
+    customer = UserFactory(
+        username="zqxwv", first_name="Zqxwv", email="zqxwv.private@customer.test.invalid"
+    )
     client = signed_in(staff_with_role("order-manager", {"orders": "full"}))
 
     discount = client.post(_discount_url(editable_order), FULL_DISCOUNT, **XHR)
@@ -573,7 +577,7 @@ def test_orders_full_role_can_still_discount_restatus_and_search_customers(
     cancelled_order.refresh_from_db()
     assert cancelled_order.status == "delivered"
 
-    search = client.get(reverse("orders:admin-customer-search"), {"q": "jane"}, **XHR)
+    search = client.get(reverse("orders:admin-customer-search"), {"q": "Zqxwv"}, **XHR)
     assert search.status_code == 200
     assert [row["email"] for row in search.json()["results"]] == [customer.email]
 

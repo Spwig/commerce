@@ -31,16 +31,7 @@ jobs:
       DB_PASSWORD: spwig
       REDIS_HOST: localhost
       REDIS_PORT: "6379"
-      # Django reads SPWIG_SECRET_KEY (then DJANGO_SECRET_KEY); a bare
-      # SECRET_KEY env is ignored, so it must carry this name or settings
-      # silently fall back to the insecure default. The "test-secret"
-      # substring makes tests/config/test_security_settings.py skip in CI.
-      SPWIG_SECRET_KEY: ci-test-secret-key-not-for-production
-      # Test-only Fernet key. Email / SMS provider credential fields
-      # get symmetrically encrypted at rest — no default in settings
-      # means every send-service test fails at credential-write.
-      # Rotate freely; not tied to any real data.
-      EMAIL_ENCRYPTION_KEY: "wFUuMXZIwn5s2SAAi1hd4b9Jl0cAzyHl8Z7_fNZKeHk="
+      # SPWIG_SECRET_KEY and EMAIL_ENCRYPTION_KEY: made by the first step.
       SPWIG_TELEMETRY: "0"
 
     services:
@@ -85,6 +76,16 @@ jobs:
         python-version: ["3.12"]
 
     steps:
+      - name: Make this run's keys
+        # Fresh for every run: a key written into this file is public, and settings
+        # refuse a published key with DEBUG off (core/secret_key.py).
+        run: |
+          secret_key=$(python3 -c 'import secrets; print(secrets.token_urlsafe(50))')
+          email_key=$(python3 -c 'import base64, os; print(base64.urlsafe_b64encode(os.urandom(32)).decode())')
+          echo "::add-mask::$secret_key"
+          echo "::add-mask::$email_key"
+          echo "SPWIG_SECRET_KEY=$secret_key" >> "$GITHUB_ENV"
+          echo "EMAIL_ENCRYPTION_KEY=$email_key" >> "$GITHUB_ENV"
       - name: Configure env for Gitea Actions (act)
         # act sets env.ACT=true when it invokes the runner container.
         # GitHub Actions does not — so this step is a no-op there.
@@ -146,6 +147,7 @@ jobs:
           run_full() {
             pytest -n 6 tests/community_edition/ tests/integration/test_sandbox.py -v
             pytest -n 6 --create-db -v \
+              --ignore=tests/integration/test_backup_restore.py \
               tests/unit/ tests/integration/ tests/contract/ tests/catalog/ \
               tests/invariants/ tests/tier2/ \
               tests/auth/ tests/config/ \
@@ -155,7 +157,12 @@ jobs:
               migration/tests/ orders/tests/ referrals/tests/ search/tests/ \
               shipping/tests/ social_sharing/tests/ subscriptions/tests/ \
               cart/ core/ page_builder/ payment_providers/ pos_api/ pos_app/ \
-              vouchers/ wallet/
+              vouchers/ wallet/ blog/tests/ element_builder/tests/ form_builder/tests/ \
+              marketplace/tests/
+            # A restore, and the clean-up after each restore test, locks every table of a
+            # database. Next to six other workers that can run Postgres out of lock memory
+            # ("out of shared memory"), so these tests run on their own.
+            pytest -n 0 --create-db -v tests/integration/test_backup_restore.py
           }
           if [ "${{ github.event_name }}" != "pull_request" ]; then
             run_full
@@ -188,8 +195,7 @@ jobs:
       DB_PASSWORD: spwig
       REDIS_HOST: localhost
       REDIS_PORT: "6379"
-      SPWIG_SECRET_KEY: ci-test-secret-key-not-for-production
-      EMAIL_ENCRYPTION_KEY: "wFUuMXZIwn5s2SAAi1hd4b9Jl0cAzyHl8Z7_fNZKeHk="
+      # SPWIG_SECRET_KEY and EMAIL_ENCRYPTION_KEY: made by the first step.
       SPWIG_TELEMETRY: "0"
     services:
       postgres:
@@ -221,6 +227,16 @@ jobs:
           --health-timeout 5s
           --health-retries 5
     steps:
+      - name: Make this run's keys
+        # Fresh for every run: a key written into this file is public, and settings
+        # refuse a published key with DEBUG off (core/secret_key.py).
+        run: |
+          secret_key=$(python3 -c 'import secrets; print(secrets.token_urlsafe(50))')
+          email_key=$(python3 -c 'import base64, os; print(base64.urlsafe_b64encode(os.urandom(32)).decode())')
+          echo "::add-mask::$secret_key"
+          echo "::add-mask::$email_key"
+          echo "SPWIG_SECRET_KEY=$secret_key" >> "$GITHUB_ENV"
+          echo "EMAIL_ENCRYPTION_KEY=$email_key" >> "$GITHUB_ENV"
       - name: Configure env for Gitea Actions (act)
         if: env.ACT == 'true'
         run: |
@@ -287,8 +303,7 @@ jobs:
       DB_PASSWORD: spwig
       REDIS_HOST: localhost
       REDIS_PORT: "6379"
-      SPWIG_SECRET_KEY: ci-test-secret-key-not-for-production
-      EMAIL_ENCRYPTION_KEY: "wFUuMXZIwn5s2SAAi1hd4b9Jl0cAzyHl8Z7_fNZKeHk="
+      # SPWIG_SECRET_KEY and EMAIL_ENCRYPTION_KEY: made by the first step.
       SPWIG_TELEMETRY: "0"
     services:
       postgres:
@@ -320,6 +335,16 @@ jobs:
           --health-timeout 5s
           --health-retries 5
     steps:
+      - name: Make this run's keys
+        # Fresh for every run: a key written into this file is public, and settings
+        # refuse a published key with DEBUG off (core/secret_key.py).
+        run: |
+          secret_key=$(python3 -c 'import secrets; print(secrets.token_urlsafe(50))')
+          email_key=$(python3 -c 'import base64, os; print(base64.urlsafe_b64encode(os.urandom(32)).decode())')
+          echo "::add-mask::$secret_key"
+          echo "::add-mask::$email_key"
+          echo "SPWIG_SECRET_KEY=$secret_key" >> "$GITHUB_ENV"
+          echo "EMAIL_ENCRYPTION_KEY=$email_key" >> "$GITHUB_ENV"
       - name: Configure env for Gitea Actions (act)
         if: env.ACT == 'true'
         run: |

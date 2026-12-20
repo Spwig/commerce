@@ -476,6 +476,9 @@ def api_step_save(request, group_key):
     # Regular steps: validate form and save
     form_class = group["form_class"]
     form = form_class(request.POST, request.FILES)
+    if group["step_key"] == "site_info" and not request.user.is_superuser:
+        # Only the owner sets the address every credential email links to
+        form.fields.pop("site_url", None)
 
     if not form.is_valid():
         return JsonResponse(
@@ -497,6 +500,11 @@ def api_step_save(request, group_key):
             },
             status=500,
         )
+
+    # Processing the step can update the progress row itself (a favicon sets
+    # favicon_uploaded), and mark_step_completed() saves the whole row: reload
+    # it so that save doesn't write back the copy read before the step.
+    progress.refresh_from_db()
 
     # Mark progress fields as completed
     for field in group["progress_fields"]:
@@ -526,6 +534,7 @@ def _save_finetune_step(request, progress):
         form = form_class(request.POST)
         if form.is_valid():
             process_step_data(step_key, form.cleaned_data, request.user)
+            progress.refresh_from_db()  # the step may have updated it (see api_step_save)
             progress.mark_step_completed(progress_field, request.user)
         else:
             all_errors.update(form.errors)
@@ -651,12 +660,22 @@ def process_step_data(step_key, cleaned_data, user):
             if form_field in cleaned_data:
                 update_kwargs[field] = cleaned_data[form_field]
 
+        if "site_url" in update_kwargs and not getattr(user, "is_superuser", False):
+            del update_kwargs["site_url"]
+
         if update_kwargs:
+            from core.services.site_address import record_address_change, snapshot_addresses
+
+            before = snapshot_addresses(SiteSettings.objects.get(pk=1))
             SiteSettings.objects.filter(pk=1).update(**update_kwargs)
+            record_address_change(
+                before, before | {k: v for k, v in update_kwargs.items() if k in before}, user=user
+            )
 
         # Handle special cases
         if step_key == "site_info" and cleaned_data.get("favicon"):
-            _handle_favicon_upload(cleaned_data["favicon"])
+            if not _handle_favicon_upload(cleaned_data["favicon"], user):
+                return False
 
         if step_key in ("business_address", "contact_location"):
             # Only create inventory structure if address fields are provided
@@ -686,6 +705,8 @@ def process_step_data(step_key, cleaned_data, user):
                         if site_name:
                             builtin_account.from_name = site_name
                             update_fields.append("from_name")
+                        # The sender of transactional email is the owner's to change
+                        builtin_account.changed_by = user
                         builtin_account.save(update_fields=update_fields)
                 except Exception as e:
                     logger.error("Error updating built-in email account: %s", e)
@@ -697,25 +718,37 @@ def process_step_data(step_key, cleaned_data, user):
         return False
 
 
-def _handle_favicon_upload(favicon_file):
-    """Upload favicon and link it to SiteSettings."""
-    try:
-        from media_library.models import MediaAsset
+def _handle_favicon_upload(favicon_file, user):
+    """Add the favicon to the media library and make it the store's favicon.
 
-        site_settings = SiteSettings.get_settings()
-        media_asset = MediaAsset.objects.create(
-            title=f"Favicon - {site_settings.site_name or 'Site'}",
-            original_file=favicon_file,
-            alt_text="Site favicon",
-            asset_type="image",
-        )
-        SiteSettings.objects.filter(pk=1).update(favicon=media_asset)
-        # Mark favicon_uploaded flag
-        progress = SetupProgress.get_progress()
-        progress.favicon_uploaded = True
-        progress.save()
-    except Exception as e:
-        logger.error("Error uploading favicon: %s", e)
+    The file goes through the media library's own upload path (allowed types,
+    content check, SVG sanitising, thumbnails), as an upload in the admin does,
+    and is linked the way Site Settings links a favicon. Returns False if the
+    media library refuses it.
+    """
+    from media_library.serializers import MediaAssetCreateSerializer
+
+    site_settings = SiteSettings.get_settings()
+    serializer = MediaAssetCreateSerializer(
+        data={
+            "original_file": favicon_file,
+            "title": f"Favicon - {site_settings.site_name or 'Site'}",
+            "alt_text": "Site favicon",
+        }
+    )
+    if not serializer.is_valid():
+        logger.error("Favicon upload refused: %s", serializer.errors)
+        return False
+    media_asset = serializer.save(uploaded_by=user)
+
+    # Site Settings' favicon picker saves with update() too, which skips
+    # SiteSettings.full_clean() on a partly filled-in store.
+    SiteSettings.objects.filter(pk=1).update(favicon=media_asset)
+
+    progress = SetupProgress.get_progress()
+    progress.favicon_uploaded = True
+    progress.save()
+    return True
 
 
 def create_default_inventory_structure(cleaned_data, site_settings):

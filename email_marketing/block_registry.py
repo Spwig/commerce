@@ -51,12 +51,21 @@ _TEXT_DECORATIONS = {"none", "underline", "line-through", "overline"}
 
 
 def _safe_url(value) -> str:
-    """Return the URL if it uses a safe scheme (or is relative/anchor), else ''."""
+    """Return the URL if it uses a safe scheme (or is relative/anchor), else ''.
+
+    A path on the store starts with one "/". Two, or a "/" and a backslash, lead to another
+    site, as browsers read them (and they drop tabs and line breaks first).
+    """
     v = (value or "").strip() if isinstance(value, str) else ""
     if not v:
         return ""
     low = v.lower()
-    if low.startswith(("/", "#")):
+    if low.startswith("/"):
+        browser_reads = re.sub(r"[\t\n\r]", "", low)
+        if browser_reads.startswith(("//", "/\\")):
+            return ""
+        return v
+    if low.startswith("#"):
         return v
     if any(low.startswith(scheme) for scheme in _SAFE_URL_SCHEMES):
         return v

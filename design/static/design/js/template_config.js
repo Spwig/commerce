@@ -471,10 +471,9 @@
     return '';
   }
 
+  // Escapes quotes too: several callers put the result in attribute values.
   function esc(text) {
-    const div = document.createElement('div');
-    div.textContent = text || '';
-    return div.innerHTML;
+    return AdminUtils.escapeHtml(text || '');
   }
 
   // === Initialize options for current templates ===

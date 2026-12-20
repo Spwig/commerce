@@ -57,25 +57,34 @@ def _make_affiliate(username):
 
 @pytest.fixture
 def program(owner):
+    """Its links may lead to shop.example.com, a partner site of the store."""
     return Program.objects.create(
-        name="Gates program", slug="gates-program", merchant=owner, commission_value=Decimal("5.00")
+        name="Gates program",
+        slug="gates-program",
+        merchant=owner,
+        commission_value=Decimal("5.00"),
+        allowed_destination_hosts="shop.example.com",
     )
 
 
 @pytest.fixture
 def affiliate(program):
-    """Approved for ``program``, with 80.00 of approved commission to pay out."""
+    """Approved for ``program``, with 80.00 of approved commission to pay out.
+
+    In two commissions, as a payout is for whole commissions: 60.00 and 20.00.
+    """
     affiliate = _make_affiliate("affiliate")
     AffiliateProgramMembership.objects.create(
         affiliate=affiliate, program=program, status="approved"
     )
-    Commission.objects.create(
-        affiliate=affiliate,
-        program=program,
-        order=OrderFactory(),
-        amount=Decimal("80.00"),
-        status="approved",
-    )
+    for amount in ("60.00", "20.00"):
+        Commission.objects.create(
+            affiliate=affiliate,
+            program=program,
+            order=OrderFactory(),
+            amount=Decimal(amount),
+            status="approved",
+        )
     return affiliate
 
 
@@ -373,6 +382,9 @@ def test_marketing_full_role_can_update_and_delete_a_payout(marketing_manager, p
 
     payout.refresh_from_db()
     assert (response.status_code, payout.reference) == (200, "TX-1")
+    # Only once cancelled, which gives its commissions back
+    assert client.delete(_url("payout", payout)).status_code == 409
+    payout.cancel()
     assert client.delete(_url("payout", payout)).status_code == 204
     assert not Payout.objects.exists()
 

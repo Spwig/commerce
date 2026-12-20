@@ -81,7 +81,7 @@ The **Response** section shows what your server replied with:
 
 - **Response Status Code** — The HTTP status code returned by your server. Color-coded: green for 2xx (success), yellow for 4xx (client error), red for 5xx (server error).
 - **Response Time** — How long your server took to respond in milliseconds. Color-coded: green under 500ms, yellow up to 2 seconds, red above 2 seconds.
-- **Response Body** — The body of your server's response (truncated to 1,000 characters). This can help identify why your server rejected the webhook.
+- **Response Body** — The body of your server's response (truncated to 1,000 characters). This can help identify why your server rejected the webhook. The body and headers are kept only when the delivery went to a public address. For a delivery to a sandbox or development target, only the status code and timing are recorded.
 - **Response Headers** — The headers returned by your server.
 
 ### Error details
@@ -132,7 +132,7 @@ These errors mean Spwig could not reach your server at all:
 
 ### Sandbox Blocked
 
-Deliveries are blocked to localhost URLs or internal network addresses. Webhook endpoints must be publicly reachable. Use a tool like ngrok during development to expose a local server publicly.
+Deliveries are blocked to localhost URLs or internal network addresses. Webhook endpoints must be publicly reachable. Use a tool like ngrok during development to expose a local server publicly. A delivery whose host name turned into an internal address between saving and sending is marked failed and isn't retried. A host name that stops resolving at all is retried as usual.
 
 ## Tips
 

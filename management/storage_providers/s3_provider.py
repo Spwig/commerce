@@ -10,10 +10,13 @@ import os
 from collections.abc import Callable
 
 from .base import (
+    ADDRESS_NOT_ALLOWED,
+    GENERIC_CONNECTION_FAILURE,
     BaseStorageProvider,
     ConnectionTestResult,
     RemoteFile,
     UploadResult,
+    backup_allows_private_hosts,
 )
 
 logger = logging.getLogger(__name__)
@@ -136,6 +139,13 @@ class S3StorageProvider(BaseStorageProvider):
         }
         endpoint_url = self.settings.get("endpoint_url")
         if endpoint_url:
+            from core.outbound_http import check_outbound_url
+
+            # A staff-set endpoint must be a public address, or one on this
+            # store's own network when SPWIG_BACKUP_ALLOW_PRIVATE_HOSTS is on;
+            # cloud metadata addresses never. (The S3 client looks the name up
+            # again itself, so this is checked, not pinned.)
+            check_outbound_url(endpoint_url, allow_private=backup_allows_private_hosts())
             kwargs["endpoint_url"] = endpoint_url
         return boto3.client("s3", **kwargs)
 
@@ -191,6 +201,10 @@ class S3StorageProvider(BaseStorageProvider):
             )
 
         except Exception as e:
+            from core.outbound_http import OutboundURLRefused
+
+            if isinstance(e, OutboundURLRefused):
+                return ConnectionTestResult(success=False, message=ADDRESS_NOT_ALLOWED)
             error_msg = str(e)
             # Provide friendly messages for common errors
             if "AccessDenied" in error_msg or "403" in error_msg:
@@ -204,7 +218,8 @@ class S3StorageProvider(BaseStorageProvider):
             elif "EndpointConnectionError" in error_msg or "Could not connect" in error_msg:
                 msg = "Could not connect to the endpoint. Check the endpoint URL and region."
             else:
-                msg = f"Connection failed: {error_msg}"
+                logger.warning("S3 connection test failed: %s", error_msg)
+                msg = GENERIC_CONNECTION_FAILURE
             return ConnectionTestResult(success=False, message=msg)
 
     def upload_file(

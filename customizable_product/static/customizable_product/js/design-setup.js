@@ -799,10 +799,9 @@
       .substring(0, 100);
   }
 
+  // Quote-safe: the result also goes into src="" and alt="" attributes.
   function escapeHtml(str) {
-    const div = document.createElement('div');
-    div.appendChild(document.createTextNode(str || ''));
-    return div.innerHTML;
+    return AdminUtils.escapeHtml(str || '');
   }
 
   // ─── Bootstrap ──────────────────────────────────────────────────────────

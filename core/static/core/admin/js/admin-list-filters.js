@@ -298,8 +298,8 @@
 
       html += `
                 <span class="active-filter-tag">
-                    ${label}: ${escapeHtml(displayText)}
-                    <i class="fas fa-times" data-action="remove-filter" data-filter-id="${filterId}"></i>
+                    ${escapeHtml(label)}: ${escapeHtml(displayText)}
+                    <i class="fas fa-times" data-action="remove-filter" data-filter-id="${escapeHtml(filterId)}"></i>
                 </span>
             `;
     });
@@ -349,9 +349,7 @@
    * Escape HTML to prevent XSS in filter tags
    */
   function escapeHtml(text) {
-    const div = document.createElement('div');
-    div.textContent = text || '';
-    return div.innerHTML;
+    return AdminUtils.escapeHtml(text || '');
   }
 
   // Export to global scope for template initialization

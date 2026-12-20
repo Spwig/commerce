@@ -29,7 +29,7 @@
                 <i class="fas ${icon}"></i>
                 <div class="notification-content">
                     <strong>${type === 'success' ? 'Success' : 'Error'}</strong>
-                    <p>${message}</p>
+                    <p>${AdminUtils.escapeHtml(message)}</p>
                 </div>
             `;
 
@@ -222,7 +222,7 @@
       messageDiv.className = `update-message update-message-${type}`;
       messageDiv.innerHTML = `
                 <i class="fas fa-${type === 'success' ? 'check-circle' : 'exclamation-circle'}"></i>
-                ${message}
+                ${AdminUtils.escapeHtml(message)}
             `;
 
       const container = document.querySelector('.provider-browse-container');

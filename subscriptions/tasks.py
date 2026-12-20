@@ -6,12 +6,22 @@ Handles recurring billing for fallback providers.
 import json
 import logging
 from datetime import timedelta
+from decimal import Decimal
 
 from celery import shared_task
 from django.db.models import Q
 from django.utils import timezone
 
 logger = logging.getLogger(__name__)
+
+# What an automatic cancellation writes: only these, never a stale copy of the row
+_CANCEL_FIELDS = [
+    "status",
+    "canceled_at",
+    "cancellation_reason",
+    "grace_period_end_date",
+    "updated_at",
+]
 
 
 def _json_safe(result):
@@ -24,6 +34,56 @@ def _json_safe(result):
     initial cycle would have stored fine, silently losing a recovered payment.
     """
     return json.loads(json.dumps(result, default=str))
+
+
+def _restart_lost_confirmations():
+    """Charges with no outcome whose confirmation never ran (scheduling it failed, a lost
+    task, a worker that died between recording the attempt and sending it): asked again
+    under the same key while the provider keeps it, else left for staff. Without this
+    such a subscription stays active and unbilled for ever."""
+    from django.utils.dateparse import parse_datetime
+
+    from .manager import SubscriptionManager
+    from .models import BillingCycleLog
+
+    now = timezone.now()
+    cutoff = now - SubscriptionManager.UNSETTLED_AFTER
+    stale = (
+        BillingCycleLog.objects.filter(
+            status__in=["processing", "retrying"],
+            updated_at__lt=cutoff,
+            subscription__provider_mode="fallback",
+        )
+        .exclude(billing_breakdown__has_key="left_for_staff")
+        .select_related("subscription__payment_provider_account")
+    )
+    for log in stale:
+        due = (log.billing_breakdown or {}).get("confirmation_due_at")
+        due_at = parse_datetime(due) if due else None
+        if due_at is not None and due_at > cutoff:
+            continue  # its confirmation is on its way
+        try:
+            SubscriptionManager(
+                log.subscription.payment_provider_account
+            ).restart_lost_confirmation(log)
+        except Exception:
+            logger.exception(f"Could not restart the confirmation of billing log {log.pk}")
+
+
+def _next_cycle_being_confirmed():
+    """Match subscriptions whose next cycle's charge has no outcome yet (processing, or a
+    retry in flight) and isn't left for staff, in a filter: ending one now could end a
+    subscription that turns out paid."""
+    from django.db.models import Exists, OuterRef, Q
+
+    from .models import BillingCycleLog
+
+    in_flight = BillingCycleLog.objects.filter(
+        subscription=OuterRef("pk"),
+        cycle_number=OuterRef("billing_cycle_count") + 1,
+        status__in=["processing", "retrying"],
+    ).exclude(billing_breakdown__has_key="left_for_staff")
+    return Q(Exists(in_flight))
 
 
 def _emit_fallback_event(subscription, event_type, **kwargs):
@@ -115,7 +175,7 @@ def process_due_subscriptions():
                     if billing_log.total_amount
                     else "",
                 )
-            else:
+            elif billing_log.status == "failed":
                 failed_count += 1
                 _emit_fallback_event(
                     subscription,
@@ -130,6 +190,14 @@ def process_due_subscriptions():
                         args=[billing_log.id],
                         countdown=3600,  # Retry in 1 hour
                     )
+            else:
+                # No outcome yet (processing): the money may have been taken, so nothing
+                # is announced. Its confirmation is scheduled (confirm_unsettled_charge);
+                # staff see it under "Payment not confirmed" meanwhile.
+                logger.warning(
+                    f"Cycle {billing_log.cycle_number} of subscription "
+                    f"{subscription.subscription_id} is {billing_log.status}; not announced"
+                )
 
         except Exception as e:
             logger.exception(
@@ -140,6 +208,7 @@ def process_due_subscriptions():
     logger.info(
         f"Billing complete: {success_count} successful, {failed_count} failed out of {total}"
     )
+    _restart_lost_confirmations()
 
     return {
         "total": total,
@@ -176,61 +245,77 @@ def retry_billing_cycle(billing_log_id: int):
         # Get subscription manager
         manager = SubscriptionManager(subscription.payment_provider_account)
 
-        # Update retry count and status
-        billing_log.retry_count += 1
-        billing_log.status = "retrying"
-        billing_log.save()
+        # Re-priced if due, then marked in flight (retrying), under the subscription's
+        # lock: see SubscriptionManager.begin_recovery_attempt
+        started = manager.begin_recovery_attempt(subscription, billing_log, retry=True)
+        if "skip" in started:
+            if started["skip"] == "held":
+                return {"status": "held_for_review"}
+            return {
+                "status": "left_for_staff"
+                if started["skip"] in ("too_late", "card_changed", "unpriced")
+                else "skipped"
+            }
+        key, attempt, sent = started["key"], started["number"], started["sent"]
 
         logger.info(
             f"Retrying billing for subscription {subscription.subscription_id} "
             f"(attempt {billing_log.retry_count}/{billing_log.max_retries})"
         )
 
-        # Attempt charge
-        charge_result = manager.provider.charge_payment_token(
-            token_id=subscription.payment_token.gateway_token_id,
-            amount=billing_log.total_amount.amount,
-            currency=str(billing_log.total_amount.currency),
-            description=f"Subscription billing (retry) - {subscription.plan.name}",
-            metadata={
-                "subscription_id": str(subscription.subscription_id),
-                "cycle_number": billing_log.cycle_number,
-                "retry": billing_log.retry_count,
-                # SAME key as the original cycle charge (NOT retry-specific): a
-                # retry after a lost response must dedup against the first attempt
-                # at the provider, never charge the cycle twice.
-                "idempotency_key": f"{subscription.subscription_id}:{billing_log.cycle_number}",
-                # Provider customer id — needed by customer-scoped off-session
-                # charges (Revolut).
-                "customer_id": subscription.payment_token.gateway_customer_id,
-            },
-        )
+        # Re-priced to nothing (a proration credit covers it): settled without a charge,
+        # as the engine settles such a cycle; some providers refuse a zero charge
+        waived = started["waive"]  # priced at nothing (never an unpriced placeholder)
+        charge_result = {"status": "succeeded"} if waived else None
+
+        # Attempt charge: exactly what begin_recovery_attempt says (the same as before,
+        # when the attempt is repeated)
+        try:
+            charge_result = charge_result or manager.provider.charge_payment_token(
+                token_id=sent["token"],
+                amount=Decimal(sent["amount"]),
+                currency=sent["currency"],
+                description=f"Subscription billing (retry) - {subscription.plan.name}",
+                metadata={
+                    "subscription_id": str(subscription.subscription_id),
+                    "cycle_number": billing_log.cycle_number,
+                    "retry": billing_log.retry_count,
+                    # A retry after a lost response reuses the attempt's key, so the
+                    # provider dedups it and never charges the cycle twice; after a
+                    # recorded refusal it is a new attempt with its own key, or the
+                    # provider would only replay the stored decline.
+                    "idempotency_key": key,
+                    # Provider customer id — needed by customer-scoped off-session
+                    # charges (Revolut).
+                    "customer_id": sent["customer"],
+                },
+            )
+        except Exception as error:
+            # It may have been sent: no outcome, so it is confirmed under its key
+            logger.exception(f"Charging the retry of billing log {billing_log_id} raised")
+            manager.leave_unconfirmed(
+                billing_log, key, attempt, {"error_detail": str(error)[:500]}, None, sent
+            )
+            return {"status": "unconfirmed", "retry_count": billing_log.retry_count}
 
         if charge_result["status"] == "succeeded":
-            # Success! Update billing log and subscription
-            billing_log.status = "successful"
-            billing_log.provider_response = _json_safe(charge_result)
-            billing_log.save()
-
-            # The initial (failed) attempt did not consume the once/repeating
-            # discounts that priced this cycle; the recovered charge must, or they
-            # would apply again next cycle and undercharge the customer.
-            manager.consume_cycle_discounts(subscription, billing_log)
-
-            subscription.billing_cycle_count = billing_log.cycle_number
-            subscription.last_billing_date = timezone.now()
-            subscription.last_billing_status = "successful"
-            subscription.status = "active"
-
-            # Calculate next billing date
-            subscription.current_period_start = subscription.current_period_end
-            subscription.current_period_end = manager._calculate_next_billing_date(
-                subscription.current_period_end,
-                subscription.pricing_tier,  # Updated to use pricing_tier instead of plan
+            # Paid: settled as the engine settles a cycle (log, discounts, plan,
+            # proration credit, next period), in one transaction
+            settled = manager.settle_paid_cycle(
+                subscription,
+                billing_log,
+                charge_result=None if waived else charge_result,
+                attempt=None if waived else (key, attempt),
+                notes={"charge_waived": True} if waived else None,
             )
-            subscription.next_billing_date = subscription.current_period_end
-
-            subscription.save()
+            if settled is None:
+                logger.warning(
+                    f"Cycle {billing_log.cycle_number} of subscription "
+                    f"{subscription.subscription_id} was already settled"
+                )
+                return {"status": "already_settled"}
+            if settled["switched"]:
+                manager._emit_renewal_plan_change(subscription, *settled["switched"])
 
             _emit_fallback_event(
                 subscription,
@@ -246,60 +331,24 @@ def retry_billing_cycle(billing_log_id: int):
 
             return {"status": "successful", "retry_count": billing_log.retry_count}
 
+        elif not manager.charge_failed_definitively(charge_result):
+            # No outcome (no answer, pending, a provider error): not a failure. Left
+            # processing and confirmed under the same key (confirm_unsettled_charge),
+            # which carries on retrying if it turns out refused.
+            manager.leave_unconfirmed(
+                billing_log, key, attempt, charge_result, _json_safe(charge_result), sent
+            )
+            return {"status": "unconfirmed", "retry_count": billing_log.retry_count}
+
         else:
-            # Still failed
+            # Refused again
             billing_log.status = "failed"
-            billing_log.error_message = charge_result.get("error_message", "")
-            billing_log.error_code = charge_result.get("error_code", "")
+            manager.note_failure(billing_log, charge_result)  # plain reason for customers
             billing_log.provider_response = _json_safe(charge_result)
+            manager.record_charge_attempt(billing_log, key, attempt, "declined", sent)
             billing_log.save()
 
-            # Check if we should retry again
-            if billing_log.can_retry():
-                # Schedule another retry with exponential backoff
-                retry_hours = 2**billing_log.retry_count  # 2, 4, 8 hours
-                retry_billing_cycle.apply_async(args=[billing_log.id], countdown=retry_hours * 3600)
-
-                billing_log.next_retry_date = timezone.now() + timedelta(hours=retry_hours)
-                billing_log.save()
-
-                logger.info(
-                    f"Scheduled next retry for subscription {subscription.subscription_id} "
-                    f"in {retry_hours} hours"
-                )
-            else:
-                # Max retries reached — enter grace period or cancel
-                grace_days = subscription.plan.grace_period_days
-
-                if grace_days > 0 and not subscription.grace_period_end_date:
-                    # Enter grace period — customer keeps access
-                    subscription.grace_period_end_date = timezone.now() + timedelta(days=grace_days)
-                    subscription.save(update_fields=["grace_period_end_date", "updated_at"])
-
-                    logger.info(
-                        f"Subscription {subscription.subscription_id} entering "
-                        f"{grace_days}-day grace period "
-                        f"(ends {subscription.grace_period_end_date})"
-                    )
-                else:
-                    # No grace period (grace_period_days=0) — cancel immediately
-                    subscription.status = "canceled"
-                    subscription.canceled_at = timezone.now()
-                    subscription.cancellation_reason = (
-                        f"Automatic cancellation: Payment failed after "
-                        f"{billing_log.max_retries} retries"
-                    )
-                    subscription.grace_period_end_date = None
-                    subscription.save()
-
-                    _emit_fallback_event(
-                        subscription,
-                        SubscriptionEventType.CANCELED,
-                        extra_data={
-                            "reason": "max_retries_exhausted",
-                            "retry_count": billing_log.retry_count,
-                        },
-                    )
+            _after_failed_retry(subscription, billing_log)
 
             return {
                 "status": "failed",
@@ -310,6 +359,236 @@ def retry_billing_cycle(billing_log_id: int):
     except Exception as e:
         logger.exception(f"Error retrying billing log {billing_log_id}: {str(e)}")
         return {"status": "error", "error": str(e)}
+
+
+def _after_failed_retry(subscription, billing_log):
+    """What follows a refused retry: the next retry, or once they are used up, the grace
+    period (or cancellation, for a plan without one)."""
+    from .events import SubscriptionEventType
+
+    if billing_log.can_retry():
+        # Schedule another retry with exponential backoff
+        retry_hours = 2**billing_log.retry_count  # 2, 4, 8 hours
+        retry_billing_cycle.apply_async(args=[billing_log.id], countdown=retry_hours * 3600)
+
+        billing_log.next_retry_date = timezone.now() + timedelta(hours=retry_hours)
+        billing_log.save(update_fields=["next_retry_date", "updated_at"])
+
+        logger.info(
+            f"Scheduled next retry for subscription {subscription.subscription_id} "
+            f"in {retry_hours} hours"
+        )
+        return
+
+    # Max retries reached — enter grace period or cancel
+    grace_days = subscription.plan.grace_period_days
+
+    if grace_days > 0 and not subscription.grace_period_end_date:
+        # Enter grace period — customer keeps access
+        subscription.grace_period_end_date = timezone.now() + timedelta(days=grace_days)
+        subscription.save(update_fields=["grace_period_end_date", "updated_at"])
+
+        logger.info(
+            f"Subscription {subscription.subscription_id} entering "
+            f"{grace_days}-day grace period "
+            f"(ends {subscription.grace_period_end_date})"
+        )
+    else:
+        # No grace period (grace_period_days=0) — cancel immediately
+        subscription.status = "canceled"
+        subscription.canceled_at = timezone.now()
+        subscription.cancellation_reason = (
+            f"Automatic cancellation: Payment failed after {billing_log.max_retries} retries"
+        )
+        subscription.grace_period_end_date = None
+        # Only these fields: never write back a stale copy of the rest
+        subscription.save(update_fields=_CANCEL_FIELDS)
+
+        _emit_fallback_event(
+            subscription,
+            SubscriptionEventType.CANCELED,
+            extra_data={
+                "reason": "max_retries_exhausted",
+                "retry_count": billing_log.retry_count,
+            },
+        )
+
+
+def _after_confirmed_refusal(subscription, billing_log):
+    """A charge left unconfirmed turned out refused: what a refusal at the time leads to.
+
+    The customer is told (PAYMENT_FAILED), as for a refused renewal or dunning attempt;
+    a refused retry is not announced, as at the time. Then recovery carries on: dunning
+    in the grace period, else the next retry, else the grace period or cancellation.
+    """
+    from .events import SubscriptionEventType
+
+    subscription.refresh_from_db()
+    billing_log.refresh_from_db()
+    if subscription.status != "past_due":
+        return  # canceled or paused meanwhile: nothing to recover
+    in_grace = subscription.grace_period_end_date is not None
+    if in_grace or billing_log.retry_count == 0:
+        _emit_fallback_event(
+            subscription,
+            SubscriptionEventType.PAYMENT_FAILED,
+            error_message=billing_log.error_message or "",
+            error_code=billing_log.error_code or "",
+        )
+    if in_grace:
+        return  # dunning charges it again, on its own interval
+    if billing_log.retry_count == 0:
+        # The renewal itself: its first retry an hour on, as for a refusal at the time
+        if billing_log.can_retry():
+            retry_billing_cycle.apply_async(args=[billing_log.id], countdown=3600)
+        return
+    _after_failed_retry(subscription, billing_log)
+
+
+# When to ask again about a charge with no outcome yet: 15 minutes after it, then 30, 60,
+# 120 and 240 later, about 8 hours in all. Each round runs while the provider still keeps
+# the idempotency key (SubscriptionManager.repeat_limit: 20 hours, or less for a provider
+# that keeps keys for less), so asking again can never become a second charge: a round
+# that would fall past it runs just before, and once no time is left the charge is left
+# to staff ("Payment not confirmed").
+CONFIRM_BACKOFF_MINUTES = (30, 60, 120, 240)
+
+
+@shared_task(name="subscriptions.confirm_unsettled_charge", ignore_result=True)
+def confirm_unsettled_charge(billing_log_id, round_number=0):
+    """Ask again, under the same key, how a charge left unconfirmed ended, and settle it."""
+    from .events import SubscriptionEventType
+    from .manager import SubscriptionManager
+    from .models import BillingCycleLog
+
+    try:
+        billing_log = BillingCycleLog.objects.select_related(
+            "subscription__payment_provider_account", "subscription__payment_token"
+        ).get(pk=billing_log_id)
+    except BillingCycleLog.DoesNotExist:
+        return {"status": "not_found"}
+
+    subscription = billing_log.subscription
+    note = (subscription.metadata or {}).get("reactivation_unconfirmed") or {}
+    reactivation = note.get("billing_log_id") == str(billing_log.pk)
+    previous_canceled_at = subscription.canceled_at
+    try:
+        manager = SubscriptionManager(subscription.payment_provider_account)
+        outcome = manager.confirm_unsettled_cycle(subscription, billing_log)
+    except Exception:
+        # A transient error (the provider, the database): still unknown. The next round
+        # asks again, under the same key; after the last one it is left for staff.
+        logger.exception(
+            f"Confirming billing log {billing_log_id} failed (round {round_number}); "
+            f"trying again later"
+        )
+        outcome = "unknown"
+
+    if outcome in ("too_late", "already_settled"):
+        # Left for staff (never asked again under the key), or nothing to do: settled
+        # elsewhere, which announced it. No event either way.
+        return {"status": outcome}
+    if outcome == "succeeded":
+        # What the customer gets for a paid cycle (and a reactivation)
+        _emit_fallback_event(
+            subscription,
+            SubscriptionEventType.PAYMENT_SUCCEEDED,
+            amount=billing_log.total_amount.amount if billing_log.total_amount else None,
+            currency=str(billing_log.total_amount.currency) if billing_log.total_amount else "",
+        )
+        if reactivation:
+            _emit_fallback_event(
+                subscription,
+                SubscriptionEventType.REACTIVATED,
+                extra_data={
+                    "previous_cancellation_date": (
+                        previous_canceled_at.isoformat() if previous_canceled_at else ""
+                    ),
+                },
+            )
+    elif outcome == "declined":
+        if not reactivation:
+            # A renewal (or a retry or dunning attempt) refused: told, and recovered
+            try:
+                _after_confirmed_refusal(subscription, billing_log)
+            except Exception:
+                logger.exception(f"Could not carry on recovering billing log {billing_log_id}")
+    elif outcome == "unknown":
+        countdown = None
+        if round_number < len(CONFIRM_BACKOFF_MINUTES):
+            # Never later than the provider keeps the key (a round past it would be sent
+            # as a new charge): sooner, or none, for a provider with a short window
+            wanted = CONFIRM_BACKOFF_MINUTES[round_number] * 60
+            try:
+                billing_log.refresh_from_db()
+                countdown = SubscriptionManager(
+                    subscription.payment_provider_account
+                ).confirmation_countdown(billing_log, wanted)
+            except Exception:
+                # Asked on the backoff: a round past the key's window still sends nothing
+                # (confirm_unsettled_cycle checks too_late_to_repeat first)
+                logger.exception(f"Could not time the next confirmation of {billing_log_id}")
+                countdown = wanted
+        if countdown is not None:
+            try:
+                confirm_unsettled_charge.apply_async(
+                    args=[billing_log_id, round_number + 1], countdown=countdown
+                )
+                SubscriptionManager.note_confirmation_due(billing_log, countdown)
+            except Exception:
+                # The hourly sweep finds it and asks again (restart_lost_confirmation)
+                logger.exception(f"Could not schedule the next confirmation of {billing_log_id}")
+        else:
+            logger.critical(
+                f"Billing log {billing_log_id}: the charge's outcome is still unknown after "
+                f"the last confirmation the provider's key allows; left for staff"
+            )
+            try:
+                SubscriptionManager(subscription.payment_provider_account).leave_for_staff(
+                    subscription, billing_log, "unconfirmed"
+                )
+            except Exception:
+                logger.exception(f"Could not set a review deadline for {billing_log_id}")
+    return {"status": outcome}
+
+
+@shared_task(name="subscriptions.confirm_proration_charge", ignore_result=True)
+def confirm_proration_charge(subscription_id, round_number=0):
+    """Ask again, under the same key, how an upgrade charge left with no outcome ended,
+    and make the change if it was paid (SubscriptionManager.confirm_proration_attempt)."""
+    from .manager import SubscriptionManager
+    from .models import CustomerSubscription
+
+    try:
+        subscription = CustomerSubscription.objects.select_related(
+            "payment_provider_account", "payment_token"
+        ).get(pk=subscription_id)
+    except CustomerSubscription.DoesNotExist:
+        return {"status": "not_found"}
+    manager = None
+    try:
+        manager = SubscriptionManager(subscription.payment_provider_account)
+        outcome = manager.confirm_proration_attempt(subscription)
+    except Exception:
+        logger.exception(f"Confirming the upgrade charge of {subscription_id} failed")
+        outcome = "unknown"
+
+    if outcome == "unknown" and manager is not None:
+        countdown = None
+        if round_number < len(CONFIRM_BACKOFF_MINUTES):
+            subscription.refresh_from_db()
+            countdown = manager.proration_confirmation_countdown(
+                subscription, CONFIRM_BACKOFF_MINUTES[round_number] * 60
+            )
+        if countdown is not None:
+            manager._schedule_proration_confirmation(subscription, countdown, round_number + 1)
+        else:
+            logger.critical(
+                f"Upgrade charge of {subscription_id}: still no outcome after the last "
+                f"confirmation the provider's key allows; left for staff"
+            )
+            manager.leave_proration_for_staff(subscription, "unconfirmed")
+    return {"status": outcome}
 
 
 @shared_task(name="subscriptions.process_trial_expirations", ignore_result=True)
@@ -357,16 +636,17 @@ def process_trial_expirations():
                         subscription,
                         SubscriptionEventType.ACTIVATED,
                     )
-                else:
+                elif billing_log.status == "failed":
                     failed_count += 1
 
                     # Schedule retry
                     if billing_log.can_retry():
                         retry_billing_cycle.apply_async(args=[billing_log.id], countdown=3600)
+                # else: not settled (processing): nothing to announce or retry
             else:
                 # Native subscription - just update status
                 subscription.status = "active"
-                subscription.save()
+                subscription.save(update_fields=["status", "updated_at"])
                 converted_count += 1
                 _emit_fallback_event(
                     subscription,
@@ -399,12 +679,13 @@ def process_subscription_expirations():
 
     now = timezone.now()
 
-    # Find subscriptions set to cancel at period end that have reached their end date
+    # Find subscriptions set to cancel at period end that have reached their end date. One
+    # whose renewal charge is still being confirmed waits: paid, it has a new period.
     expiring_subscriptions = CustomerSubscription.objects.filter(
         status__in=["active", "trial"],
         cancellation_type="end_of_period",
         current_period_end__lte=now,
-    )
+    ).exclude(_next_cycle_being_confirmed())
 
     count = expiring_subscriptions.count()
     logger.info(f"Found {count} subscriptions to expire")
@@ -415,7 +696,9 @@ def process_subscription_expirations():
             subscription.canceled_at = now
             if not subscription.cancellation_reason:
                 subscription.cancellation_reason = "Canceled at period end"
-            subscription.save()
+            subscription.save(
+                update_fields=["status", "canceled_at", "cancellation_reason", "updated_at"]
+            )
 
             _emit_fallback_event(subscription, SubscriptionEventType.EXPIRED)
 
@@ -735,7 +1018,8 @@ def process_dunning_retries():
 
     During the grace period, we attempt to charge every ~2 days.
     Charges directly via the provider (not through manager.process_billing_cycle)
-    to avoid BillingCycleLog unique_together constraint violations.
+    to avoid BillingCycleLog unique_together constraint violations. Each attempt
+    after a refusal has its own idempotency key (SubscriptionManager.next_charge_key).
     On success, updates the existing failed billing log to 'successful'.
     """
     from .events import SubscriptionEventType
@@ -779,52 +1063,59 @@ def process_dunning_retries():
 
             # Direct charge via provider (avoids creating a new BillingCycleLog)
             manager = SubscriptionManager(subscription.payment_provider_account)
-            charge_result = manager.provider.charge_payment_token(
-                token_id=subscription.payment_token.gateway_token_id,
-                amount=last_log.total_amount.amount,
-                currency=str(last_log.total_amount.currency),
-                description=(f"Subscription billing (dunning retry) - {subscription.plan.name}"),
-                metadata={
-                    "subscription_id": str(subscription.subscription_id),
-                    "cycle_number": last_log.cycle_number,
-                    "dunning_retry": True,
-                },
-            )
+            # As a retry: re-priced if due, the key rule (a new attempt after a refusal,
+            # the same one while the outcome is unknown, never once its key may be gone),
+            # and marked in flight under the subscription's lock, so the scheduled change
+            # it is priced for can't be cancelled while it is charged
+            started = manager.begin_recovery_attempt(subscription, last_log)
+            if "skip" in started:
+                skipped_count += 1
+                continue
+            key, attempt, sent = started["key"], started["number"], started["sent"]
+            # Re-priced to nothing: settled without a charge (see retry_billing_cycle)
+            waived = started["waive"]  # priced at nothing (never an unpriced placeholder)
+            charge_result = {"status": "succeeded"} if waived else None
+            try:
+                charge_result = charge_result or manager.provider.charge_payment_token(
+                    token_id=sent["token"],
+                    amount=Decimal(sent["amount"]),
+                    currency=sent["currency"],
+                    description=(
+                        f"Subscription billing (dunning retry) - {subscription.plan.name}"
+                    ),
+                    metadata={
+                        "subscription_id": str(subscription.subscription_id),
+                        "cycle_number": last_log.cycle_number,
+                        "dunning_retry": True,
+                        "idempotency_key": key,
+                        "customer_id": sent["customer"],
+                    },
+                )
+                answered = True
+            except Exception as error:
+                # It may have been sent: no outcome, so it is confirmed under its key
+                logger.exception(
+                    f"Charging the dunning retry of {subscription.subscription_id} raised"
+                )
+                charge_result = {"status": "failed", "error_detail": str(error)[:500]}
+                answered = False
 
             if charge_result["status"] == "succeeded":
-                # Payment recovered — update existing billing log
-                last_log.status = "successful"
-                last_log.provider_response = _json_safe(charge_result)
-                last_log.billing_date = now
-                last_log.save(
-                    update_fields=[
-                        "status",
-                        "provider_response",
-                        "billing_date",
-                    ]
+                # Payment recovered: settled as the engine settles a cycle (log,
+                # discounts, plan, proration credit, grace period, next period)
+                settled = manager.settle_paid_cycle(
+                    subscription,
+                    last_log,
+                    charge_result=None if waived else charge_result,
+                    attempt=None if waived else (key, attempt),
+                    billing_date=now,
+                    notes={"charge_waived": True} if waived else None,
                 )
-
-                # Burn the once/repeating discounts that priced this cycle — the
-                # failed attempt did not, so a dunning recovery must (else they
-                # re-apply next cycle and undercharge).
-                manager.consume_cycle_discounts(subscription, last_log)
-
-                # Update subscription — clear grace period, restore active
-                cycle_number = last_log.cycle_number
-                subscription.status = "active"
-                subscription.billing_cycle_count = cycle_number
-                subscription.last_billing_date = now
-                subscription.last_billing_status = "successful"
-                subscription.grace_period_end_date = None
-
-                # Advance billing period
-                subscription.current_period_start = subscription.current_period_end
-                subscription.current_period_end = manager._calculate_next_billing_date(
-                    subscription.current_period_end,
-                    subscription.pricing_tier,
-                )
-                subscription.next_billing_date = subscription.current_period_end
-                subscription.save()
+                if settled is None:
+                    skipped_count += 1
+                    continue
+                if settled["switched"]:
+                    manager._emit_renewal_plan_change(subscription, *settled["switched"])
 
                 success_count += 1
                 _emit_fallback_event(
@@ -838,18 +1129,36 @@ def process_dunning_retries():
                     f"Payment recovered for subscription "
                     f"{subscription.subscription_id} during grace period"
                 )
+            elif not manager.charge_failed_definitively(charge_result):
+                # No outcome (no answer, pending, a provider error): not a failure, and
+                # not announced. Left processing and confirmed under the same key; a
+                # refusal found then is announced (confirm_unsettled_charge). Dated now,
+                # so dunning's interval counts from this attempt.
+                last_log.billing_date = now
+                manager.leave_unconfirmed(
+                    last_log,
+                    key,
+                    attempt,
+                    charge_result,
+                    _json_safe(charge_result) if answered else None,
+                    sent,
+                )
+                skipped_count += 1
             else:
                 # Still failing — update billing log date so we respect interval
+                last_log.status = "failed"  # no longer in flight
                 last_log.billing_date = now
-                last_log.error_message = charge_result.get("error_message", "")
-                last_log.error_code = charge_result.get("error_code", "")
+                manager.note_failure(last_log, charge_result)  # plain reason for customers
                 last_log.provider_response = _json_safe(charge_result)
+                manager.record_charge_attempt(last_log, key, attempt, "declined", sent)
                 last_log.save(
                     update_fields=[
+                        "status",
                         "billing_date",
                         "error_message",
                         "error_code",
                         "provider_response",
+                        "billing_breakdown",
                     ]
                 )
 
@@ -890,11 +1199,17 @@ def process_grace_period_expirations():
 
     now = timezone.now()
 
-    expired_grace = CustomerSubscription.objects.filter(
-        status="past_due",
-        grace_period_end_date__isnull=False,
-        grace_period_end_date__lte=now,
-    ).select_related("plan", "user")
+    # One whose charge is still being confirmed (or a retry is in flight) waits: paid, it
+    # is not canceled. One left for staff ends at its review deadline.
+    expired_grace = (
+        CustomerSubscription.objects.filter(
+            status="past_due",
+            grace_period_end_date__isnull=False,
+            grace_period_end_date__lte=now,
+        )
+        .exclude(_next_cycle_being_confirmed())
+        .select_related("plan", "user")
+    )
 
     count = expired_grace.count()
     logger.info(f"Found {count} subscriptions with expired grace period")
@@ -911,7 +1226,7 @@ def process_grace_period_expirations():
                 f"{grace_days}-day grace period"
             )
             subscription.grace_period_end_date = None
-            subscription.save()
+            subscription.save(update_fields=_CANCEL_FIELDS)
 
             _emit_fallback_event(
                 subscription,
@@ -997,21 +1312,24 @@ def send_dunning_final_notices():
 @shared_task(name="subscriptions.process_scheduled_plan_changes", ignore_result=True)
 def process_scheduled_plan_changes():
     """
-    Apply deferred plan changes for subscriptions that have reached their renewal date.
-    Runs daily at 12:15 AM via Celery Beat (before process_due_subscriptions).
+    Drop plan changes of native (provider-billed) subscriptions scheduled before 1.9.2.
+    Runs daily at 12:15 AM via Celery Beat.
 
-    For subscriptions with a scheduled_plan_change whose current_period_end has passed,
-    applies the plan change and calculates proration credit for downgrades.
+    Applied here, such a change would only change the plan in Spwig: the provider bills
+    by its own plan. Since 1.9.2 they can't be scheduled; those left are dropped, with a
+    note on the subscription (SubscriptionManager.drop_legacy_scheduled_change).
+    Subscriptions the platform bills (fallback) switch plan in process_billing_cycle, at
+    the renewal charge itself.
     """
-    from .events import SubscriptionEventType
     from .manager import SubscriptionManager
-    from .models import CustomerSubscription, PlanPricingTier, SubscriptionPlan
+    from .models import CustomerSubscription
 
     now = timezone.now()
 
     # Find subscriptions with pending plan changes that have reached period end
     pending_changes = (
         CustomerSubscription.objects.filter(
+            provider_mode="native",
             status__in=["active", "trial"],
             current_period_end__lte=now,
             cancellation_type="none",
@@ -1038,100 +1356,11 @@ def process_scheduled_plan_changes():
 
     for subscription in pending_changes:
         try:
-            change_data = subscription.scheduled_plan_change
-            if not change_data or not change_data.get("new_plan_id"):
-                continue
-
-            # Load new plan and tier
-            new_plan = SubscriptionPlan.objects.get(plan_id=change_data["new_plan_id"])
-            new_tier = PlanPricingTier.objects.get(tier_id=change_data["new_tier_id"])
-
-            if not new_plan.is_active or not new_tier.is_active:
-                logger.warning(
-                    f"Skipping scheduled plan change for "
-                    f"{subscription.subscription_id}: "
-                    f"plan or tier no longer active"
-                )
-                # Clear the stale scheduled change
-                subscription.scheduled_plan_change = {}
-                subscription.save(update_fields=["scheduled_plan_change", "updated_at"])
+            manager = SubscriptionManager(subscription.payment_provider_account)
+            if manager.drop_legacy_scheduled_change(subscription):
+                applied_count += 1
+            else:
                 failed_count += 1
-                continue
-
-            # Store old plan info for the event
-            old_plan = subscription.plan
-            change_type = change_data.get("change_type", "upgrade")
-
-            # Calculate proration credit for downgrades
-            # (at renewal, credit is based on price difference for next cycle)
-            proration_credit_data = None
-            if change_type == "downgrade":
-                try:
-                    manager = SubscriptionManager(subscription.payment_provider_account)
-                    proration_credit_data = manager._calculate_proration(
-                        subscription, new_plan, new_tier
-                    )
-                    if (
-                        proration_credit_data
-                        and proration_credit_data["proration_amount"].amount < 0
-                    ):
-                        from djmoney.money import Money
-
-                        subscription.proration_credit = Money(
-                            abs(proration_credit_data["proration_amount"].amount),
-                            proration_credit_data["proration_amount"].currency,
-                        )
-                except Exception as e:
-                    logger.warning(
-                        f"Could not calculate proration for {subscription.subscription_id}: {e}"
-                    )
-
-            # Apply the plan change
-            subscription.plan = new_plan
-            subscription.pricing_tier = new_tier
-            subscription.scheduled_plan_change = {}
-            subscription.save()
-
-            # Emit event
-            event_type = (
-                SubscriptionEventType.PLAN_UPGRADED
-                if change_type == "upgrade"
-                else SubscriptionEventType.PLAN_DOWNGRADED
-            )
-
-            extra_data = {
-                "old_plan_name": old_plan.name,
-                "new_plan_name": new_plan.name,
-                "old_plan_id": str(old_plan.plan_id),
-                "new_plan_id": str(new_plan.plan_id),
-                "change_type": change_type,
-                "applied_at_renewal": True,
-            }
-            if proration_credit_data and change_type == "downgrade":
-                extra_data["credit_amount"] = str(proration_credit_data["proration_amount"].amount)
-
-            _emit_fallback_event(
-                subscription,
-                event_type,
-                extra_data=extra_data,
-            )
-
-            applied_count += 1
-            logger.info(
-                f"Applied scheduled plan change for "
-                f"{subscription.subscription_id}: "
-                f"{old_plan.name} -> {new_plan.name}"
-            )
-
-        except (SubscriptionPlan.DoesNotExist, PlanPricingTier.DoesNotExist) as e:
-            logger.error(
-                f"Plan/tier not found for scheduled change on {subscription.subscription_id}: {e}"
-            )
-            # Clear invalid scheduled change
-            subscription.scheduled_plan_change = {}
-            subscription.save(update_fields=["scheduled_plan_change", "updated_at"])
-            failed_count += 1
-
         except Exception as e:
             logger.exception(
                 f"Error applying scheduled plan change for {subscription.subscription_id}: {e}"
@@ -1139,7 +1368,7 @@ def process_scheduled_plan_changes():
             failed_count += 1
 
     logger.info(
-        f"Scheduled plan changes complete: {applied_count} applied, "
+        f"Scheduled plan changes complete: {applied_count} dropped, "
         f"{failed_count} failed out of {total}"
     )
     return {

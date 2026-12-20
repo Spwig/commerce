@@ -763,6 +763,20 @@ class DynamicForm {
   }
 
   /**
+   * True for http(s) and relative URLs; false for javascript:, data: and the like.
+   * The URL is set by staff, and this runs on the storefront.
+   */
+  isSafeUrl(url) {
+    if (!url) return false;
+    try {
+      const parsed = new URL(String(url), window.location.href);
+      return parsed.protocol === 'http:' || parsed.protocol === 'https:';
+    } catch {
+      return false;
+    }
+  }
+
+  /**
    * Handle successful submission
    */
   handleSuccess(result) {
@@ -775,7 +789,7 @@ class DynamicForm {
 
     switch (this.config.successAction) {
       case 'redirect':
-        if (this.config.successRedirect) {
+        if (this.isSafeUrl(this.config.successRedirect)) {
           window.location.href = this.config.successRedirect;
         }
         break;

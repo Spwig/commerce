@@ -14,8 +14,9 @@ Flow for a request that carries a signature:
 2. Resolve that key from the agent's directory (SSRF-guarded).
 3. Verify the signature (pure engine).
 4. Trust-on-first-use: get_or_create the AgentIdentity for
-   (directory, key_thumbprint) with a `capped` policy, and record the outcome
-   in the append-only AgentEvent log.
+   (directory, key_thumbprint) with a `capped` policy copied from the store's
+   default limits, hold the agent to its own per-minute rate limit, and record
+   the outcome in the append-only AgentEvent log.
 
 A request with no signature is anonymous (returns None) — the read surface
 stays open unless the merchant has set allow_unverified_read=False. A request
@@ -45,6 +46,20 @@ logger = logging.getLogger(__name__)
 AUTH_RATE_WINDOW = 60  # seconds
 AUTH_RATE_PER_IP = 60  # signed-request auth attempts per client per window
 AUTH_RATE_GLOBAL = 600  # signed-request auth attempts store-wide per window
+
+# How long a state-changing checkout request's signature base is remembered:
+# through the last moment verify() still accepts the signature. It is accepted
+# from max-skew before `created` until max-age after it, both ends included,
+# and verify() compares whole seconds, so until just short of one second past
+# max-age. Remembered one second longer than that, for the cache's rounding.
+#
+# An assistant that sends two state-changing requests with the same signed
+# components in the same second must sign a `nonce` (or a content-digest of
+# differing bodies): otherwise both have one signature base, and the second is
+# refused as a replay.
+REPLAY_WINDOW = rfc9421.DEFAULT_MAX_AGE + rfc9421.DEFAULT_MAX_SKEW + 2  # seconds
+
+_SAFE_METHODS = frozenset({"GET", "HEAD", "OPTIONS"})
 
 
 class AgentAuthError(Exception):
@@ -76,13 +91,21 @@ def _bump(key: str, window: int) -> int:
 
 def _enforce_auth_rate_limit(request) -> None:
     """Bound signature-auth attempts before any outbound key resolution."""
-    from geoip.utils.ip_utils import get_client_ip
+    from core.client_ip import client_ip
 
-    ip = get_client_ip(request) or "unknown"
+    # The visitor's address, never a header they write: each made-up value was a fresh allowance.
+    ip = client_ip(request) or "unknown"
     if _bump(f"agentic:auth:ip:{ip}", AUTH_RATE_WINDOW) > AUTH_RATE_PER_IP:
         raise AgentRateLimited("per-client rate limit exceeded")
     if _bump("agentic:auth:global", AUTH_RATE_WINDOW) > AUTH_RATE_GLOBAL:
         raise AgentRateLimited("global rate limit exceeded")
+
+
+def _enforce_agent_rate_limit(identity: AgentIdentity, policy: AgentPolicy) -> None:
+    """Hold one agent to the requests per minute its policy allows, whatever its IP."""
+    count = _bump(f"agentic:auth:agent:{identity.pk}", AUTH_RATE_WINDOW)
+    if count > policy.rate_limit_per_minute:
+        raise AgentRateLimited("assistant rate limit exceeded")
 
 
 @dataclass(frozen=True)
@@ -114,13 +137,61 @@ def _log_failure(directory: str, keyid: str, reason: str, req: rfc9421.Signature
     )
 
 
-def authenticate_agent(request) -> AgentContext | None:
+def _checkout_binding_problem(req: rfc9421.SignatureRequest, result) -> str:
+    """
+    Why a verified signature doesn't bind this checkout request well enough, or "".
+
+    - A query string must be signed (``@query`` or ``@target-uri``); otherwise
+      one could be added to, or changed on, a captured request.
+    - With "Require signed request bodies" on, a state-changing request that
+      carries a body must sign a ``content-digest`` (which ``verify`` has
+      already checked against the body).
+
+    Replays are refused before this, by `_mark_signature_used`.
+    """
+    from agentic.models import AgenticSettings
+
+    covered = set(result.covered)
+    if req.query and not covered & {"@query", "@target-uri"}:
+        return "the query string must be signed (@query)"
+    if req.method in _SAFE_METHODS:
+        return ""
+    if (
+        (req.body is None or req.body)
+        and "content-digest" not in covered
+        and AgenticSettings.get_settings().require_signed_body
+    ):
+        return "the request body must be signed (content-digest)"
+    return ""
+
+
+def _mark_signature_used(req: rfc9421.SignatureRequest, result) -> bool:
+    """
+    Record a state-changing request's signature as used; False if it already was.
+
+    A state-changing checkout request is accepted once: its signature base is
+    remembered for the signature's lifetime, and the same base again is a
+    replay. Keyed on the base, not the signature bytes, which an ECDSA signer
+    (or an attacker) can vary without changing what was signed. Marked as soon
+    as the signature itself verifies, before any other check, so a request
+    refused for its query, body or digest can't be sent again with those put
+    right. Safe methods are not marked (always True).
+    """
+    if req.method in _SAFE_METHODS or not result.base_sha256:
+        return True
+    return cache.add(f"agentic:sig:{result.keyid}:{result.base_sha256}", 1, REPLAY_WINDOW)
+
+
+def authenticate_agent(request, *, for_checkout: bool = False) -> AgentContext | None:
     """
     Authenticate an agent from a Django request.
 
     Returns an AgentContext on a verified signature, None if the request is
     unsigned (anonymous), and raises AgentAuthError if a signature is present
-    but does not verify.
+    but does not verify. With ``for_checkout``, a verified signature must also
+    bind the request tightly enough to move money (see
+    ``_checkout_binding_problem``): a signed query, a signed body if the store
+    requires one, and no reuse of a state-changing request.
     """
     headers = {k.lower(): v for k, v in request.headers.items()}
     sig_input = headers.get("signature-input")
@@ -156,9 +227,20 @@ def authenticate_agent(request) -> AgentContext | None:
         raise AgentAuthError("could not resolve signing key") from exc
 
     result = rfc9421.verify(req, public_jwk=public_jwk, expected_keyid=keyid)
+    first_use = _mark_signature_used(req, result) if for_checkout else True
     if not result.ok:
         _log_failure(signature_agent, keyid, result.reason, req)
         raise AgentAuthError(f"signature verification failed: {result.reason}")
+
+    if for_checkout:
+        problem = (
+            _checkout_binding_problem(req, result)
+            if first_use
+            else "signature already used; sign each request afresh"
+        )
+        if problem:
+            _log_failure(signature_agent, keyid, problem, req)
+            raise AgentAuthError(problem)
 
     # Verified. Trust-on-first-use: establish (or update) the identity.
     directory = _directory_host(signature_agent)
@@ -171,7 +253,12 @@ def authenticate_agent(request) -> AgentContext | None:
             "trust_state": AgentIdentity.TRUST_CAPPED,
         },
     )
-    policy, _ = AgentPolicy.objects.get_or_create(agent=identity)
+    # A new agent's policy starts from the store's default limits.
+    policy = AgentPolicy.for_agent(identity)
+
+    # The agent's own request budget, on top of the per-client and global
+    # ceilings above. Like those, a throttled request is not logged.
+    _enforce_agent_rate_limit(identity, policy)
 
     if created:
         AgentEvent.append(AgentEvent.EVENT_AGENT_SEEN, agent=identity, detail={"first_seen": True})
@@ -223,10 +310,14 @@ def require_verified_agent(request) -> AgentContext | None:
 
     Checkout moves money, so an unsigned request is refused unless the merchant
     has explicitly opted into unverified checkout (default False). A verified
-    but blocked agent is always refused. Returns the AgentContext (or None only
-    when unverified checkout is permitted and the request is unsigned).
+    but blocked agent is always refused. A signed request must also sign its
+    query string, sign its body when the store requires it, and (for POST and
+    other state-changing methods) not repeat a request already accepted.
+    Returns the AgentContext (or None only when unverified checkout is
+    permitted and the request is unsigned).
     """
-    ctx = authenticate_agent(request)  # raises on a bad signature / rate limit
+    # Raises on a bad signature, a replay, an unsigned query/body, a rate limit.
+    ctx = authenticate_agent(request, for_checkout=True)
     if ctx is not None and ctx.identity.is_blocked:
         raise AgentAuthError("agent is blocked")
     if ctx is None:

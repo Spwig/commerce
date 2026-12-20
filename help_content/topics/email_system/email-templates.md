@@ -88,6 +88,12 @@ Additional templates cover shipping tracking milestones, affiliate programme act
 
 > **HTML emails:** The HTML content field accepts standard HTML including inline CSS. Spwig renders this into a properly formatted email. If you use MJML markup, it is compiled automatically on save.
 
+### Templates only the store owner can change
+
+Some emails carry something a person could use to sign in or collect value that was meant for the customer: a password reset link, an account invitation or welcome, an order confirmation (it holds the guest activation link), a licence key or digital download delivery, a newsletter or blog subscription confirmation, and booking and receipt emails. If staff could change these templates, they could send the link to themselves and take over the account, the owner's included.
+
+So only the **store owner** (a superuser) can edit, clone, activate, deactivate, translate, delete or restore these templates, in the template editor and in the admin. Other staff see them with a lock and a note saying only the owner can change them. They can still open the list, preview them and send a test email, because those use sample data. These templates are also left out when staff use AI translation, including "translate all".
+
 ## Previewing a template
 
 Before saving, you can preview how the template will look in an email client:

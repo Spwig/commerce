@@ -97,7 +97,8 @@
     const messageDiv = document.createElement('div');
     messageDiv.className = 'message-toast ' + type;
     const icon = type === 'success' ? 'check-circle' : 'exclamation-circle';
-    messageDiv.innerHTML = '<i class="fas fa-' + icon + '"></i><span>' + message + '</span>';
+    messageDiv.innerHTML =
+      '<i class="fas fa-' + icon + '"></i><span>' + AdminUtils.escapeHtml(message) + '</span>';
 
     document.body.appendChild(messageDiv);
 

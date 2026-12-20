@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-{% load i18n static core_extras %}
+{% load i18n static core_extras script_json %}
 {% get_current_language as LANGUAGE_CODE %}
 <html lang="{{ LANGUAGE_CODE|default:'en' }}" data-theme="{{ admin_theme|default:'light' }}">
 <!-- Debug: admin_theme = {{ admin_theme }} -->
@@ -17,6 +17,9 @@
 
     <!-- Admin Base Styles (contains tab component and other shared styles) -->
     <link rel="stylesheet" href="{% static 'core/admin/css/admin-base.css' %}">
+    <!-- Admin dialogs and toasts (AdminModal), which this page's scripts use -->
+    <link rel="stylesheet" href="{% static 'core/admin/css/admin-toast.css' %}">
+    <script src="{% static 'core/admin/js/admin-modal.js' %}"></script>
 
     <!-- Font Awesome -->
     <link rel="stylesheet" href="{% static 'core/vendor/fontawesome/css/all.min.css' %}">
@@ -2464,8 +2467,8 @@
     <!-- Branding Builder JavaScript -->
     <script type="application/json" id="branding-builder-config">
 {
-    "themeData": {{ theme_data|safe }},
-    "brandingData": {{ branding_data|safe }},
+    "themeData": {{ theme_data|script_json }},
+    "brandingData": {{ branding_data|script_json }},
     "brandingId": {{ branding.id }},
     "csrfToken": "{{ csrf_token }}",
     "themeCssUrl": "{{ theme_css_url|default:""|escapejs }}",

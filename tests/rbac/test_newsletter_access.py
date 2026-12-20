@@ -63,7 +63,7 @@ def templates(db):
             html_content=MJML.format(f"Body of the {kind}"),
             text_content=f"Body of the {kind}",
         )
-        for kind in ("newsletter", "order_confirmation")
+        for kind in ("newsletter", "order_confirmation", "order_shipped")
     }
 
 
@@ -143,7 +143,9 @@ def test_marketing_full_role_cannot_touch_transactional_email(
 
 
 @pytest.mark.parametrize("name", REQUESTS)
-@pytest.mark.parametrize("kind", ["newsletter", "order_confirmation"])
+# Not an order confirmation: it carries a guest's activation link, so only the owner may
+# change its template
+@pytest.mark.parametrize("kind", ["newsletter", "order_shipped"])
 def test_email_full_role_can_work_on_both(signed_in, staff_with_role, templates, mail, kind, name):
     client = signed_in(staff_with_role("mail-manager", {"email": "full"}))
 

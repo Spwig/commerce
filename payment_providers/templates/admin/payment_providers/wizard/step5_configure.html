@@ -17,6 +17,7 @@
 
     <form method="post" id="configure-form" class="configure-form">
         {% csrf_token %}
+        <input type="hidden" name="setup" value="{{ setup }}">
 
         {% if form.errors %}
         <div class="alert alert-error">
@@ -196,7 +197,7 @@
         <i class="fas fa-arrow-left"></i> {% trans "Back" %}
     </a>
     <button type="submit" form="configure-form" class="btn btn-success">
-        <i class="fas fa-check"></i> {% trans "Complete Setup" %}
+        <i class="fas fa-check"></i> {% if account %}{% trans "Save changes" %}{% else %}{% trans "Complete Setup" %}{% endif %}
     </button>
 </div>
 {% endblock %}

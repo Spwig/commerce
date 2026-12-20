@@ -51,6 +51,7 @@ class AddressAutocomplete {
     this.isOpen = false;
     this.isLoading = false;
     this.lastQuery = null;
+    this.pausedUntil = 0;
 
     // Initialize
     this.init();
@@ -132,8 +133,8 @@ class AddressAutocomplete {
       clearTimeout(this.debounceTimer);
     }
 
-    // Check minimum characters
-    if (query.length < this.options.minChars) {
+    // Check minimum characters, and whether suggestions are paused
+    if (query.length < this.options.minChars || this.isPaused()) {
       this.close();
       return;
     }
@@ -197,6 +198,11 @@ class AddressAutocomplete {
   async search(query) {
     const normalizedQuery = query.trim();
 
+    if (this.isPaused()) {
+      this.close();
+      return;
+    }
+
     // Don't search if identical query already in progress
     if (this.isLoading && this.lastQuery === normalizedQuery) {
       return;
@@ -254,6 +260,13 @@ class AddressAutocomplete {
         },
       });
 
+      if (response.status === 429) {
+        // The store is asking too often: stop suggesting for a while, so the customer
+        // types the address themselves instead of seeing an error on every key
+        this.pause(response.headers.get('Retry-After'));
+        return;
+      }
+
       if (!response.ok) {
         throw new Error(`HTTP ${response.status}`);
       }
@@ -278,6 +291,18 @@ class AddressAutocomplete {
       this.currentRequest = null;
       this.isLoading = false;
     }
+  }
+
+  isPaused() {
+    return Date.now() < this.pausedUntil;
+  }
+
+  pause(retryAfter) {
+    const seconds = parseInt(retryAfter, 10);
+    const wait = seconds > 0 ? Math.min(seconds, 3600) : 60;
+    this.pausedUntil = Date.now() + wait * 1000;
+    this.suggestionsList.innerHTML = '';
+    this.close();
   }
 
   displaySuggestions(data) {
@@ -550,7 +575,7 @@ class AddressAutocomplete {
   showError(message) {
     this.suggestionsList.innerHTML = `
             <li class="address-autocomplete-error">
-                <span class="error-icon">⚠</span> ${message}
+                <span class="error-icon">⚠</span> ${this._escapeHtml(message)}
             </li>
         `;
     this.open();

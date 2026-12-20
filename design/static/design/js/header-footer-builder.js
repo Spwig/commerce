@@ -820,6 +820,7 @@ const WIDGET_SCHEMAS = {
             type: 'code',
             language: 'javascript',
             placeholder: '// Custom JavaScript code',
+            help: 'Only the store owner can add or change this script; changes by other staff are not saved. It runs on every page that shows this widget.',
           },
         ],
       },
@@ -949,11 +950,11 @@ class WidgetPropertyRenderer {
     let html = `
             <div class="hfb-widget-header">
                 <div class="hfb-widget-icon">
-                    <i class="fas ${schema.icon}"></i>
+                    <i class="fas ${this.escapeHtml(schema.icon)}"></i>
                 </div>
                 <div class="hfb-widget-details">
                     <h3 class="hfb-widget-title">${this.escapeHtml(widgetData.widget_name)}</h3>
-                    <span class="hfb-widget-type">${schema.label}</span>
+                    <span class="hfb-widget-type">${this.escapeHtml(schema.label)}</span>
                 </div>
             </div>
         `;
@@ -1178,7 +1179,7 @@ class WidgetPropertyRenderer {
       optionsHtml = `<option value="">-- ${field.placeholder || 'Select'} --</option>`;
       for (const opt of options) {
         const selected = opt.value == value ? 'selected' : '';
-        optionsHtml += `<option value="${opt.value}" ${selected}>${this.escapeHtml(opt.label)}</option>`;
+        optionsHtml += `<option value="${this.escapeHtml(opt.value)}" ${selected}>${this.escapeHtml(opt.label)}</option>`;
       }
     } else if (field.options) {
       for (const opt of field.options) {
@@ -1226,7 +1227,7 @@ class WidgetPropertyRenderer {
                         class="hfb-input"
                         id="prop-${field.key}"
                         data-property="${field.key}"
-                        value="${value}"
+                        value="${this.escapeHtml(value)}"
                         min="${min}"
                         max="${max}"
                         placeholder="${field.placeholder || ''}">
@@ -1248,7 +1249,7 @@ class WidgetPropertyRenderer {
     return `
             <div class="hfb-icon-picker-wrapper">
                 <div class="hfb-icon-picker-preview" id="icon-preview-${field.key}">
-                    ${iconClass ? `<i class="fas ${iconClass}"></i>` : ''}
+                    ${iconClass ? `<i class="fas ${this.escapeHtml(iconClass)}"></i>` : ''}
                 </div>
                 <input type="hidden" id="prop-${field.key}" data-property="${field.key}" value="${this.escapeHtml(iconClass)}">
                 <button type="button" class="hfb-icon-picker-btn" data-target="${field.key}">
@@ -1397,7 +1398,7 @@ class WidgetPropertyRenderer {
         return `
                     <div class="hfb-icon-picker-wrapper" style="flex: 1;">
                         <div class="hfb-icon-picker-preview" id="icon-preview-${inputId}" style="width: 32px; height: 32px;">
-                            ${value ? `<i class="fas ${value}"></i>` : ''}
+                            ${value ? `<i class="fas ${this.escapeHtml(value)}"></i>` : ''}
                         </div>
                         <input type="hidden" id="${inputId}" data-array="${arrayKey}" data-index="${index}" data-field="${fieldKey}" value="${this.escapeHtml(value)}">
                         <button type="button" class="hfb-icon-picker-btn" data-target="${inputId}" style="flex: 1;">
@@ -1434,7 +1435,7 @@ class WidgetPropertyRenderer {
                         placeholder="${field.placeholder || 'e.g., #000000 or var(--token)'}"
                         style="flex: 1;">
                     <div class="hfb-color-preview"
-                         style="width: 32px; height: 32px; border-radius: 4px; border: 1px solid var(--border-color); background: ${value || 'transparent'}; cursor: pointer; flex-shrink: 0;"
+                         style="width: 32px; height: 32px; border-radius: 4px; border: 1px solid var(--border-color); background: ${this.escapeHtml(value || 'transparent')}; cursor: pointer; flex-shrink: 0;"
                          data-color-trigger="${field.key}"
                          title="Click to open color picker"></div>
                 </div>
@@ -1466,7 +1467,7 @@ class WidgetPropertyRenderer {
                         class="hfb-typography-trigger hfb-input"
                         data-typography-trigger="${field.key}"
                         style="display: flex; align-items: center; justify-content: space-between; cursor: pointer; width: 100%;">
-                    <span class="typography-summary">${summary}</span>
+                    <span class="typography-summary">${this.escapeHtml(summary)}</span>
                     <i class="fas fa-font" style="opacity: 0.6;"></i>
                 </button>
                 ${this.renderResetButton(field.key)}
@@ -1644,7 +1645,7 @@ class WidgetPropertyRenderer {
                 <div class="bb-property-group-content single-column">
                     <div class="bb-property-field full-width">
                         <label class="bb-property-label">Raw Configuration</label>
-                        <textarea id="widget-config-json" class="hfb-code-textarea" rows="8">${JSON.stringify(config, null, 2)}</textarea>
+                        <textarea id="widget-config-json" class="hfb-code-textarea" rows="8">${this.escapeHtml(JSON.stringify(config, null, 2))}</textarea>
                     </div>
                 </div>
             </div>
@@ -1680,7 +1681,7 @@ class WidgetPropertyRenderer {
                 </div>
                 <div class="hfb-widget-details">
                     <h3 class="hfb-widget-title">${this.escapeHtml(widgetData.widget_name)}</h3>
-                    <span class="hfb-widget-type">${widgetData.widget_type}</span>
+                    <span class="hfb-widget-type">${this.escapeHtml(widgetData.widget_type)}</span>
                 </div>
             </div>
             <div class="bb-property-group" id="group-config">
@@ -1691,7 +1692,7 @@ class WidgetPropertyRenderer {
                 <div class="bb-property-group-content single-column">
                     <div class="bb-property-field full-width">
                         <label class="bb-property-label">Custom Configuration (JSON)</label>
-                        <textarea id="widget-config-json" class="hfb-code-textarea" rows="10">${JSON.stringify(config, null, 2)}</textarea>
+                        <textarea id="widget-config-json" class="hfb-code-textarea" rows="10">${this.escapeHtml(JSON.stringify(config, null, 2))}</textarea>
                     </div>
                 </div>
             </div>
@@ -2175,7 +2176,7 @@ class WidgetPropertyRenderer {
     }
 
     if (preview) {
-      preview.innerHTML = `<i class="fas ${icon}"></i>`;
+      preview.innerHTML = `<i class="fas ${this.escapeHtml(icon)}"></i>`;
     }
 
     this.updateLivePreview();
@@ -2751,9 +2752,9 @@ class HeaderFooterBuilder {
                         Scroll Speed
                     </label>
                     <div style="flex: 1; display: flex; align-items: center; gap: 8px;">
-                        <input type="range" id="nz-scroll-speed" min="5" max="60" value="${scrollSpeed}"
+                        <input type="range" id="nz-scroll-speed" min="5" max="60" value="${this.escapeHtml(scrollSpeed)}"
                                class="zone-config-slider" style="flex: 1;">
-                        <span class="zone-config-slider-value" id="nz-scroll-speed-value">${scrollSpeed}s</span>
+                        <span class="zone-config-slider-value" id="nz-scroll-speed-value">${this.escapeHtml(scrollSpeed)}s</span>
                     </div>
                 </div>
 
@@ -2763,9 +2764,9 @@ class HeaderFooterBuilder {
                         Cycle Duration
                     </label>
                     <div style="flex: 1; display: flex; align-items: center; gap: 8px;">
-                        <input type="range" id="nz-cycle-duration" min="2" max="30" value="${cycleDuration}"
+                        <input type="range" id="nz-cycle-duration" min="2" max="30" value="${this.escapeHtml(cycleDuration)}"
                                class="zone-config-slider" style="flex: 1;">
-                        <span class="zone-config-slider-value" id="nz-cycle-duration-value">${cycleDuration}s</span>
+                        <span class="zone-config-slider-value" id="nz-cycle-duration-value">${this.escapeHtml(cycleDuration)}s</span>
                     </div>
                 </div>
 
@@ -3053,7 +3054,7 @@ class HeaderFooterBuilder {
                 <div class="zone-config-header">
                     <h3 class="zone-config-title">
                         <i class="fas fa-layer-group"></i>
-                        ${zoneName.charAt(0).toUpperCase() + zoneName.slice(1)}
+                        ${this.escapeHtml(zoneName.charAt(0).toUpperCase() + zoneName.slice(1))}
                     </h3>
                 </div>
 
@@ -3068,9 +3069,9 @@ class HeaderFooterBuilder {
                                id="zone-height"
                                min="40"
                                max="200"
-                               value="${config.height || 70}"
+                               value="${this.escapeHtml(config.height || 70)}"
                                data-config="height">
-                        <span class="zone-config-slider-value" id="zone-height-value">${config.height || 70}px</span>
+                        <span class="zone-config-slider-value" id="zone-height-value">${this.escapeHtml(config.height || 70)}px</span>
                     </div>
                 </div>
 
@@ -3144,9 +3145,9 @@ class HeaderFooterBuilder {
                                    id="zone-border-size"
                                    min="0"
                                    max="10"
-                                   value="${config.border_bottom?.size || 1}"
+                                   value="${this.escapeHtml(config.border_bottom?.size || 1)}"
                                    data-config="border_bottom.size">
-                            <span class="zone-config-slider-value" id="zone-border-size-value">${config.border_bottom?.size || 1}px</span>
+                            <span class="zone-config-slider-value" id="zone-border-size-value">${this.escapeHtml(config.border_bottom?.size || 1)}px</span>
                         </div>
                     </div>
 
@@ -3159,9 +3160,9 @@ class HeaderFooterBuilder {
                                    id="zone-glass"
                                    min="0"
                                    max="20"
-                                   value="${config.glass_effect || 0}"
+                                   value="${this.escapeHtml(config.glass_effect || 0)}"
                                    data-config="glass_effect">
-                            <span class="zone-config-slider-value" id="zone-glass-value">${config.glass_effect || 0}px</span>
+                            <span class="zone-config-slider-value" id="zone-glass-value">${this.escapeHtml(config.glass_effect || 0)}px</span>
                         </div>
                     </div>
 
@@ -3552,7 +3553,7 @@ class HeaderFooterBuilder {
     header.className = 'category-header';
     header.innerHTML = `
             <i class="category-icon fas fa-cube"></i>
-            <span class="category-title">${name}</span>
+            <span class="category-title">${this.escapeHtml(name)}</span>
             <i class="category-toggle fas fa-chevron-down"></i>
         `;
 
@@ -3605,8 +3606,8 @@ class HeaderFooterBuilder {
                 <i class="fas ${icon}"></i>
             </div>
             <div class="widget-info">
-                <div class="widget-name">${widget.name}</div>
-                <div class="widget-description">${widget.type_display}</div>
+                <div class="widget-name">${this.escapeHtml(widget.name)}</div>
+                <div class="widget-description">${this.escapeHtml(widget.type_display)}</div>
             </div>
         `;
 
@@ -3658,7 +3659,7 @@ class HeaderFooterBuilder {
     // Build the preview HTML with preset class for theme CSS
     const layoutClass = `hf-${this.builderType}-${this.currentData.layout_type}`;
     const presetClass = `header-preset-${this.currentData.layout_type}`;
-    let html = `<div class="hf-${this.builderType}-container ${layoutClass} ${presetClass}">`;
+    let html = `<div class="hf-${this.builderType}-container ${this.escapeHtml(layoutClass)} ${this.escapeHtml(presetClass)}">`;
 
     // Notification zone indicator (header only, above all zones)
     if (this.builderType === 'header') {
@@ -3719,8 +3720,8 @@ class HeaderFooterBuilder {
         const zoneClass = `header-zone header-zone--${primaryZone}`;
 
         html += `
-                    <div class="hf-primary-zone ${zoneClass}" data-primary-zone="${primaryZone}" data-full-width="${fullWidth}"${zoneStyles ? ` style="${zoneStyles}"` : ''}>
-                        <button class="zone-config-btn" data-primary-zone="${primaryZone}" title="Configure ${primaryZone}">
+                    <div class="hf-primary-zone ${this.escapeHtml(zoneClass)}" data-primary-zone="${this.escapeHtml(primaryZone)}" data-full-width="${fullWidth}"${zoneStyles ? ` style="${this.escapeHtml(zoneStyles)}"` : ''}>
+                        <button class="zone-config-btn" data-primary-zone="${this.escapeHtml(primaryZone)}" title="Configure ${this.escapeHtml(primaryZone)}">
                             <i class="fas fa-cog"></i>
                         </button>
                 `;
@@ -3743,13 +3744,13 @@ class HeaderFooterBuilder {
       }
 
       html += `
-                <div class="hf-zone ${isEmpty ? 'empty' : ''}" data-zone="${zone}">
-                    <span class="zone-label">${zone.replace('_', ' ').replace('-', ' ')}</span>
+                <div class="hf-zone ${isEmpty ? 'empty' : ''}" data-zone="${this.escapeHtml(zone)}">
+                    <span class="zone-label">${this.escapeHtml(zone.replace('_', ' ').replace('-', ' '))}</span>
             `;
 
       if (isEmpty) {
         html += `
-                    <div class="widget-drop-zone" data-zone="${zone}">
+                    <div class="widget-drop-zone" data-zone="${this.escapeHtml(zone)}">
                         <i class="fas fa-plus-circle" title="Drop widgets here"></i>
                         <span>Drop widgets here</span>
                     </div>
@@ -4055,14 +4056,25 @@ class HeaderFooterBuilder {
     return ['col-1', 'col-2', 'col-3', 'col-4'];
   }
 
+  // Escape text for HTML markup or a quoted attribute value (& < > " ').
+  escapeHtml(str) {
+    if (str === null || str === undefined) return '';
+    return String(str)
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;')
+      .replace(/'/g, '&#039;');
+  }
+
   renderWidget(widget) {
     // Use fallback for initial render (fast, synchronous)
     // Server-rendered preview is fetched later for property updates
     const widgetHTML = this.renderWidgetPreviewFallback(widget);
 
     return `
-            <div class="widget-wrapper" data-placement-id="${widget.id}">
-                <span class="widget-type-label">${widget.widget_type}</span>
+            <div class="widget-wrapper" data-placement-id="${this.escapeHtml(widget.id)}">
+                <span class="widget-type-label">${this.escapeHtml(widget.widget_type)}</span>
                 <div class="widget-controls">
                     <button class="control-btn edit-btn" title="Edit">
                         <i class="fas fa-edit"></i>
@@ -4097,11 +4109,11 @@ class HeaderFooterBuilder {
         // Priority: 1. Site logo (if enabled and available), 2. Custom logo_url, 3. Fallback text
         let logoContent;
         if (useSiteLogo && siteLogoAvailable) {
-          logoContent = `<img src="${this.siteLogoData.logo_url}" alt="${config.alt_text || 'Logo'}" class="logo-image">`;
+          logoContent = `<img src="${this.escapeHtml(this.siteLogoData.logo_url)}" alt="${this.escapeHtml(config.alt_text || 'Logo')}" class="logo-image">`;
         } else if (config.logo_url) {
-          logoContent = `<img src="${config.logo_url}" alt="${config.alt_text || 'Logo'}" class="logo-image">`;
+          logoContent = `<img src="${this.escapeHtml(config.logo_url)}" alt="${this.escapeHtml(config.alt_text || 'Logo')}" class="logo-image">`;
         } else {
-          logoContent = `<span class="logo-text">${config.text || 'Logo'}</span>`;
+          logoContent = `<span class="logo-text">${this.escapeHtml(config.text || 'Logo')}</span>`;
         }
 
         return `
@@ -4146,7 +4158,7 @@ class HeaderFooterBuilder {
                         <form class="search-form">
                             <div class="search-container">
                                 <div class="search-input-wrapper">
-                                    <input type="search" placeholder="${config.placeholder || 'Search...'}" class="search-input">
+                                    <input type="search" placeholder="${this.escapeHtml(config.placeholder || 'Search...')}" class="search-input">
                                     <button type="submit" class="search-button">
                                         <i class="fas fa-search"></i>
                                     </button>
@@ -4246,7 +4258,7 @@ class HeaderFooterBuilder {
       case 'text':
         return `
                     <div class="widget-text">
-                        <p>${config.text || 'Sample text'}</p>
+                        <p>${this.escapeHtml(config.text || 'Sample text')}</p>
                     </div>
                 `;
 
@@ -4275,7 +4287,7 @@ class HeaderFooterBuilder {
         return `
                     <div class="widget-contact">
                         <i class="fas fa-phone"></i>
-                        <span>${config.phone || '+1 (555) 123-4567'}</span>
+                        <span>${this.escapeHtml(config.phone || '+1 (555) 123-4567')}</span>
                     </div>
                 `;
 
@@ -4327,7 +4339,7 @@ class HeaderFooterBuilder {
         let iconBefore = '';
         let iconAfter = '';
         if (config.show_icon && config.icon) {
-          const iconHtml = `<i class="${config.icon} site-variable-icon"></i>`;
+          const iconHtml = `<i class="${this.escapeHtml(config.icon)} site-variable-icon"></i>`;
           if (config.icon_position === 'after') {
             iconAfter = iconHtml;
           } else {
@@ -4337,17 +4349,17 @@ class HeaderFooterBuilder {
 
         // For fallback, show loading indicator - actual value loaded via server preview
         return `
-                    <div class="widget-site-variable" data-variable="${variable}" data-needs-server-preview="true" style="${siteVarStyles}">
+                    <div class="widget-site-variable" data-variable="${this.escapeHtml(variable)}" data-needs-server-preview="true" style="${this.escapeHtml(siteVarStyles)}">
                         ${iconBefore}
-                        <span class="site-variable-text site-variable-loading">${varLabel}...</span>
+                        <span class="site-variable-text site-variable-loading">${this.escapeHtml(varLabel)}...</span>
                         ${iconAfter}
                     </div>
                 `;
 
       default:
         return `
-                    <div class="widget-${widget.widget_type}">
-                        <strong>${widget.widget_name || widget.widget_type}</strong>
+                    <div class="widget-${this.escapeHtml(widget.widget_type)}">
+                        <strong>${this.escapeHtml(widget.widget_name || widget.widget_type)}</strong>
                     </div>
                 `;
     }
@@ -5178,20 +5190,20 @@ class HeaderFooterBuilder {
     grid.innerHTML = presets
       .map(
         preset => `
-            <div class="preset-card" data-preset-id="${preset.id}">
+            <div class="preset-card" data-preset-id="${this.escapeHtml(preset.id)}">
                 <div class="preset-preview">
                     ${
                       preset.preview_image
-                        ? `<img src="${preset.preview_image}" alt="${preset.name}">`
+                        ? `<img src="${this.escapeHtml(preset.preview_image)}" alt="${this.escapeHtml(preset.name)}">`
                         : '<i class="fas fa-image"></i>'
                     }
                 </div>
                 <div class="preset-info">
-                    <div class="preset-name">${preset.name}</div>
-                    <div class="preset-description">${preset.description || ''}</div>
+                    <div class="preset-name">${this.escapeHtml(preset.name)}</div>
+                    <div class="preset-description">${this.escapeHtml(preset.description || '')}</div>
                     ${
                       preset.category
-                        ? `<span class="preset-category-badge">${preset.category}</span>`
+                        ? `<span class="preset-category-badge">${this.escapeHtml(preset.category)}</span>`
                         : ''
                     }
                 </div>

@@ -269,17 +269,24 @@ def send_subscription_confirmation(subscriber_id: str):
     """Send the double opt-in confirmation email for a pending storefront signup.
 
     Renders the merchant-editable ``newsletter_signup_confirm`` template with a
-    tokenised confirmation link. No-op if the subscriber is no longer pending.
+    tokenised confirmation link. No-op if the subscriber is no longer waiting: pending,
+    or signed up again after leaving, or not opted in yet while active.
     """
     from django.contrib.sites.models import Site
     from django.urls import reverse
 
     from email_marketing.models import Subscriber
+    from email_marketing.services.subscriptions import KEPT_STATUSES, address_blocked
     from email_system.services.email_sender import EmailSendingService
 
-    sub = Subscriber.objects.filter(pk=subscriber_id, status=Subscriber.STATUS_PENDING).first()
+    sub = Subscriber.objects.filter(
+        pk=subscriber_id, status__in=(Subscriber.STATUS_PENDING, *KEPT_STATUSES)
+    ).first()
     if not sub or not sub.verification_token:
         return {"sent": 0, "reason": "not_pending"}
+    if address_blocked(sub.site, sub.email, sub):
+        # Blocked since the signup was recorded
+        return {"sent": 0, "reason": "blocked"}
 
     site = Site.objects.get(pk=1)
     confirm_path = reverse("newsletter:confirm", args=[sub.verification_token])

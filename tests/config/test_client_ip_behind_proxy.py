@@ -87,4 +87,10 @@ def test_shipped_nginx_configs_overwrite_x_real_ip(config):
     app_routes = [r for r in routes if re.match(r"/\s*\{", r) and "proxy_pass" in r]
     assert app_routes, "no 'location /' block found"
     for route in app_routes:
-        assert "X-Real-IP $remote_addr" in route
+        if config.endswith(".py"):  # generated: the shared helper writes the header lines
+            from domain_ssl.services.nginx_service import _visitor_address_headers
+
+            assert "_visitor_address_headers(" in route
+            assert "X-Real-IP $remote_addr" in _visitor_address_headers()
+        else:
+            assert "X-Real-IP $remote_addr" in route

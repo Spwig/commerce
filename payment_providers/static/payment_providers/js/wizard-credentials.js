@@ -58,11 +58,27 @@
     }
   }
 
+  // A hidden field that is required would keep the browser from sending the form
+  function requireKeysOfMode(isTestMode) {
+    const active = isTestMode ? 'test_' : 'live_';
+    document.querySelectorAll('.credential-field[data-environment]').forEach(function (field) {
+      const environment = field.dataset.environment;
+      if (!environment) {
+        return;
+      }
+      const input = field.querySelector('input:not([type="checkbox"]), select, textarea');
+      if (input) {
+        input.required = environment === active && 'mustFill' in field.dataset;
+      }
+    });
+  }
+
   // Event delegation for toggle
   document.addEventListener('change', function (e) {
     const el = e.target;
     if (el.id === 'id_test_mode' || el.dataset.action === 'toggle-credential-mode') {
       toggleCredentialMode(el.checked);
+      requireKeysOfMode(el.checked);
     }
   });
 
@@ -71,6 +87,7 @@
     const testModeCheckbox = document.getElementById('id_test_mode');
     if (testModeCheckbox) {
       toggleCredentialMode(testModeCheckbox.checked);
+      requireKeysOfMode(testModeCheckbox.checked);
     }
 
     // Show/hide password fields

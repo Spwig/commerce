@@ -55,6 +55,7 @@ from django.db import transaction
 from django.http import HttpResponse
 from django.utils.translation import gettext_lazy as _
 
+from core.spreadsheet_safety import restore_neutralised, safe_csv_writer, safe_xlsx_row
 from migration.models import MigrationJob
 from vouchers.models import VoucherCode
 
@@ -237,6 +238,9 @@ def parse_file(uploaded_file) -> ParsedFile:
     branches strip whitespace, drop entirely-blank rows, and stringify
     every cell so the column mapping that runs next can treat the value
     pool uniformly (the model layer does the eventual type coercion).
+    They also take off the apostrophe the voucher export puts in front of
+    text that would start a spreadsheet formula, so export → re-import
+    leaves names and descriptions unchanged.
     """
     name = (getattr(uploaded_file, "name", "") or "").lower()
     if not name.endswith(ALLOWED_EXTENSIONS):
@@ -270,16 +274,7 @@ def _parse_csv(uploaded_file) -> tuple[list[str], list[dict[str, str]]]:
         uploaded_file.seek(0)
     text = raw.decode("utf-8-sig", errors="replace") if isinstance(raw, bytes) else raw
 
-    # Sniff the delimiter, but fall back to comma if the sniffer chokes
-    # (single-column files, etc.).
-    sample = text[:4096]
-    try:
-        dialect = csv.Sniffer().sniff(sample, delimiters=",;\t|")
-    except csv.Error:
-        dialect = csv.excel
-
-    reader = csv.reader(io.StringIO(text), dialect=dialect)
-    rows_iter = iter(reader)
+    rows_iter = iter(_csv_reader(text))
     try:
         headers = [str(h).strip() for h in next(rows_iter)]
     except StopIteration:
@@ -287,13 +282,31 @@ def _parse_csv(uploaded_file) -> tuple[list[str], list[dict[str, str]]]:
 
     out: list[dict[str, str]] = []
     for row in rows_iter:
-        cells = [str(v).strip() if v is not None else "" for v in row]
+        cells = [restore_neutralised(str(v)).strip() if v is not None else "" for v in row]
         if not any(cells):
             continue
         # Pad/truncate to header width so dict zipping is total.
         cells = (cells + [""] * len(headers))[: len(headers)]
         out.append(dict(zip(headers, cells, strict=True)))
     return headers, out
+
+
+def _csv_reader(text: str):
+    """Read ``text`` as our own voucher export when it is one, else as the dialect it looks like."""
+    first_row = next(csv.reader(io.StringIO(text)), [])
+    if [cell.strip() for cell in first_row] == list(EXPORT_COLUMNS):
+        # Our export: commas, double quotes, a quote inside a cell doubled.
+        return csv.reader(io.StringIO(text))
+
+    # Another program's file: guess the delimiter from the start of it, and fall back to
+    # comma if the sniffer chokes (single-column files, etc.).
+    try:
+        dialect = csv.Sniffer().sniff(text[:4096], delimiters=",;\t|")
+    except csv.Error:
+        dialect = csv.excel
+    # The sample may hold no doubled quote although a later cell does. Read "" inside a
+    # quoted cell as one quote, as CSV does, not as the end of the cell.
+    return csv.reader(io.StringIO(text), dialect=dialect, doublequote=True)
 
 
 def _parse_xlsx(uploaded_file) -> tuple[list[str], list[dict[str, str]]]:
@@ -313,7 +326,7 @@ def _parse_xlsx(uploaded_file) -> tuple[list[str], list[dict[str, str]]]:
 
     out: list[dict[str, str]] = []
     for row in rows_iter:
-        cells = [_cell_to_str(v) for v in row]
+        cells = [_cell_to_str(restore_neutralised(v)) for v in row]
         if not any(c for c in cells):
             continue
         cells = (cells + [""] * len(headers))[: len(headers)]
@@ -641,7 +654,7 @@ def export_queryset(queryset, fmt: str = "csv", filename: str = "vouchers") -> H
     if fmt == "csv":
         response = HttpResponse(content_type="text/csv")
         response["Content-Disposition"] = f'attachment; filename="{filename}.csv"'
-        writer = csv.writer(response)
+        writer = safe_csv_writer(response)
         writer.writerow(EXPORT_COLUMNS)
         for voucher in queryset.iterator(chunk_size=500):
             writer.writerow(_voucher_row(voucher))
@@ -652,7 +665,7 @@ def export_queryset(queryset, fmt: str = "csv", filename: str = "vouchers") -> H
         ws = wb.create_sheet(title="Vouchers")
         ws.append(list(EXPORT_COLUMNS))
         for voucher in queryset.iterator(chunk_size=500):
-            ws.append(_voucher_row(voucher))
+            ws.append(safe_xlsx_row(ws, _voucher_row(voucher)))
         buffer = io.BytesIO()
         wb.save(buffer)
         buffer.seek(0)

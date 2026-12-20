@@ -11,6 +11,7 @@ API tokens have their own tests in ``test_users_role_limits.py``.
 
 from datetime import timedelta
 from types import SimpleNamespace
+from unittest import mock
 
 import pytest
 from django.contrib.admin import ModelAdmin
@@ -20,7 +21,8 @@ from django.utils import timezone
 from accounts.models import StaffMember
 from admin_api.models import StaffInvitation
 from core.models import APIToken
-from email_system.admin import CREDENTIAL_TEMPLATE_TYPES
+from email_marketing.models import MESSAGE_TYPE_CHOICES
+from email_system.admin import BODY_VISIBLE_TEMPLATE_TYPES, CREDENTIAL_TEMPLATE_TYPES
 from email_system.models import EmailOutbox
 from sms_system.models import SMSOutbox, SMSTemplate
 from staff_roles.admin_gates import block_secret_lookups
@@ -164,8 +166,9 @@ def test_installing_the_filter_rule_twice_changes_nothing():
 # Email outbox
 # ---------------------------------------------------------------------------
 
-# Untyped messages could be anything, so they count as confidential.
-CONFIDENTIAL = sorted(CREDENTIAL_TEMPLATE_TYPES | {""})
+# Untyped messages could be anything, so they count as confidential. So does a type nobody
+# has checked yet.
+CONFIDENTIAL = sorted(CREDENTIAL_TEMPLATE_TYPES | {"", "a_type_added_later"})
 
 
 def _message(template_type):
@@ -191,7 +194,11 @@ def test_the_confidential_message_types_include_the_obvious_ones():
         "gift_card_delivery",
         "password_reset",
         "staff_invitation",
+        # Licence keys and download links (reported by a researcher in 1.9.1)
+        "digital_product_delivery",
+        "digital_product_license_key",
     } <= CREDENTIAL_TEMPLATE_TYPES
+    assert not BODY_VISIBLE_TEMPLATE_TYPES & CREDENTIAL_TEMPLATE_TYPES
 
 
 @pytest.mark.parametrize("template_type", CONFIDENTIAL)
@@ -214,21 +221,25 @@ def test_staff_see_that_a_confidential_email_was_sent_but_not_its_text(
 def test_staff_can_read_other_emails(signed_in, staff_with_role, level):
     client = signed_in(staff_with_role("mail", {"email": level}))
 
-    assert _reads_the_body(client, _message("order_confirmation")) == (True, True)
+    for template_type in sorted(BODY_VISIBLE_TEMPLATE_TYPES):
+        assert _reads_the_body(client, _message(template_type)) == (True, True)
 
 
-def test_email_full_role_can_redirect_an_order_email_but_not_a_confidential_one(
-    signed_in, staff_with_role
-):
+def test_email_full_role_cannot_readdress_any_email(signed_in, staff_with_role):
+    """An order confirmation counts as confidential: it can carry the guest's link to an account.
+
+    An ordinary email can't be readdressed either: queued again to someone else, its
+    unsubscribe and preference links would reach them with their tokens.
+    """
     client = signed_in(staff_with_role("mail", {"email": "full"}))
-    ordinary = _message("order_confirmation")
+    ordinary = _message("back_in_stock")
     form = client.get(_admin_url(ordinary, "change"))
     data = _filled_in(form, to_email="new@customer.test.invalid", account=EmailAccountFactory().pk)
 
     saved = client.post(_admin_url(ordinary, "change"), data)
     assert saved.status_code == 302, saved.context["adminform"].form.errors
     ordinary.refresh_from_db()
-    assert ordinary.to_email == "new@customer.test.invalid"
+    assert ordinary.to_email == "jane@customer.test.invalid"
 
     for template_type in CONFIDENTIAL:
         message = _message(template_type)
@@ -249,8 +260,12 @@ def test_email_full_role_can_redirect_an_order_email_but_not_a_confidential_one(
 def test_sign_in_codes_are_masked_in_the_sms_outbox(
     signed_in, staff_with_role, django_site, template_type, masked
 ):
-    template = template_type and SMSTemplate.objects.create(
-        template_type=template_type, name="Gates template", message="{code}"
+    # Every store already has a verification code template, so replace it rather than add one
+    template = (
+        template_type
+        and SMSTemplate.objects.update_or_create(
+            template_type=template_type, defaults={"name": "Gates template", "message": "{code}"}
+        )[0]
     )
     sms = SMSOutbox.objects.create(
         site=django_site, template=template, phone="+6500000001", message="Use 482913 today"
@@ -300,3 +315,186 @@ def test_the_token_of_an_invitation_is_for_the_invited_person(
 
     assert invitation.token not in page(staff_with_role("hr", {"users": level}))
     assert invitation.token in page(owner)
+
+
+# ---------------------------------------------------------------------------
+# Counted links (a reviewer found reset links readable this way, before 1.9.2)
+# ---------------------------------------------------------------------------
+
+
+@pytest.mark.parametrize(
+    ("template_type", "counted"),
+    [
+        ("password_reset", False),
+        ("order_confirmation", False),
+        ("account_welcome", False),
+        ("newsletter", True),
+        ("loyalty_birthday_bonus", True),
+    ],
+)
+def test_links_are_only_counted_in_emails_without_secrets(template_type, counted):
+    from email_system.services.template_renderer import TemplateRenderer
+    from email_system.services.tracking_service import TrackingService
+
+    renderer = TemplateRenderer()
+    renderer.theme_service = mock.Mock(generate_theme_css=lambda: "", get_email_context=lambda: {})
+    template = SimpleNamespace(template_type=template_type, html_content="<mjml></mjml>")
+    steps = {
+        "_validate_context": None,
+        "_get_site_logo_context": {},
+        "_get_site_settings_context": {},
+        "_render_subject": "Subject",
+        "_mjml_to_html": '<p><a href="https://shop.test/reset/the-token/">Reset</a></p>',
+        "_render_plain_text": "text",
+    }
+    with (
+        mock.patch.multiple(
+            renderer, **{name: mock.Mock(return_value=v) for name, v in steps.items()}
+        ),
+        mock.patch.object(
+            TrackingService,
+            "add_tracking",
+            autospec=True,
+            side_effect=lambda _self, html, _id, count_clicks=True: html,
+        ) as add,
+    ):
+        renderer.render_template(
+            template, {}, email_outbox_id="00000000-0000-0000-0000-000000000001"
+        )
+    # Opens and campaigns are counted for every email; only the links differ
+    assert add.called
+    assert add.call_args.kwargs["count_clicks"] is counted
+
+
+def test_an_email_with_secrets_still_counts_opens():
+    from email_system.services.tracking_service import TrackingService
+
+    service = TrackingService()
+    html = (
+        '<body><a href="https://shop.test/reset/the-token/">Reset</a>'
+        '<a href="https://shop.test/products/">Shop</a></body>'
+    )
+    with (
+        mock.patch.object(service, "_attribution_campaign", return_value="spring"),
+        mock.patch.object(
+            service, "_get_absolute_url", side_effect=lambda path: f"https://shop.test{path}"
+        ),
+    ):
+        direct = service.add_tracking(
+            html, "00000000-0000-0000-0000-000000000001", count_clicks=False
+        )
+        counted = service.add_tracking(html, "00000000-0000-0000-0000-000000000001")
+
+    assert "/track/open/" in direct
+    # Its links stay as written: an attributed link would store its landing page, token and all
+    assert 'href="https://shop.test/reset/the-token/"' in direct
+    assert "utm_" not in direct
+    assert "/track/click/" in counted
+    assert "utm_campaign%3Dspring" in counted  # inside the counted link
+
+
+@pytest.mark.parametrize("message_type", [value for value, _label in MESSAGE_TYPE_CHOICES])
+def test_clicks_are_counted_for_every_campaign_type(message_type):
+    from email_system.confidential import may_count_clicks
+
+    assert may_count_clicks(message_type)
+
+
+def test_preference_links_are_never_counted():
+    from email_system.services.tracking_service import TrackingService
+
+    service = TrackingService()
+    html = '<a href="https://shop.test/api/blog/preferences/the-token/">Preferences</a>'
+    with mock.patch.object(
+        service, "_get_absolute_url", side_effect=lambda path: f"https://shop.test{path}"
+    ):
+        counted = service.add_tracking(html, "00000000-0000-0000-0000-000000000001")
+
+    assert "/track/click/" not in counted
+    assert 'href="https://shop.test/api/blog/preferences/the-token/"' in counted
+
+
+@pytest.mark.parametrize("level", ["view", "full"])
+def test_staff_dont_see_a_link_that_was_clicked_in_a_confidential_email(
+    signed_in, staff_with_role, owner, level
+):
+    from email_system.models import EmailEvent
+
+    secret_link = "https://shop.test/reset/abc/the-token/"
+    event = EmailEvent.objects.create(
+        email=_message("password_reset"),
+        event_type="clicked",
+        occurred_at=timezone.now(),
+        event_data={"url": secret_link},
+    )
+    url = reverse("admin:email_system_emailevent_change", args=[event.pk])
+    client = signed_in(staff_with_role("mail", {"email": level}))
+
+    page = client.get(url)
+    assert page.status_code == 200 and "the-token" not in page.content.decode()
+    listing = client.get(
+        reverse("admin:email_system_emailevent_changelist") + "?event_data__url__contains=the"
+    )
+    assert "the-token" not in listing.content.decode()
+    assert "the-token" in signed_in(owner).get(url).content.decode()
+
+
+# ---------------------------------------------------------------------------
+# Licence keys in the catalog
+# ---------------------------------------------------------------------------
+
+
+@pytest.mark.parametrize("level", ["view", "full"])
+def test_staff_see_only_the_end_of_a_licence_key(signed_in, staff_with_role, owner, level):
+    from catalog.models import LicenseKey
+
+    key = LicenseKey.objects.create(key="SECRET-KEY-PART-9F3A")
+    client = signed_in(staff_with_role("catalog-staff", {"catalog": level}))
+
+    listing = client.get(reverse("admin:catalog_licensekey_changelist")).content.decode()
+    page = client.get(_admin_url(key, "change")).content.decode()
+    for html in (listing, page):
+        assert "SECRET-KEY-PART" not in html and "9F3A" in html
+    export = client.post(
+        reverse("admin:catalog_licensekey_changelist"),
+        {"action": "export_license_keys", "_selected_action": [key.pk]},
+    )
+    assert "SECRET-KEY-PART" not in export.content.decode()
+
+    assert (
+        "SECRET-KEY-PART-9F3A" in signed_in(owner).get(_admin_url(key, "change")).content.decode()
+    )
+
+
+@pytest.mark.parametrize("level", ["view", "full"])
+def test_staff_cannot_rebuild_a_licence_key_by_guessing(signed_in, staff_with_role, owner, level):
+    from catalog.models import ExternalLicenseSync, LicenseKey, LicenseProvider
+
+    key = LicenseKey.objects.create(key="SECRET-KEY-PART-9F3A")
+    client = signed_in(staff_with_role("catalog-staff", {"catalog": level}))
+    keys = reverse("admin:catalog_licensekey_changelist")
+    xhr = {"HTTP_X_REQUESTED_WITH": "XMLHttpRequest"}
+
+    # Part of a key finds nothing; the whole key still finds it
+    for url in (f"{keys}?q=SECRET-K", f"{keys}?key__startswith=SECRET"):
+        assert "9F3A" not in client.get(url).content.decode()
+    assert "9F3A" in client.get(f"{keys}?q=SECRET-KEY-PART-9F3A").content.decode()
+    ajax = client.get(reverse("catalog_admin:filter_license_keys") + "?search=SECRET", **xhr)
+    assert ajax.json()["count"] == 0
+
+    provider = LicenseProvider.objects.create(name="Provider", provider_type="custom")
+    ExternalLicenseSync.objects.create(license_key=key, provider=provider, external_id="x1")
+    syncs = client.get(reverse("admin:catalog_externallicensesync_changelist")).content.decode()
+    assert "SECRET-KEY" not in syncs
+
+    from django.contrib import admin
+    from django.test import RequestFactory
+
+    from catalog.models import LicensePool
+
+    pool_admin = admin.site._registry[LicensePool]
+    request = RequestFactory().get("/")
+    request.user = staff_with_role("pool-staff", {"catalog": "full"})
+    assert "export_pool_keys" not in pool_admin.get_actions(request)
+    request.user = owner
+    assert "export_pool_keys" in pool_admin.get_actions(request)

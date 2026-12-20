@@ -12,6 +12,8 @@ import mimetypes
 import os
 
 from django.core.files.base import ContentFile
+from django.core.validators import FileExtensionValidator
+from django.db import models
 
 logger = logging.getLogger(__name__)
 
@@ -74,9 +76,67 @@ def export_file_field(instance, field_name):
         return None
 
 
+# What a file from another store may be, by field (checked by content). Files in
+# MEDIA_ROOT are served from this store's own domain.
+_IMAGE_TYPES = frozenset({"image/jpeg", "image/png", "image/gif", "image/webp"})
+_FAVICON_TYPES = _IMAGE_TYPES | {"image/x-icon"}
+
+
+def _allowed_types(instance, field):
+    """The MIME types ``field`` takes, or None for whatever the media library takes."""
+    if instance._meta.label == "shipping.CarrierPreset" and field.name == "logo":
+        from shipping.models import CARRIER_LOGO_TYPES
+
+        return frozenset(CARRIER_LOGO_TYPES)
+    if isinstance(field, models.ImageField):
+        return _FAVICON_TYPES if field.name == "favicon" else _IMAGE_TYPES
+    return None
+
+
+def _zip_only(field):
+    return any(
+        isinstance(validator, FileExtensionValidator)
+        and list(validator.allowed_extensions or ()) == ["zip"]
+        for validator in field.validators
+    )
+
+
+def checked_file(instance, field_name, content, filename):
+    """Check a file from another store against what its field takes.
+
+    Returns ``(name to store it under, bytes to store, MIME type or None)``. The type
+    comes from the content, not the name the sender gave: an image field takes JPEG,
+    PNG, GIF or WebP (and ICO for a favicon), a carrier logo the carrier logo types,
+    a package field a ZIP, and any other field what the media library takes; an SVG
+    is stored sanitised. Files kept in private storage (digital products) are never
+    served, so they are taken as they are. Raises ``InvalidMedia``.
+    """
+    from django.core.files.storage import default_storage
+
+    from media_library.upload_validation import InvalidMedia, check_media_content
+
+    field = instance._meta.get_field(field_name)
+    filename = os.path.basename(filename or "") or "imported_file"
+    if field.storage is not default_storage:
+        return filename, content, None
+    stem = os.path.splitext(filename)[0] or field_name
+    if _zip_only(field):
+        if not content.startswith(b"PK\x03\x04"):
+            raise InvalidMedia("not a ZIP package")
+        return f"{stem}.zip", content, "application/zip"
+    name, content, mime_type = check_media_content(content, filename)
+    allowed = _allowed_types(instance, field)
+    if allowed is not None and mime_type not in allowed:
+        raise InvalidMedia(f"{mime_type} isn't a type {field_name} takes")
+    return name, content, mime_type
+
+
 def import_file_field(instance, field_name, file_data):
     """
     Import a base64-encoded file into a FileField/ImageField.
+
+    The content is checked against what the field takes (``checked_file``); a file
+    that doesn't fit is not imported.
 
     Args:
         instance: Model instance
@@ -91,10 +151,13 @@ def import_file_field(instance, field_name, file_data):
 
     try:
         content = base64.b64decode(file_data["data"])
-        filename = file_data.get("filename", "imported_file")
+        filename, content, mime_type = checked_file(
+            instance, field_name, content, file_data.get("filename", "imported_file")
+        )
 
-        # Extract just the filename (not the full path) to let Django handle upload_to
-        filename = os.path.basename(filename)
+        if instance._meta.label == "media_library.MediaAsset" and field_name == "original_file":
+            instance.mime_type = mime_type
+            instance.file_size = len(content)
 
         content_file = ContentFile(content, name=filename)
         field = getattr(instance, field_name)

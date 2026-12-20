@@ -1,12 +1,12 @@
 """
-Merchant actions on the calling-agent registry: promote to verified, and change
-a calling agent's policy.
+Merchant actions on the calling-agent registry: block, unblock, promote to
+verified, and change a calling agent's policy.
 
-Trust-on-first-use establishes an identity in the `capped` state with concrete
-spend/tender limits (see `agentic.identity.authentication`). Lifting those
-limits, or adjusting them, is always a deliberate merchant action — never
-automatic — so both operations live behind named service functions that record
-the change in the append-only `AgentEvent` audit log.
+Trust-on-first-use establishes an identity in the `capped` state, held to its
+policy and the store's default limits (see `agentic.identity.authentication`).
+Lifting those limits, or adjusting them, is always a deliberate merchant action
+— never automatic — so both operations live behind named service functions that
+record the change in the append-only `AgentEvent` audit log.
 
 These functions are the single write-seam for agent trust/policy; the admin
 (and any future API) route through them so the audit trail is never bypassed.
@@ -55,16 +55,61 @@ def _validate_policy_value(field: str, value):
             raise ValueError(f"{field} must be a non-negative integer")
 
 
+def block_agent(agent, *, reason: str = "", actor: str = "") -> bool:
+    """
+    Cut a calling agent off from the store, recording why and who did it.
+
+    A blocked agent is refused at authentication on every agentic surface.
+    Records an `agent_blocked` audit event. Returns False, changing nothing, if
+    the agent was already blocked.
+    """
+    from django.utils import timezone
+
+    from agentic.models import AgentEvent, AgentIdentity
+
+    if agent.trust_state == AgentIdentity.TRUST_BLOCKED:
+        return False
+    with transaction.atomic():
+        agent.trust_state = AgentIdentity.TRUST_BLOCKED
+        agent.blocked_at = timezone.now()
+        agent.blocked_reason = str(reason)
+        agent.save(update_fields=["trust_state", "blocked_at", "blocked_reason", "updated_at"])
+        AgentEvent.append(AgentEvent.EVENT_AGENT_BLOCKED, agent=agent, detail={"by": actor})
+    return True
+
+
+def unblock_agent(agent, *, actor: str = "") -> bool:
+    """
+    Let a blocked calling agent back in, as `capped` and never straight to `verified`.
+
+    Lifting its limits is a separate, deliberate step (`verify_agent_identity`).
+    Records an `agent_unblocked` audit event. Returns False, changing nothing,
+    if the agent was not blocked.
+    """
+    from agentic.models import AgentEvent, AgentIdentity
+
+    if agent.trust_state != AgentIdentity.TRUST_BLOCKED:
+        return False
+    with transaction.atomic():
+        agent.trust_state = AgentIdentity.TRUST_CAPPED
+        agent.blocked_at = None
+        agent.blocked_reason = ""
+        agent.save(update_fields=["trust_state", "blocked_at", "blocked_reason", "updated_at"])
+        AgentEvent.append(AgentEvent.EVENT_AGENT_UNBLOCKED, agent=agent, detail={"by": actor})
+    return True
+
+
 def verify_agent_identity(agent, *, actor: str = ""):
     """
-    Promote a calling agent to the verified trust state, removing its caps.
+    Promote a calling agent to the verified trust state, lifting its limits.
 
-    Verification is the deliberate removal of the `capped` limits: the agent's
-    order-value and daily-spend caps are nulled (no cap) and the trust state
-    becomes `verified`. A blocked agent cannot be verified — it must be unblocked
-    first (unblock returns it to `capped`, never straight to `verified`). Records
-    an `agent_verified` audit event. Idempotent on an already-verified agent.
-    Returns the AgentIdentity.
+    A verified agent is held to none of its limits at checkout. Its policy is
+    left as it is: blank caps mean "the store's default", so nulling them would
+    not lift anything, and keeping them means the limits apply again if the
+    agent is later blocked and unblocked. A blocked agent cannot be verified —
+    it must be unblocked first (unblock returns it to `capped`, never straight
+    to `verified`). Records an `agent_verified` audit event. Idempotent on an
+    already-verified agent. Returns the AgentIdentity.
     """
     from agentic.models import AgentEvent, AgentIdentity, AgentPolicy
 
@@ -74,27 +119,19 @@ def verify_agent_identity(agent, *, actor: str = ""):
     if agent.trust_state == AgentIdentity.TRUST_VERIFIED:
         return agent  # already verified — no-op, no duplicate event
 
-    # Atomic: the state flip, cap removal, and audit append commit together, so a
-    # verified agent can never end up without its `agent_verified` audit row (this
-    # is the single audited write-seam for the promotion).
+    # Atomic: the state flip and audit append commit together, so a verified
+    # agent can never end up without its `agent_verified` audit row (this is the
+    # single audited write-seam for the promotion).
     with transaction.atomic():
         agent.trust_state = AgentIdentity.TRUST_VERIFIED
         agent.save(update_fields=["trust_state", "updated_at"])
-
-        # Verified means "limits removed": null the caps so nothing downstream
-        # keeps enforcing them. NULL == no cap (see AgentPolicy). A full save()
-        # (rather than update_fields) is deliberate: a MoneyField carries a
-        # companion `_currency` column, and a field-scoped save can skip it.
-        policy, _ = AgentPolicy.objects.get_or_create(agent=agent)
-        if policy.max_order_amount is not None or policy.daily_spend_cap is not None:
-            policy.max_order_amount = None
-            policy.daily_spend_cap = None
-            policy.save()
-
+        # Every identity has a policy, so its limits can be edited (and apply
+        # again after a block and unblock). Its caps are left as they are.
+        AgentPolicy.for_agent(agent)
         AgentEvent.append(
             AgentEvent.EVENT_AGENT_VERIFIED,
             agent=agent,
-            detail={"by": actor, "caps_removed": True},
+            detail={"by": actor, "limits_lifted": True},
         )
     return agent
 
@@ -119,7 +156,7 @@ def change_agent_policy(agent, *, changes: dict, actor: str = ""):
         _validate_policy_value(field, value)
 
     with transaction.atomic():
-        policy, _ = AgentPolicy.objects.get_or_create(agent=agent)
+        policy = AgentPolicy.for_agent(agent)
 
         diff: dict[str, dict] = {}
         for field, new in changes.items():

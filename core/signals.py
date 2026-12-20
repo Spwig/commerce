@@ -2,7 +2,7 @@
 Core Signals
 
 Signal handlers for core functionality including:
-- 2FA trusted device management
+- Sign-in revocation on password change, and 2FA trusted device management
 - Maintenance mode cache invalidation
 - Help topic semantic search indexing
 """
@@ -60,40 +60,72 @@ def invalidate_maintenance_cache_on_save(sender, instance, **kwargs):
         logger.error(f"Error invalidating maintenance cache: {e}")
 
 
-def revoke_trusted_devices_on_password_change(sender, instance, **kwargs):
-    """
-    Revoke all trusted devices when a user changes their password.
+# Set by note_password_change (pre_save), read by revoke_sign_ins_on_password_change.
+_PASSWORD_CHANGED_ATTR = "_spwig_password_changed_in_this_save"
+# The hash of a password set with set_password() that a save has not written yet.
+_PASSWORD_PENDING_ATTR = "_spwig_password_set_not_saved"
 
-    This is a security measure to ensure that if a password is compromised
-    and then changed, any previously trusted devices are invalidated.
+
+def note_password_change(sender, instance, raw=False, update_fields=None, **kwargs):
+    """
+    Note, before a user is saved, whether the save changes or turns off their password.
+
+    A change is real when ``set_password()`` left the new password in ``_password``
+    (Django clears it after the save, and nothing else sets it). A hasher upgrade at
+    sign-in rehashes the same password with ``_password`` cleared, so it does not
+    count; comparing hashes would count every rehash. Turning password sign-in off
+    (``set_unusable_password()``: the admin's "Disable password-based
+    authentication", anonymising an account) sets no ``_password``, so it is told by
+    the stored password going from usable to unusable. That needs one lookup, and
+    only for a save that writes an unusable password to an existing account.
+
+    Django clears ``_password`` after every save, even one whose ``update_fields``
+    leave the password out. So a password set and then saved that way is remembered
+    here (by its hash) until a later save writes it, and that save counts as the
+    change, unless the instance was reloaded in between and holds the old hash again.
+    """
+    from django.contrib.auth import get_user_model
+    from django.contrib.auth.hashers import is_password_usable
+
+    if sender != get_user_model():
+        return
+    changed = False
+    if not raw and not instance._state.adding and instance.pk is not None:
+        new_password = getattr(instance, "_password", None) is not None
+        if update_fields is None or "password" in update_fields:
+            pending = getattr(instance, _PASSWORD_PENDING_ATTR, None)
+            if new_password or (pending is not None and pending == instance.password):
+                changed = True
+            elif not instance.has_usable_password():
+                stored = (
+                    sender.objects.filter(pk=instance.pk).values_list("password", flat=True).first()
+                )
+                changed = stored is not None and is_password_usable(stored)
+            setattr(instance, _PASSWORD_PENDING_ATTR, None)
+        elif new_password:
+            setattr(instance, _PASSWORD_PENDING_ATTR, instance.password)
+    setattr(instance, _PASSWORD_CHANGED_ATTR, changed)
+
+
+def revoke_sign_ins_on_password_change(sender, instance, **kwargs):
+    """
+    End the account's tokens, app and till sign-ins and trusted devices when its password changes.
+
+    Runs after any save that ``note_password_change`` found changing or turning off
+    the password. The revocation runs in the same transaction as the save, so it
+    never outlives a rolled-back change.
     """
     from django.contrib.auth import get_user_model
 
-    User = get_user_model()
-
-    # Only process for User model
-    if sender != User:
+    if sender != get_user_model():
         return
+    if not getattr(instance, _PASSWORD_CHANGED_ATTR, False):
+        return
+    setattr(instance, _PASSWORD_CHANGED_ATTR, False)
 
-    # Check if this is an existing user (has pk) and password has changed
-    if instance.pk:
-        try:
-            old_instance = User.objects.get(pk=instance.pk)
-            if old_instance.password != instance.password:
-                # Password has changed - revoke all trusted devices
-                from core.models import TrustedDevice
+    from core.services.password_change import revoke_sign_ins_after_password_change
 
-                count = TrustedDevice.revoke_all_for_user(instance, reason="Password changed")
-                if count:
-                    logger.info(
-                        f"Revoked {count} trusted device(s) for user {instance.email} "
-                        f"due to password change"
-                    )
-        except User.DoesNotExist:
-            # New user, no trusted devices to revoke
-            pass
-        except Exception as e:
-            logger.error(f"Error revoking trusted devices on password change: {e}")
+    revoke_sign_ins_after_password_change(instance)
 
 
 def revoke_trusted_devices_on_mfa_removed(sender, request, user, authenticator, **kwargs):
@@ -136,9 +168,8 @@ def revoke_api_tokens_on_mfa_added(sender, instance, created, **kwargs):
     """
     Revoke the account's API tokens when it gets a TOTP app or security key.
 
-    Headless and mobile app tokens issued until now needed only the password, and
-    the mobile app's can be refreshed indefinitely. The account signs in again
-    there with a code. POS tokens stay: they only work on the POS API.
+    Tokens issued until now needed only the password, and refresh tokens can be renewed
+    indefinitely. The account signs in again with a code, the till included.
     """
     if not created:
         return
@@ -151,9 +182,9 @@ def revoke_api_tokens_on_mfa_added(sender, instance, created, **kwargs):
     from admin_api.models import MobileAuthToken
 
     Token.objects.filter(user_id=instance.user_id).delete()
-    MobileAuthToken.objects.filter(user_id=instance.user_id, is_revoked=False).exclude(
-        device_id__startswith=MobileAuthToken.POS_DEVICE_PREFIX
-    ).update(is_revoked=True, revoked_at=timezone.now(), revoked_reason="2FA turned on")
+    MobileAuthToken.objects.filter(user_id=instance.user_id, is_revoked=False).update(
+        is_revoked=True, revoked_at=timezone.now(), revoked_reason="2FA turned on"
+    )
 
 
 # =============================================================================
@@ -266,11 +297,17 @@ def connect_signals():
 
     User = get_user_model()
 
-    # Connect password change signal
+    # A real password change, or turning password sign-in off, ends tokens,
+    # app/till sign-ins and trusted devices
     pre_save.connect(
-        revoke_trusted_devices_on_password_change,
+        note_password_change,
         sender=User,
-        dispatch_uid="core_revoke_trusted_devices_on_password_change",
+        dispatch_uid="core_note_password_change",
+    )
+    post_save.connect(
+        revoke_sign_ins_on_password_change,
+        sender=User,
+        dispatch_uid="core_revoke_sign_ins_on_password_change",
     )
 
     # Connect MFA removed signal (from django-allauth)

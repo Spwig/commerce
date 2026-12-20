@@ -205,9 +205,13 @@ def test_staff_password_alone_does_not_reach_the_staff_api(client, staff_totp, a
     assert not Token.objects.filter(user=staff_totp).exists()
 
 
-def test_staff_2fa_sign_in_reaches_the_staff_api(client, staff_totp, auth_settings):
+def test_staff_storefront_token_does_not_reach_the_staff_api(client, staff_totp, auth_settings):
+    """Even after 2FA, the storefront token is for the storefront API only: the
+    Merchant app API takes the app's own sign-in."""
     resp = _code_step(client, _challenge(client, staff_totp), totp_code(TEST_TOTP_SECRET))
-    assert _with_token(STAFF_API, resp.json()["data"]["token"]).status_code == 200
+    token = resp.json()["data"]["token"]
+    assert _with_token(PROFILE, token).status_code == 200
+    assert _with_token(STAFF_API, token).status_code in (401, 403)
 
 
 # --- tokens issued before the account had 2FA -------------------------------
@@ -259,7 +263,10 @@ def test_migration_revokes_existing_tokens_of_2fa_accounts_only(customer_totp, s
 
 @pytest.fixture
 def pos_tokens(staff_totp, auth_settings):
-    resp = _post(Client(), POS_LOGIN, {"email": staff_totp.email, "password": PASSWORD})
+    # The till asks for the code as well (reported by a researcher in 1.9.1)
+    data = {"email": staff_totp.email, "password": PASSWORD}
+    assert _post(Client(), POS_LOGIN, data).status_code == 403
+    resp = _post(Client(), POS_LOGIN, {**data, "code": totp_code(TEST_TOTP_SECRET)})
     assert resp.status_code == 200, resp.content
     return resp.json()
 
@@ -277,15 +284,16 @@ def test_pos_token_works_on_the_pos_api(pos_tokens):
     assert _bearer("/api/pos/categories/", pos_tokens["access_token"]).status_code == 200
 
 
-@pytest.mark.parametrize("refresh_url", ["/api/pos/auth/refresh/", "/api/admin/auth/refresh/"])
-def test_refreshing_a_pos_token_does_not_widen_it(pos_tokens, refresh_url):
-    """Neither refresh route turns a POS token into one the staff API accepts."""
-    resp = _post(Client(), refresh_url, {"refresh_token": pos_tokens["refresh_token"]})
+def test_refreshing_a_pos_token_does_not_widen_it(pos_tokens):
+    """The till's own route keeps it a till token; the Merchant app's refuses it."""
+    resp = _post(Client(), "/api/pos/auth/refresh/", {"refresh_token": pos_tokens["refresh_token"]})
     assert resp.status_code == 200, resp.content
-    body = resp.json()
-    tokens = body if "access_token" in body else body["data"]["tokens"]
+    tokens = resp.json()
     assert _bearer(STAFF_API, tokens["access_token"]).status_code in (401, 403)
     assert _bearer("/api/pos/categories/", tokens["access_token"]).status_code == 200
+
+    refresh = {"refresh_token": pos_tokens["refresh_token"]}
+    assert _post(Client(), "/api/admin/auth/refresh/", refresh).status_code == 401
 
 
 # --- the mobile admin app ---------------------------------------------------
@@ -307,12 +315,12 @@ def _pending_token(resp):
 
 
 def test_mobile_code_guesses_are_limited_per_account(staff_totp, auth_settings):
-    """Changing X-Forwarded-For gives a new throttle bucket, so the account needs its own limit."""
+    """Each address has its own throttle bucket, so the account needs its own limit."""
     pending = _pending_token(_mobile_password_step(staff_totp))
 
     def guess(code, i):
         data = {"pending_token": pending, "code": code, "device_id": DEVICE}
-        return _post(Client(), MOBILE_2FA, data, HTTP_X_FORWARDED_FOR=f"198.51.100.{i}").status_code
+        return _post(Client(REMOTE_ADDR=f"198.51.100.{i}"), MOBILE_2FA, data).status_code
 
     assert [guess(wrong_code(TEST_TOTP_SECRET), i) for i in range(5)] == [400] * 5
     assert guess(wrong_code(TEST_TOTP_SECRET), 50) == 429
@@ -329,7 +337,7 @@ def test_code_attempts_are_shared_between_sign_in_routes(client, staff_totp, aut
     assert _post(Client(), MOBILE_2FA, data).status_code == 429
 
 
-def test_turning_2fa_on_revokes_mobile_app_tokens_but_not_pos(staff_user, auth_settings):
+def test_turning_2fa_on_revokes_mobile_app_and_till_tokens(staff_user, auth_settings):
     tokens = _mobile_password_step(staff_user).json()["data"]["tokens"]
     pos = _post(Client(), POS_LOGIN, {"email": staff_user.email, "password": PASSWORD}).json()
     assert _bearer(STAFF_API, tokens["access_token"]).status_code == 200
@@ -338,4 +346,5 @@ def test_turning_2fa_on_revokes_mobile_app_tokens_but_not_pos(staff_user, auth_s
     assert _bearer(STAFF_API, tokens["access_token"]).status_code in (401, 403)
     refresh = {"refresh_token": tokens["refresh_token"], "device_id": DEVICE}
     assert _post(Client(), MOBILE_REFRESH, refresh).status_code == 401
-    assert _bearer("/api/pos/categories/", pos["access_token"]).status_code == 200
+    # The till asks for the code too since 1.9.2, so its old session ends as well
+    assert _bearer("/api/pos/categories/", pos["access_token"]).status_code in (401, 403)

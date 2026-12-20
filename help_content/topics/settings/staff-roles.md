@@ -116,6 +116,8 @@ If the role grants POS access, the POS Permissions tab lets you fine-tune exactl
 | **Reporting** | View POS Reports | Can view shift reports and sales summaries |
 | **Inventory** | Stock Adjustments | Can adjust stock levels (receive, damage, recount, return) |
 
+Selling a gift card at the till needs **Issue Gift Cards**, and checking a balance needs **Check Gift Card Balance**. A role without them gets a refusal at the till, even if the cashier has POS access.
+
 For boolean permissions, if **any** of a user's roles enables it, the user has it. For the Maximum Discount %, the **highest** value across all roles applies.
 
 ## Managing Staff Members
@@ -184,7 +186,7 @@ This is useful when you need a role that's similar to an existing one with minor
 Some categories are powerful at "Full", because of what they let someone do:
 
 - **Users & Roles** — Can create roles and assign them to anyone, including themselves, so it can reach every other category
-- **Content** and **Design** — Can add custom HTML and JavaScript to your storefront, which runs for everyone who visits, including you
+- **Content** and **Design** — Can change what every visitor sees on your storefront. Formatted text keeps only its formatting (scripts are removed), and adding custom page scripts or custom-code widgets is limited to the store owner. **Content** is also what opens the page builder
 - **System & Updates** — Can install components and platform updates
 
 For everyone else, give the lowest level that lets them do their job.

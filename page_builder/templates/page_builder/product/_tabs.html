@@ -1,4 +1,4 @@
-{% load i18n merchant_trans %}
+{% load i18n merchant_trans rich_text_tags %}
 {# Product Tabs/Accordion/Stacked Partial #}
 {# Context: product, reviews, review_stats, template_options #}
 {# template_options.tab_style: 'tabs' (default), 'accordion', 'stacked' #}
@@ -61,7 +61,7 @@
                      role="tabpanel"
                      {% if tab_style == 'tabs' %}{% endif %}>
                     <div class="product-description">
-                        {{ product.full_description|safe }}
+                        {{ product.full_description|rich_text }}
                     </div>
                 </div>
 

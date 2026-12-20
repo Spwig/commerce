@@ -940,11 +940,18 @@ class TestTrackClick:
         ts = TrackingService()
         return ts._generate_tracking_id(str(outbox_entry.pk))
 
+    def _signed(self, tracking_id, dest):
+        """The click address as an email carries it: signed, so it may leave the store."""
+        from email_system.services.tracking_service import TrackingService
+
+        signature = TrackingService().click_signature(tracking_id, dest)
+        return f"/email/track/click/{tracking_id}/?url={dest}&s={signature}"
+
     def test_track_click_redirects(self, anon_client, outbox_entry):
         """Click tracking redirects to original URL."""
         tracking_id = self._get_tracking_id(outbox_entry)
         dest = "https://shop.example.com/products/42/"
-        url = f"/email/track/click/{tracking_id}/?url={dest}"
+        url = self._signed(tracking_id, dest)
         resp = anon_client.get(url)
         assert resp.status_code == 302
         assert resp["Location"] == dest
@@ -953,14 +960,27 @@ class TestTrackClick:
         """Click tracking creates an EmailEvent record."""
         from email_system.models import EmailEvent
 
+        outbox_entry.template_type = "newsletter"
+        outbox_entry.save(update_fields=["template_type"])
         tracking_id = self._get_tracking_id(outbox_entry)
         dest = "https://shop.example.com/sale/"
-        url = f"/email/track/click/{tracking_id}/?url={dest}"
+        url = self._signed(tracking_id, dest)
         anon_client.get(url)
 
         event = EmailEvent.objects.filter(email=outbox_entry, event_type="clicked").first()
         assert event is not None
         assert event.event_data["url"] == dest
+
+    def test_a_click_in_an_email_with_secrets_stores_only_the_host(self, anon_client, outbox_entry):
+        """A link in such an email may carry a token in its path, so only its host is kept."""
+        from email_system.models import EmailEvent
+
+        tracking_id = self._get_tracking_id(outbox_entry)
+        dest = "https://shop.example.com/downloads/the-token/"
+        anon_client.get(self._signed(tracking_id, dest))
+
+        event = EmailEvent.objects.get(email=outbox_entry, event_type="clicked")
+        assert event.event_data == {"host": "shop.example.com"}
 
     def test_track_click_missing_url_404(self, anon_client, outbox_entry):
         """Missing url parameter returns 404."""
@@ -984,10 +1004,10 @@ class TestTrackClick:
         assert resp.status_code == 404
 
     def test_track_click_allows_http(self, anon_client, outbox_entry):
-        """http:// URLs are allowed (external partner links)."""
+        """http:// URLs in the email are allowed (external partner links)."""
         tracking_id = self._get_tracking_id(outbox_entry)
         dest = "http://partner.example.com/offer/"
-        url = f"/email/track/click/{tracking_id}/?url={dest}"
+        url = self._signed(tracking_id, dest)
         resp = anon_client.get(url)
         assert resp.status_code == 302
         assert resp["Location"] == dest
@@ -996,7 +1016,7 @@ class TestTrackClick:
         """Click tracking URLs work without /en/ language prefix."""
         tracking_id = self._get_tracking_id(outbox_entry)
         dest = "https://shop.example.com/"
-        url = f"/email/track/click/{tracking_id}/?url={dest}"
+        url = self._signed(tracking_id, dest)
         assert not url.startswith("/en/")
         resp = anon_client.get(url)
         assert resp.status_code == 302

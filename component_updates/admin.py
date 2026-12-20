@@ -710,6 +710,14 @@ class UpdateServerConfigAdmin(SuperuserOnlyAdminMixin, admin.ModelAdmin):
     class Media:
         css = {"all": ("component_updates/admin/css/platform_update_list.css",)}
 
+    def get_readonly_fields(self, request, obj=None):
+        fields = list(super().get_readonly_fields(request, obj))
+        # Outside development the address comes from the UPGRADE_SERVER_URL
+        # setting: even the owner cannot change it here.
+        if UpdateServerConfig.configured_server_url():
+            fields.append("server_url")
+        return fields
+
     def changelist_view(self, request, extra_context=None):
         from core.license import get_license_manager
 
@@ -1455,6 +1463,13 @@ class PlatformUpdateAdmin(GatedAdminViewMixin, admin.ModelAdmin):
 
             if not version or not hotfix_numbers:
                 return JsonResponse({"error": "version and hotfix_numbers required"}, status=400)
+            # The upgrader makes a folder from the version and each hotfix number.
+            from management.services.upgrade_version import is_platform_version
+
+            if not is_platform_version(version) or not all(
+                isinstance(n, int) and not isinstance(n, bool) and n >= 0 for n in hotfix_numbers
+            ):
+                return JsonResponse({"error": "Invalid version or hotfix number"}, status=400)
 
             payload = {"version": version, "hotfix_numbers": hotfix_numbers}
             if getattr(django_settings, "FLEET_INSTANCE_NAME", ""):

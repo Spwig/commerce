@@ -84,9 +84,7 @@
   }
 
   function escapeHtml(text) {
-    const div = document.createElement('div');
-    div.textContent = text;
-    return div.innerHTML;
+    return AdminUtils.escapeHtml(text);
   }
 
   function createIconSelect(currentValue) {
@@ -132,7 +130,7 @@
       '</label>' +
       '<div class="icon-selector-wrapper">' +
       '<div class="icon-preview"><i class="' +
-      (feature.icon || 'fas fa-star') +
+      escapeHtml(feature.icon || 'fas fa-star') +
       '"></i></div>' +
       '<div class="icon-select-container"></div>' +
       '</div>' +
@@ -401,7 +399,7 @@
       '<h3 style="margin: 0; font-size: 16px;"><i class="fas fa-globe"></i> ' +
       T.translate +
       ': ' +
-      fieldLabel +
+      escapeHtml(fieldLabel) +
       '</h3>' +
       '<button type="button" class="close-modal" style="background: none; border: none; font-size: 20px; cursor: pointer; padding: 0; color: var(--body-fg, #333);"><i class="fas fa-times"></i></button>' +
       '</div>' +
@@ -460,16 +458,16 @@
         (isTranslated ? '8px' : '0') +
         ';">' +
         '<input type="checkbox" id="lang_' +
-        lang.code +
+        escapeHtml(lang.code) +
         '" value="' +
-        lang.code +
+        escapeHtml(lang.code) +
         '" ' +
         (isTranslated ? '' : 'checked') +
         ' style="width: 16px; height: 16px;">' +
         '<label for="lang_' +
-        lang.code +
+        escapeHtml(lang.code) +
         '" style="flex: 1; margin: 0; font-weight: 500;">' +
-        lang.name +
+        escapeHtml(lang.name) +
         (isTranslated
           ? ' <span style="color: var(--primary, #417690); margin-left: 6px; font-size: 11px;"><i class="fas fa-check-circle"></i> ' +
             T.translated +
@@ -479,7 +477,7 @@
         '</div>' +
         (isTranslated
           ? '<textarea class="translation-edit" data-lang="' +
-            lang.code +
+            escapeHtml(lang.code) +
             '" data-original="' +
             escapeHtml(existingTranslation) +
             '" style="width: 100%; padding: 8px; border: 1px solid var(--hairline-color, #ddd); border-radius: 4px; font-size: 13px; min-height: 50px; resize: vertical; box-sizing: border-box;">' +
@@ -551,7 +549,7 @@
       } catch (error) {
         messageEl.innerHTML =
           '<div style="padding: 10px; background: #f8d7da; border-radius: 4px; color: #721c24;"><i class="fas fa-exclamation-triangle"></i> ' +
-          error.message +
+          escapeHtml(error.message) +
           '</div>';
       } finally {
         saveBtn.innerHTML = '<i class="fas fa-save"></i> ' + T.saveEdits;
@@ -637,7 +635,7 @@
       } catch (error) {
         messageEl.innerHTML =
           '<div style="padding: 10px; background: #f8d7da; border-radius: 4px; color: #721c24;"><i class="fas fa-exclamation-triangle"></i> ' +
-          error.message +
+          escapeHtml(error.message) +
           '</div>';
       } finally {
         translateBtn.disabled = false;
@@ -682,7 +680,7 @@
         html +=
           '<div class="preview-feature-card">' +
           '<div class="feature-icon"><i class="' +
-          (f.icon || 'fas fa-star') +
+          escapeHtml(f.icon || 'fas fa-star') +
           '"></i></div>' +
           '<h3>' +
           escapeHtml(f.title) +

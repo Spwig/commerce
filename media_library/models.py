@@ -92,6 +92,7 @@ class MediaAsset(SoftDeleteModel):
         ("image/gif", "GIF"),
         ("image/webp", "WebP"),
         ("image/avif", "AVIF"),
+        ("image/x-icon", "ICO"),
         ("image/svg+xml", "SVG"),
         ("video/mp4", "MP4"),
         ("video/webm", "WebM"),

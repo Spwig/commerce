@@ -144,6 +144,8 @@ class SyncOrchestrator:
 
                     if result.get("errors"):
                         all_errors.extend(result["errors"])
+                    for warning in result.get("warnings", []):
+                        self.job.add_log_entry(f"Warning: {warning}")
 
                 except Exception as e:
                     step.fail(str(e))

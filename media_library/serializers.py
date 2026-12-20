@@ -7,6 +7,7 @@ from rest_framework import serializers
 
 from .models import MediaAsset, MediaFolder, MediaProcessingJob, MediaThumbnail, Tag
 from .services import ImageProcessor
+from .upload_validation import media_mime_type
 from .video_services import VideoProcessor
 
 # Sentinel distinguishing an omitted field from an explicit null in partial updates.
@@ -292,25 +293,28 @@ class MediaAssetCreateSerializer(serializers.ModelSerializer):
 
     def validate_original_file(self, value):
         """
-        Validate uploaded file for security.
+        Validate an uploaded file against what the media library is for.
 
-        Blocks:
-        - HTML files (XSS risk)
-        - SVG files (XSS risk - can contain JavaScript)
-        - Files with double extensions (e.g., .html.jpg)
-        - Files where magic bytes don't match extension
+        Only images (JPEG, PNG, GIF, WebP, AVIF, SVG), videos (MP4, WebM, MOV,
+        MKV, AVI), 3D models (GLB, glTF) and HDR environment maps are accepted,
+        and the content must be the type the extension says (libmagic, or the
+        file signature). An SVG is stored as rebuilt by the SVG sanitiser, never
+        as uploaded. The blocked extensions and content types in
+        MEDIA_LIBRARY_SETTINGS are checked first, as a second layer.
         """
         import os
 
-        import magic
         from django.conf import settings
+        from django.core.files.base import ContentFile
+
+        from .upload_validation import InvalidMedia, check_media_upload
 
         if not value:
             return value
 
         # Get file extension
         filename = value.name.lower()
-        _, ext = os.path.splitext(filename)
+        stem, ext = os.path.splitext(os.path.basename(filename))
         ext = ext.lstrip(".")  # Remove leading dot
 
         # Get settings
@@ -335,81 +339,34 @@ class MediaAssetCreateSerializer(serializers.ModelSerializer):
                 f"Blocked file types: {', '.join([e for e in blocked_extensions if e not in ['svg', 'svgz']])}"
             )
 
-        # Use magic bytes to detect actual file type
+        # Check for HTML content specifically (SVG is handled by the sanitiser)
         try:
             value.seek(0)
-            mime_type = magic.from_buffer(value.read(2048), mime=True)
+            head = value.read(2048)
+        finally:
             value.seek(0)
+        try:
+            import magic
 
-            # Check if detected MIME type is blocked (SVG handled separately with sanitization)
-            if mime_type in blocked_mime_types and mime_type not in ["image/svg+xml"]:
-                raise serializers.ValidationError(
-                    f"File content detected as '{mime_type}' which is not allowed for security reasons."
-                )
+            detected = magic.from_buffer(head, mime=True)
+        except Exception:
+            detected = ""  # the allowlist check below refuses what it can't identify
+        if detected in ("text/html", "application/xhtml+xml") or (
+            detected in blocked_mime_types and detected != "image/svg+xml"
+        ):
+            raise serializers.ValidationError(
+                "HTML content detected in file. HTML files are not allowed for security reasons."
+            )
 
-            # Check for HTML content specifically
-            if mime_type in ["text/html", "application/xhtml+xml"]:
-                raise serializers.ValidationError(
-                    "HTML content detected in file. HTML files are not allowed for security reasons."
-                )
+        try:
+            media_type = check_media_upload(value)
+        except InvalidMedia as exc:
+            raise serializers.ValidationError(exc.message) from exc
 
-            # Validate SVG files (reject if contains dangerous content)
-            if mime_type in ["image/svg+xml", "text/xml"] or ext in ["svg", "svgz"]:
-                from media_library.svg_sanitizer import is_svg_safe
-
-                # Read the SVG content
-                value.seek(0)
-                svg_content = value.read()
-                value.seek(0)
-
-                # Check for dangerous content
-                is_safe, reason = is_svg_safe(svg_content)
-                if not is_safe:
-                    raise serializers.ValidationError(
-                        f"SVG file rejected: {reason}. "
-                        f"Please remove scripts, event handlers, and external references from your SVG file before uploading."
-                    )
-
-                # SVG is clean - allow upload
-                import logging
-
-                logger = logging.getLogger(__name__)
-                logger.info(f"Clean SVG file '{filename}' validated successfully")
-
-        except serializers.ValidationError:
-            # Re-raise validation errors (from SVG sanitization, etc.)
-            raise
-        except Exception as e:
-            # If magic detection fails, fall back to stricter validation
-            import logging
-
-            logger = logging.getLogger(__name__)
-            logger.warning(f"Magic byte detection failed for {filename}: {e}")
-
-            # Read first bytes manually to check for HTML markers
-            try:
-                value.seek(0)
-                first_bytes = value.read(1024).lower()
-                value.seek(0)
-
-                # Check for HTML markers
-                html_markers = [
-                    b"<!doctype html",
-                    b"<html",
-                    b"<head",
-                    b"<body",
-                    b"<script",
-                    b"<?php",
-                    b"<%",  # ASP/JSP
-                ]
-                if any(marker in first_bytes for marker in html_markers):
-                    raise serializers.ValidationError(
-                        "HTML or script content detected in file. Such files are not allowed for security reasons."
-                    )
-            except Exception:
-                # If we can't validate, reject the file
-                raise serializers.ValidationError("Unable to verify file safety. Upload rejected.")
-
+        stored_name = f"{stem or 'upload'}.{media_type.extension}"
+        if media_type.content is not None:
+            return ContentFile(media_type.content, name=stored_name)
+        value.name = stored_name
         return value
 
     def create(self, validated_data):
@@ -424,7 +381,8 @@ class MediaAssetCreateSerializer(serializers.ModelSerializer):
         # Create processing job to track the upload
         job = None
         request = self.context.get("request")
-        if request and request.user:
+        user = getattr(request, "user", None)
+        if user is not None and user.is_authenticated:
             original_file = validated_data.get("original_file")
             if original_file:
                 job = MediaProcessingJob.objects.create(
@@ -434,7 +392,7 @@ class MediaAssetCreateSerializer(serializers.ModelSerializer):
                     status_message="Processing uploaded file",
                     filename=original_file.name,
                     file_size=original_file.size,
-                    user=request.user,
+                    user=user,
                     started_at=timezone.now(),
                 )
                 logger.info(f"Created processing job {job.id} for file {original_file.name}")
@@ -457,8 +415,10 @@ class MediaAssetCreateSerializer(serializers.ModelSerializer):
                 # Get file size
                 validated_data["file_size"] = original_file.size
 
-                # Get MIME type
-                mime_type, _ = mimetypes.guess_type(original_file.name)
+                # MIME type: the allowlist's, for a name it checked
+                mime_type = media_mime_type(original_file.name)
+                if not mime_type:
+                    mime_type, _ = mimetypes.guess_type(original_file.name)
                 if not mime_type:
                     # Try to detect from content for images
                     try:

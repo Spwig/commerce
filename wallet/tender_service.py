@@ -167,6 +167,20 @@ class WalletTenderService:
         return hold
 
     @classmethod
+    def held_amount(cls, wallet):
+        """The total of the wallet's live checkout holds (all sessions), as a Decimal."""
+        from django.db.models import Sum
+
+        from payment_providers.models import PaymentTransaction
+
+        return PaymentTransaction.objects.filter(
+            wallet=wallet,
+            tender_type=PaymentTransaction.TENDER_WALLET,
+            transaction_type="authorize",
+            status="authorized",
+        ).aggregate(total=Sum("amount"))["total"] or Decimal("0")
+
+    @classmethod
     def spendable_balance(cls, wallet):
         """
         What the wallet can still promise: stored balance minus live holds.
@@ -176,16 +190,7 @@ class WalletTenderService:
         holds (invariant I5 pins it to the ledger, and holds are not ledger
         rows); this property is the checkout-facing view.
         """
-        from django.db.models import Sum
-
-        from payment_providers.models import PaymentTransaction
-
-        held = PaymentTransaction.objects.filter(
-            wallet=wallet,
-            tender_type=PaymentTransaction.TENDER_WALLET,
-            transaction_type="authorize",
-            status="authorized",
-        ).aggregate(total=Sum("amount"))["total"] or Decimal("0")
+        held = cls.held_amount(wallet)
 
         remaining = wallet.available_balance.amount - held
         return Money(max(remaining, Decimal("0")), wallet.available_balance.currency)

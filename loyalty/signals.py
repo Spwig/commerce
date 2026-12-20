@@ -7,6 +7,7 @@ Listens to order and user events to automatically award loyalty points.
 import logging
 
 from django.contrib.auth import get_user_model
+from django.db import transaction
 from django.db.models.signals import post_save, pre_save
 from django.dispatch import receiver
 
@@ -22,58 +23,55 @@ badge_service = BadgeAwardingService()
 
 
 @receiver(post_save, sender=Order)
-def award_points_on_order(sender, instance, created, **kwargs):
+def award_points_when_order_is_paid(sender, instance, created, raw=False, **kwargs):
     """
-    Award loyalty points when an order is placed or updated.
+    Award an order's points when it becomes paid in full, once that is committed.
 
-    Points are awarded when:
-    - Order status changes to 'processing' or 'delivered'
-    - Order is not cancelled or refunded
+    Not when it is placed or accepted, and not while it is part paid: till sales and orders
+    left part paid used to earn on money nobody had paid. After the commit, so that the
+    order's lines exist (the till writes them after the order) and a payment that is rolled
+    back earns nothing. The points engine makes sure that an order earns only once.
     """
+    if raw or instance.payment_status != "paid" or not instance.user_id:
+        return
+    if not created and getattr(instance, "_payment_status_before_save", None) == "paid":
+        return
+
+    order_pk = instance.pk
+    transaction.on_commit(lambda: _award_points_for_paid_order(order_pk))
+
+
+def _award_points_for_paid_order(order_pk):
+    """Award the points of a paid order. Never raises: the payment is committed already."""
+    from loyalty.services import award_order_points
+
+    try:
+        order = Order.objects.get(pk=order_pk)
+        earned = award_order_points(order)
+        if earned:
+            logger.info(f"Order {order.order_number} earned {earned.points} points")
+    except Exception:
+        logger.exception(f"Error awarding points for order {order_pk}")
+
+
+@receiver(post_save, sender=Order)
+def check_badges_on_order(sender, instance, created, **kwargs):
+    """Check the order badges of a customer whose order is being processed or delivered."""
     order = instance
 
-    # Only award points for certain statuses
     if order.status not in ["processing", "delivered"]:
-        logger.debug(f"Order {order.order_number} status is {order.status}, not awarding points")
         return
 
-    # Guest orders have no user - skip loyalty points
+    # Guest orders have no user
     if not order.user:
-        logger.debug(f"Order {order.order_number} is a guest order, not awarding points")
         return
 
-    # Check if customer is a loyalty member
     try:
         member = LoyaltyMember.objects.get(customer=order.user, is_active=True)
     except LoyaltyMember.DoesNotExist:
         logger.debug(f"User {order.user.id} is not a loyalty member")
         return
 
-    # Check if points already awarded for this order
-    from loyalty.models import LoyaltyTransaction
-
-    existing = LoyaltyTransaction.objects.filter(
-        member=member,
-        related_object_type="order",
-        related_object_id=str(order.id),
-        transaction_type=LoyaltyTransaction.TYPE_EARN,
-    ).exists()
-
-    if existing:
-        logger.debug(f"Points already awarded for order {order.order_number}")
-        return
-
-    # Award points
-    try:
-        transaction = points_engine.award_order_points(order, member)
-        if transaction:
-            logger.info(f"Awarded {transaction.points} points for order {order.order_number}")
-        else:
-            logger.info(f"No points awarded for order {order.order_number}")
-    except Exception as e:
-        logger.error(f"Error awarding points for order {order.order_number}: {e}", exc_info=True)
-
-    # Check and award eligible badges
     try:
         criteria_to_check = [
             "first_purchase",
@@ -204,7 +202,7 @@ def create_loyalty_member_on_signup(sender, instance, created, **kwargs):
 
             # Award signup bonus
             try:
-                transaction = points_engine.award_action_points(
+                bonus = points_engine.award_action_points(
                     member=member,
                     action_type="signup",
                     metadata={
@@ -213,10 +211,8 @@ def create_loyalty_member_on_signup(sender, instance, created, **kwargs):
                         "object_id": str(user.id),
                     },
                 )
-                if transaction:
-                    logger.info(
-                        f"Awarded signup bonus of {transaction.points} points to user {user.id}"
-                    )
+                if bonus:
+                    logger.info(f"Awarded signup bonus of {bonus.points} points to user {user.id}")
             except Exception as e:
                 logger.error(f"Error awarding signup bonus for user {user.id}: {e}", exc_info=True)
 
@@ -251,12 +247,17 @@ def trigger_campaigns_on_order_placed(sender, order, **kwargs):
 
 @receiver(pre_save, sender=Order)
 def remember_order_status(sender, instance, **kwargs):
-    """Remember the saved status, so that only a change of status triggers campaigns."""
-    instance._status_before_save = (
-        Order.objects.filter(pk=instance.pk).values_list("status", flat=True).first()
+    """
+    Remember the saved status and payment status of an order.
+
+    So that only a change of status triggers campaigns, and only becoming paid earns points.
+    """
+    saved = (
+        Order.objects.filter(pk=instance.pk).values_list("status", "payment_status").first()
         if instance.pk
         else None
     )
+    instance._status_before_save, instance._payment_status_before_save = saved or (None, None)
 
 
 @receiver(post_save, sender=Order)

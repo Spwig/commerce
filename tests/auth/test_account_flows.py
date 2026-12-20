@@ -312,6 +312,8 @@ def test_guest_conversion_sends_one_verification_email(mailoutbox):
     from accounts.services.account_creation_service import AccountCreationService
 
     guest = UserFactory(username="guest_abc123", email="guest@shop.test")
+    guest.set_unusable_password()  # a real guest has no password
+    guest.save(update_fields=["password"])
     ok, _msg = AccountCreationService.convert_guest_to_full_account(
         user=guest, password=PASSWORD, send_confirmation_email=True
     )

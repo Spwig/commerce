@@ -292,7 +292,7 @@
         (translations.trigger || 'Trigger') +
         '</span>' +
         '<span class="summary-value">' +
-        (eventLabels[triggerEvent] || triggerEvent) +
+        AdminUtils.escapeHtml(eventLabels[triggerEvent] || triggerEvent) +
         '</span>' +
         '</div>';
     }
@@ -304,7 +304,7 @@
       (translations.campaignName || 'Campaign Name') +
       '</span>' +
       '<span class="summary-value">' +
-      name +
+      AdminUtils.escapeHtml(name) +
       '</span>' +
       '</div>' +
       '<div class="summary-row">' +
@@ -312,7 +312,7 @@
       (translations.type || 'Type') +
       '</span>' +
       '<span class="summary-value">' +
-      (typeLabels[campaignType] || campaignType) +
+      AdminUtils.escapeHtml(typeLabels[campaignType] || campaignType) +
       '</span>' +
       '</div>' +
       triggerRow +

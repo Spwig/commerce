@@ -35,9 +35,14 @@ pytestmark = [
 
 @pytest.fixture
 def user(db):
+    """A signed-in customer whose address is verified: email-domain rules need that."""
+    from allauth.account.models import EmailAddress
+
     from tests.factories import UserFactory
 
-    return UserFactory(email="buyer@example.com")
+    user = UserFactory(email="buyer@example.com")
+    EmailAddress.objects.create(user=user, email=user.email, verified=True, primary=True)
+    return user
 
 
 @pytest.fixture
@@ -439,9 +444,12 @@ class TestRestrictionsViaCanBeUsedByCustomer:
         ``setdefault`` is used, so a caller may deliberately evaluate against
         a different user than the one being checked.
         """
+        from allauth.account.models import EmailAddress
+
         from tests.factories import UserFactory
 
         other = UserFactory(email="buyer@partner.com")
+        EmailAddress.objects.create(user=other, email=other.email, verified=True, primary=True)
         make_restriction(voucher, "user_email_domain", "partner.com")
 
         can_use, _message = voucher.can_be_used_by_customer(user, context={"user": other})

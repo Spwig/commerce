@@ -1,11 +1,20 @@
 import logging
 
-import requests
 from django.contrib.auth.backends import ModelBackend
 from django.core.cache import cache
+from django.core.exceptions import SuspiciousOperation
 from mozilla_django_oidc.utils import import_from_settings
 
+from core.outbound_http import identity_provider_request
+
+from .claims import is_email_verified_by_idp, mask_email
+
 logger = logging.getLogger(__name__)
+
+# Why a web SSO sign-in was refused, kept on the request for the callback view's
+# message. Only refusals that say nothing about which accounts exist get one.
+SSO_REFUSAL_ATTR = "_spwig_sso_refusal"
+SSO_REFUSED_EMAIL_NOT_VERIFIED = "email_not_verified"
 
 # Maps our OIDC setting names to the standard discovery-document field names.
 _DISCOVERY_ENDPOINT_MAP = {
@@ -28,7 +37,7 @@ def _get_discovery_document(discovery_url):
         return doc
 
     try:
-        response = requests.get(discovery_url, timeout=5)
+        response = identity_provider_request("GET", discovery_url, timeout=5)
         response.raise_for_status()
         doc = response.json()
     except Exception:
@@ -54,6 +63,8 @@ def _get_db_setting(attr, *args):
         "OIDC_RP_SIGN_ALGO": "RS256",
         "OIDC_RP_SCOPES": config.oidc_scopes or "openid email profile",
         "OIDC_CREATE_USER": config.auto_create_users,
+        # PKCE (S256): a code taken from another sign-in can't be exchanged here.
+        "OIDC_USE_PKCE": True,
     }
     if attr in db_map:
         value = db_map[attr]
@@ -109,25 +120,67 @@ class SpwigOIDCBackend(ModelBackend):
         # Dynamically import and use the OIDC backend for actual auth
         from mozilla_django_oidc.auth import OIDCAuthenticationBackend
 
-        class _DynamicOIDCBackend(OIDCAuthenticationBackend):
+        from .guarded_oidc import GuardedOIDCRequestsMixin
+
+        class _DynamicOIDCBackend(GuardedOIDCRequestsMixin, OIDCAuthenticationBackend):
             @staticmethod
             def get_settings(attr, *args):
                 return _get_db_setting(attr, *args)
 
-            def filter_users_by_claims(self, claims):
+            def get_or_create_user(self, access_token, id_token, payload):
+                """Find the account by its SSO link or a trusted email match, else maybe create one."""
+                from .identities import (
+                    confirm_email_vouched_for_by_idp,
+                    find_sso_account,
+                    link_sso_identity,
+                )
                 from .models import SSOProviderConfig
 
+                user_info = self.get_userinfo(access_token, id_token, payload)
+                if not self.verify_claims(user_info):
+                    raise SuspiciousOperation("Claims verification failed")
+                # The ID token and the userinfo response must name the same person.
+                token_subject = payload.get("sub") if isinstance(payload, dict) else None
+                if token_subject and token_subject != user_info.get("sub"):
+                    raise SuspiciousOperation("The ID token and userinfo name different people")
+
                 config = SSOProviderConfig.get_config()
-                email = claims.get(config.claim_email, "")
-                if not email:
-                    return self.UserModel.objects.none()
-                return self.UserModel.objects.filter(email__iexact=email)
+                _check_token_issuer(config, payload)
+                match = find_sso_account(config, user_info)
+                if match.user is not None:
+                    user = self.update_user(match.user, user_info)
+                elif match.may_create and config.auto_create_users:
+                    user = self.create_user(user_info)
+                else:
+                    logger.warning(
+                        "SSO login refused (%s) for the email %s",
+                        match.reason,
+                        mask_email(user_info.get(config.claim_email)),
+                    )
+                    return None
+
+                if user is not None and user.is_active:
+                    link_sso_identity(config, user_info, user)
+                    confirm_email_vouched_for_by_idp(user_info, user)
+                return user
 
             def verify_claims(self, claims):
                 from .models import SSOProviderConfig
 
                 config = SSOProviderConfig.get_config()
-                return bool(claims.get(config.claim_email))
+                if not claims.get(config.claim_email):
+                    return False
+                if not is_email_verified_by_idp(claims, config):
+                    logger.warning(
+                        "SSO login refused: the identity provider did not mark the email "
+                        "%s as verified",
+                        mask_email(claims.get(config.claim_email)),
+                    )
+                    request = getattr(self, "request", None)
+                    if request is not None:
+                        setattr(request, SSO_REFUSAL_ATTR, SSO_REFUSED_EMAIL_NOT_VERIFIED)
+                    return False
+                return True
 
             def create_user(self, claims):
                 from .models import SSOProviderConfig
@@ -207,6 +260,27 @@ class SpwigOIDCBackend(ModelBackend):
         except Exception:
             logger.exception("OIDC authentication failed")
             return None
+
+
+def _check_token_issuer(config, payload):
+    """
+    Refuse an ID token that another issuer than the store's provider issued.
+
+    Checked whenever the issuer is known (configured, or from the discovery
+    document). Microsoft Entra ID's multi-tenant issuer names the tenant with
+    "{tenantid}", which is the token's tid claim.
+    """
+    from .identities import known_issuer
+
+    expected = known_issuer(config)
+    if not expected:
+        return
+    payload = payload if isinstance(payload, dict) else {}
+    if "{tenantid}" in expected:
+        expected = expected.replace("{tenantid}", str(payload.get("tid", "")))
+    if payload.get("iss") != expected:
+        logger.warning("SSO login refused: the ID token's issuer is not the configured provider")
+        raise SuspiciousOperation("The ID token's issuer is not the configured provider")
 
 
 def _apply_role_mapping(user, claims, config):

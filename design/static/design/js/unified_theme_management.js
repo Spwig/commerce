@@ -328,9 +328,8 @@
    */
   function escapeHtml(str) {
     if (!str) return '';
-    const div = document.createElement('div');
-    div.textContent = str;
-    return div.innerHTML;
+    // Escapes quotes too: most callers put the result in attribute values.
+    return AdminUtils.escapeHtml(str);
   }
 
   /**

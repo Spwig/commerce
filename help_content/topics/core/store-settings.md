@@ -57,7 +57,7 @@ The **General** tab holds your store's core identity settings.
 
 - **Store Name** — The display name shown in page titles, emails, and the admin header.
 - **Tagline** — A short description of your store, used in SEO and social sharing.
-- **Site URL** — Your store's public web address. This is used in emails, sitemap generation, and link building.
+- **Site URL** — Your store's public web address. This is used in emails, sitemap generation, and link building. Only the store owner can change it and the other web addresses (such as the headless storefront URL below), because links in sign-in and password emails are built from them.
 - **Headless storefront URL** — Only for stores whose customers shop on a separate site connected through the Spwig API. Enter that site's address, for example `https://shop.example.com`. When customers ask for a password reset there, the link in the email opens that site. Leave it empty if customers shop on your Spwig storefront.
 
 ### Contact Information
@@ -129,6 +129,10 @@ Allow purchases without creating an account:
 - Lower friction for first-time buyers
 - Captures less customer data
 
+### Auto-approve Reviews
+
+When on, product reviews are published as soon as customers submit them. When off (the default), every new review, and every approved review a customer edits, waits for your approval. See [Product Reviews](product-reviews).
+
 ### Account Creation Timing
 
 Control when customers are prompted to create an account:
@@ -179,7 +183,7 @@ Key email settings available in Store Settings:
 - **Shipping Notification Emails** — Toggle shipping update notifications on or off
 - **Low Stock Alerts** — Send alerts to the admin email when stock falls below the threshold
 - **Email Delivery Mode** — Live (normal delivery), Paused (hold all emails), or Log Only (record but never send)
-- **Test Redirect Email** — Redirect all outgoing emails to a single address for testing
+- **Test Redirect Email** — Redirect outgoing emails to a single address for testing. Emails with a sign-in link, an invitation or a key still go to their real recipients, and only the store owner can change this setting
 
 ## Security Settings
 
@@ -197,6 +201,10 @@ Control whether staff are required to use two-factor authentication:
 - **Allow Trusted Devices** — Let staff skip 2FA verification on recognized devices for a set number of days
 
 Once someone has 2FA on their account, their password alone no longer signs them in. Until they enter a code, or use a trusted device, they stay signed out everywhere, including the storefront and the mobile app. When someone turns 2FA on, they stay signed in on the browser they used, and have to sign in again with a code in other browsers and in the mobile app.
+
+The Spwig Merchant app's **Remember this device** choice follows **Allow Trusted Devices** and its number of days: when trusted devices are off, the app asks for a code every time.
+
+Changing or resetting an account's password, or turning off password sign-in for it, signs that account out everywhere: its storefront API sign-in tokens, its Merchant app and till sign-ins, and its trusted devices all stop working, and the person signs in again. A password hash that Spwig upgrades in the background doesn't remove trusted devices. The tokens a customer or staff member gets when signing in to the storefront don't work on the Merchant app and till APIs. They sign in there with the app or till sign-in instead.
 
 The point of sale is the exception: staff sign in to a POS terminal with just their password, and that sign-in only opens the POS, not the admin.
 
@@ -229,6 +237,15 @@ When double opt-in is on, opting in triggers a confirmation email with a verific
 
 - **Enable Customer Preference Center** — When on, customers can manage their email and SMS preferences from a self-service page linked from their account dashboard. When off, that page and its supporting API return unavailable and the dashboard link is hidden. One-click unsubscribe links in your emails keep working either way — that escape hatch is required for compliance and isn't affected by this toggle.
 - **Collect Unsubscribe Reasons** — When on, the one-click unsubscribe page asks the customer for a brief reason before confirming: *I receive too many emails*, *The content isn't relevant to me*, *I never signed up for this*, *I'm no longer interested*, or *Other*. The reason a customer selects is recorded to the consent audit trail so you can review unsubscribe patterns over time.
+
+### Phone Verification by SMS
+
+**Let customers verify their phone by SMS** is **off** by default. Phone verification by text never worked before 1.9.2, because no code was sent. Turn it on if you want customers to confirm their number with a one-time code. Your SMS provider charges you for each code, so two settings keep the cost under control:
+
+- **Verification codes a day** — The most codes the store sends in a day to all customers together (100 by default). When it is reached, customers are asked to try again tomorrow and you get one email that day.
+- **Countries codes may be sent to** — Two-letter country codes separated by commas, such as `US, CA`. If you leave it empty, codes go only to your store's own country. Add every other country you want to reach.
+
+Codes go only to valid mobile numbers, and a code verifies only the number it was sent to.
 
 ### SMS Consent
 

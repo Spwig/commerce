@@ -56,6 +56,8 @@ Actions that change or export data run immediately; **Delete Selected** asks you
 | **Check International Shipping Readiness** | Shows a summary of which selected products have the customs data they need for international shipments. See below. |
 | **Delete Selected** | Moves the selected products to the recycle bin, after a confirmation prompt. |
 
+> **Opening exports safely:** Text in an exported CSV that starts with `=`, `+`, `-` or `@` gets an apostrophe in front of it, so a spreadsheet never runs it as a formula. You may see a leading `'` on such cells. Numbers, prices and dates are not changed.
+
 ## Export Customs Data (CSV)
 
 Use this when you need a customs declaration sheet to hand to a freight forwarder, courier, or customs broker — for example, before a large international shipment, or when setting up a new carrier that asks for HS codes and origin data up front.

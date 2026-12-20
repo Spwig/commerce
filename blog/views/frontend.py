@@ -14,14 +14,25 @@ from django.contrib.syndication.views import Feed
 from django.core.exceptions import ValidationError
 from django.core.paginator import Paginator
 from django.core.validators import validate_email
-from django.http import JsonResponse
+from django.http import Http404, JsonResponse
 from django.shortcuts import get_object_or_404, render
 from django.utils import timezone
 from django.utils.feedgenerator import Rss201rev2Feed
 from django.views.decorators.csrf import csrf_exempt
-from django.views.decorators.http import require_GET, require_POST
+from django.views.decorators.http import require_http_methods, require_POST
+from django_ratelimit.decorators import ratelimit
 
 from blog.models import BlogCategory, BlogPost, BlogSettings, BlogSubscriber, BlogTag
+from blog.subscription_limits import (
+    SUBSCRIBE_ANSWER,
+    SUBSCRIBE_RATE,
+    SUBSCRIBE_RATE_GROUP,
+    TOO_MANY_REQUESTS,
+    TOO_MANY_REQUESTS_TODAY,
+    is_plain_address,
+    queue_verification_email,
+    wait_before_subscribing,
+)
 from core.translation_utils import translate_storefront_context
 
 
@@ -232,9 +243,14 @@ def tag_posts(request, slug):
 
 @require_POST
 @csrf_exempt  # CSRF token will be handled via API
+@ratelimit(key="ip", rate=SUBSCRIBE_RATE, group=SUBSCRIBE_RATE_GROUP, method="POST", block=False)
 def subscribe(request):
     """
     Handle blog subscription.
+
+    Each visitor address (REMOTE_ADDR) may subscribe 5 times a minute, 20 an hour and 50 a day,
+    counted with the API. A verification email goes to one address at most once in 10
+    minutes and 3 times a day (see blog.subscription_limits).
 
     POST data:
     - email: Subscriber email (required)
@@ -242,6 +258,20 @@ def subscribe(request):
     - frequency: Notification frequency (optional, default from settings)
     """
     import json
+
+    if getattr(request, "limited", False):
+        return JsonResponse(
+            {"success": False, "error": TOO_MANY_REQUESTS},
+            status=429,
+            headers={"Retry-After": "60"},
+        )
+    wait = wait_before_subscribing(request)
+    if wait:
+        return JsonResponse(
+            {"success": False, "error": TOO_MANY_REQUESTS_TODAY},
+            status=429,
+            headers={"Retry-After": str(wait)},
+        )
 
     settings = BlogSettings.get_settings()
 
@@ -275,43 +305,25 @@ def subscribe(request):
         )
 
     # Check if already subscribed
-    existing = BlogSubscriber.objects.filter(email=email).first()
+    # One answer whatever the address's state, so the form doesn't tell anyone who subscribes
+    answer = JsonResponse({"success": True, "message": SUBSCRIBE_ANSWER})
+    if not is_plain_address(email):
+        # A quoted or look-alike spelling of an address: nothing is sent or stored
+        return answer
+
+    existing = BlogSubscriber.for_address(email)
     if existing:
         if existing.is_active and existing.verification_status == "verified":
-            return JsonResponse(
-                {"success": False, "error": "This email is already subscribed."}, status=400
-            )
+            pass  # Already subscribed
         elif existing.is_active and existing.verification_status == "pending":
-            from blog.tasks import send_blog_verification_email
-
-            send_blog_verification_email.delay(existing.pk)
-            return JsonResponse(
-                {
-                    "success": True,
-                    "message": "A verification email has been sent. Please check your inbox.",
-                }
-            )
+            if not existing.verification_email_blocked():
+                queue_verification_email(existing, renew=True)
         else:
-            # Resubscribe
-            existing.resubscribe()
-            if settings.require_double_opt_in:
-                import secrets
-
-                existing.verification_status = "pending"
-                existing.verification_token = secrets.token_urlsafe(32)
-                existing.save()
-                from blog.tasks import send_blog_verification_email
-
-                send_blog_verification_email.delay(existing.pk)
-                return JsonResponse(
-                    {
-                        "success": True,
-                        "message": "Please check your email to verify your subscription.",
-                    }
-                )
-            else:
-                existing.verify()
-                return JsonResponse({"success": True, "message": "You have been resubscribed!"})
+            # Someone who unsubscribed or bounced asks again. Whatever the double opt-in
+            # setting, nothing changes until they confirm the emailed link
+            if not existing.verification_email_blocked():
+                queue_verification_email(existing, renew=True)
+        return answer
 
     # Create new subscriber
     subscriber = BlogSubscriber.objects.create(
@@ -323,25 +335,29 @@ def subscribe(request):
     )
 
     if settings.require_double_opt_in:
-        from blog.tasks import send_blog_verification_email
-
-        send_blog_verification_email.delay(subscriber.pk)
-        return JsonResponse(
-            {"success": True, "message": "Please check your email to verify your subscription."}
-        )
+        queue_verification_email(subscriber)
     else:
-        subscriber.verify()
-        return JsonResponse({"success": True, "message": "You have been subscribed!"})
+        # A blocked address stays pending, unseen: the visitor gets the usual answer
+        if not subscriber.verification_email_blocked():
+            subscriber.verify()
+    return answer
 
 
-@require_GET
+@require_http_methods(["GET", "POST"])
 def verify_subscription(request, token):
-    """Verify email subscription via token."""
-    subscriber = get_object_or_404(
-        BlogSubscriber, verification_token=token, verification_status="pending"
-    )
+    """Verify an email subscription from the emailed link.
 
-    subscriber.verify()
+    GET shows a page with a button and changes nothing, so a mail scanner that opens the
+    link verifies no one; the button POSTs to verify.
+    """
+    subscriber = BlogSubscriber.awaiting_verification(token)
+    if subscriber is None:
+        raise Http404("Invalid or expired verification link")
+
+    if request.method == "GET":
+        return render(request, "blog/subscription_verify_confirm.html", {"token": token})
+
+    subscriber.confirm_verification_link(request)
 
     return render(
         request,
@@ -352,13 +368,18 @@ def verify_subscription(request, token):
     )
 
 
-@require_GET
+@require_http_methods(["GET", "POST"])
 def unsubscribe(request, token):
-    """Unsubscribe via one-click link."""
+    """Unsubscribe from the emailed link.
+
+    GET shows a page with a button and changes nothing, so a mail scanner that opens the
+    link, with or without the old ``?confirm=1``, unsubscribes no one; the button POSTs
+    (with the page's CSRF token) to unsubscribe.
+    """
     subscriber = get_object_or_404(BlogSubscriber, unsubscribe_token=token)
 
-    if request.GET.get("confirm") == "1":
-        reason = request.GET.get("reason", "")
+    if request.method == "POST":
+        reason = request.POST.get("reason", "").strip()[:1000]
         subscriber.unsubscribe(reason=reason)
         return render(
             request,

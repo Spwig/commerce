@@ -85,6 +85,27 @@ If the health check fails after the upgrade, the script **automatically rolls ba
 ./upgrade.sh --dry-run    # Check what would change without applying
 ```
 
+### After upgrading to 1.9.2
+
+Spwig 1.9.2 is a security release. After it is installed, work through this list. Commands run on the server, in the same way as `docker exec spwig_shop python manage.py maintenance on` below (on a store installed from source, use `docker compose exec web ./manage.py ...` from the store's folder).
+
+1. **Run `sync_ui_string_registry`** (`docker exec spwig_shop python manage.py sync_ui_string_registry`). It registers new storefront texts, such as the **Confirm subscription** page, so you can translate them under UI translations.
+2. **Run `find_suspect_guest_accounts`** and look at what it lists. See [Managing Customer Accounts](managing-customer-accounts).
+3. **If you sell licence keys, run `recount_license_activations` once.** See [License Key Management](license-key-management).
+4. **If you use Microsoft Entra ID for single sign-on, turn on "My identity provider only issues verified email addresses"** (single-tenant directory without guest users only), or staff sign-ins are refused. See [Admin Single Sign-On (SSO)](sso-overview).
+5. **If you use AI Shopping,** tick **Allow digital goods** for assistants that sell digital products, and enter spending limits in your store's currency. See [AI Shopping](ai-shopping).
+6. **Look at webhook addresses and remote backup destinations that point at your own network.** Webhooks must now use public HTTPS addresses. Backups and migrations to a private-network host need `SPWIG_BACKUP_ALLOW_PRIVATE_HOSTS=1` or `SPWIG_MIGRATION_ALLOW_PRIVATE_HOSTS=1` in your `.env` file. See [Webhooks](webhooks-overview), [Database Backups](database-backups) and [Migration Troubleshooting](migration-troubleshooting).
+
+**Stores installed from source with the shipped `docker-compose.yml`.** If your `.env` has no `SPWIG_SECRET_KEY`, the first start of 1.9.2 makes the store its own secret key (and an `EMAIL_ENCRYPTION_KEY`), keeps them in a new `secrets` volume, and moves your saved passwords and keys over to them. Staff and customers sign in again once, and links sent before the upgrade (such as password reset links) stop working. Spwig refuses to start on a key that was published with the software. If your store ran on that published key, a new key stops new forgeries, but it can't take back what someone who saw your database or a backup could already read. So you should also:
+
+- make new API keys at your payment, payout, shipping and other providers, enter them in the admin, and revoke the old ones; make a new client secret at your SSO identity provider too
+- if AI Shopping was on, ask your server administrator to run `docker compose exec web ./manage.py agentic_rotate_keys --overlap-days 0`
+- delete or lock away database dumps and Spwig backups made before 1.9.2, including copies on remote storage, because they contain the published key
+- if Celery containers from before the upgrade were still running during that first start, run `docker compose exec web ./manage.py rotate_secret_key --from-published` again; it is safe to repeat
+- if you later restore a backup made before 1.9.2, keep the store's current key, as described in [Database Backups](database-backups)
+
+If you go back to a version before 1.9.2, save the new keys into `.env` first, as the upgrading notes describe, and re-enter SSO client secrets and any email, SMS or social accounts saved since the upgrade. Stores installed with the Spwig installer and hosted stores aren't affected by the published key.
+
 ## The diagnostic tool
 
 Spwig includes a built-in diagnostic tool that checks your entire installation for issues:

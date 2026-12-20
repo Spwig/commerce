@@ -708,7 +708,7 @@ class HistoryManager {
         historyItem.className = 'history-item clickable';
         historyItem.innerHTML = `
                     <span class="history-icon">${this.getActionIcon(item.command)}</span>
-                    <span class="history-description">${item.description}</span>
+                    <span class="history-description">${this.escapeHtml(item.description)}</span>
                     <span class="history-count" title="Undo ${item.index} action${item.index > 1 ? 's' : ''}">${item.index}</span>
                     ${item.hasSnapshot ? '<span class="history-snapshot-indicator" title="Has state snapshot">💾</span>' : ''}
                 `;
@@ -750,7 +750,7 @@ class HistoryManager {
         const historyItem = document.createElement('div');
         historyItem.className = 'history-item';
         historyItem.innerHTML = `
-                    <span class="history-description">${item.description}</span>
+                    <span class="history-description">${this.escapeHtml(item.description)}</span>
                     ${item.hasSnapshot ? '<span class="history-snapshot-indicator" title="Has DOM snapshot">📸</span>' : ''}
                 `;
         historyItem.dataset.count = item.index;
@@ -786,7 +786,7 @@ class HistoryManager {
       entry.innerHTML = `
                 <div class="history-entry-marker"></div>
                 <div class="history-entry-content">
-                    <div class="history-entry-description">${item.description}</div>
+                    <div class="history-entry-description">${this.escapeHtml(item.description)}</div>
                     <div class="history-entry-time">${new Date(item.timestamp).toLocaleTimeString()}</div>
                 </div>
             `;
@@ -797,6 +797,19 @@ class HistoryManager {
 
       content.appendChild(entry);
     });
+  }
+
+  /**
+   * Escape text for HTML markup or a quoted attribute value
+   */
+  escapeHtml(value) {
+    if (value === null || value === undefined) return '';
+    return String(value)
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;')
+      .replace(/'/g, '&#39;');
   }
 
   /**

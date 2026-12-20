@@ -126,7 +126,7 @@
                 </div>
                 <div style="color: var(--body-quiet-color, #666);">
                     Size: <strong>${formatFileSize(file.size)}</strong> |
-                    Type: <strong>${file.type || 'Unknown'}</strong>
+                    Type: <strong>${escapeHtml(file.type || 'Unknown')}</strong>
                 </div>
             </div>
         `;

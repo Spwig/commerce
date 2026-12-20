@@ -1,24 +1,50 @@
 import json
 import logging
+from collections import defaultdict
 from functools import wraps
 from pathlib import Path
 
+from django.conf import settings
+from django.core.cache import cache
+from django.db import transaction
 from django.db.models import Max
 from django.http import JsonResponse
 from django.shortcuts import get_object_or_404
+from django.utils.cache import patch_cache_control, patch_vary_headers
 from django.utils.decorators import method_decorator
+from django.utils.html import escape, format_html
+from django.utils.translation import get_language
 from django.utils.translation import gettext_lazy as _
 from django.views import View
-from django.views.decorators.csrf import csrf_exempt
 from django.views.decorators.http import require_http_methods
+from django_ratelimit.decorators import ratelimit
 from drf_spectacular.utils import OpenApiParameter, OpenApiResponse, extend_schema
 
 from staff_roles.permissions import staff_has_category
 from visibility.models import RuleGroup, RuleGroupMember, VisibilityRule
 
+from . import public_cache
+from .decorators import require_json_body
+from .element_registry import is_known_element_type
 from .models import Element, Page, PageVersion
+from .services.publishing import (
+    page_has_unpublished_changes,
+    publish_page_changes,
+    refresh_page_draft,
+)
 
 logger = logging.getLogger(__name__)
+
+UNKNOWN_ELEMENT_TYPE = _("Unknown element type. Choose an element from the builder's list.")
+
+
+def _server_error(request, message, **fields):
+    """Log the exception being handled and answer 500 with ``message`` only.
+
+    The exception text and traceback go to the log, never to the response.
+    """
+    logger.exception("Page builder API error on %s %s", request.method, request.path)
+    return JsonResponse({**fields, "error": message}, status=500)
 
 
 def _parse_limit(request, default, maximum=50):
@@ -39,8 +65,14 @@ def _parse_limit(request, default, maximum=50):
 PICKER_CATEGORIES = ("content", "design", "marketing", "email")
 
 
-def staff_required_api(view_func=None, *, categories=("content", "design")):
-    """Require a staff role covering ``categories``: "view" to read, "full" to change."""
+def staff_required_api(view_func=None, *, categories=("content",)):
+    """Require a staff role covering ``categories``: "view" to read, "full" to change.
+
+    The default is the Content category, which the builder page itself needs:
+    publishing, reverting, page settings (status, sign-in, slug) and the
+    visibility rules a page uses are content decisions. Any one of several
+    categories is enough, so a wider default let design-only staff do them.
+    """
 
     def decorator(func):
         @wraps(func)
@@ -57,10 +89,13 @@ def staff_required_api(view_func=None, *, categories=("content", "design")):
     return decorator(view_func) if view_func is not None else decorator
 
 
-@method_decorator(csrf_exempt, name="dispatch")
 @method_decorator(staff_required_api, name="dispatch")
+@method_decorator(require_json_body, name="dispatch")
 class PageBuilderAPIView(View):
-    """Base API view for page builder operations"""
+    """Base API view for page builder operations.
+
+    Writes need the CSRF token and, for POST/PUT/PATCH, a JSON body.
+    """
 
     def get_json_data(self, request):
         """Helper to parse JSON data from request"""
@@ -70,7 +105,6 @@ class PageBuilderAPIView(View):
             return None
 
 
-@method_decorator(csrf_exempt, name="dispatch")
 @method_decorator(staff_required_api, name="dispatch")
 class ElementAPIView(PageBuilderAPIView):
     """API endpoints for managing section elements"""
@@ -90,6 +124,8 @@ class ElementAPIView(PageBuilderAPIView):
 
             if not element_type:
                 return JsonResponse({"error": _("element_type is required")}, status=400)
+            if not is_known_element_type(element_type):
+                return JsonResponse({"error": UNKNOWN_ELEMENT_TYPE}, status=400)
 
             # Need either page_id or parent_element_id
             if not page_id and not parent_element_id:
@@ -169,13 +205,9 @@ class ElementAPIView(PageBuilderAPIView):
                 }
             )
 
-        except Exception as e:
-            import traceback
-
-            print(f"ElementAPIView POST Error: {str(e)}")
-            print(f"Traceback: {traceback.format_exc()}")
-            print(f"Request data: {data}")
-            return JsonResponse({"error": str(e), "traceback": traceback.format_exc()}, status=500)
+        except Exception:
+            logger.exception("Could not create a page builder element")
+            return JsonResponse({"error": _("Could not create the element.")}, status=500)
 
     def get(self, request, element_id):
         """Get element data"""
@@ -203,8 +235,8 @@ class ElementAPIView(PageBuilderAPIView):
                 }
             )
 
-        except Exception as e:
-            return JsonResponse({"error": str(e)}, status=500)
+        except Exception:
+            return _server_error(request, _("Could not load the element."))
 
     def put(self, request, element_id):
         return self.patch(request, element_id)
@@ -214,24 +246,17 @@ class ElementAPIView(PageBuilderAPIView):
         data = self.get_json_data(request)
         if not data:
             return JsonResponse({"error": _("Invalid JSON data")}, status=400)
+        # An update never changes the type, but an unknown one is still refused.
+        if "element_type" in data and not is_known_element_type(data["element_type"]):
+            return JsonResponse({"error": UNKNOWN_ELEMENT_TYPE}, status=400)
 
         try:
             # Try to get the element
             try:
                 element = Element.objects.get(id=element_id)
             except Element.DoesNotExist:
-                # Log more details for debugging
-                all_elements = list(Element.objects.values_list("id", "element_type", "name"))
-                print(f"[ERROR] Element with id {element_id} not found")
-                print(f"Available elements in DB: {all_elements}")
-
-                # Return a more helpful error message
                 return JsonResponse(
-                    {
-                        "error": f"Element with id {element_id} not found. This usually means the element was not properly saved when created. Please refresh the page and try again.",
-                        "element_id": element_id,
-                        "available_ids": [e[0] for e in all_elements],
-                    },
+                    {"error": _("Element not found. Refresh the page and try again.")},
                     status=404,
                 )
 
@@ -276,8 +301,8 @@ class ElementAPIView(PageBuilderAPIView):
                 }
             )
 
-        except Exception as e:
-            return JsonResponse({"error": str(e)}, status=500)
+        except Exception:
+            return _server_error(request, _("Could not update the element."))
 
     def delete(self, request, element_id):
         """Delete an element"""
@@ -287,8 +312,8 @@ class ElementAPIView(PageBuilderAPIView):
 
             return JsonResponse({"success": True})
 
-        except Exception as e:
-            return JsonResponse({"error": str(e)}, status=500)
+        except Exception:
+            return _server_error(request, _("Could not delete the element."))
 
     def render_element_html(self, element, request=None):
         """Helper to render element HTML with wrapper"""
@@ -329,7 +354,7 @@ class ElementAPIView(PageBuilderAPIView):
 
             # Wrap the element HTML in the proper wrapper structure
             wrapped_html = f'''
-            <div class="element-wrapper" data-element-id="{element.id}" data-element-type="{element.element_type}">
+            <div class="element-wrapper" data-element-id="{element.id}" data-element-type="{escape(element.element_type)}">
                 <div class="element-controls">
                     <button class="control-btn edit-btn" data-action="edit-element" data-element-id="{element.id}">
                         <i class="fas fa-edit"></i>
@@ -345,16 +370,14 @@ class ElementAPIView(PageBuilderAPIView):
             '''
 
             return wrapped_html
-        except Exception as e:
-            return f'<div class="element-placeholder">Element: {element.element_type} (Error: {str(e)})</div>'
-
-
-# Section reordering removed - sections no longer exist
-# @csrf_exempt
-# @staff_required_api
-# @require_http_methods(["POST"])
-# def reorder_sections(request):
-#     pass
+        except Exception:
+            # The error text stays in the log; element_type is stored as sent, so escape it.
+            logger.exception("Could not render page builder element %s", element.pk)
+            return format_html(
+                '<div class="element-placeholder">{} ({})</div>',
+                _("This element could not be shown."),
+                element.element_type,
+            )
 
 
 @extend_schema(
@@ -373,12 +396,13 @@ class ElementAPIView(PageBuilderAPIView):
         200: OpenApiResponse(description=_("Elements reordered successfully")),
         401: OpenApiResponse(description=_("Authentication required")),
         403: OpenApiResponse(description=_("Staff access required")),
+        415: OpenApiResponse(description=_("Request body not sent as JSON")),
         500: OpenApiResponse(description=_("Server error")),
     },
 )
-@csrf_exempt
 @staff_required_api
 @require_http_methods(["POST"])
+@require_json_body
 def reorder_elements(request):
     """API endpoint to reorder elements within a section or container"""
     try:
@@ -388,11 +412,6 @@ def reorder_elements(request):
         # Check if this is also a parent change operation
         element_id = data.get("element_id")
         new_parent_id = data.get("new_parent_id")
-        new_parent_type = data.get("new_parent_type")
-
-        print(
-            f"Reorder request - Element: {element_id}, New parent: {new_parent_type} {new_parent_id}"
-        )
 
         # Handle parent change if specified - now always container to container
         if element_id and new_parent_id:
@@ -417,8 +436,8 @@ def reorder_elements(request):
 
         return JsonResponse({"success": True})
 
-    except Exception as e:
-        return JsonResponse({"error": str(e)}, status=500)
+    except Exception:
+        return _server_error(request, _("Could not reorder the elements."))
 
 
 @extend_schema(
@@ -473,8 +492,8 @@ def get_page_data(request, page_id):
             }
         )
 
-    except Exception as e:
-        return JsonResponse({"error": str(e)}, status=500)
+    except Exception:
+        return _server_error(request, _("Could not load the page."))
 
 
 def _get_dynamic_options_for_source(source_name):
@@ -575,8 +594,8 @@ def get_element_config(request, element_type):
         # Get the merged config data and inject dynamic options
         config_data = _inject_dynamic_options(element.config_data)
         return JsonResponse(config_data)
-    except Exception as e:
-        return JsonResponse({"error": str(e)}, status=500)
+    except Exception:
+        return _server_error(request, _("Could not load the element settings."))
 
 
 # ============================================================================
@@ -709,24 +728,28 @@ def get_page_settings_config(request, page_id):
 
         return JsonResponse({"success": True, "config": config, "page_data": page_data})
 
-    except Exception as e:
-        logger.error(f"Error fetching page settings config: {e}")
-        return JsonResponse({"success": False, "error": str(e)}, status=500)
+    except Exception:
+        return _server_error(request, _("Could not load the page settings."), success=False)
 
 
-@csrf_exempt
 @staff_required_api
 @require_http_methods(["PATCH", "PUT"])
+@require_json_body
 def update_page_settings(request, page_id):
     """
     Update page settings from the visual builder.
 
     Accepts partial updates - only fields provided will be updated.
     Handles both top-level page fields and nested page_design_config.
+    Changing the status to published publishes the current draft, as the
+    Publish button does.
     """
     try:
         data = json.loads(request.body)
+        if not isinstance(data, dict):
+            return JsonResponse({"success": False, "error": _("Invalid JSON data")}, status=400)
         page = get_object_or_404(Page, id=page_id)
+        publishing = data.get("status") == "published" and page_has_unpublished_changes(page)
 
         # Fields that map directly to Page model
         direct_fields = [
@@ -788,17 +811,21 @@ def update_page_settings(request, page_id):
                 page.translations = {}
             page.translations.update(data["translations"])
 
-        page.save()
+        with transaction.atomic():
+            page.save()
 
-        # Update draft version
-        draft = page.get_draft_version()
-        if draft:
-            draft.create_snapshot()
-        else:
-            page.create_draft_version(
-                user=request.user if request.user.is_authenticated else None,
-                description="Page settings updated",
-            )
+            # Publishing also brings the draft up to date first, so the published
+            # version, published_at and publish-history entry match these settings.
+            if publishing:
+                publish_page_changes(
+                    page, user=request.user, notes=str(_("Published from page settings"))
+                )
+            else:
+                refresh_page_draft(
+                    page,
+                    user=request.user if request.user.is_authenticated else None,
+                    description="Page settings updated",
+                )
 
         return JsonResponse(
             {"success": True, "page_id": page.id, "message": _("Page settings saved successfully")}
@@ -806,9 +833,23 @@ def update_page_settings(request, page_id):
 
     except json.JSONDecodeError:
         return JsonResponse({"success": False, "error": _("Invalid JSON data")}, status=400)
-    except Exception as e:
-        logger.error(f"Error updating page settings: {e}")
-        return JsonResponse({"success": False, "error": str(e)}, status=500)
+    except Exception:
+        return _server_error(request, _("Could not save the page settings."), success=False)
+
+
+def _optional_json_object(request):
+    """The request's JSON object: ``{}`` with no body, None when the body is not a JSON object."""
+    if not request.body:
+        return {}
+    try:
+        data = json.loads(request.body)
+    except (json.JSONDecodeError, UnicodeDecodeError):
+        return None
+    return data if isinstance(data, dict) else None
+
+
+def _not_a_json_object():
+    return JsonResponse({"error": _("Send a JSON object as the body, or no body.")}, status=400)
 
 
 # Versioning API endpoints
@@ -823,21 +864,30 @@ def update_page_settings(request, page_id):
     - description: Change description for this draft"""),
     responses={
         200: OpenApiResponse(description=_("Draft saved with version ID and number")),
+        400: OpenApiResponse(description=_("Body is not a JSON object, or a field is not text")),
         401: OpenApiResponse(description=_("Authentication required")),
         403: OpenApiResponse(description=_("Staff access required")),
         404: OpenApiResponse(description=_("Page not found")),
+        415: OpenApiResponse(description=_("Request body not sent as JSON")),
     },
 )
 @staff_required_api
 @require_http_methods(["POST"])
+@require_json_body(optional=True)
 def save_page_draft(request, page_id):
     """Save current page state as a draft version"""
     try:
         page = get_object_or_404(Page, id=page_id)
 
         # Get optional description from request
-        data = json.loads(request.body.decode("utf-8")) if request.body else {}
-        description = data.get("description", "Draft saved")
+        data = _optional_json_object(request)
+        if data is None:
+            return _not_a_json_object()
+        description = data.get("description") or "Draft saved"
+        if not isinstance(description, str):
+            return JsonResponse({"error": _("The draft description must be text.")}, status=400)
+        max_length = PageVersion._meta.get_field("change_description").max_length
+        description = description[:max_length]
 
         # Create a new draft version
         version = page.create_draft_version(user=request.user, description=description)
@@ -851,8 +901,8 @@ def save_page_draft(request, page_id):
             }
         )
 
-    except Exception as e:
-        return JsonResponse({"error": str(e)}, status=500)
+    except Exception:
+        return _server_error(request, _("Could not save the draft."))
 
 
 @extend_schema(
@@ -866,24 +916,31 @@ def save_page_draft(request, page_id):
     - notes: Publish notes for the history log"""),
     responses={
         200: OpenApiResponse(description=_("Page published with version details")),
+        400: OpenApiResponse(description=_("Body is not a JSON object, or a field is not text")),
         401: OpenApiResponse(description=_("Authentication required")),
         403: OpenApiResponse(description=_("Staff access required")),
         404: OpenApiResponse(description=_("Page not found")),
+        415: OpenApiResponse(description=_("Request body not sent as JSON")),
     },
 )
 @staff_required_api
 @require_http_methods(["POST"])
+@require_json_body(optional=True)
 def publish_page(request, page_id):
     """Publish the current draft of a page"""
     try:
         page = get_object_or_404(Page, id=page_id)
 
         # Get optional notes from request
-        data = json.loads(request.body.decode("utf-8")) if request.body else {}
-        notes = data.get("notes", "")
+        data = _optional_json_object(request)
+        if data is None:
+            return _not_a_json_object()
+        notes = data.get("notes") or ""
+        if not isinstance(notes, str):
+            return JsonResponse({"error": _("Publish notes must be text.")}, status=400)
 
-        # Publish the draft
-        published_version = page.publish_current_draft(user=request.user, notes=notes)
+        # Publish the page as it is now
+        published_version = publish_page_changes(page, user=request.user, notes=notes)
 
         return JsonResponse(
             {
@@ -895,8 +952,8 @@ def publish_page(request, page_id):
             }
         )
 
-    except Exception as e:
-        return JsonResponse({"error": str(e)}, status=500)
+    except Exception:
+        return _server_error(request, _("Could not publish the page."))
 
 
 @extend_schema(
@@ -942,12 +999,56 @@ def get_page_versions(request, page_id):
             }
         )
 
-    except Exception as e:
-        return JsonResponse({"error": str(e)}, status=500)
+    except Exception:
+        return _server_error(request, _("Could not load the page versions."))
+
+
+def _revert_message(version_id, report):
+    """Tell the merchant what a revert changed about who can see the page."""
+    parts = [f"Page reverted to version {version_id}."]
+    if report.hidden_rules_unrecovered:
+        parts.append(
+            _(
+                "%(count)d element(s) came back hidden because their visibility rules "
+                "could not be recovered: %(names)s. Check their rules, then show them again."
+            )
+            % {
+                "count": len(report.hidden_rules_unrecovered),
+                "names": ", ".join(report.hidden_rules_unrecovered),
+            }
+        )
+    if report.hidden_unknown_type:
+        parts.append(
+            _(
+                "%(count)d element(s) came back hidden because their element type is no "
+                "longer available: %(names)s."
+            )
+            % {
+                "count": len(report.hidden_unknown_type),
+                "names": ", ".join(report.hidden_unknown_type),
+            }
+        )
+    if report.rules_from_current_page:
+        parts.append(
+            _(
+                "This version is older than recorded visibility rules, so these elements "
+                "kept the rules they have now: %(names)s. Check that they still fit."
+            )
+            % {"names": ", ".join(report.rules_from_current_page)}
+        )
+    if report.sign_in_no_longer_required:
+        parts.append(
+            _(
+                "This version doesn't require customers to sign in, so the page is now "
+                "open to everyone. Turn sign-in back on in the page settings if you need it."
+            )
+        )
+    return " ".join(str(part) for part in parts)
 
 
 @staff_required_api
 @require_http_methods(["POST"])
+@require_json_body(optional=True)
 def revert_to_version(request, page_id, version_id):
     """Revert a page to a specific version"""
     try:
@@ -956,19 +1057,24 @@ def revert_to_version(request, page_id, version_id):
         # Revert to the specified version
         new_draft = page.revert_to_version(version_id=version_id, user=request.user)
 
+        report = new_draft.restore_report
         return JsonResponse(
             {
                 "success": True,
                 "new_draft_id": new_draft.id,
                 "new_draft_number": new_draft.version_number,
-                "message": f"Page reverted to version {version_id}",
+                "message": _revert_message(version_id, report),
+                "hidden_elements": report.hidden,
+                "hidden_unknown_type": report.hidden_unknown_type,
+                "rules_from_current_page": report.rules_from_current_page,
+                "sign_in_no_longer_required": report.sign_in_no_longer_required,
             }
         )
 
     except PageVersion.DoesNotExist:
         return JsonResponse({"error": "Version not found"}, status=404)
-    except Exception as e:
-        return JsonResponse({"error": str(e)}, status=500)
+    except Exception:
+        return _server_error(request, _("Could not restore that version."))
 
 
 @staff_required_api
@@ -991,8 +1097,8 @@ def preview_version(request, page_id, version_id):
             }
         )
 
-    except Exception as e:
-        return JsonResponse({"error": str(e)}, status=500)
+    except Exception:
+        return _server_error(request, _("Could not load that version."))
 
 
 @staff_required_api
@@ -1019,8 +1125,8 @@ def get_publish_history(request, page_id):
 
         return JsonResponse({"page_id": page.id, "page_title": page.title, "history": history})
 
-    except Exception as e:
-        return JsonResponse({"error": str(e)}, status=500)
+    except Exception:
+        return _server_error(request, _("Could not load the publish history."))
 
 
 # ============================================================================
@@ -1032,7 +1138,7 @@ def get_publish_history(request, page_id):
     tags=["Page Builder"],
     summary=_("Get published page by slug"),
     description=_(
-        "Get published page content by slug. Public endpoint for headless frontends. Only returns published pages. Includes SEO metadata and page elements."
+        "Get published page content by slug. Public endpoint for headless frontends. Only returns published pages. Includes SEO metadata and page elements. Element `content` (HTML and URLs) and `link` are written by the merchant: headless storefronts must treat them as untrusted and sanitise them before rendering."
     ),
     parameters=[
         OpenApiParameter(
@@ -1049,6 +1155,7 @@ def get_publish_history(request, page_id):
     },
 )
 @require_http_methods(["GET"])
+@ratelimit(key="ip", rate=lambda group, request: _public_page_rate(), block=False)
 def get_public_page(request, slug):
     """
     Get published page content by slug.
@@ -1058,6 +1165,8 @@ def get_public_page(request, slug):
 
     GET /api/page-builder/public/{slug}/
     """
+    if getattr(request, "limited", False):
+        return _too_many_requests()
     try:
         page = (
             Page.objects.filter(slug=slug, status="published")
@@ -1069,18 +1178,13 @@ def get_public_page(request, slug):
         if not page:
             return JsonResponse({"success": False, "error": _("Page not found")}, status=404)
 
-        # Check if page requires authentication
-        if page.requires_auth and not request.user.is_authenticated:
-            return JsonResponse(
-                {"success": False, "error": _("Authentication required")}, status=401
-            )
+        refusal = _public_page_refusal(page, request)
+        if refusal is not None:
+            return refusal
 
-        # Build elements tree
-        elements_data = []
-        for element in page.elements.filter(parent_element__isnull=True).order_by("order"):
-            elements_data.append(_build_element_tree(element))
+        elements_data, per_visitor = _visible_elements(page, request)
 
-        return JsonResponse(
+        response = JsonResponse(
             {
                 "success": True,
                 "data": {
@@ -1092,9 +1196,7 @@ def get_public_page(request, slug):
                         "meta_title": page.meta_title or page.title,
                         "meta_description": page.meta_description,
                         "meta_keywords": page.meta_keywords,
-                        "og_image": request.build_absolute_uri(page.og_image.url)
-                        if page.og_image
-                        else None,
+                        "og_image": _og_image_url(page, request),
                     },
                     "elements": elements_data,
                     "theme": {
@@ -1107,17 +1209,142 @@ def get_public_page(request, slug):
                 },
             }
         )
+        return _mark_per_visitor(response, per_visitor or page.requires_auth)
 
-    except Exception as e:
-        logger.error(f"Error fetching public page: {e}")
-        return JsonResponse({"success": False, "error": str(e)}, status=500)
+    except Exception:
+        logger.exception("Error fetching public page %s", slug)
+        return JsonResponse({"success": False, "error": _("Could not load the page.")}, status=500)
 
 
-def _build_element_tree(element):
-    """Recursively build element tree for public page response"""
-    children = []
-    for child in element.children.all().order_by("order"):
-        children.append(_build_element_tree(child))
+def _og_image_url(page, request):
+    """Absolute URL of the page's social-sharing image, or None.
+
+    ``og_image`` is a media-library asset, which has no ``.url``; reading it
+    made every page with a sharing image answer 500.
+    """
+    if not page.og_image:
+        return None
+    return request.build_absolute_uri(page.og_image.get_display_url())
+
+
+def _public_page_refusal(page, request):
+    """The response refusing ``page`` to this caller, or None when they may see it.
+
+    Every public page endpoint asks here before returning a page's content, so
+    they apply the same page-level rules as the storefront's PageView: only a
+    published page is served, and a page that requires sign-in is refused to an
+    anonymous caller (401), whether it was asked for by slug or as the default
+    page of its type.
+    """
+    if page.status != "published":
+        return JsonResponse({"success": False, "error": _("Page not found")}, status=404)
+    if page.requires_auth and not request.user.is_authenticated:
+        return JsonResponse({"success": False, "error": _("Authentication required")}, status=401)
+    return None
+
+
+def _public_page_rate():
+    """Requests a minute one address may make to the public page API.
+
+    As generous as product browsing: a headless storefront's server may fetch
+    pages for many visitors from one address.
+    """
+    return getattr(settings, "PUBLIC_PAGE_API_RATE", "600/m")
+
+
+def _too_many_requests():
+    response = JsonResponse(
+        {"success": False, "error": _("Too many requests. Please try again in a minute.")},
+        status=429,
+    )
+    response["Retry-After"] = "60"
+    return response
+
+
+def _visible_elements(page, request):
+    """The page's elements the requesting visitor may see, as a tree for the public API.
+
+    Returns ``(elements, per_visitor)``. ``per_visitor`` is True when any element
+    on the page has visibility rules, so the answer depends on who is asking.
+    A tree without rules is the same for everyone, so it is kept for a minute,
+    per page and language, until the page, its elements or their rules change
+    (page_builder.public_cache).
+    """
+    key = public_cache.cache_key(page.pk, get_language())
+    cached = cache.get(key)
+    if cached is not None:
+        return cached, False
+
+    elements, per_visitor = _build_visible_elements(page, request)
+    if not per_visitor:
+        cache.set(key, elements, public_cache.CACHE_SECONDS)
+    return elements, per_visitor
+
+
+def _build_visible_elements(page, request):
+    """Build the visible tree from one load of the page's active elements and rule groups.
+
+    Two queries for the whole page, whatever its size; only an element that has
+    visibility rules costs more, to evaluate them.
+    """
+    children = defaultdict(list)
+    for element in (
+        page.elements.filter(is_active=True)
+        .prefetch_related("visibility_rules")
+        .order_by("order", "id")
+    ):
+        children[element.parent_element_id].append(element)
+
+    state = {"per_visitor": False}
+    elements = []
+    for element in children[None]:
+        data = _build_element_tree(element, request, state, children)
+        if data is not None:
+            elements.append(data)
+    return elements, state["per_visitor"]
+
+
+def _visible_to(element, request, state):
+    """Whether the requesting visitor may see ``element``, by its visibility rules.
+
+    The storefront decides shell rules (market, language, currency, time) into the
+    cached page and defers per-visitor rules (signed in, membership, cart, device)
+    to the personalization pass. This API answers one visitor at a time and has no
+    such pass, so a deferred element is decided here, fully, for this visitor:
+    nothing is handed to the client to filter.
+    """
+    from visibility.service import HIDE, SHOW, is_fully_visible, resolve_visibility
+
+    if not element.is_active:
+        return False
+    # visibility_rules is prefetched: no query for an element without rules.
+    if not any(group.is_active for group in element.visibility_rules.all()):
+        return True
+    state["per_visitor"] = True
+    decision = resolve_visibility(element, request)
+    if decision == SHOW:
+        return True
+    if decision == HIDE:
+        return False
+    return is_fully_visible(element, request)
+
+
+def _build_element_tree(element, request, state, children):
+    """``element`` and its visible children for the public page response, or None if hidden.
+
+    ``children`` maps a parent's id to its active child elements, in order. A
+    hidden element is left out with everything inside it (an inactive one never
+    appears in ``children``, so neither do its descendants). Visibility rules
+    themselves are never returned.
+    """
+    if not _visible_to(element, request, state):
+        return None
+
+    visible_children = []
+    for child in children.get(element.id, ()):
+        data = _build_element_tree(child, request, state, children)
+        if data is not None:
+            visible_children.append(data)
 
     return {
         "id": element.id,
@@ -1125,12 +1352,46 @@ def _build_element_tree(element):
         "name": element.name,
         "content": element.content,
         "order": element.order,
-        "css_classes": element.css_classes,
-        "style_overrides": element.style_overrides,
-        "responsive_config": element.responsive_config,
-        "visibility_config": element.visibility_config,
-        "children": children if children else None,
+        "layout": {
+            "column_span": element.column_span,
+            "column_offset": element.column_offset,
+            "text_align": element.text_align,
+            "vertical_align": element.vertical_align,
+        },
+        "responsive_config": {
+            "show_on_mobile": element.show_on_mobile,
+            "show_on_tablet": element.show_on_tablet,
+            "show_on_desktop": element.show_on_desktop,
+        },
+        "link": _element_link(element),
+        "children": visible_children if visible_children else None,
     }
+
+
+def _element_link(element):
+    """The element's link, or None when it has none or its URL is not safe to follow.
+
+    The URL is merchant-entered; it goes through the same sanitizer as other
+    merchant content (tier C: http, https and relative URLs; no javascript: or
+    data:), so a headless storefront that renders it as-is links nowhere harmful.
+    """
+    if not element.link_url:
+        return None
+    from design.content_sanitizer import ContentSanitizer
+
+    url = ContentSanitizer(tier="C").sanitize_url(element.link_url)
+    if url is None:
+        return None
+    return {"url": url, "target": element.link_target}
+
+
+def _mark_per_visitor(response, per_visitor):
+    """Keep a visitor-specific answer (visibility rules, a sign-in-only page) out of
+    shared caches (a CDN, a proxy)."""
+    if per_visitor:
+        patch_cache_control(response, private=True, no_cache=True, no_store=True)
+        patch_vary_headers(response, ("Cookie",))
+    return response
 
 
 @extend_schema(
@@ -1144,6 +1405,7 @@ def _build_element_tree(element):
     },
 )
 @require_http_methods(["GET"])
+@ratelimit(key="ip", rate=lambda group, request: _public_page_rate(), block=False)
 def get_legal_pages(request):
     """
     Get all legal/policy pages.
@@ -1153,11 +1415,19 @@ def get_legal_pages(request):
 
     GET /api/page-builder/public/legal/
     """
+    if getattr(request, "limited", False):
+        return _too_many_requests()
     try:
         # Get common legal/info page types
         legal_page_types = ["about", "contact", "custom"]
 
-        pages = Page.objects.filter(status="published", page_type__in=legal_page_types).values(
+        published = Page.objects.filter(status="published")
+        if not request.user.is_authenticated:
+            # A sign-in-only page is not listed to anonymous callers, as it is not
+            # served to them either (see _public_page_refusal).
+            published = published.filter(requires_auth=False)
+
+        pages = published.filter(page_type__in=legal_page_types).values(
             "id", "title", "slug", "page_type", "meta_description"
         )
 
@@ -1181,7 +1451,7 @@ def get_legal_pages(request):
             "contact-us",
         ]
 
-        slug_pages = Page.objects.filter(status="published", slug__in=legal_slugs).values(
+        slug_pages = published.filter(slug__in=legal_slugs).values(
             "id", "title", "slug", "page_type", "meta_description"
         )
 
@@ -1198,16 +1468,18 @@ def get_legal_pages(request):
             {"success": True, "data": {"pages": unique_pages, "count": len(unique_pages)}}
         )
 
-    except Exception as e:
-        logger.error(f"Error fetching legal pages: {e}")
-        return JsonResponse({"success": False, "error": str(e)}, status=500)
+    except Exception:
+        logger.exception("Error fetching legal pages")
+        return JsonResponse(
+            {"success": False, "error": _("Could not load the legal pages.")}, status=500
+        )
 
 
 @extend_schema(
     tags=["Page Builder"],
     summary=_("Get default page by type"),
     description=_(
-        "Get the default page for a specific page type. Useful for headless frontends to get the configured home page, category page template, cart page, checkout page, etc. Returns the page marked as default for the type, or the first published page of that type."
+        "Get the default page for a specific page type. Useful for headless frontends to get the configured home page, category page template, cart page, checkout page, etc. Returns the page marked as default for the type, or the first published page of that type. Element `content` (HTML and URLs) and `link` are written by the merchant: headless storefronts must treat them as untrusted and sanitise them before rendering."
     ),
     parameters=[
         OpenApiParameter(
@@ -1226,6 +1498,7 @@ def get_legal_pages(request):
     },
 )
 @require_http_methods(["GET"])
+@ratelimit(key="ip", rate=lambda group, request: _public_page_rate(), block=False)
 def get_page_by_type(request, page_type):
     """
     Get the default page for a specific page type.
@@ -1235,6 +1508,8 @@ def get_page_by_type(request, page_type):
 
     GET /api/page-builder/public/type/{page_type}/
     """
+    if getattr(request, "limited", False):
+        return _too_many_requests()
     try:
         # Validate page type
         valid_types = [pt[0] for pt in Page.PAGE_TYPES]
@@ -1261,12 +1536,13 @@ def get_page_by_type(request, page_type):
                 {"success": False, "error": _("No page found for this type")}, status=404
             )
 
-        # Build elements tree
-        elements_data = []
-        for element in page.elements.filter(parent_element__isnull=True).order_by("order"):
-            elements_data.append(_build_element_tree(element))
+        refusal = _public_page_refusal(page, request)
+        if refusal is not None:
+            return refusal
 
-        return JsonResponse(
+        elements_data, per_visitor = _visible_elements(page, request)
+
+        response = JsonResponse(
             {
                 "success": True,
                 "data": {
@@ -1279,9 +1555,7 @@ def get_page_by_type(request, page_type):
                         "meta_title": page.meta_title or page.title,
                         "meta_description": page.meta_description,
                         "meta_keywords": page.meta_keywords,
-                        "og_image": request.build_absolute_uri(page.og_image.url)
-                        if page.og_image
-                        else None,
+                        "og_image": _og_image_url(page, request),
                     },
                     "elements": elements_data,
                     "theme": {
@@ -1293,10 +1567,11 @@ def get_page_by_type(request, page_type):
                 },
             }
         )
+        return _mark_per_visitor(response, per_visitor or page.requires_auth)
 
-    except Exception as e:
-        logger.error(f"Error fetching page by type: {e}")
-        return JsonResponse({"success": False, "error": str(e)}, status=500)
+    except Exception:
+        logger.exception("Error fetching page by type %s", page_type)
+        return JsonResponse({"success": False, "error": _("Could not load the page.")}, status=500)
 
 
 @extend_schema(
@@ -1377,9 +1652,8 @@ def get_visibility_rule_groups(request):
 
         return JsonResponse({"success": True, "rule_groups": data})
 
-    except Exception as e:
-        logger.error(f"Error fetching visibility rule groups: {e}")
-        return JsonResponse({"success": False, "error": str(e)}, status=500)
+    except Exception:
+        return _server_error(request, _("Could not load the visibility rules."), success=False)
 
 
 # ============================================================================
@@ -1387,7 +1661,6 @@ def get_visibility_rule_groups(request):
 # ============================================================================
 
 
-@method_decorator(csrf_exempt, name="dispatch")
 @method_decorator(staff_required_api, name="dispatch")
 class RuleGroupAPIView(PageBuilderAPIView):
     """API endpoints for managing rule groups"""
@@ -1415,9 +1688,8 @@ class RuleGroupAPIView(PageBuilderAPIView):
                     {"success": True, "groups": [self._build_group_data(g) for g in groups]}
                 )
 
-        except Exception as e:
-            logger.error(f"Error fetching rule groups: {e}")
-            return JsonResponse({"success": False, "error": str(e)}, status=500)
+        except Exception:
+            return _server_error(request, _("Could not load the rule groups."), success=False)
 
     def post(self, request):
         """Create a new rule group"""
@@ -1450,9 +1722,8 @@ class RuleGroupAPIView(PageBuilderAPIView):
 
             return JsonResponse({"success": True, "group": self._build_group_data(group)})
 
-        except Exception as e:
-            logger.error(f"Error creating rule group: {e}")
-            return JsonResponse({"error": str(e)}, status=500)
+        except Exception:
+            return _server_error(request, _("Could not create the rule group."))
 
     def put(self, request, group_id):
         """Update an existing rule group"""
@@ -1488,9 +1759,8 @@ class RuleGroupAPIView(PageBuilderAPIView):
 
             return JsonResponse({"success": True, "group": self._build_group_data(group)})
 
-        except Exception as e:
-            logger.error(f"Error updating rule group: {e}")
-            return JsonResponse({"error": str(e)}, status=500)
+        except Exception:
+            return _server_error(request, _("Could not update the rule group."))
 
     def delete(self, request, group_id):
         """Delete a rule group"""
@@ -1503,9 +1773,8 @@ class RuleGroupAPIView(PageBuilderAPIView):
                 {"success": True, "message": f'Rule group "{group_name}" deleted successfully'}
             )
 
-        except Exception as e:
-            logger.error(f"Error deleting rule group: {e}")
-            return JsonResponse({"error": str(e)}, status=500)
+        except Exception:
+            return _server_error(request, _("Could not delete the rule group."))
 
     def _build_group_data(self, group, include_rules=False):
         """Build group data dictionary"""
@@ -1552,9 +1821,9 @@ class RuleGroupAPIView(PageBuilderAPIView):
         return data
 
 
-@csrf_exempt
 @staff_required_api
 @require_http_methods(["PUT", "POST"])
+@require_json_body
 def save_rule_group_structure(request, group_id):
     """
     Save the full structure of a rule group including rules and nested groups.
@@ -1613,9 +1882,8 @@ def save_rule_group_structure(request, group_id):
             {"success": True, "message": f'Rule group "{group.name}" saved successfully'}
         )
 
-    except Exception as e:
-        logger.error(f"Error saving rule group structure: {e}")
-        return JsonResponse({"error": str(e)}, status=500)
+    except Exception:
+        return _server_error(request, _("Could not save the rule group."))
 
 
 def _save_nested_groups(parent_group, child_groups_data):
@@ -1685,7 +1953,6 @@ def _update_group_rules(group, rules_data):
             RuleGroupMember.objects.create(rule_group=group, rule_id=rule_id, order=idx)
 
 
-@method_decorator(csrf_exempt, name="dispatch")
 @method_decorator(staff_required_api, name="dispatch")
 class VisibilityRuleAPIView(PageBuilderAPIView):
     """API endpoints for managing individual visibility rules"""
@@ -1752,9 +2019,8 @@ class VisibilityRuleAPIView(PageBuilderAPIView):
                     {"success": True, "rules": [self._build_rule_data(r) for r in rules]}
                 )
 
-        except Exception as e:
-            logger.error(f"Error fetching visibility rules: {e}")
-            return JsonResponse({"success": False, "error": str(e)}, status=500)
+        except Exception:
+            return _server_error(request, _("Could not load the visibility rules."), success=False)
 
     def post(self, request):
         """Create a new visibility rule"""
@@ -1800,9 +2066,8 @@ class VisibilityRuleAPIView(PageBuilderAPIView):
 
             return JsonResponse({"success": True, "rule": self._build_rule_data(rule)})
 
-        except Exception as e:
-            logger.error(f"Error creating visibility rule: {e}")
-            return JsonResponse({"error": str(e)}, status=500)
+        except Exception:
+            return _server_error(request, _("Could not create the visibility rule."))
 
     def put(self, request, rule_id):
         """Update an existing visibility rule"""
@@ -1839,9 +2104,8 @@ class VisibilityRuleAPIView(PageBuilderAPIView):
 
             return JsonResponse({"success": True, "rule": self._build_rule_data(rule)})
 
-        except Exception as e:
-            logger.error(f"Error updating visibility rule: {e}")
-            return JsonResponse({"error": str(e)}, status=500)
+        except Exception:
+            return _server_error(request, _("Could not update the visibility rule."))
 
     def delete(self, request, rule_id):
         """Delete a visibility rule"""
@@ -1854,9 +2118,8 @@ class VisibilityRuleAPIView(PageBuilderAPIView):
                 {"success": True, "message": f'Rule "{rule_name}" deleted successfully'}
             )
 
-        except Exception as e:
-            logger.error(f"Error deleting visibility rule: {e}")
-            return JsonResponse({"error": str(e)}, status=500)
+        except Exception:
+            return _server_error(request, _("Could not delete the visibility rule."))
 
     def _build_rule_data(self, rule):
         """Build rule data dictionary"""
@@ -2070,9 +2333,8 @@ def get_rule_types_config(request):
             }
         )
 
-    except Exception as e:
-        logger.error(f"Error fetching rule types config: {e}")
-        return JsonResponse({"success": False, "error": str(e)}, status=500)
+    except Exception:
+        return _server_error(request, _("Could not load the rule types."), success=False)
 
 
 @extend_schema(
@@ -2101,7 +2363,6 @@ def get_rule_types_config(request):
         403: OpenApiResponse(description=_("Staff access required")),
     },
 )
-@csrf_exempt
 @staff_required_api(categories=PICKER_CATEGORIES)
 @require_http_methods(["GET"])
 def get_link_sources(request):
@@ -2268,7 +2529,6 @@ def get_link_sources(request):
     return JsonResponse(result)
 
 
-@csrf_exempt
 @staff_required_api(categories=PICKER_CATEGORIES)
 @require_http_methods(["GET"])
 def product_search(request):
@@ -2346,6 +2606,7 @@ def product_search(request):
 
 @staff_required_api
 @require_http_methods(["POST"])
+@require_json_body
 def capture_page_thumbnail(request, page_id):
     """Save a client-captured screenshot as the page preview thumbnail."""
     import base64
@@ -2385,14 +2646,18 @@ def capture_page_thumbnail(request, page_id):
 
         image_bytes = base64.b64decode(image_data)
 
-        # Guard against decompression bombs
-        Image.MAX_IMAGE_PIXELS = 25_000_000  # ~5000x5000
-
         img = Image.open(BytesIO(image_bytes))
 
         # Validate image format
         if img.format not in ("PNG", "JPEG", "WEBP", "GIF", "BMP"):
             return JsonResponse({"error": "Unsupported image format"}, status=400)
+
+        # Guard against decompression bombs from the header, before decoding. This
+        # image only: Pillow's MAX_IMAGE_PIXELS is process-wide, and lowering it here
+        # refused every later upload over 25 million pixels in the same worker.
+        width, height = img.size
+        if width * height > 25_000_000:  # ~5000x5000
+            return JsonResponse({"error": "Image dimensions too large"}, status=400)
 
         img.load()
 

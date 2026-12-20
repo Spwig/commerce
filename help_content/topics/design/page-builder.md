@@ -36,6 +36,8 @@ The Page Builder is a visual drag-and-drop editor for creating rich, responsive 
 
 ## The Builder Interface
 
+Opening the builder, saving and publishing pages need access to the **Content & Pages** category in the staff member's role; a role with only **Design** access can't open it, publish pages or change who can see an element.
+
 The builder has four main areas:
 
 | Area | Location | Purpose |
@@ -168,6 +170,10 @@ Rules can be combined with AND/OR logic for complex targeting.
 | **Custom CSS Styles** | Inline CSS for one-off overrides |
 | **Data Attributes** | Custom data-* attributes as key-value pairs |
 | **Z-Index** | Stacking order for overlapping elements |
+
+### Custom page scripts
+
+A page can carry its own JavaScript (the `custom_js` entry of the page's **Layout config** in **Pages**). It runs for every visitor of the page, including you, so only the store owner (a superuser account) can add, change or remove it. Changes to it by other staff are not saved, and a page created from a template or brought in by a store sync never brings a script with it. Code that loads libraries from public CDN hosts (jsdelivr, cdnjs or unpkg) is blocked by your store's content security policy: download the file and host it in the media library instead. Scripts load as files, and any that existed before 1.9.2 should be reviewed after upgrading.
 
 ## Publishing Workflow
 

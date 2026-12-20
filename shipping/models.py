@@ -143,6 +143,11 @@ class CountryWarehouseFallback(models.Model):
         return f"{self.country.country_code} → {self.warehouse.name} (priority {self.priority})"
 
 
+# What a carrier logo may be (checked by content; an SVG is stored sanitised):
+# logos are served from the store's own domain.
+CARRIER_LOGO_TYPES = ("image/svg+xml", "image/png", "image/webp", "image/jpeg")
+
+
 class CarrierPreset(models.Model):
     """
     Manual shipping carriers (DHL, FedEx, UPS, etc.)
@@ -1405,6 +1410,10 @@ class ShippingPromotion(models.Model):
         # If no zones specified, promotion applies to all addresses
         if not self.zones.exists():
             return True
+
+        # No address yet: it can't be shown to be in one of the zones
+        if not address:
+            return False
 
         # Check if address matches any of the zones
         return any(zone.matches_address(address) for zone in self.zones.all())

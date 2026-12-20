@@ -23,6 +23,12 @@ REVIEW_FIELDS = [
     "helpful_count",
     "images",
     "created_at",
+    # The author name the review was published with. Set before the first save,
+    # so ProductReview.save() keeps it instead of taking the name from the
+    # (possibly renamed) account. None means the source store had no snapshot,
+    # and one is then taken here, as for a new review.
+    "author_name_snapshot",
+    "author_handle_snapshot",
 ]
 
 

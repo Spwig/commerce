@@ -69,7 +69,9 @@ def should_capture(request):
     """Cheap pre-checks before doing any work."""
     if request.method != "GET":
         return False
-    path = request.path or "/"
+    # path_info: request.path also carries a market segment or deployment
+    # subpath (/nz/en/admin/, /shop/en/admin/), which the prefixes below miss.
+    path = request.path_info or "/"
     if any(path.startswith(p) for p in _SKIP_PREFIXES):
         return False
     # Localised prefixes (/en/admin, /fr/api) — strip one locale segment.

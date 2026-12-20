@@ -8,6 +8,7 @@ staleness turns into a safe refusal, never an accept.
 """
 
 import base64
+import hashlib
 
 import pytest
 from cryptography.hazmat.primitives import serialization
@@ -97,6 +98,7 @@ def _signed_request(priv, jwk, *, covered=("@method", "@authority", "@path"), pa
         path=req.path,
         query=req.query,
         headers=headers,
+        body=req.body,
     )
 
 
@@ -118,14 +120,19 @@ class TestRoundTrip:
         assert r.alg == rfc9421.ALG_ES256
 
     def test_covers_query_and_header(self):
+        # A covered content-digest must be the real digest of the body: the
+        # engine checks it, so a made-up value would now fail.
         priv, jwk = _ed25519_key()
+        body = b'{"line_items": [{"product_id": 1}]}'
+        digest = base64.b64encode(hashlib.sha256(body).digest()).decode("ascii")
         req = _signed_request(
             priv,
             jwk,
             covered=("@method", "@authority", "@path", "@query", "content-digest"),
             params={"created": 1_000_000},
             query="q=oil&page=2",
-            headers={"content-digest": "sha-256=:abc:"},
+            headers={"content-digest": f"sha-256=:{digest}:"},
+            body=body,
         )
         r = verify(
             req,

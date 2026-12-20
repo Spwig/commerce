@@ -65,6 +65,8 @@ Your staff log in to the POS using the same credentials they use for the Spwig a
 
 To check or grant access, go to **Settings > Staff Management**, open the staff member's account, and confirm they have the appropriate POS role assigned. No separate POS account is needed.
 
+> **Two-factor sign-in at the till:** if an account uses two-factor sign-in, the till asks for the code from the authenticator app after the password. A recovery code works too.
+
 ## Step 3: Register your first POS terminal
 
 A terminal represents a single register or device. You register it in the admin, then pair a physical device to it using a one-time pairing code.

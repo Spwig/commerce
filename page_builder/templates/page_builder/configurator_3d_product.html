@@ -1,5 +1,5 @@
 {% extends "page_builder/base.html" %}
-{% load i18n static merchant_trans %}
+{% load i18n static merchant_trans rich_text_tags script_json %}
 
 {% block title %}{{ product.name }} - {{ site_settings.site_name|default:'Shop' }}{% endblock %}
 
@@ -135,7 +135,7 @@
                     {% endif %}
                     <h1 class="configurator-3d-header__name">{{ product.name }}</h1>
                     {% if product.short_description %}
-                    <div class="configurator-3d-header__desc">{{ product.short_description|safe }}</div>
+                    <div class="configurator-3d-header__desc">{{ product.short_description|rich_text }}</div>
                     {% endif %}
                 </div>
 
@@ -243,7 +243,7 @@
 {% endblock %}
 
 {% block extra_scripts %}
-<script id="configurator-data" type="application/json">{{ configurator_json|safe }}</script>
+<script id="configurator-data" type="application/json">{{ configurator_json|script_json }}</script>
 <script src="{% static 'catalog/js/product_configurator.js' %}" defer></script>
 <script src="{% static 'catalog/js/configurator_3d_viewer.js' %}" defer></script>
 <script src="{% static 'catalog/js/configurator_3d_sheet.js' %}" defer></script>

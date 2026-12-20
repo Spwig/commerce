@@ -7,6 +7,7 @@ All endpoints require admin authentication.
 """
 
 from django.shortcuts import get_object_or_404
+from django.utils.html import format_html
 from django.utils.translation import gettext_lazy as _
 from drf_spectacular.utils import (
     OpenApiExample,
@@ -912,7 +913,6 @@ class ElementPreviewAPI(APIView):
         import logging
 
         from django.core.cache import cache
-        from django.template import TemplateDoesNotExist, TemplateSyntaxError
         from django.template.loader import get_template
 
         logger = logging.getLogger(__name__)
@@ -985,20 +985,14 @@ class ElementPreviewAPI(APIView):
                     Check that templatetags (element_tags) are loading properly.
                 </div>"""
 
-        except TemplateDoesNotExist as e:
-            logger.error(f"Template not found: {template_name} - {e}")
-            html = f'<div class="preview-error">Template not found: {template_name}</div>'
-        except TemplateSyntaxError as e:
-            logger.error(f"Template syntax error in {template_name}: {e}")
-            html = f'<div class="preview-error">Template syntax error: {str(e)}</div>'
-        except Exception as e:
-            import traceback
-
-            logger.exception(f"Error rendering preview for element {element.id}")
-            html = f"""<div class="preview-error">
-                Error rendering preview: {str(e)}
-                <pre style="font-size: 10px; margin-top: 8px;">{traceback.format_exc()}</pre>
-            </div>"""
+        except Exception:
+            # Missing template, syntax error or anything else: the details (which
+            # name the element type and server paths) go to the log only.
+            logger.exception("Error rendering preview for element %s", element.id)
+            html = format_html(
+                '<div class="preview-error">{}</div>',
+                _("The preview could not be shown. See the server log."),
+            )
 
         return Response({"html": html, "element_id": element.id})
 

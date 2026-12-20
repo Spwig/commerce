@@ -18,6 +18,9 @@ Scope, deliberately narrow (fail closed on anything outside it):
 - Algorithms: ``ed25519`` (OKP/Ed25519) and ``ecdsa-p256-sha256`` (EC/P-256),
   matching the two AgentKey policies. ``ecdsa-p256-sha256`` signatures are the
   JWS-style raw ``r || s`` (IEEE P1363), converted to DER for verification.
+- A covered ``content-digest`` header (RFC 9530) is checked against the request
+  body (``sha-256`` / ``sha-512``): signing the header proves nothing about the
+  body unless the header is also true of it.
 
 A verification bug here degrades to "the agent cannot authenticate" (a safe
 refusal), never to "a forged request is accepted" — every uncertain path
@@ -27,6 +30,8 @@ returns ``VerificationResult(ok=False, ...)``.
 from __future__ import annotations
 
 import base64
+import hashlib
+import hmac
 from collections.abc import Mapping
 from dataclasses import dataclass, field
 from datetime import UTC, datetime
@@ -61,6 +66,13 @@ class VerificationResult:
     covered: tuple[str, ...] = ()
     created: int | None = None
     tag: str = ""
+    # SHA-256 of the signature base. Two requests with the same base are the
+    # same signed request, whatever the signature bytes (ECDSA signatures are
+    # malleable), so the auth layer keys its replay check on this. Set whenever
+    # the signature itself verified, also when the request then fails a later
+    # check (a content-digest that doesn't match the body), so such a signature
+    # is marked as used all the same.
+    base_sha256: str = ""
 
     def __bool__(self) -> bool:  # allow `if result:`
         return self.ok
@@ -366,11 +378,21 @@ class SignatureRequest:
     path: str
     query: str  # without a leading '?'
     headers: Mapping[str, str] = field(default_factory=dict)  # lowercased name -> value
+    # The raw request body, for checking a covered content-digest. None means
+    # "not known", which fails such a check rather than passing it.
+    body: bytes | None = None
 
     @classmethod
     def from_django(cls, request) -> SignatureRequest:
+        from django.core.exceptions import RequestDataTooBig
+        from django.http.request import RawPostDataException
+
         host = request.get_host().lower()
         headers = {k.lower(): v for k, v in request.headers.items()}
+        try:
+            body = bytes(request.body)
+        except (RawPostDataException, RequestDataTooBig):
+            body = None  # already streamed, or over the upload limit
         return cls(
             method=request.method.upper(),
             scheme=request.scheme.lower(),
@@ -378,6 +400,7 @@ class SignatureRequest:
             path=request.path,
             query=request.META.get("QUERY_STRING", ""),
             headers=headers,
+            body=body,
         )
 
     def target_uri(self) -> str:
@@ -434,6 +457,43 @@ def build_signature_base(member: _SignatureInputMember, req: SignatureRequest) -
         lines.append(f"{_serialize_component_id(lname, {})}: {value}")
     lines.append(f'"@signature-params": {member.raw_value}')
     return "\n".join(lines).encode("ascii")
+
+
+# --------------------------------------------------------------------------- #
+# Content-Digest (RFC 9530).
+# --------------------------------------------------------------------------- #
+
+# The registered algorithms RFC 9530 marks secure. The others (md5, sha, crc32c,
+# adler, unixsum, ...) prove nothing against a forger, so they are ignored.
+_DIGEST_ALGORITHMS = {"sha-256": hashlib.sha256, "sha-512": hashlib.sha512}
+
+
+def content_digest_problem(header_value: str, body: bytes | None) -> str:
+    """
+    Check a Content-Digest header against the body; return "" if it holds, else why not.
+
+    Every secure digest in the header must match, and there must be at least
+    one. Raises SignatureError for a header that isn't a structured dictionary.
+    """
+    if body is None:
+        return "request body unavailable for content-digest check"
+    checked = 0
+    for alg, raw in _split_dictionary_members(header_value):
+        digest_fn = _DIGEST_ALGORITHMS.get(alg)
+        if digest_fn is None:
+            continue
+        p = _Parser(raw)
+        value = p.parse_byte_sequence()
+        p.parse_parameters()
+        p._skip_ows()
+        if not p.eof():
+            raise SignatureError("trailing data in content-digest member")
+        if not hmac.compare_digest(value, digest_fn(body).digest()):
+            return "content-digest does not match body"
+        checked += 1
+    if not checked:
+        return "content-digest has no sha-256 or sha-512 value"
+    return ""
 
 
 # --------------------------------------------------------------------------- #
@@ -502,8 +562,13 @@ def verify(
     ``require_created`` (default True) rejects any signature that omits the
     ``created`` parameter: without it there is no age to check, so an otherwise
     valid captured signature would be replayable indefinitely regardless of
-    ``max_age``. Freshness is a necessary — not sufficient — replay defence; a
-    nonce/seen-signature cache belongs in the auth layer on top of this.
+    ``max_age``. Freshness is a necessary — not sufficient — replay defence:
+    the auth layer refuses a state-changing request whose ``base_sha256`` it
+    has already seen (``agentic.identity.authentication``).
+
+    When ``content-digest`` is a covered component, the header must also match
+    ``req.body`` (RFC 9530 sha-256/sha-512); otherwise the signature would vouch
+    for a body it never saw.
     """
     try:
         sig_input_hdr = req.headers.get("signature-input")
@@ -564,6 +629,14 @@ def verify(
         if not _raw_verify(public_key, alg, sigs[label], base):
             return VerificationResult(False, "bad signature")
 
+        base_sha256 = hashlib.sha256(base).hexdigest()
+        if "content-digest" in covered:
+            problem = content_digest_problem(req.headers["content-digest"], req.body)
+            if problem:
+                return VerificationResult(
+                    False, problem, keyid=keyid, alg=alg, covered=covered, base_sha256=base_sha256
+                )
+
         return VerificationResult(
             True,
             "",
@@ -572,6 +645,7 @@ def verify(
             covered=covered,
             created=created,
             tag=str(params.get("tag", "")),
+            base_sha256=base_sha256,
         )
     except SignatureError as exc:
         return VerificationResult(False, f"malformed signature: {exc}")

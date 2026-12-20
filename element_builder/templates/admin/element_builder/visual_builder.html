@@ -1,5 +1,5 @@
 {% extends "admin/base_site.html" %}
-{% load i18n static %}
+{% load i18n static script_json %}
 
 {% block title %}{{ title }} | {{ site_settings.site_name }} | Spwig{% endblock %}
 
@@ -418,12 +418,12 @@
 <script type="application/json" id="element-builder-config">
 {
     "customElementId": {{ element.pk }},
-    "elementTree": {{ element_tree_json|safe }},
-    "bindings": {{ bindings_json|safe }},
+    "elementTree": {{ element_tree_json|script_json }},
+    "bindings": {{ bindings_json|script_json }},
     "targetModel": "{{ element.target_model|default:'' }}",
-    "allBindableModels": {{ all_bindable_models_json|safe }},
-    "modelFields": {{ model_fields_json|safe }},
-    "thumbnailPresets": {{ thumbnail_presets|safe }},
+    "allBindableModels": {{ all_bindable_models_json|script_json }},
+    "modelFields": {{ model_fields_json|script_json }},
+    "thumbnailPresets": {{ thumbnail_presets|script_json }},
     "searchItemsUrl": "{% url 'admin:element_builder_search_items' %}",
     "apiBaseUrl": "/api/element-builder",
     "elementConfigUrl": "/api/element-builder/element-config/",

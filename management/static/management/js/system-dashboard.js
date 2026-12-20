@@ -303,7 +303,7 @@
         "<span class='check-status'>" +
         (ok ? '✓' : '✗') +
         '</span>' +
-        (r.error ? "<span class='check-error'>" + r.error + '</span>' : '') +
+        (r.error ? "<span class='check-error'>" + AdminUtils.escapeHtml(r.error) + '</span>' : '') +
         '</div>';
     }
     addCheck('database', 'fa-database', config.labelDatabase || 'Database');
@@ -326,10 +326,12 @@
           ? "<span class='check-detail'>" +
             (config.labelDaysRemaining || 'Days remaining') +
             ': ' +
-            ssl.days_remaining +
+            AdminUtils.escapeHtml(ssl.days_remaining) +
             '</span>'
           : '') +
-        (ssl.error ? "<span class='check-error'>" + ssl.error + '</span>' : '') +
+        (ssl.error
+          ? "<span class='check-error'>" + AdminUtils.escapeHtml(ssl.error) + '</span>'
+          : '') +
         '</div>';
     }
     if (results.disk) {
@@ -347,11 +349,11 @@
         (diskWarning ? '⚠' : '✓') +
         '</span>' +
         "<span class='check-detail'>" +
-        disk.percent +
+        AdminUtils.escapeHtml(disk.percent) +
         '% ' +
         (config.labelUsed || 'used') +
         ' (' +
-        disk.free_display +
+        AdminUtils.escapeHtml(disk.free_display) +
         ' ' +
         (config.labelFree || 'free') +
         ')</span>' +

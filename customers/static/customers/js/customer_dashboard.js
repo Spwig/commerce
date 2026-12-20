@@ -324,17 +324,17 @@
       const typeClass = 'insight-' + insight.type;
       html +=
         '<div class="insight-card ' +
-        typeClass +
+        AdminUtils.escapeHtml(typeClass) +
         '">' +
         '<div class="insight-icon"><i class="' +
-        insight.icon +
+        AdminUtils.escapeHtml(insight.icon) +
         '"></i></div>' +
         '<div class="insight-content">' +
         '<h4>' +
-        insight.title +
+        AdminUtils.escapeHtml(insight.title) +
         '</h4>' +
         '<p>' +
-        insight.description +
+        AdminUtils.escapeHtml(insight.description) +
         '</p>' +
         '</div>' +
         '</div>';
@@ -362,17 +362,17 @@
       const typeClass = 'insight-' + insight.type;
       html +=
         '<div class="insight-card ' +
-        typeClass +
+        AdminUtils.escapeHtml(typeClass) +
         '">' +
         '<div class="insight-icon"><i class="' +
-        insight.icon +
+        AdminUtils.escapeHtml(insight.icon) +
         '"></i></div>' +
         '<div class="insight-content">' +
         '<h4>' +
-        insight.title +
+        AdminUtils.escapeHtml(insight.title) +
         '</h4>' +
         '<p>' +
-        insight.description +
+        AdminUtils.escapeHtml(insight.description) +
         '</p>' +
         '</div>' +
         '</div>';
@@ -756,7 +756,7 @@
     html += '</tr></thead><tbody>';
 
     heatmapData.cohorts.forEach(function (cohort, rowIndex) {
-      html += '<tr><td class="cohort-label">' + cohort + '</td>';
+      html += '<tr><td class="cohort-label">' + AdminUtils.escapeHtml(cohort) + '</td>';
 
       heatmapData.data[rowIndex].forEach(function (value) {
         if (value !== null) {
@@ -828,17 +828,17 @@
       const typeClass = 'insight-' + insight.type;
       html +=
         '<div class="insight-card ' +
-        typeClass +
+        AdminUtils.escapeHtml(typeClass) +
         '">' +
         '<div class="insight-icon"><i class="' +
-        insight.icon +
+        AdminUtils.escapeHtml(insight.icon) +
         '"></i></div>' +
         '<div class="insight-content">' +
         '<h4>' +
-        insight.title +
+        AdminUtils.escapeHtml(insight.title) +
         '</h4>' +
         '<p>' +
-        insight.description +
+        AdminUtils.escapeHtml(insight.description) +
         '</p>' +
         '</div>' +
         '</div>';

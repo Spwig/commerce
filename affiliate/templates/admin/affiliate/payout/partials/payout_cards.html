@@ -58,6 +58,12 @@
                     </span>
                 {% endif %}
 
+                {% if payout.held_for_review %}
+                    <span class="list-row-card-badge list-row-card-badge-warning">
+                        <i class="fas fa-exclamation-triangle"></i> {% trans "Needs checking with provider" %}
+                    </span>
+                {% endif %}
+
                 {# Method Badge #}
                 <span class="list-row-card-badge">
                     {% if payout.method == 'paypal' or payout.method == 'PayPal' %}

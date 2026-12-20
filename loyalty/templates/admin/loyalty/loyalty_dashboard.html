@@ -1,5 +1,5 @@
 {% extends "admin/base_site.html" %}
-{% load i18n static %}
+{% load i18n static script_json %}
 
 {% block title %}{% trans "Loyalty Dashboard" %} | {{ site_settings.site_name }} | Spwig{% endblock %}
 
@@ -445,9 +445,9 @@
 
 <script type="application/json" id="loyalty-dashboard-data">
 {
-    "enrollmentData": {{ enrollment_data_json|safe }},
-    "pointsTrendData": {{ points_trend_json|safe }},
-    "tierDistributionData": {{ tier_distribution_json|safe }},
+    "enrollmentData": {{ enrollment_data_json|script_json }},
+    "pointsTrendData": {{ points_trend_json|script_json }},
+    "tierDistributionData": {{ tier_distribution_json|script_json }},
     "translations": {
         "newMembers": "{% trans 'New Members' %}",
         "earned": "{% trans 'Earned' %}",

@@ -420,10 +420,10 @@
     row.className = 'cf-choice-row';
     row.innerHTML =
       '<input type="text" class="choice-value" placeholder="Value" value="' +
-      (value || '') +
+      AdminUtils.escapeHtml(value || '') +
       '">' +
       '<input type="text" class="choice-label" placeholder="Label" value="' +
-      (label || '') +
+      AdminUtils.escapeHtml(label || '') +
       '">' +
       '<button type="button" class="cf-btn-remove-choice" title="Remove"><i class="fas fa-times"></i></button>';
     row.querySelector('.cf-btn-remove-choice').addEventListener('click', function () {

@@ -14,6 +14,7 @@ from rest_framework.permissions import AllowAny
 from rest_framework.response import Response
 
 from core.api.throttling import POSAuthThrottle
+from core.services.sign_in_limits import record_failed_sign_in, sign_in_blocked, sign_in_name
 from pos_api.permissions import IsStaffUser
 
 
@@ -41,14 +42,27 @@ def _user_has_pos_access(user):
                     "format": "uuid",
                     "description": "UUID of the POS terminal (optional)",
                 },
+                "code": {
+                    "type": "string",
+                    "description": (
+                        "Code from the authenticator app, or a recovery code. Required for "
+                        "accounts with two-factor sign-in."
+                    ),
+                },
             },
             "required": ["email", "password"],
         }
     },
     responses={
         200: OpenApiResponse(description=_("Login successful, returns tokens and terminal config")),
-        401: OpenApiResponse(description=_("Invalid credentials")),
-        403: OpenApiResponse(description=_("User is not a staff member")),
+        401: OpenApiResponse(description=_("Invalid credentials, or an incorrect code")),
+        403: OpenApiResponse(
+            description=_(
+                "User is not a staff member, has no POS access, or uses two-factor sign-in "
+                "and sent no code (error code MFA_REQUIRED)"
+            )
+        ),
+        429: OpenApiResponse(description=_("Too many code attempts for this account")),
     },
     tags=["POS - Authentication"],
 )
@@ -76,6 +90,14 @@ def pos_login(request):
             status=status.HTTP_400_BAD_REQUEST,
         )
 
+    name = sign_in_name(request.data, "email")
+    if sign_in_blocked(request, name):
+        return _pos_error(
+            "TOO_MANY_ATTEMPTS",
+            _("Too many attempts. Please wait a few minutes and try again."),
+            status.HTTP_429_TOO_MANY_REQUESTS,
+        )
+
     # Try to authenticate — first as username, then look up by email
     user = authenticate(request, username=email, password=password)
     if user is None:
@@ -95,6 +117,7 @@ def pos_login(request):
             user = authenticate(request, username=user_obj.username, password=password)
 
     if user is None:
+        record_failed_sign_in(request, name)
         return Response(
             {
                 "success": False,
@@ -126,6 +149,11 @@ def pos_login(request):
             },
             status=status.HTTP_403_FORBIDDEN,
         )
+
+    # A password alone never signs in an account with two-factor sign-in, here as everywhere else
+    refusal = refuse_without_second_factor(request, user)
+    if refusal is not None:
+        return refusal
 
     # Resolve and authorize the terminal (if provided) BEFORE issuing any tokens, so a
     # malformed UUID or an unauthorized user never leaves valid tokens persisted.
@@ -226,6 +254,47 @@ def pos_login(request):
     )
 
 
+def _pos_error(code, message, http_status):
+    return Response(
+        {"success": False, "error": {"code": code, "message": message}}, status=http_status
+    )
+
+
+def refuse_without_second_factor(request, user):
+    """Ask staff with two-factor sign-in for their code at the till too.
+
+    Returns the refusal, or None when the user has no second factor or sent a valid code.
+    """
+    from accounts.services.headless_login import get_authenticate_form_class
+    from core.services.mfa_session import mfa_code_attempts_exhausted, user_has_mfa
+
+    if not user_has_mfa(user):
+        return None
+    code = str(request.data.get("code") or "").strip()
+    if not code:
+        return _pos_error(
+            "MFA_REQUIRED",
+            _("This account uses two-factor sign-in. Enter the code from your authenticator app."),
+            status.HTTP_403_FORBIDDEN,
+        )
+    too_many = _pos_error(
+        "TOO_MANY_ATTEMPTS",
+        _("Too many attempts. Please wait a few minutes and try again."),
+        status.HTTP_429_TOO_MANY_REQUESTS,
+    )
+    if mfa_code_attempts_exhausted(request._request, user):
+        return too_many
+    form = get_authenticate_form_class()(user=user, data={"code": code})
+    if not form.is_valid():
+        if form.has_error("code", code="too_many_login_attempts"):
+            return too_many
+        return _pos_error("INVALID_CODE", _("Incorrect code."), status.HTTP_401_UNAUTHORIZED)
+    # Not form.save(): that would mark this browser's session as having finished 2FA, and
+    # whoever signs in to the admin in the same browser next would skip their own code
+    form.authenticator.record_usage()
+    return None
+
+
 @extend_schema(
     summary=_("Refresh POS access token"),
     description=_("Exchange a refresh token for a new access token."),
@@ -262,10 +331,13 @@ def pos_refresh_token(request):
     from admin_api.models import MobileAuthToken
 
     try:
+        # Only a till's own refresh token: one from the mobile app would mint access tokens
+        # that the admin API accepts, past the app's own refresh rules
         token_obj = MobileAuthToken.objects.get(
             token=refresh_token,
             token_type="refresh",
             is_revoked=False,
+            device_id__startswith=MobileAuthToken.POS_DEVICE_PREFIX,
         )
         if token_obj.is_expired:
             raise ValueError("Expired")

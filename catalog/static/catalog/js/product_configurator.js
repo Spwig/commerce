@@ -796,11 +796,15 @@ document.addEventListener('DOMContentLoaded', function () {
     return el ? el.value : '';
   }
 
+  // Escapes quotes too, so it is safe inside attribute values.
   function escapeHtml(str) {
     if (!str) return '';
-    const div = document.createElement('div');
-    div.textContent = String(str);
-    return div.innerHTML;
+    return String(str)
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;')
+      .replace(/'/g, '&#39;');
   }
 
   function scrollToWizard() {

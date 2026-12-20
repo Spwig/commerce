@@ -1,5 +1,5 @@
 {% extends "affiliate/base.html" %}
-{% load static i18n humanize %}
+{% load static i18n humanize script_json %}
 
 {% block title %}{% trans "Affiliate Dashboard" context "dashboard" %}{% endblock %}
 
@@ -228,9 +228,9 @@
 
 {% if has_chart_data %}
 <script type="application/json" id="affiliate-chart-data">{
-    "labels": {{ chart_labels|safe }},
-    "clicks": {{ chart_clicks|safe }},
-    "revenue": {{ chart_revenue|safe }},
+    "labels": {{ chart_labels|script_json }},
+    "clicks": {{ chart_clicks|script_json }},
+    "revenue": {{ chart_revenue|script_json }},
     "clicksLabel": "{% trans 'Clicks' context 'chart' %}",
     "revenueLabel": "{% trans 'Earnings ($)' context 'chart' %}"
 }</script>

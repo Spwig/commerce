@@ -5,7 +5,22 @@ Implements comprehensive rate limiting to prevent abuse of public endpoints.
 """
 
 from rest_framework.permissions import SAFE_METHODS
-from rest_framework.throttling import AnonRateThrottle, UserRateThrottle
+from rest_framework.throttling import AnonRateThrottle, SimpleRateThrottle, UserRateThrottle
+
+from core.client_ip import client_ip
+
+
+class ClientIPThrottleMixin:
+    """
+    Count a throttle per visitor address from core.client_ip, never per X-Forwarded-For.
+
+    REST_FRAMEWORK["NUM_PROXIES"] = 0 already makes DRF's own get_ident() return REMOTE_ADDR.
+    Throttles that guard sign-in and code guessing say so themselves, so that a later change to
+    that setting can't hand every made-up header a fresh allowance again.
+    """
+
+    def get_ident(self, request):
+        return client_ip(request) or ""
 
 
 class BurstRateThrottle(AnonRateThrottle):
@@ -121,7 +136,7 @@ class PublicWriteThrottle(AnonRateThrottle):
     scope = "public_write"
 
 
-class VoucherValidationThrottle(UserRateThrottle):
+class VoucherValidationThrottle(ClientIPThrottleMixin, UserRateThrottle):
     """
     Very strict rate limiting for voucher validation.
     Prevents brute-force enumeration of valid voucher codes.
@@ -131,7 +146,7 @@ class VoucherValidationThrottle(UserRateThrottle):
     scope = "voucher_validation"
 
 
-class GiftCardBalanceAnonThrottle(AnonRateThrottle):
+class GiftCardBalanceAnonThrottle(ClientIPThrottleMixin, AnonRateThrottle):
     """
     Strict rate limiting for anonymous gift card balance checks.
 
@@ -147,7 +162,7 @@ class GiftCardBalanceAnonThrottle(AnonRateThrottle):
     scope = "gift_card_balance_anon"
 
 
-class GiftCardBalanceUserThrottle(UserRateThrottle):
+class GiftCardBalanceUserThrottle(ClientIPThrottleMixin, UserRateThrottle):
     """
     Rate limiting for authenticated gift card balance checks.
 
@@ -234,7 +249,7 @@ class MarketplaceStatusThrottle(AnonRateThrottle):
     scope = "marketplace_status"
 
 
-class POSAuthThrottle(AnonRateThrottle):
+class POSAuthThrottle(ClientIPThrottleMixin, AnonRateThrottle):
     """
     Rate limiting for POS login attempts.
     Prevents brute-force password attacks on POS terminals.
@@ -243,13 +258,17 @@ class POSAuthThrottle(AnonRateThrottle):
     scope = "pos_auth"
 
 
-class POSPINThrottle(UserRateThrottle):
+class POSPINThrottle(ClientIPThrottleMixin, UserRateThrottle):
     """
     Rate limiting for POS PIN verification attempts.
     Prevents brute-force of 4-6 digit manager/cashier PINs.
     """
 
     scope = "pos_pin"
+
+
+# Wrong PINs are also limited per hour, counting only wrong ones: see pos_api.pin_limits
+PIN_THROTTLES = [POSPINThrottle]
 
 
 class HostingWebhookThrottle(AnonRateThrottle):
@@ -284,3 +303,47 @@ class AgenticPaymentThrottle(AnonRateThrottle):
     """
 
     scope = "agentic_checkout_pay"
+
+
+class RemoteAddrRateThrottle(ClientIPThrottleMixin, SimpleRateThrottle):
+    """
+    Counts every request, signed in or not, per visitor address (core.client_ip).
+
+    The address is the one ClientIPMiddleware worked out, never X-Forwarded-For,
+    which whoever sends the request writes, so a caller could otherwise start a
+    fresh count with every request.
+    """
+
+    def get_cache_key(self, request, view):
+        return self.cache_format % {
+            "scope": self.scope,
+            "ident": self.get_ident(request),
+        }
+
+
+class LicenseCheckBurstThrottle(RemoteAddrRateThrottle):
+    """Per-minute limit on checking a licence key (validate, info).
+
+    Higher than activation: an office of many seats behind one address checks
+    its keys at the start of the day.
+    """
+
+    scope = "license_check_burst"
+
+
+class LicenseCheckSustainedThrottle(RemoteAddrRateThrottle):
+    """Per-hour limit on checking a licence key; slows guessing keys."""
+
+    scope = "license_check_sustained"
+
+
+class LicenseDeviceBurstThrottle(RemoteAddrRateThrottle):
+    """Per-minute limit on activating and deactivating a licence key on a device."""
+
+    scope = "license_device_burst"
+
+
+class LicenseDeviceSustainedThrottle(RemoteAddrRateThrottle):
+    """Per-hour limit on activating and deactivating a licence key on a device."""
+
+    scope = "license_device_sustained"

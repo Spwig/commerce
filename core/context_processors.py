@@ -346,6 +346,7 @@ def license_status(request):
         return {"license_status": None}
 
     try:
+        from core.hosted_account_status import hosted_account_url
         from core.license import get_license_manager
         from core.license_grace import get_grace_period_status
 
@@ -386,6 +387,12 @@ def license_status(request):
                     and license_manager.get_account_status()
                     in ("suspended", "read_only", "cancelled")
                 ),
+                # Where the account-status banners send a hosted merchant (on HQ)
+                "hosting_urls": {
+                    "detail": hosted_account_url("hosting_detail"),
+                    "reactivate": hosted_account_url("hosting_reactivate"),
+                    "update_payment": hosted_account_url("hosting_update_payment"),
+                },
             },
             "is_community_edition": is_community,
             "hosted_services": _hosted_services_context(is_community),

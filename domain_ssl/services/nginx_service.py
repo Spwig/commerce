@@ -9,10 +9,52 @@ container picks them up on reload.
 import logging
 import os
 
+from core.nginx_media import SNIPPET_INCLUDE, write_snippet
+
 logger = logging.getLogger(__name__)
 
 # Path inside the shop/celery container where nginx conf.d is mounted
 NGINX_CONF_DIR = os.environ.get("NGINX_CONF_DIR", "/app/nginx_conf")
+
+# Uploads: Spwig's rules for them (nosniff, nothing runs script, never the old
+# signing-key folder) are in the snippet, written beside these configs and
+# rewritten on every start and upgrade (core/nginx_media.py).
+MEDIA_LOCATION = f"""    location /media/ {{
+        alias /var/www/media/;
+        expires 30d;
+        add_header Cache-Control "public";
+        access_log off;
+        {SNIPPET_INCLUDE}
+    }}"""
+
+
+def _visitor_address_headers(comment=False):
+    """
+    The proxy_set_header lines that tell the store who the visitor is, and nothing else.
+
+    The store believes only X-Real-IP (core/client_ip.py), so every other header that claims
+    an address is dropped. Behind Cloudflare (settings.BEHIND_CLOUDFLARE) its CF-Connecting-IP
+    is passed on: the store believes it only for requests from Cloudflare's addresses.
+    """
+    from django.conf import settings
+
+    cf_connecting_ip = "$http_cf_connecting_ip" if settings.BEHIND_CLOUDFLARE else '""'
+    lines = []
+    if comment:
+        lines += [
+            "# The store believes only X-Real-IP (core/client_ip.py), so no other header that",
+            "# claims an address is passed on; CF-Connecting-IP only behind Cloudflare",
+            "# (SPWIG_BEHIND_CLOUDFLARE=true).",
+        ]
+    lines += [
+        "proxy_set_header X-Real-IP $remote_addr;",
+        "proxy_set_header X-Forwarded-For $remote_addr;",
+        f"proxy_set_header CF-Connecting-IP {cf_connecting_ip};",
+        'proxy_set_header True-Client-IP "";',
+        'proxy_set_header X-Client-IP "";',
+        'proxy_set_header Forwarded "";',
+    ]
+    return "\n".join(f"        {line}" for line in lines)
 
 
 def write_http_config(domain, server_ip=None):
@@ -37,23 +79,18 @@ server {{
     location /static/ {{
         proxy_pass http://shop:8000;
         proxy_set_header Host $host;
+{_visitor_address_headers()}
         expires 1y;
         add_header Cache-Control "public, immutable";
         access_log off;
     }}
 
-    location /media/ {{
-        alias /var/www/media/;
-        expires 30d;
-        add_header Cache-Control "public";
-        access_log off;
-    }}
+{MEDIA_LOCATION}
 
     location / {{
         proxy_pass http://shop:8000;
         proxy_set_header Host $host;
-        proxy_set_header X-Real-IP $remote_addr;
-        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+{_visitor_address_headers(comment=True)}
         proxy_set_header X-Forwarded-Proto $scheme;
         proxy_read_timeout 300s;
         proxy_connect_timeout 75s;
@@ -132,23 +169,18 @@ server {{
     location /static/ {{
         proxy_pass http://shop:8000;
         proxy_set_header Host $host;
+{_visitor_address_headers()}
         expires 1y;
         add_header Cache-Control "public, immutable";
         access_log off;
     }}
 
-    location /media/ {{
-        alias /var/www/media/;
-        expires 30d;
-        add_header Cache-Control "public";
-        access_log off;
-    }}
+{MEDIA_LOCATION}
 
     location / {{
         proxy_pass http://shop:8000;
         proxy_set_header Host $host;
-        proxy_set_header X-Real-IP $remote_addr;
-        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+{_visitor_address_headers(comment=True)}
         proxy_set_header X-Forwarded-Proto https;
         proxy_read_timeout 300s;
         proxy_connect_timeout 75s;
@@ -162,8 +194,9 @@ server {{
 
 
 def _write_config(filename, content):
-    """Write a config file to the NGINX conf.d directory."""
+    """Write a config file to the NGINX conf.d directory (and the media snippet it includes)."""
     os.makedirs(NGINX_CONF_DIR, exist_ok=True)
+    write_snippet(NGINX_CONF_DIR)
     filepath = os.path.join(NGINX_CONF_DIR, filename)
     with open(filepath, "w") as f:
         f.write(content)

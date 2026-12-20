@@ -214,8 +214,10 @@ def filter_license_keys(request):
     # Search filter
     search = request.GET.get("search", "").strip()
     if search:
+        # Other staff find a key only by the whole key: part of one answers each guess
+        key_match = Q(key__icontains=search) if request.user.is_superuser else Q(key=search)
         licenses = licenses.filter(
-            Q(key__icontains=search)
+            key_match
             | Q(user__email__icontains=search)
             | Q(user__username__icontains=search)
             | Q(order_item__order__order_number__icontains=search)
@@ -343,10 +345,13 @@ def filter_external_sync(request):
     # Search filter
     search = request.GET.get("search", "").strip()
     if search:
-        syncs = syncs.filter(
+        key_match = (
             Q(license_key__key__icontains=search)
-            | Q(external_id__icontains=search)
-            | Q(provider__name__icontains=search)
+            if request.user.is_superuser
+            else Q(license_key__key=search)
+        )
+        syncs = syncs.filter(
+            key_match | Q(external_id__icontains=search) | Q(provider__name__icontains=search)
         )
 
     # Status filter

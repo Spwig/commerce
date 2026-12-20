@@ -18,6 +18,7 @@ from django.core.management.base import BaseCommand, CommandError
 from django.db import transaction
 
 from catalog.models import Product, ProductVariant, StockItem, StockMovement, Warehouse
+from core.spreadsheet_safety import restore_neutralised
 
 User = get_user_model()
 
@@ -65,7 +66,12 @@ class Command(BaseCommand):
                     if field not in reader.fieldnames:
                         raise CommandError(f"CSV missing required field: {field}")
 
-                rows = list(reader)
+                # The file is usually one export_stock wrote, which puts an apostrophe in
+                # front of a SKU that would start a spreadsheet formula. Take it off again.
+                rows = [
+                    {key: restore_neutralised(value) for key, value in row.items()}
+                    for row in reader
+                ]
 
         except OSError as e:
             raise CommandError(f"Error reading file: {e}")

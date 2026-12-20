@@ -20,6 +20,7 @@ The generated CSS uses standardized --theme- prefix naming conventions:
 The --theme- prefix ensures clear namespace separation from other CSS systems.
 """
 
+import hashlib
 import json
 import re
 from datetime import datetime
@@ -207,6 +208,54 @@ def generate_tokens_css(
 
     lines.append("")
     return "\n".join(lines)
+
+
+# The tokens part of a theme's compiled CSS, up to the next part or the end
+_COMPILED_TOKENS_PART_RE = re.compile(
+    r"/\* tokens\.css[^\n]*\*/\n.*?(?=\n\n/\* (?:reset|components|theme|overrides)\.css \*/\n|\Z)",
+    re.DOTALL,
+)
+
+
+def _without_empty_values(tokens):
+    """The tokens without empty values: a cleared token declares nothing."""
+    if isinstance(tokens, dict):
+        return {
+            key: _without_empty_values(value)
+            for key, value in tokens.items()
+            if not (isinstance(value, str) and not value.strip())
+        }
+    return tokens
+
+
+def refresh_compiled_tokens_css(theme) -> bool:
+    """Make the tokens part of a theme's compiled CSS again from its tokens, and save it.
+
+    The compiled CSS is what the store serves for the theme; its tokens part is made
+    from the theme's tokens when the theme is installed. After the tokens change in the
+    database (cleared, say), this brings the served CSS in line, with a new hash so no
+    cached copy is used. Returns whether the CSS had a tokens part to replace.
+    """
+    from design.theme_models import Theme
+
+    tokens = (theme.manifest or {}).get("tokens") if isinstance(theme.manifest, dict) else None
+    if not isinstance(tokens, dict) or not _COMPILED_TOKENS_PART_RE.search(
+        theme.compiled_css or ""
+    ):
+        return False
+    tokens_css = generate_tokens_css(
+        _without_empty_values(tokens), theme.slug, dark_mode_enabled=theme.supports_dark_mode
+    )
+    theme.compiled_css = _COMPILED_TOKENS_PART_RE.sub(
+        lambda _match: f"/* tokens.css (regenerated) */\n{tokens_css}",
+        theme.compiled_css,
+        count=1,
+    )
+    theme.css_hash = hashlib.md5(theme.compiled_css.encode()).hexdigest()[:8]
+    Theme.objects.filter(pk=theme.pk).update(
+        compiled_css=theme.compiled_css, css_hash=theme.css_hash
+    )
+    return True
 
 
 # ---------------------------------------------------------------------------

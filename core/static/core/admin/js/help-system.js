@@ -355,7 +355,7 @@ const HelpSystem = {
       .map(
         cat => `
             <a href="#" class="help-category-card" onclick="HelpSystem.loadCategoryTopics('${cat.slug}'); return false;">
-                <i class="${cat.icon} help-category-icon"></i>
+                <i class="${this.escapeHtml(cat.icon)} help-category-icon"></i>
                 <span class="help-category-name">${this.escapeHtml(cat.name)}</span>
             </a>
         `
@@ -402,7 +402,7 @@ const HelpSystem = {
                                 <i class="fas fa-eye"></i>
                                 ${topic.view_count}
                             </span>
-                            <span>${topic.category_name}</span>
+                            <span>${this.escapeHtml(topic.category_name)}</span>
                             ${helpfulPercentage ? `<span>${helpfulPercentage}</span>` : ''}
                         </div>
                     </div>
@@ -428,7 +428,7 @@ const HelpSystem = {
                             <i class="fas fa-eye"></i>
                             ${topic.view_count}
                         </span>
-                        <span>${topic.category_name}</span>
+                        <span>${this.escapeHtml(topic.category_name)}</span>
                     </div>
                 </div>
             </a>
@@ -715,9 +715,7 @@ const HelpSystem = {
    * Escape HTML
    */
   escapeHtml(text) {
-    const div = document.createElement('div');
-    div.textContent = text;
-    return div.innerHTML;
+    return AdminUtils.escapeHtml(text);
   },
 };
 

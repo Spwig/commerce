@@ -14,6 +14,9 @@ from celery import shared_task
 from django.db import models as django_models
 from django.utils import timezone
 
+from core.outbound_http import read_response_prefix
+from webhooks.tasks import reply_may_be_kept, send_webhook_request
+
 logger = logging.getLogger(__name__)
 
 
@@ -102,7 +105,7 @@ class LicenseWebhookDispatcher:
         # Add device info for device events
         if activation:
             payload["device"] = {
-                "fingerprint": activation.device_fingerprint,
+                "fingerprint": activation.device_identifier,
                 "name": activation.device_name,
                 "info": activation.device_info,
             }
@@ -160,9 +163,17 @@ class LicenseWebhookDispatcher:
         }
 
         try:
-            response = requests.post(
-                subscription.url, data=payload_json, headers=headers, timeout=30
+            # Connects only to the address the SSRF guard checked, so DNS that
+            # changes after the check cannot redirect it; never follows a redirect.
+            response = send_webhook_request(
+                subscription.url,
+                body=payload_json.encode("utf-8"),
+                headers=headers,
+                timeout=30,
             )
+            # A reply from a non-public (development or sandbox) target is not read.
+            body = read_response_prefix(response, 200) if reply_may_be_kept(response) else b""
+            response.close()
 
             # Consider 2xx status codes as success
             if 200 <= response.status_code < 300:
@@ -171,7 +182,7 @@ class LicenseWebhookDispatcher:
             else:
                 logger.error(
                     f"Webhook failed for {subscription.name}: "
-                    f"HTTP {response.status_code} - {response.text[:200]}"
+                    f"HTTP {response.status_code} - {body.decode('utf-8', errors='replace')}"
                 )
                 return False
 
@@ -218,13 +229,34 @@ def deliver_license_webhook(self, subscription_id, payload):
     ``retry_delay_seconds`` between attempts, as configured on the subscription.
     """
     from catalog.models import WebhookSubscription
+    from webhooks.tasks import _target_problem
 
     try:
         subscription = WebhookSubscription.objects.get(pk=subscription_id, is_active=True)
     except WebhookSubscription.DoesNotExist:
         return
 
-    success = LicenseWebhookDispatcher._send_webhook(subscription, payload)
+    # Checked again at delivery: the URL may predate the check, and DNS may have
+    # been repointed at an internal address since it was saved.
+    problem = _target_problem(subscription.url)
+    if problem and not problem.retryable:
+        logger.warning(
+            "License webhook %s not sent: unsafe target (%s)", subscription.pk, problem.reason
+        )
+        WebhookSubscription.objects.filter(pk=subscription.pk).update(
+            total_deliveries=django_models.F("total_deliveries") + 1,
+            failed_deliveries=django_models.F("failed_deliveries") + 1,
+            last_delivery_at=timezone.now(),
+        )
+        return  # not retried: the same address would be refused again
+
+    if problem:
+        # The host did not resolve just now: send nothing, and retry on the
+        # subscription's schedule like any failed delivery.
+        logger.warning("License webhook %s not sent yet: %s", subscription.pk, problem.reason)
+        success = False
+    else:
+        success = LicenseWebhookDispatcher._send_webhook(subscription, payload)
 
     # Increment counters atomically with F() expressions so concurrent
     # delivery tasks don't clobber each other's updates (lost updates).

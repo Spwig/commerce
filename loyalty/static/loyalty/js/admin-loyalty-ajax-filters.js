@@ -150,7 +150,7 @@
 
         const tag = document.createElement('span');
         tag.className = 'active-filter-tag';
-        tag.innerHTML = `${label}: ${value} <i class="fas fa-times" onclick="removeFilter('${key}')"></i>`;
+        tag.innerHTML = `${AdminUtils.escapeHtml(label)}: ${AdminUtils.escapeHtml(value)} <i class="fas fa-times" onclick="removeFilter(${AdminUtils.escapeHtml(JSON.stringify(key))})"></i>`;
         container.appendChild(tag);
       }
     });

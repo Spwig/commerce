@@ -1,5 +1,5 @@
 {% extends "page_builder/product/_base.html" %}
-{% load i18n static merchant_trans %}
+{% load i18n static merchant_trans rich_text_tags script_json %}
 {% comment %}
 Gift Card Product Template — the purchase form web gift card sales were
 missing. The API has required recipient details since P2.3
@@ -30,7 +30,7 @@ form lets through, the server accepts, and vice versa.
                     <h1 class="product-info__title">{{ product.name }}</h1>
 
                     {% if product.short_description %}
-                    <div class="product-info__description">{{ product.short_description|safe }}</div>
+                    <div class="product-info__description">{{ product.short_description|rich_text }}</div>
                     {% endif %}
 
                     <div class="gift-card-badge">
@@ -129,7 +129,7 @@ form lets through, the server accepts, and vice versa.
         </div>
 
         {% if product.description %}
-        <div class="product-description">{{ product.description|safe }}</div>
+        <div class="product-description">{{ product.description|rich_text }}</div>
         {% endif %}
     </div>
 </section>
@@ -138,7 +138,7 @@ form lets through, the server accepts, and vice versa.
 {
     "productId": {{ product.id }},
     "denominationType": "{{ product.gift_card_denomination_type|default:'fixed'|escapejs }}",
-    "denominations": {{ product.gift_card_denominations|default:"[]"|safe }},
+    "denominations": {{ product.gift_card_denominations|default:"[]"|script_json }},
     "minAmount": {{ product.gift_card_min_amount|default:"null" }},
     "maxAmount": {{ product.gift_card_max_amount|default:"null" }}
 }

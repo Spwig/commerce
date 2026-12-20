@@ -10,16 +10,33 @@ from unittest.mock import patch
 
 import pytest
 from django.contrib.auth import get_user_model
+from django.core.cache import cache
 from django.utils import timezone
 
 from accounts.models import CommunicationPreference, PreferenceChangeLog
 from accounts.services.preference_service import PreferenceService
-from accounts.services.sms_verification_service import SMSVerificationService
+from accounts.services.sms_verification_service import SMSVerificationService, code_digest
 from tests.factories import UserFactory
 
 User = get_user_model()
 
 pytestmark = [pytest.mark.django_db, pytest.mark.unit, pytest.mark.sms_verification]
+
+
+@pytest.fixture(autouse=True)
+def _no_codes_sent_yet():
+    """Start each test with no codes counted against the account or number."""
+    cache.clear()
+    yield
+    cache.clear()
+
+
+@pytest.fixture(autouse=True)
+def _sms_verification_on(db):
+    """Phone verification by SMS is off until the store turns it on."""
+    from core.models import SiteSettings
+
+    SiteSettings.objects.filter(pk=1).update(sms_verification_enabled=True)
 
 
 class TestSMSCodeGeneration:
@@ -55,11 +72,11 @@ class TestSMSCodeGeneration:
 class TestSendVerificationCode:
     """Test sending SMS verification codes."""
 
-    @patch("sms_system.services.sms_sender.SMSSendingService.send_template_sms")
+    @patch("sms_system.services.sms_sender.SMSSendingService.send_template_sms", autospec=True)
     def test_send_code_success(self, mock_send_sms, db):
         """Test successful code sending."""
         user = UserFactory()
-        phone_number = "+1234567890"
+        phone_number = "+12025557890"
 
         # Mock SMS service to return success
         mock_send_sms.return_value = {"success": True}
@@ -72,7 +89,9 @@ class TestSendVerificationCode:
 
         # Verify code was stored
         prefs = CommunicationPreference.get_or_create_for_user(user)[0]
-        assert len(prefs.sms_verification_code) == 6
+        # Only a keyed hash of the code that was sent
+        sent_code = mock_send_sms.call_args[1]["context"]["code"]
+        assert prefs.sms_verification_code == code_digest(sent_code, user.pk, phone_number)
         assert prefs.sms_verification_sent_at is not None
 
         # Verify SMS was sent with correct template
@@ -83,11 +102,11 @@ class TestSendVerificationCode:
         assert "code" in call_kwargs["context"]
         assert call_kwargs["context"]["expiry_minutes"] == 15
 
-    @patch("sms_system.services.sms_sender.SMSSendingService.send_template_sms")
+    @patch("sms_system.services.sms_sender.SMSSendingService.send_template_sms", autospec=True)
     def test_send_code_rate_limiting(self, mock_send_sms, db):
         """Test rate limiting after max attempts."""
         user = UserFactory()
-        phone_number = "+1234567890"
+        phone_number = "+12025557890"
         prefs = CommunicationPreference.get_or_create_for_user(user)[0]
 
         # Set up state: 5 failed attempts, sent 30 minutes ago
@@ -108,11 +127,11 @@ class TestSendVerificationCode:
         # SMS should not have been sent
         mock_send_sms.assert_not_called()
 
-    @patch("sms_system.services.sms_sender.SMSSendingService.send_template_sms")
+    @patch("sms_system.services.sms_sender.SMSSendingService.send_template_sms", autospec=True)
     def test_send_code_cooldown_expired(self, mock_send_sms, db):
         """Test that cooldown resets after 60 minutes."""
         user = UserFactory()
-        phone_number = "+1234567890"
+        phone_number = "+12025557890"
         prefs = CommunicationPreference.get_or_create_for_user(user)[0]
 
         # Set up state: 5 failed attempts, sent 61 minutes ago (cooldown expired)
@@ -131,24 +150,28 @@ class TestSendVerificationCode:
         prefs.refresh_from_db()
         assert prefs.sms_verification_attempts == 0
 
-    @patch("sms_system.services.sms_sender.SMSSendingService.send_template_sms")
+    @patch("sms_system.services.sms_sender.SMSSendingService.send_template_sms", autospec=True)
     def test_send_code_sms_failure(self, mock_send_sms, db):
         """Test handling of SMS sending failure."""
         user = UserFactory()
-        phone_number = "+1234567890"
+        phone_number = "+12025557890"
 
         # Mock SMS service to return failure
         mock_send_sms.return_value = {"success": False, "error": "Invalid phone number"}
 
         result = SMSVerificationService.send_verification_code(user, phone_number)
 
+        # The provider's words aren't passed on to the customer
         assert result["success"] is False
-        assert "Invalid phone number" in result["error"]
+        assert (
+            result["error"]
+            == "We couldn't send the code. Please check the number and try again later."
+        )
 
     def test_send_code_exception_handling(self, db):
         """Test that exceptions are caught and logged."""
         user = UserFactory()
-        phone_number = "+1234567890"
+        phone_number = "+12025557890"
 
         # Cause an exception by passing invalid data
         with patch("accounts.models.CommunicationPreference.objects.get_or_create") as mock_get:
@@ -166,12 +189,13 @@ class TestVerifyCode:
     def test_verify_code_success(self, db):
         """Test successful code verification."""
         user = UserFactory()
-        phone_number = "+1234567890"
+        phone_number = "+12025557890"
         prefs = CommunicationPreference.get_or_create_for_user(user)[0]
 
         # Set up verification code
         code = "123456"
-        prefs.sms_verification_code = code
+        prefs.sms_verification_code = code_digest(code, user.pk, phone_number)
+        prefs.sms_verification_phone = phone_number
         prefs.sms_verification_sent_at = timezone.now()
         prefs.sms_verification_attempts = 2
         prefs.save()
@@ -204,11 +228,12 @@ class TestVerifyCode:
     def test_verify_code_invalid(self, db):
         """Test verification with wrong code."""
         user = UserFactory()
-        phone_number = "+1234567890"
+        phone_number = "+12025557890"
         prefs = CommunicationPreference.get_or_create_for_user(user)[0]
 
         # Set up verification code
-        prefs.sms_verification_code = "123456"
+        prefs.sms_verification_code = code_digest("123456", user.pk, phone_number)
+        prefs.sms_verification_phone = phone_number
         prefs.sms_verification_sent_at = timezone.now()
         prefs.sms_verification_attempts = 0
         prefs.save()
@@ -230,11 +255,12 @@ class TestVerifyCode:
     def test_verify_code_expired(self, db):
         """Test verification with expired code (>15 minutes)."""
         user = UserFactory()
-        phone_number = "+1234567890"
+        phone_number = "+12025557890"
         prefs = CommunicationPreference.get_or_create_for_user(user)[0]
 
         # Set up expired code (sent 20 minutes ago)
-        prefs.sms_verification_code = "123456"
+        prefs.sms_verification_code = code_digest("123456", user.pk, phone_number)
+        prefs.sms_verification_phone = phone_number
         prefs.sms_verification_sent_at = timezone.now() - timedelta(minutes=20)
         prefs.save()
 
@@ -252,7 +278,7 @@ class TestVerifyCode:
     def test_verify_code_no_code_exists(self, db):
         """Test verification when no code was sent."""
         user = UserFactory()
-        phone_number = "+1234567890"
+        phone_number = "+12025557890"
 
         result = SMSVerificationService.verify_code(
             user=user, code="123456", phone_number=phone_number
@@ -264,11 +290,12 @@ class TestVerifyCode:
     def test_verify_code_too_many_attempts(self, db):
         """Test verification after max attempts reached."""
         user = UserFactory()
-        phone_number = "+1234567890"
+        phone_number = "+12025557890"
         prefs = CommunicationPreference.get_or_create_for_user(user)[0]
 
         # Set up code with 4 failed attempts
-        prefs.sms_verification_code = "123456"
+        prefs.sms_verification_code = code_digest("123456", user.pk, phone_number)
+        prefs.sms_verification_phone = phone_number
         prefs.sms_verification_sent_at = timezone.now()
         prefs.sms_verification_attempts = 4
         prefs.save()
@@ -285,10 +312,11 @@ class TestVerifyCode:
     def test_verify_code_constant_time_comparison(self, db):
         """Test that constant-time comparison is used for security."""
         user = UserFactory()
-        phone_number = "+1234567890"
+        phone_number = "+12025557890"
         prefs = CommunicationPreference.get_or_create_for_user(user)[0]
 
-        prefs.sms_verification_code = "123456"
+        prefs.sms_verification_code = code_digest("123456", user.pk, phone_number)
+        prefs.sms_verification_phone = phone_number
         prefs.sms_verification_sent_at = timezone.now()
         prefs.save()
 
@@ -305,14 +333,15 @@ class TestVerifyCode:
         from accounts.models import CustomerProfile
 
         user = UserFactory()
-        phone_number = "+1234567890"
+        phone_number = "+12025557890"
         prefs = CommunicationPreference.get_or_create_for_user(user)[0]
 
         # Create CustomerProfile
         profile = CustomerProfile.objects.create(user=user)
 
         # Set up verification code
-        prefs.sms_verification_code = "123456"
+        prefs.sms_verification_code = code_digest("123456", user.pk, phone_number)
+        prefs.sms_verification_phone = phone_number
         prefs.sms_verification_sent_at = timezone.now()
         prefs.save()
 
@@ -326,11 +355,12 @@ class TestVerifyCode:
     def test_verify_code_no_customer_profile(self, db):
         """Test verification succeeds even without CustomerProfile."""
         user = UserFactory()
-        phone_number = "+1234567890"
+        phone_number = "+12025557890"
         prefs = CommunicationPreference.get_or_create_for_user(user)[0]
 
         # Set up verification code
-        prefs.sms_verification_code = "123456"
+        prefs.sms_verification_code = code_digest("123456", user.pk, phone_number)
+        prefs.sms_verification_phone = phone_number
         prefs.sms_verification_sent_at = timezone.now()
         prefs.save()
 
@@ -342,19 +372,49 @@ class TestVerifyCode:
         assert result["success"] is True
 
 
+class TestAttemptsWhileSending:
+    """Wrong codes entered while a new code is being sent still count."""
+
+    def test_wrong_codes_entered_during_the_send_are_kept(self, db):
+        from django.db.models import F
+
+        user = UserFactory()
+        prefs = CommunicationPreference.get_or_create_for_user(user)[0]
+        prefs.sms_verification_attempts = 1
+        prefs.sms_verification_sent_at = timezone.now() - timedelta(minutes=5)
+        prefs.save()
+
+        def send_while_guessing(self, **kwargs):
+            # Two wrong codes arrive while the provider is sending
+            CommunicationPreference.objects.filter(pk=prefs.pk).update(
+                sms_verification_attempts=F("sms_verification_attempts") + 2
+            )
+            return {"success": True}
+
+        with patch(
+            "sms_system.services.sms_sender.SMSSendingService.send_template_sms",
+            send_while_guessing,
+        ):
+            result = SMSVerificationService.send_verification_code(user, "+12025557890")
+
+        assert result["success"] is True
+        prefs.refresh_from_db()
+        assert prefs.sms_verification_attempts == 3
+
+
 class TestResendCode:
     """Test resending SMS verification codes."""
 
-    @patch("sms_system.services.sms_sender.SMSSendingService.send_template_sms")
+    @patch("sms_system.services.sms_sender.SMSSendingService.send_template_sms", autospec=True)
     def test_resend_clears_old_code(self, mock_send_sms, db):
         """Test that resend clears the old code before sending new one."""
         user = UserFactory()
-        phone_number = "+1234567890"
+        phone_number = "+12025557890"
         prefs = CommunicationPreference.get_or_create_for_user(user)[0]
 
         # Set up old code
         old_code = "111111"
-        prefs.sms_verification_code = old_code
+        prefs.sms_verification_code = code_digest(old_code, user.pk, phone_number)
         prefs.save()
 
         mock_send_sms.return_value = {"success": True}
@@ -365,14 +425,13 @@ class TestResendCode:
 
         # Verify new code is different
         prefs.refresh_from_db()
-        assert prefs.sms_verification_code != old_code
-        assert len(prefs.sms_verification_code) == 6
+        assert prefs.sms_verification_code not in ("", code_digest(old_code, user.pk, phone_number))
 
-    @patch("sms_system.services.sms_sender.SMSSendingService.send_template_sms")
+    @patch("sms_system.services.sms_sender.SMSSendingService.send_template_sms", autospec=True)
     def test_resend_respects_rate_limiting(self, mock_send_sms, db):
         """Test that resend still respects rate limiting."""
         user = UserFactory()
-        phone_number = "+1234567890"
+        phone_number = "+12025557890"
         prefs = CommunicationPreference.get_or_create_for_user(user)[0]
 
         # Set up rate limit state
@@ -395,11 +454,12 @@ class TestCacheInvalidation:
     def test_verify_invalidates_cache(self, db):
         """Test that successful verification invalidates cache."""
         user = UserFactory()
-        phone_number = "+1234567890"
+        phone_number = "+12025557890"
         prefs = CommunicationPreference.get_or_create_for_user(user)[0]
 
         # Set up verification code
-        prefs.sms_verification_code = "123456"
+        prefs.sms_verification_code = code_digest("123456", user.pk, phone_number)
+        prefs.sms_verification_phone = phone_number
         prefs.sms_verification_sent_at = timezone.now()
         prefs.save()
 
@@ -419,24 +479,25 @@ class TestCacheInvalidation:
 class TestPhoneNumberFormatting:
     """Test phone number formatting in results."""
 
-    @patch("sms_system.services.sms_sender.SMSSendingService.send_template_sms")
+    @patch("sms_system.services.sms_sender.SMSSendingService.send_template_sms", autospec=True)
     def test_phone_last_4_digits(self, mock_send_sms, db):
         """Test that last 4 digits are extracted correctly."""
         user = UserFactory()
         mock_send_sms.return_value = {"success": True}
 
-        result = SMSVerificationService.send_verification_code(user, "+1234567890")
+        result = SMSVerificationService.send_verification_code(user, "+12025557890")
         assert result["phone_last_4"] == "7890"
 
-    @patch("sms_system.services.sms_sender.SMSSendingService.send_template_sms")
+    @patch("sms_system.services.sms_sender.SMSSendingService.send_template_sms", autospec=True)
     def test_phone_last_4_short_number(self, mock_send_sms, db):
         """Test handling of short phone numbers."""
         user = UserFactory()
         mock_send_sms.return_value = {"success": True}
 
         result = SMSVerificationService.send_verification_code(user, "123")
-        # Should return full number if less than 4 digits
-        assert result["phone_last_4"] == "123"
+        # Not a phone number, so no code is sent to it
+        assert result == {"success": False, "error": "Please enter a valid phone number."}
+        mock_send_sms.assert_not_called()
 
 
 class TestExceptionHandling:
@@ -451,7 +512,7 @@ class TestExceptionHandling:
             mock_objects.get_or_create.side_effect = Exception("Database error")
 
             result = SMSVerificationService.verify_code(
-                user=user, code="123456", phone_number="+1234567890"
+                user=user, code="123456", phone_number="+12025557890"
             )
 
             assert result["success"] is False
@@ -466,7 +527,7 @@ class TestExceptionHandling:
         ) as mock_get:
             mock_get.side_effect = Exception("Database error")
 
-            result = SMSVerificationService.resend_code(user, "+1234567890")
+            result = SMSVerificationService.resend_code(user, "+12025557890")
 
             assert result["success"] is False
             assert "error" in result

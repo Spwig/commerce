@@ -38,6 +38,7 @@
             <div class="affiliate-form-group">
                 <label for="payoutAmount">{% trans "Amount" context "form" %}</label>
                 <input type="number" id="payoutAmount" name="amount" step="0.01" min="{{ minimum_payout }}" max="{{ available_balance }}" value="{{ available_balance|floatformat:2 }}" required>
+                <span class="affiliate-form-help">{% trans "Payouts are made up of whole commissions, oldest first. If the amount falls between commissions, the payout is for the ones that fit, which can be a little less than you enter." context "payout" %}</span>
             </div>
             <div class="affiliate-form-group">
                 <label for="payoutMethod">{% trans "Payment Method" context "form" %}</label>
@@ -69,7 +70,7 @@
                 <span class="balance-label">{% trans "Available Balance" context "balance" %}</span>
                 <span class="balance-value">${{ available_balance|floatformat:2|intcomma }}</span>
             </div>
-            {% if available_balance >= minimum_payout %}
+            {% if available_balance > 0 and available_balance >= minimum_payout %}
             <button type="button" class="btn-affiliate btn-affiliate-success" data-action="request-payout">
                 <i class="fas fa-money-bill-wave"></i> {% trans "Request Payout" context "action" %}
             </button>
@@ -176,4 +177,6 @@
         </div>
     {% endif %}
 </div>
+{# i18n strings for affiliate-portal.js #}
+{{ payout_i18n|json_script:"affiliate-portal-i18n" }}
 {% endblock %}

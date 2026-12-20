@@ -227,12 +227,17 @@
                                 </tr>
                             </thead>
                             <tbody>
-                                {% for form in inline_admin_formset.formset.forms %}
+                                {% comment %}
+                                    Iterate the admin formset (its admin forms), not formset.forms: a
+                                    plain form yields bound fields, and those can't be walked as
+                                    fieldsets and lines.
+                                {% endcomment %}
+                                {% for inline_admin_form in inline_admin_formset %}
                                 <tr>
-                                    {% for fieldset in form %}
+                                    {% for fieldset in inline_admin_form %}
                                         {% for line in fieldset %}
                                             {% for field in line %}
-                                                {% if not field.field.is_hidden %}
+                                                {% if field.is_readonly or not field.field.is_hidden %}
                                                 <td>{% if field.is_readonly %}{{ field.contents }}{% else %}{{ field.field }}{% endif %}</td>
                                                 {% else %}
                                                 {{ field.field }}
@@ -240,6 +245,8 @@
                                             {% endfor %}
                                         {% endfor %}
                                     {% endfor %}
+                                    {% if inline_admin_form.needs_explicit_pk_field %}{{ inline_admin_form.pk_field.field }}{% endif %}
+                                    {% if inline_admin_form.fk_field %}{{ inline_admin_form.fk_field.field }}{% endif %}
                                 </tr>
                                 {% endfor %}
                             </tbody>
@@ -322,13 +329,7 @@
                 {% if 'billing cycle log' not in inline_admin_formset.opts.verbose_name|lower %}
                     {{ inline_admin_formset.formset.management_form }}
                     {% for form in inline_admin_formset.formset.forms %}
-                        {% for fieldset in form %}
-                            {% for line in fieldset %}
-                                {% for field in line %}
-                                    {{ field.field }}
-                                {% endfor %}
-                            {% endfor %}
-                        {% endfor %}
+                        {% for field in form %}{{ field }}{% endfor %}
                     {% endfor %}
                 {% endif %}
             {% endfor %}

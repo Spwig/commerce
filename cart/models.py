@@ -474,16 +474,22 @@ class Cart(DesignMixin):
             available_methods = []
             for method in ShippingMethod.objects.filter(is_active=True):
                 # Check if method is available for this cart and address
-                cart_available, _reason = method.is_available_for_cart(self)
+                cart_available, _reason = method.is_available_for_cart(
+                    self, address=shipping_address
+                )
                 address_available, _reason = method.is_available_for_address(shipping_address)
 
                 if cart_available and address_available:
                     # Calculate cost with rules
                     from shipping.services import ShippingRuleService
+                    from shipping.services.carrier_rates import CarrierRateUnavailable
 
-                    calculation = ShippingRuleService.calculate_shipping_for_cart(
-                        cart=self, shipping_method=method, address=shipping_address, user=user
-                    )
+                    try:
+                        calculation = ShippingRuleService.calculate_shipping_for_cart(
+                            cart=self, shipping_method=method, address=shipping_address, user=user
+                        )
+                    except CarrierRateUnavailable:
+                        continue  # a carrier method without a rate is not offered
 
                     available_methods.append(
                         {
@@ -577,16 +583,8 @@ class Cart(DesignMixin):
         if self.applied_vouchers.filter(voucher=voucher).exists():
             return False, "Voucher already applied", Decimal("0.00")
 
-        # Vouchers and gift cards are only redeemable in the currency they
-        # were issued in — no cross-currency conversion, by design.
-        if voucher.currency and voucher.currency != str(self.effective_currency):
-            return (
-                False,
-                f"This voucher can only be used for orders in {voucher.currency}",
-                Decimal("0.00"),
-            )
-
-        # Check if user can use this voucher.
+        # Check if user can use this voucher on this cart: every rule it has, the
+        # restrictions whose inputs are known so far, and its use limits.
         #
         # Called unconditionally, including for guests: this used to be guarded
         # by `if user:`, so an anonymous cart skipped issued_to,
@@ -595,39 +593,11 @@ class Cart(DesignMixin):
         # rule. can_be_used_by_customer treats a missing identity as failing
         # any rule that requires one.
         own_uses = self.voucher_uses_held(voucher)
-        can_use, message = voucher.can_be_used_by_customer(user, own_uses=own_uses)
+        can_use, message = voucher.can_be_used_by_customer(
+            user, own_uses=own_uses, cart=self, context=self.voucher_context()
+        )
         if not can_use:
             return False, message, Decimal("0.00")
-
-        # Check voucher combination rules
-        if voucher.cannot_combine_with_other_vouchers and self.applied_vouchers.exists():
-            return False, "This voucher cannot be combined with other vouchers", Decimal("0.00")
-
-        # Reverse check: if cart already has a non-combinable voucher, reject new one
-        if self.applied_vouchers.filter(voucher__cannot_combine_with_other_vouchers=True).exists():
-            return (
-                False,
-                "Cart already has a voucher that cannot be combined with others",
-                Decimal("0.00"),
-            )
-
-        # Check if cart has sale items (if voucher restricts this)
-        if voucher.cannot_combine_with_sale_items:
-            from djmoney.money import Money
-
-            has_sale_items = any(
-                item.savings > Money(0, item.savings.currency) for item in self.items.all()
-            )
-            if has_sale_items:
-                return False, "This voucher cannot be used with sale items", Decimal("0.00")
-
-        # Check minimum order value
-        if voucher.min_order_value and self.total_amount < voucher.min_order_value:
-            return (
-                False,
-                f"Minimum order value ${voucher.min_order_value.amount} required",
-                Decimal("0.00"),
-            )
 
         # Calculate eligible amount for discount
         eligible_amount = self._calculate_eligible_amount_for_voucher(voucher)
@@ -673,15 +643,7 @@ class Cart(DesignMixin):
         from core.utils import safe_money_sum
 
         def eligible_items():
-            """Top-level, non-gift-card items, honouring exclude_sale_items."""
-            for item in self.items.all():
-                if item.parent_bundle_id is not None:
-                    continue
-                if item.product.product_type == "gift_card":
-                    continue
-                if voucher.exclude_sale_items and item.savings != Money(0, item.savings.currency):
-                    continue
-                yield item
+            return self._voucher_eligible_items(voucher)
 
         if voucher.application_scope == "cart":
             eligible_amount = safe_money_sum(
@@ -716,6 +678,31 @@ class Cart(DesignMixin):
 
         return eligible_amount
 
+    def _voucher_eligible_items(self, voucher):
+        """Top-level, non-gift-card items, honouring exclude_sale_items."""
+        from djmoney.money import Money
+
+        for item in self.items.all():
+            if item.parent_bundle_id is not None:
+                continue
+            if item.product.product_type == "gift_card":
+                continue
+            if voucher.exclude_sale_items and item.savings != Money(0, item.savings.currency):
+                continue
+            yield item
+
+    def voucher_goods_total(self, voucher):
+        """
+        What the cart's goods come to for a voucher's minimum order: the lines it
+        could discount, before its scope. Gift cards are money, not goods.
+        """
+        from core.utils import safe_money_sum
+
+        return safe_money_sum(
+            (item.total_price for item in self._voucher_eligible_items(voucher)),
+            currency=self.effective_currency,
+        )
+
     def voucher_uses_held(self, voucher):
         """
         Count the uses of a voucher that this cart's own unpaid order holds.
@@ -727,10 +714,73 @@ class Cart(DesignMixin):
 
         return voucher.uses.filter(order__in=orders_being_paid(self.pk)).count()
 
-    def recalculate_voucher_discounts(self):
-        """Recalculate all applied voucher discounts (useful after cart changes)"""
-        for applied_voucher in self.applied_vouchers.all():
+    def voucher_context(self):
+        """
+        What is known so far about this cart's order, for voucher restrictions.
+
+        The country (shipping, or billing when nothing ships) once the checkout has
+        it. Not the email typed at checkout: anyone can type one, and a rule checked
+        against it would tell them something about that address. It and the payment
+        method are checked when the order is placed.
+        """
+        from cart.services.checkout_service import CheckoutService
+
+        context = {}
+        if self.pk is None:
+            return context
+        session = (
+            CheckoutSession.objects.filter(cart=self)
+            .select_related("shipping_address", "billing_address")
+            .first()
+        )
+        if session is not None:
+            country = CheckoutService.order_country(session)
+            if country:
+                context["shipping_country"] = country
+        return context
+
+    def recalculate_voucher_discounts(self, customer=None):
+        """
+        Check the applied vouchers again after the cart changed, and re-price them.
+
+        A voucher that no longer qualifies is taken off: it expired or was switched
+        off, the cart fell below its minimum, a sale item came in, or it can't be
+        combined with a voucher applied before it. Who the customer is doesn't
+        change with the cart, so
+        those rules are checked again only for ``customer``, given when a cart
+        is merged into theirs at sign-in.
+
+        Returns:
+            list: why each voucher was taken off, for the customer. They are also
+            kept for the cart's next response, see pop_voucher_notices.
+        """
+        notices = []
+        kept = []
+        context = None
+        for applied_voucher in self.applied_vouchers.select_related("voucher").order_by(
+            "applied_at", "pk"
+        ):
             voucher = applied_voucher.voucher
+            if context is None:
+                context = self.voucher_context()
+            reason = voucher.date_problem() or voucher.check_rules(
+                cart=self,
+                customer=customer,
+                context=context,
+                others=kept,
+                check_customer=customer is not None,
+            )
+            if reason:
+                applied_voucher.delete()
+                notices.append(
+                    str(
+                        _("%(code)s was removed from your cart. %(reason)s")
+                        % {"code": voucher.code, "reason": reason}
+                    )
+                )
+                continue
+            kept.append(voucher)
+
             eligible_amount = self._calculate_eligible_amount_for_voucher(voucher)
             new_discount = voucher.calculate_discount(
                 self.total_amount, eligible_amount, own_uses=self.voucher_uses_held(voucher)
@@ -739,6 +789,39 @@ class Cart(DesignMixin):
             if new_discount != applied_voucher.discount_amount:
                 applied_voucher.discount_amount = new_discount
                 applied_voucher.save()
+
+        if notices:
+            self._keep_voucher_notices(notices)
+        return notices
+
+    def _voucher_notices_key(self):
+        return f"cart:{self.pk}:voucher_notices"
+
+    def _keep_voucher_notices(self, notices):
+        """Hold the notices until the customer's next look at the cart."""
+        from django.core.cache import cache
+
+        try:
+            held = cache.get(self._voucher_notices_key()) or []
+            # Each notice once, the latest few: a cart changed over and over
+            # must not grow the list without end
+            kept = list(dict.fromkeys(reversed([*held, *notices])))[:5]
+            cache.set(self._voucher_notices_key(), kept[::-1], timeout=60 * 60 * 24)
+        except Exception:
+            logger.warning("Could not keep voucher notices for cart %s", self.pk, exc_info=True)
+
+    def pop_voucher_notices(self):
+        """Why vouchers were taken off this cart since it was last shown, once."""
+        from django.core.cache import cache
+
+        try:
+            notices = cache.get(self._voucher_notices_key()) or []
+            if notices:
+                cache.delete(self._voucher_notices_key())
+            return notices
+        except Exception:
+            logger.warning("Could not read voucher notices for cart %s", self.pk, exc_info=True)
+            return []
 
     def get_voucher_summary(self):
         """Get summary of applied vouchers for display"""
@@ -1005,8 +1088,9 @@ class CartItem(models.Model):
         return getattr(self.product, "shipping_class", None)
 
     def save(self, *args, **kwargs):
-        # Set unit price from product/variant if not set
-        if not self.unit_price:
+        # Set unit price from product/variant if not set. A subscription line priced at
+        # nothing (a free trial, see subscriptions.trials) is set: a zero Money is falsy.
+        if self.unit_price is None or (not self.unit_price and not self.is_subscription):
             # Use the cart's operating currency for price lookup
             cart_currency = self.cart.effective_currency if self.cart_id else None
             base_currency = str(self.product.price.currency) if self.product.price else None
@@ -1319,12 +1403,14 @@ class ShippingMethod(DesignMixin):
     def __str__(self):
         return self.name
 
-    def is_available_for_cart(self, cart):
+    def is_available_for_cart(self, cart, address=None):
         """
         Check if this shipping method is available for given cart
 
         Args:
             cart: Cart instance
+            address: Where the cart goes (Address or dict), when known. A method
+                shown only by a promotion limited to some zones needs it.
 
         Returns:
             tuple: (is_available: bool, reason: str)
@@ -1352,7 +1438,7 @@ class ShippingMethod(DesignMixin):
                 user = cart.user if cart.user_id else None
                 applies, _reason = promo.applies_to_cart(
                     cart=cart,
-                    address=getattr(cart, "_shipping_address", None),
+                    address=address,
                     shipping_method=self,
                     user=user,
                 )
@@ -1414,6 +1500,9 @@ class ShippingMethod(DesignMixin):
 
         Returns:
             Decimal: Base shipping cost (before rules)
+
+        Raises:
+            CarrierRateUnavailable: A real-time carrier method with no rate for the cart
         """
         base_cost = Decimal("0.00")
 
@@ -1430,8 +1519,13 @@ class ShippingMethod(DesignMixin):
             base_cost = rate.amount if rate else Decimal("0.00")
 
         elif self.method_type == "real_time":
-            # Placeholder - will integrate with carrier APIs
-            base_cost = Decimal("0.00")
+            # The carrier's live rate. Raises CarrierRateUnavailable when there is none:
+            # the method is then not offered, never priced at 0.
+            from shipping.services.carrier_rates import quote_carrier_rate
+            from shipping.services.rule_service import ShippingPromotionService
+
+            currency = ShippingPromotionService._resolve_currency(self)
+            base_cost = quote_carrier_rate(self, cart, address, currency).amount
 
         elif self.method_type == "local_pickup":
             base_cost = Decimal("0.00")
@@ -1892,16 +1986,26 @@ class CheckoutSession(models.Model):
         # Shipping cost (recalculate with promo-aware service)
         # Check both ForeignKey and JSONField for address
         address = self.shipping_address or self.shipping_address_data
+        dropped_method = []
         if address and self.selected_shipping_method:
             from shipping.services import ShippingRuleService
+            from shipping.services.carrier_rates import CarrierRateUnavailable
 
-            calculation = ShippingRuleService.calculate_shipping_for_cart(
-                cart=self.cart,
-                shipping_method=self.selected_shipping_method,
-                address=address,
-                user=self.cart.user if self.cart.user_id else None,
-            )
-            self.shipping_cost = calculation["final_cost"]
+            try:
+                calculation = ShippingRuleService.calculate_shipping_for_cart(
+                    cart=self.cart,
+                    shipping_method=self.selected_shipping_method,
+                    address=address,
+                    user=self.cart.user if self.cart.user_id else None,
+                )
+                self.shipping_cost = calculation["final_cost"]
+            except CarrierRateUnavailable:
+                # A carrier method with no rate any more is no longer chosen: the
+                # customer picks another, and no order is placed with it meanwhile
+                self.selected_shipping_method = None
+                self.available_shipping_methods = []
+                self.shipping_cost = zero
+                dropped_method = ["selected_shipping_method", "available_shipping_methods"]
         else:
             self.shipping_cost = zero
 
@@ -1944,6 +2048,7 @@ class CheckoutSession(models.Model):
                 "discount_amount",
                 "gift_card_discount",
                 "total_amount",
+                *dropped_method,
             ]
         )
 
@@ -2089,13 +2194,14 @@ class CheckoutSession(models.Model):
             return []
 
         from shipping.services import ShippingRuleService
+        from shipping.services.carrier_rates import CarrierRateUnavailable
 
         methods = []
         for method in ShippingMethod.objects.filter(is_active=True).prefetch_related(
             "pickup_locations", "zones"
         ):
             # Check if method is available for cart
-            cart_available, cart_reason = method.is_available_for_cart(self.cart)
+            cart_available, cart_reason = method.is_available_for_cart(self.cart, address=address)
             if not cart_available:
                 continue
 
@@ -2104,13 +2210,17 @@ class CheckoutSession(models.Model):
             if not address_available:
                 continue
 
-            # Calculate shipping with rules (Phase 3 integration)
-            calculation = ShippingRuleService.calculate_shipping_for_cart(
-                cart=self.cart,
-                shipping_method=method,
-                address=address,
-                user=self.cart.user if hasattr(self.cart, "user") else None,
-            )
+            # Calculate shipping with rules (Phase 3 integration). A real-time carrier
+            # method without a rate for this cart is not offered.
+            try:
+                calculation = ShippingRuleService.calculate_shipping_for_cart(
+                    cart=self.cart,
+                    shipping_method=method,
+                    address=address,
+                    user=self.cart.user if hasattr(self.cart, "user") else None,
+                )
+            except CarrierRateUnavailable:
+                continue
 
             method_data = {
                 "id": method.id,

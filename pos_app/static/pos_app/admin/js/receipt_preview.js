@@ -156,7 +156,7 @@
       if (widgetContainer) {
         const thumb = widgetContainer.querySelector('.media-library-preview img, .ml-preview img');
         if (thumb && thumb.src) {
-          logoPreview.innerHTML = '<img src="' + thumb.src + '" alt="Logo">';
+          logoPreview.innerHTML = '<img src="' + AdminUtils.escapeHtml(thumb.src) + '" alt="Logo">';
           logoPreview.classList.remove('receipt-hidden');
           return;
         }

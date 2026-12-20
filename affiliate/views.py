@@ -16,6 +16,7 @@ from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
 from django.utils import timezone
 from django.utils.decorators import method_decorator
+from django.utils.translation import gettext, pgettext, pgettext_lazy
 from django.utils.translation import gettext_lazy as _
 from django.views import View
 from django.views.decorators.csrf import csrf_exempt
@@ -25,6 +26,7 @@ from rest_framework import permissions, status, viewsets
 from rest_framework.decorators import action
 from rest_framework.response import Response
 
+from core.client_ip import client_ip
 from staff_roles.decorators import requires_category_access, requires_permission
 from staff_roles.permissions import category_access_permission, staff_has_category
 
@@ -56,6 +58,8 @@ from .serializers import (
     ProgramDetailSerializer,
     ProgramListSerializer,
 )
+from .services.destinations import destination_for
+from .services.payouts import minimum_payout_for, needing_provider_check, payout_can_be_deleted
 
 logger = logging.getLogger(__name__)
 
@@ -123,6 +127,35 @@ class IsAffiliateOrReadOnly(permissions.BasePermission):
 # ============================================
 
 
+def affiliate_portal_strings() -> dict:
+    """Return the translated strings affiliate-portal.js shows (the page passes them via json_script)."""
+    return {
+        "submitting": pgettext("action", "Submitting..."),
+        "submitApplication": pgettext("action", "Submit Application"),
+        "fillEmailPassword": pgettext(
+            "error", "Please fill in your email and password to create an account."
+        ),
+        "acceptTerms": pgettext("error", "You must accept the terms and conditions to continue."),
+        "applicationSubmitted": pgettext(
+            "success", "Your affiliate application has been submitted successfully!"
+        ),
+        "redirecting": pgettext("success", "Redirecting to your dashboard..."),
+        "generalError": pgettext("error", "An error occurred. Please try again."),
+        "confirmApply": pgettext("confirm", "Would you like to apply to join"),
+        "applicationSuccess": pgettext(
+            "success",
+            "Application submitted successfully! You will be notified once it is reviewed.",
+        ),
+        "applicationError": pgettext(
+            "error", "Unable to submit application. Please try again later."
+        ),
+        "createLinkSoon": gettext("Create link functionality coming soon!"),
+        "linkStatsSoon": gettext("Link statistics coming soon!"),
+        "editLinkSoon": gettext("Edit link functionality coming soon!"),
+        "payoutSoon": gettext("Payout request functionality coming soon!"),
+    }
+
+
 class AffiliatePortalView(AffiliateBrandingMixin, TemplateView):
     """Landing page for affiliate program"""
 
@@ -165,6 +198,8 @@ class AffiliatePortalView(AffiliateBrandingMixin, TemplateView):
             context["is_affiliate"] = False
             context["can_register"] = settings.allow_guest_registration
 
+        if context.get("can_register"):
+            context["portal_i18n"] = affiliate_portal_strings()
         return context
 
 
@@ -341,19 +376,31 @@ class AffiliatePayoutsView(
         affiliate = self.request.user.affiliate_profile
         context["affiliate_id"] = affiliate.id
 
-        # Get complete balance summary
+        # Get complete balance summary. What can be requested is the approved
+        # commissions no payout has claimed yet.
         balance_summary = affiliate.get_balance_summary()
-        context["available_balance"] = balance_summary["outstanding_balance"]
+        context["available_balance"] = balance_summary["available_for_payout"]
         context["total_paid"] = balance_summary["total_paid"]
         context["pending_approval"] = balance_summary["pending_approval"]
         context["pending_payouts"] = balance_summary["pending_payouts"]
 
         # Get minimum payout threshold
-        programs = affiliate.programs.filter(affiliateprogrammembership__status="approved")
-        if programs.exists():
-            context["minimum_payout"] = min([p.minimum_payout for p in programs])
-        else:
-            context["minimum_payout"] = 0
+        context["minimum_payout"] = minimum_payout_for(affiliate)
+
+        # Strings for the payout request form in affiliate-portal.js
+        context["payout_i18n"] = {
+            "submitting": pgettext_lazy("action", "Submitting..."),
+            "submitRequest": pgettext_lazy("action", "Submit Request"),
+            "payoutRequested": pgettext_lazy("payout", "Payout of %(amount)s requested."),
+            "payoutRequestedLess": pgettext_lazy(
+                "payout",
+                "Payout of %(amount)s requested: the whole commissions that fit within "
+                "%(requested)s.",
+            ),
+            "payoutError": pgettext_lazy(
+                "payout", "Failed to submit payout request. Please try again."
+            ),
+        }
 
         # Payout statistics
         context["total_payouts_count"] = affiliate.payouts.filter(status="completed").count()
@@ -683,8 +730,11 @@ class TrackingRedirectView(View):
         except Exception:
             logger.debug("attribution: affiliate touch emission skipped", exc_info=True)
 
-        # Set affiliate cookie
-        response = HttpResponseRedirect(link.destination_url)
+        # Set affiliate cookie. The destination is checked again here, so links
+        # saved before destinations were checked, or whose partner site the program
+        # no longer allows, send visitors to the store instead.
+        destination = destination_for(link)
+        response = HttpResponseRedirect(destination)
         cookie_name = f"aff_{link.program.id}"
         response.set_cookie(
             cookie_name,
@@ -694,41 +744,18 @@ class TrackingRedirectView(View):
             samesite="Lax",
         )
 
-        logger.info(f"Tracking click: {link_code} -> {link.destination_url}")
+        logger.info(f"Tracking click: {link_code} -> {destination}")
         return response
 
     def get_client_ip(self, request):
-        """Get client IP address"""
-        x_forwarded_for = request.META.get("HTTP_X_FORWARDED_FOR")
-        ip = x_forwarded_for.split(",")[0] if x_forwarded_for else request.META.get("REMOTE_ADDR")
-        return ip[:45]  # Max length for IP address field
+        """The visitor's IP address (core.client_ip), never one a header claims."""
+        return client_ip(request) or "0.0.0.0"
 
     def generate_cookie_value(self, link):
         """Generate unique cookie value for tracking"""
         import secrets
 
         return f"{link.affiliate.affiliate_code}_{secrets.token_urlsafe(16)}"
-
-
-class ConversionPostbackView(View):
-    """Handle conversion postback (called when order is placed)"""
-
-    @method_decorator(csrf_exempt)
-    def dispatch(self, *args, **kwargs):
-        return super().dispatch(*args, **kwargs)
-
-    def post(self, request):
-        """Record conversion from order system"""
-        # This will be called by the orders app when an order is completed
-        # Implementation depends on how orders app integrates
-        order_id = request.POST.get("order_id")
-        request.POST.get("order_total")
-
-        # Check for affiliate cookie in the order session
-        # This is a placeholder - actual implementation depends on integration
-        logger.info(f"Conversion postback received for order {order_id}")
-
-        return JsonResponse({"status": "success"})
 
 
 # ============================================
@@ -757,6 +784,24 @@ class ProgramViewSet(viewsets.ModelViewSet):
         if self.action in ("create", "update", "partial_update", "destroy"):
             return [category_access_permission("marketing")()]
         return super().get_permissions()
+
+    def destroy(self, request, *args, **kwargs):
+        """Delete a program, unless a commission of it is paid or linked to a payout."""
+        from .models import Commission
+        from .services.payouts import commission_blocks_deletion
+
+        program = self.get_object()
+        if commission_blocks_deletion(Commission.objects.filter(program=program)).exists():
+            return Response(
+                {
+                    "detail": _(
+                        "This program has commissions that are paid or linked to a payout, "
+                        "which are kept as a record of money sent. Close the program instead."
+                    )
+                },
+                status=status.HTTP_409_CONFLICT,
+            )
+        return super().destroy(request, *args, **kwargs)
 
     def get_queryset(self):
         if self.request.user.is_authenticated:
@@ -814,7 +859,19 @@ class ProgramViewSet(viewsets.ModelViewSet):
     retrieve=extend_schema(tags=["Affiliate"]),
     update=extend_schema(tags=["Affiliate"]),
     partial_update=extend_schema(tags=["Affiliate"]),
-    destroy=extend_schema(tags=["Affiliate"]),
+    destroy=extend_schema(
+        tags=["Affiliate"],
+        description=_(
+            "Staff with full marketing access may delete an affiliate who has no payouts. One "
+            "with payouts is refused with 409: payouts are kept as a record of money sent."
+        ),
+        responses={
+            204: OpenApiResponse(description=_("Deleted")),
+            403: OpenApiResponse(description=_("Not allowed")),
+            404: OpenApiResponse(description=_("No such affiliate")),
+            409: OpenApiResponse(description=_("The affiliate has payouts")),
+        },
+    ),
     dashboard=extend_schema(tags=["Affiliate"], summary=_("Get affiliate dashboard data")),
     register=extend_schema(
         tags=["Affiliate"],
@@ -846,6 +903,23 @@ class AffiliateViewSet(viewsets.ModelViewSet):
     def perform_update(self, serializer):
         """Affiliates edit their own details, not who they are or their approval."""
         serializer.save(user=serializer.instance.user, status=serializer.instance.status)
+
+    def destroy(self, request, *args, **kwargs):
+        """Delete an affiliate, unless they have payouts: those are kept."""
+        from django.db.models import ProtectedError
+
+        try:
+            return super().destroy(request, *args, **kwargs)
+        except ProtectedError:
+            return Response(
+                {
+                    "detail": _(
+                        "This affiliate has payouts, which are kept as a record of money sent. "
+                        "Suspend the affiliate instead."
+                    )
+                },
+                status=status.HTTP_409_CONFLICT,
+            )
 
     def get_queryset(self):
         if staff_has_category(self.request.user, "marketing"):
@@ -889,6 +963,8 @@ class AffiliateViewSet(viewsets.ModelViewSet):
         4. Return success with redirect URL
         """
         from django.contrib.auth import get_user_model, login
+
+        from accounts.services.guest_accounts import available_username
 
         User = get_user_model()
 
@@ -936,7 +1012,9 @@ class AffiliateViewSet(viewsets.ModelViewSet):
             try:
                 # Create new user account
                 user = User.objects.create_user(
-                    username=email,  # Use email as username
+                    # Use email as username, never one the store keeps for guests,
+                    # numbered if another account already has it
+                    username=available_username(email),
                     email=email,
                     password=password,
                     first_name=first_name,
@@ -1089,11 +1167,57 @@ class CommissionViewSet(viewsets.ReadOnlyModelViewSet):
 
 @extend_schema_view(
     list=extend_schema(tags=["Affiliate"]),
-    create=extend_schema(tags=["Affiliate"]),
+    create=extend_schema(
+        tags=["Affiliate"],
+        summary=_("Request a payout of approved commissions"),
+        description=_(
+            "Creates a pending payout for an affiliate's approved commissions that no "
+            "other payout covers. A payout pays for whole commissions, oldest first: "
+            "`amount` is the most to pay out, and the payout is for the commissions that "
+            "fit within it, so the `amount` returned can be lower than the one sent. "
+            "Leave `amount` out to pay out every approved commission. Refused when no "
+            "commission fits or the total is below the program's minimum payout. "
+            "Affiliates request for themselves; staff with full marketing access may name "
+            "an `affiliate_id`."
+        ),
+        responses={
+            201: PayoutRequestSerializer,
+            400: OpenApiResponse(description=_("Nothing to pay out, or below the minimum payout")),
+            401: OpenApiResponse(description=_("Not signed in")),
+        },
+    ),
     retrieve=extend_schema(tags=["Affiliate"]),
-    update=extend_schema(tags=["Affiliate"]),
-    partial_update=extend_schema(tags=["Affiliate"]),
-    destroy=extend_schema(tags=["Affiliate"]),
+    update=extend_schema(
+        tags=["Affiliate"],
+        description=_(
+            "Staff with full marketing access may change a payout's method, reference "
+            "and notes. Its affiliate, amount and status cannot be changed here."
+        ),
+    ),
+    partial_update=extend_schema(
+        tags=["Affiliate"],
+        description=_(
+            "Staff with full marketing access may change a payout's method, reference "
+            "and notes. Its affiliate, amount and status cannot be changed here."
+        ),
+    ),
+    destroy=extend_schema(
+        tags=["Affiliate"],
+        description=_(
+            "Staff with full marketing access may delete a payout that is cancelled or "
+            "failed and not held for review. Any other payout is refused with 409: cancel it "
+            "first, which gives its commissions back to the affiliate's balance, or resolve "
+            "its review."
+        ),
+        responses={
+            204: OpenApiResponse(description=_("Deleted")),
+            403: OpenApiResponse(description=_("Not allowed")),
+            404: OpenApiResponse(description=_("No such payout")),
+            409: OpenApiResponse(
+                description=_("The payout is not cancelled or failed, or is held for review")
+            ),
+        },
+    ),
 )
 class PayoutViewSet(viewsets.ModelViewSet):
     """API ViewSet for Payouts"""
@@ -1120,6 +1244,37 @@ class PayoutViewSet(viewsets.ModelViewSet):
         if self.action == "list":
             return PayoutListSerializer
         return PayoutDetailSerializer
+
+    def perform_update(self, serializer):
+        """Save only the fields sent, under the payout's lock.
+
+        A whole-row save could write back what a payout being sent changed
+        meanwhile (its status, provider references).
+        """
+        from django.db import transaction
+
+        fields = list(serializer.validated_data)
+        with transaction.atomic():
+            Payout.objects.select_for_update().filter(pk=serializer.instance.pk).first()
+            for name, value in serializer.validated_data.items():
+                setattr(serializer.instance, name, value)
+            if fields:
+                serializer.instance.save(update_fields=fields)
+
+    def destroy(self, request, *args, **kwargs):
+        """Delete a cancelled or failed payout; refuse any other."""
+        if not payout_can_be_deleted(self.get_object()):
+            return Response(
+                {
+                    "detail": _(
+                        "Only a cancelled or failed payout that is not held for review can be "
+                        "deleted. Cancel it first, which gives its commissions back to the "
+                        "affiliate's balance, or resolve its review."
+                    )
+                },
+                status=status.HTTP_409_CONFLICT,
+            )
+        return super().destroy(request, *args, **kwargs)
 
 
 # ============================================
@@ -1765,8 +1920,11 @@ def filter_payouts(request):
             | Q(reference__icontains=search)
         )
 
-    # Apply status filter
-    if status:
+    # Apply status filter. "needs_check": payouts staff must check with the
+    # provider themselves, which the hourly status sync cannot ask about.
+    if status == "needs_check":
+        payouts = needing_provider_check(payouts)
+    elif status:
         payouts = payouts.filter(status=status)
 
     # Apply method filter

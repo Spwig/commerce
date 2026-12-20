@@ -41,7 +41,12 @@
                 {% endif %}
             </div>
         </div>
-        {% if is_system %}
+        {% if owner_only %}
+        <div class="warning-badge">
+            <i class="fas fa-lock"></i>
+            {% trans "Only the store owner can change this template: its emails carry a sign-in link, an invitation or a key, which a changed template could send elsewhere." %}
+        </div>
+        {% elif is_system %}
         <div class="warning-badge">
             <i class="fas fa-info-circle"></i>
             {% trans "This is a system template (read-only). Clone it to create a customizable version." %}
@@ -56,7 +61,8 @@
                 <i class="fas fa-external-link-alt"></i>
                 {% trans "Full Preview" %}
             </a>
-            {% if not is_system %}
+            {% if owner_only %}
+            {% elif not is_system %}
             <button type="button" class="btn btn-primary" data-action="save-template" id="save-btn">
                 <i class="fas fa-save"></i>
                 {% trans "Save Template" %}
@@ -115,7 +121,7 @@
                     id="subject-input"
                     value="{{ template.subject }}"
                     placeholder="{% trans 'Email subject line (can use variables like {{ order_number }})' %}"
-                    {% if is_system %}readonly{% endif %}
+                    {% if read_only %}readonly{% endif %}
                 >
             </div>
 
@@ -225,6 +231,7 @@
                 <iframe
                     id="preview-iframe"
                     class="preview-iframe desktop"
+                    sandbox
                     srcdoc=""
                     title="{% trans 'Template Preview' %}"
                 ></iframe>
@@ -247,7 +254,7 @@
     "subject": "{{ template.subject|escapejs }}",
     "htmlContent": "{{ template.html_content|escapejs }}",
     "textContent": "{{ template.text_content|escapejs }}",
-    "isSystem": {{ is_system|yesno:"true,false" }},
+    "isSystem": {{ read_only|yesno:"true,false" }},
     "csrfToken": "{{ csrf_token }}"
 }
 </script>

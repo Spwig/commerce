@@ -1,5 +1,5 @@
 {% extends "admin/base_site.html" %}
-{% load i18n static humanize currency_tags %}
+{% load i18n static humanize currency_tags script_json %}
 
 {% block title %}{% trans "Shop Dashboard" %} | {{ site_title|default:_('Site Admin') }} | Spwig{% endblock %}
 
@@ -2142,11 +2142,11 @@
 {# Pass data to JavaScript #}
 <script type="application/json" id="dashboard-data" nonce="{{ request.csp_nonce }}">
 {
-    "sales_over_time": {{ sales_over_time_json|safe }},
-    "views_over_time": {{ views_over_time_json|safe }},
-    "sales_channel_performance": {{ sales_channel_performance_json|safe }},
-    "conversion_funnel": {{ conversion_funnel_json|safe }},
-    "traffic_source_analytics": {{ traffic_source_analytics_json|safe }},
+    "sales_over_time": {{ sales_over_time_json|script_json }},
+    "views_over_time": {{ views_over_time_json|script_json }},
+    "sales_channel_performance": {{ sales_channel_performance_json|script_json }},
+    "conversion_funnel": {{ conversion_funnel_json|script_json }},
+    "traffic_source_analytics": {{ traffic_source_analytics_json|script_json }},
     "compare_enabled": {{ compare_enabled|lower }},
     "current_grouping": "{{ current_grouping }}",
     "api_url": "{% url 'admin:management_shop_dashboard_api' %}"

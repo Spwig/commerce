@@ -124,6 +124,43 @@
     }
   }
 
+  // ---- Block HTML: rendered on the server, cleaned again before it is shown ----
+  // The canvas lives on the admin page, so nothing in a block may run script or
+  // load a page: those elements and attributes are removed in an inert document.
+  var BLOCKED_TAGS =
+    'script, style, link, meta, base, iframe, frame, frameset, object, embed, applet, ' +
+    'portal, fencedframe, form, template, noscript, svg, math';
+  var URL_ATTRS = ['href', 'src', 'xlink:href', 'action', 'formaction', 'poster', 'background'];
+
+  function cleanBlockHtml(html) {
+    var doc = new DOMParser().parseFromString(String(html || ''), 'text/html');
+    doc.body.querySelectorAll(BLOCKED_TAGS).forEach(function (el) {
+      el.remove();
+    });
+    doc.body.querySelectorAll('*').forEach(function (el) {
+      Array.prototype.slice.call(el.attributes).forEach(function (attr) {
+        var name = attr.name.toLowerCase();
+        // URL parsers skip leading control characters and inner whitespace.
+        var value = attr.value
+          .toLowerCase()
+          .replace(/\s+/g, '')
+          .replace(/^[^a-z]+/, '');
+        var badUrl =
+          URL_ATTRS.indexOf(name) !== -1 &&
+          /^(javascript|vbscript|data):/.test(value) &&
+          !(name === 'src' && el.tagName === 'IMG' && value.indexOf('data:image/') === 0);
+        if (name.indexOf('on') === 0 || name === 'srcdoc' || badUrl) {
+          el.removeAttribute(attr.name);
+        }
+      });
+    });
+    return Array.prototype.slice.call(doc.body.childNodes);
+  }
+
+  function setBlockHtml(el, html) {
+    el.replaceChildren.apply(el, cleanBlockHtml(html));
+  }
+
   // ---- Rendering blocks into the canvas ----
   function makeWrapper(block) {
     var wrap = document.createElement('div');
@@ -133,7 +170,7 @@
 
     var content = document.createElement('div');
     content.className = 'em-block-content';
-    content.innerHTML = block.html;
+    setBlockHtml(content, block.html);
     applyBaseStyle(content, block.content);
     wrap.appendChild(content);
 
@@ -162,7 +199,7 @@
   function replaceBlockHtml(block) {
     var wrap = canvas.querySelector('[data-block-id="' + block.id + '"] .em-block-content');
     if (wrap) {
-      wrap.innerHTML = block.html;
+      setBlockHtml(wrap, block.html);
       applyBaseStyle(wrap, block.content);
     }
   }
@@ -999,19 +1036,25 @@
       });
   }
 
-  // ---- Preview (compiled email in an isolated Shadow DOM) ----
-  var previewShadow = null;
+  // ---- Preview (compiled email in a sandboxed frame) ----
+  var previewFrame = null;
 
   function openPreview() {
     setStatus('Rendering preview…');
     api('/campaigns/' + campaignId + '/preview/', 'GET')
       .then(function (res) {
         var host = document.getElementById('em-preview-host');
-        if (!previewShadow) previewShadow = host.attachShadow({ mode: 'open' });
-        // Shadow DOM isolates the email's styles from the admin (and vice versa);
-        // :host reset stops admin fonts/colours inheriting into the preview.
-        previewShadow.innerHTML =
-          '<style>:host{all:initial;display:block;}</style>' + (res.html || '');
+        // The email is HTML that marketing staff write. A sandboxed frame (no
+        // scripts, no access to this admin page) keeps it from running here and
+        // isolates its styles from the admin's.
+        if (!previewFrame) {
+          previewFrame = document.createElement('iframe');
+          previewFrame.className = 'em-preview-iframe';
+          previewFrame.setAttribute('sandbox', '');
+          previewFrame.setAttribute('title', 'Email preview');
+          host.appendChild(previewFrame);
+        }
+        previewFrame.srcdoc = res.html || '';
         document.getElementById('em-preview-overlay').classList.add('active');
         document.body.classList.add('admin-modal-body-locked');
         setStatus('');

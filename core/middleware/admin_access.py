@@ -13,18 +13,18 @@ Rules (deny-by-default):
 """
 
 import logging
-import re
 
 from django.contrib import messages
 from django.contrib.messages.storage import default_storage
 from django.shortcuts import redirect
 from django.utils.translation import gettext as _
 
+from core.middleware.admin_paths import is_admin_path, strip_language_prefix
+
 logger = logging.getLogger(__name__)
 
-# Match admin paths with or without language prefix, including locales with a
-# regional/script suffix (e.g. /admin/, /en/admin/, /zh-hans/admin/login/)
-ADMIN_PATH_RE = re.compile(r"^(/[a-z]{2}(-[a-z]+)?)?/admin/")
+# The admin's own sign-in and sign-out pages, which every staff member may open.
+ADMIN_SIGN_IN_OUT_PREFIXES = ("/admin/login/", "/admin/logout/")
 
 
 class AdminAccessMiddleware:
@@ -36,8 +36,13 @@ class AdminAccessMiddleware:
         self.get_response = get_response
 
     def __call__(self, request):
-        # Only check admin paths
-        if not ADMIN_PATH_RE.match(request.path):
+        # Decide on path_info, the path the URL resolver routes: request.path
+        # still carries a market segment (/nz/en/admin/) or a deployment
+        # subpath (/shop/en/admin/), and would let the admin through unchecked.
+        path = request.path_info
+
+        # Only check admin paths (any store language: /en/admin/, /fil/admin/)
+        if not is_admin_path(path):
             return self.get_response(request)
 
         # Only check authenticated staff users
@@ -50,7 +55,7 @@ class AdminAccessMiddleware:
             return self.get_response(request)
 
         # Allow the admin login/logout pages themselves
-        if "/admin/login/" in request.path or "/admin/logout/" in request.path:
+        if strip_language_prefix(path).startswith(ADMIN_SIGN_IN_OUT_PREFIXES):
             return self.get_response(request)
 
         # Check role-based admin access

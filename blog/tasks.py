@@ -44,6 +44,16 @@ class PseudoSubscriber:
         return f"https://{site.domain}/accounts/preferences/"
 
 
+def _blocked(site, email):
+    """Whether the address is on the store's do-not-mail list: it complained or bounced.
+
+    Checked for every email, so an address blocked after it subscribed gets no more.
+    """
+    from email_marketing.services.suppression import is_suppressed
+
+    return is_suppressed(site, email)
+
+
 def _communication_preference_subscribers(frequency, sent_emails):
     """Yield pseudo-subscribers for registered users opted into blog email.
 
@@ -156,8 +166,8 @@ def notify_subscribers_of_new_post(post_pk):
     # Send to BlogSubscriber users (legacy system)
     for subscriber in subscribers:
         try:
-            _send_new_post_notification(post, subscriber, site)
-            sent_count += 1
+            if _send_new_post_notification(post, subscriber, site):
+                sent_count += 1
             sent_emails.add(subscriber.email.lower())
         except Exception as e:
             had_failures = True
@@ -167,8 +177,8 @@ def notify_subscribers_of_new_post(post_pk):
     # excluding those already reached through a legacy BlogSubscriber.
     for pseudo_subscriber in _communication_preference_subscribers("immediate", sent_emails):
         try:
-            _send_new_post_notification(post, pseudo_subscriber, site)
-            sent_count += 1
+            if _send_new_post_notification(post, pseudo_subscriber, site):
+                sent_count += 1
         except Exception as e:
             had_failures = True
             logger.error(f"Error sending notification to {pseudo_subscriber.email}: {e}")
@@ -189,8 +199,11 @@ def notify_subscribers_of_new_post(post_pk):
 
 
 def _send_new_post_notification(post, subscriber, site):
-    """Send individual post notification email."""
+    """Send individual post notification email; False when the address is blocked."""
     from email_system.services.email_sender import EmailSendingService
+
+    if _blocked(site, subscriber.email):
+        return False
 
     # Get language for subscriber
     language = subscriber.language_code
@@ -224,6 +237,7 @@ def _send_new_post_notification(post, subscriber, site):
     except Exception as e:
         logger.error(f"Failed to send email to {subscriber.email}: {e}")
         raise
+    return True
 
 
 @shared_task(name="blog.tasks.send_blog_verification_email")
@@ -243,14 +257,20 @@ def send_blog_verification_email(subscriber_id):
         logger.warning(f"Subscriber {subscriber_id} not found, skipping verification email")
         return
 
-    if subscriber.verification_status != "pending":
+    if not subscriber.is_waiting_for_verification():
         logger.info(f"Subscriber {subscriber.email} is not pending, skipping verification email")
+        return
+    if subscriber.verification_email_blocked():
+        # Blocked since the signup was recorded
+        logger.info("Skipping a verification email to a blocked address")
         return
 
     site = Site.objects.get(pk=1)
 
     context = {
-        "subscriber_name": subscriber.name or subscriber.email,
+        # The address, never the name given with it: anyone can subscribe any address with
+        # any name, so the name would let them put their own words in the store's email
+        "subscriber_name": subscriber.email,
         "blog_name": site.name,
         "confirmation_url": subscriber.get_verification_url(site),
     }
@@ -329,12 +349,14 @@ def send_weekly_digest():
             continue
 
         try:
-            _send_digest_email(
+            sent = _send_digest_email(
                 subscriber=subscriber, posts=subscriber_posts, digest_type="weekly", site=site
             )
+            sent_emails.add(subscriber.email.lower())
+            if not sent:
+                continue
             subscriber.last_digest_sent_at = now
             subscriber.save(update_fields=["last_digest_sent_at"])
-            sent_emails.add(subscriber.email.lower())
             sent_count += 1
         except Exception as e:
             logger.error(f"Error sending weekly digest to {subscriber.email}: {e}")
@@ -343,10 +365,10 @@ def send_weekly_digest():
     # excluding anyone already reached through a legacy BlogSubscriber.
     for pseudo_subscriber in _communication_preference_subscribers("weekly", sent_emails):
         try:
-            _send_digest_email(
+            if _send_digest_email(
                 subscriber=pseudo_subscriber, posts=posts, digest_type="weekly", site=site
-            )
-            sent_count += 1
+            ):
+                sent_count += 1
         except Exception as e:
             logger.error(f"Error sending weekly digest to {pseudo_subscriber.email}: {e}")
 
@@ -410,12 +432,14 @@ def send_monthly_digest():
             continue
 
         try:
-            _send_digest_email(
+            sent = _send_digest_email(
                 subscriber=subscriber, posts=subscriber_posts, digest_type="monthly", site=site
             )
+            sent_emails.add(subscriber.email.lower())
+            if not sent:
+                continue
             subscriber.last_digest_sent_at = now
             subscriber.save(update_fields=["last_digest_sent_at"])
-            sent_emails.add(subscriber.email.lower())
             sent_count += 1
         except Exception as e:
             logger.error(f"Error sending monthly digest to {subscriber.email}: {e}")
@@ -424,10 +448,10 @@ def send_monthly_digest():
     # excluding anyone already reached through a legacy BlogSubscriber.
     for pseudo_subscriber in _communication_preference_subscribers("monthly", sent_emails):
         try:
-            _send_digest_email(
+            if _send_digest_email(
                 subscriber=pseudo_subscriber, posts=posts, digest_type="monthly", site=site
-            )
-            sent_count += 1
+            ):
+                sent_count += 1
         except Exception as e:
             logger.error(f"Error sending monthly digest to {pseudo_subscriber.email}: {e}")
 
@@ -436,8 +460,11 @@ def send_monthly_digest():
 
 
 def _send_digest_email(subscriber, posts, digest_type, site):
-    """Send digest email to a subscriber."""
+    """Send digest email to a subscriber; False when the address is blocked."""
     from email_system.services.email_sender import EmailSendingService
+
+    if _blocked(site, subscriber.email):
+        return False
 
     context = {
         "posts": posts,
@@ -469,6 +496,7 @@ def _send_digest_email(subscriber, posts, digest_type, site):
     except Exception as e:
         logger.error(f"Failed to send digest to {subscriber.email}: {e}")
         raise
+    return True
 
 
 # =============================================================================
@@ -834,3 +862,45 @@ def refresh_expiring_social_tokens():
         logger.info(f"Refreshed {refreshed_count} social account tokens")
 
     return refreshed_count
+
+
+@shared_task(name="blog.tasks.notify_verification_email_limit_reached", ignore_result=True)
+def notify_verification_email_limit_reached(limit):
+    """Email the store owner that today's blog confirmation emails are used up."""
+    from html import escape
+
+    from django.conf import settings
+
+    from core.models import SiteSettings
+
+    owner = SiteSettings.get_settings().admin_email
+    if not owner:
+        logger.warning("Blog confirmation email limit reached; no admin email to tell")
+        return
+
+    subject = "Spwig: today's blog subscription emails are used up"
+    lines = [
+        f"Your store has sent {limit} blog subscription confirmation emails today, its daily "
+        "limit. People who subscribe now get their confirmation email tomorrow, when they ask "
+        "again.",
+        "",
+        "If that is more than your readers would ask for, someone may be using your blog's "
+        "subscribe form to send emails to other people.",
+    ]
+    text_body = "\n".join(lines)
+    html_body = "".join(f"<p>{escape(line)}</p>" for line in lines if line)
+    try:
+        from email_system.services.email_sender import EmailSendingService
+
+        result = EmailSendingService.send_immediate(
+            to_email=owner, subject=subject, html_body=html_body, text_body=text_body
+        )
+        if result.get("success"):
+            return
+        logger.warning("Blog email limit notice not sent: %s", result.get("message"))
+    except Exception as e:
+        logger.warning("Blog email limit notice: email system failed (%s)", e)
+
+    from django.core.mail import send_mail
+
+    send_mail(subject, text_body, getattr(settings, "DEFAULT_FROM_EMAIL", None), [owner])

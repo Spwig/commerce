@@ -216,17 +216,11 @@ class PreferenceAuditService:
     @classmethod
     def _get_client_ip(cls, request):
         """
-        Extract client IP address from request.
+        The visitor's IP address for the consent audit trail, or None.
 
-        Uses REMOTE_ADDR directly. The X-Forwarded-For header is not
-        trusted because this installation has no trusted WAF/CDN in front
-        of it: a direct client can forge that header, which would poison
-        the GDPR consent audit trail with a spoofed IP address.
-
-        Args:
-            request: HttpRequest object
-
-        Returns:
-            str: IP address or None
+        From core.client_ip, never X-Forwarded-For: a client can forge that
+        header, which would poison the GDPR consent audit trail.
         """
-        return request.META.get("REMOTE_ADDR")
+        from core.client_ip import client_ip
+
+        return client_ip(request)

@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-{% load i18n static core_extras %}
+{% load i18n static core_extras style_css %}
 <html lang="{{ LANGUAGE_CODE|default:'en' }}">
 <head>
     <meta charset="UTF-8">
@@ -70,7 +70,7 @@
         }
 
         /* Apply branding CSS variables (overrides defaults) */
-        {{ css_content|safe }}
+        {{ css_content|style_css }}
 
         /* Base styles using CSS variables */
         body {

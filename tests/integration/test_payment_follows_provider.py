@@ -533,6 +533,34 @@ class TestWebhooks:
         assert ok, message
         _assert_paid(intent, order)
 
+    def test_event_the_provider_has_no_use_for_is_not_a_failure(self, intent, order, provider):
+        # As BaseProvider.process_webhook() returns it for the Stripe component
+        unknown = {"action": "unknown", "handled": False, "success": False}
+        ok, message = self._deliver(intent, provider, "refund.created", unknown)
+        assert ok, message
+        webhook = PaymentWebhook.objects.get(event_id="evt_1")
+        assert webhook.processed and not webhook.processing_error
+        _assert_still_open(intent, order)
+
+    def test_event_about_a_subscription_is_passed_on(self, intent, provider):
+        """The payment part of a component doesn't know these events, its subscription part does."""
+        unknown = {"action": "unknown", "handled": False, "success": False}
+        event = mock.Mock()
+        provider.translate_subscription_webhook.return_value = event
+        with mock.patch(
+            "subscriptions.event_processor.SubscriptionEventProcessor.process_event",
+            return_value=(True, ""),
+        ) as process_event:
+            ok, message = self._deliver(intent, provider, "invoice.payment_succeeded", unknown)
+        assert ok, message
+        process_event.assert_called_once_with(event)
+
+    def test_event_that_really_failed_stays_a_failure(self, intent, provider):
+        failed = {"success": False, "message": "Could not read the event"}
+        ok, message = self._deliver(intent, provider, "charge.refunded", failed)
+        assert (ok, message) == (False, "Could not read the event")
+        assert not PaymentWebhook.objects.get(event_id="evt_1").processed
+
     def test_another_accounts_webhook_cannot_touch_the_payment(self, intent, order, provider):
         provider.retrieve_payment_intent.return_value = PAID
         other = PaymentProviderAccountFactory()

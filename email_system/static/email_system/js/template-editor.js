@@ -197,6 +197,11 @@ async function updatePreview() {
   const loading = document.querySelector('.preview-loading');
   const mjmlContent = mjmlEditor.getValue();
 
+  // The preview shows template HTML that any staff member with email access can
+  // edit. An unsandboxed srcdoc frame shares this page's origin, so lock it down
+  // before every load: no scripts, no access to the admin page.
+  iframe.setAttribute('sandbox', '');
+
   if (!mjmlContent.trim()) {
     iframe.srcdoc =
       '<div style="padding: 40px; text-align: center; color: #999;">No content to preview</div>';

@@ -92,10 +92,11 @@ COPY docker/supervisor-smtp-server.conf /etc/supervisor/conf.d/smtp-server.conf
 # Expose ports (Spwig app and SMTP server)
 EXPOSE 8000 2525
 
-# Copy scripts
-COPY --chown=spwig:spwig docker/setup-component-volume.sh /docker/setup-component-volume.sh
-COPY --chown=spwig:spwig docker-entrypoint.sh /
-RUN chmod +x /docker/setup-component-volume.sh /docker-entrypoint.sh
+# Copy scripts. They run as root at every start, so they belong to root: the app
+# user must not be able to change what root runs next time.
+COPY docker/setup-component-volume.sh /docker/setup-component-volume.sh
+COPY docker-entrypoint.sh /
+RUN chmod 755 /docker/setup-component-volume.sh /docker-entrypoint.sh
 
 ENTRYPOINT ["/docker-entrypoint.sh"]
 CMD ["/usr/bin/supervisord", "-c", "/etc/supervisor/supervisord.conf"]

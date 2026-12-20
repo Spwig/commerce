@@ -195,7 +195,7 @@
           ? 'exclamation-circle'
           : 'info-circle') +
       '"></i> ' +
-      msg;
+      AdminUtils.escapeHtml(msg);
     setTimeout(function () {
       el.style.display = 'none';
     }, 5000);

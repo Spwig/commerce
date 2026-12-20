@@ -51,14 +51,14 @@ The announcement page shows all your announcements with:
      - **Category** — Links to a category page
      - **Blog Post** — Links to a blog post
      - **Page** — Links to a page builder page
-     - **Custom URL** — Links to any URL
+     - **Custom URL** — Links to a web address (starting with `http://` or `https://`), an email (`mailto:`), a phone number (`tel:`), or a page on your store such as `/sale/`
    - **Link Text** — Button label shown inside the modal (e.g., "Shop Now")
    - **Show Modal** — When enabled, clicking the announcement opens a popup with the body content and image instead of navigating directly to the link
 5. Configure display settings:
    - **Is Enabled** — Toggle the announcement on or off
    - **Priority** — Controls display order when multiple announcements are active (lower number = shown first)
    - **Expires at** — When the announcement automatically stops displaying (leave blank for no expiry)
-6. Optionally configure **Visibility Rules** — restrict when this announcement is shown based on advanced conditions such as customer login status, device type, or date range
+6. Optionally configure **Visibility Rules** — restrict who sees this announcement based on conditions such as customer login status, customer group, device type, or date range. Visitors who don't match never see it, in the header or in a separate storefront connected through the API. Before 1.9.2 these rules were ignored and everyone saw every announcement, so review any announcement with rules to confirm it shows to the people you meant
 7. Click **Save**
 
 ## Modal Popups

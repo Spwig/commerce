@@ -5,9 +5,10 @@ Implements the PayPal Payouts API for sending payments to affiliates.
 https://developer.paypal.com/docs/api/payments.payouts-batch/v1/
 """
 
+import hashlib
 import json
 import logging
-import uuid
+import re
 from decimal import Decimal
 from typing import Any
 
@@ -25,6 +26,17 @@ from .base import (
 logger = logging.getLogger(__name__)
 
 
+def sender_batch_id_for(reference: str) -> str:
+    """The sender_batch_id a payout goes to PayPal under, made from its reference.
+
+    The same derivation as the PayPal payouts component (1.1.0 onwards): with
+    either installed, a payout sent again carries the same id, so PayPal refuses
+    the second batch instead of paying twice.
+    """
+    stable_key = json.dumps(sorted([reference]), separators=(",", ":"))
+    return "spwig_payout_" + hashlib.sha256(stable_key.encode("utf-8")).hexdigest()[:16]
+
+
 class PayPalPayoutProvider(BasePayoutProvider):
     """
     PayPal Payouts API Provider
@@ -33,22 +45,37 @@ class PayPalPayoutProvider(BasePayoutProvider):
     Up to 15,000 payments can be sent in a single batch.
     """
 
+    # Returns a failure only when the payout was certainly not taken; raises otherwise
+    REPORTS_DEFINITE_FAILURES = True
+
     SANDBOX_API_BASE = "https://api-m.sandbox.paypal.com"
     PRODUCTION_API_BASE = "https://api-m.paypal.com"
 
-    # PayPal payout status mapping
-    STATUS_MAP = {
-        "SUCCESS": PayoutStatus.COMPLETED,
-        "PENDING": PayoutStatus.PENDING,
-        "PROCESSING": PayoutStatus.PROCESSING,
-        "UNCLAIMED": PayoutStatus.PENDING,
-        "RETURNED": PayoutStatus.RETURNED,
-        "ONHOLD": PayoutStatus.PENDING,
-        "BLOCKED": PayoutStatus.FAILED,
-        "REFUNDED": PayoutStatus.RETURNED,
-        "REVERSED": PayoutStatus.RETURNED,
-        "FAILED": PayoutStatus.FAILED,
+    # A batch's status decides a payout only when no money moved: a denied or
+    # cancelled batch. Otherwise the batch's item decides (SUCCESS on a batch only
+    # means PayPal has processed it; the item may still be unclaimed or failed).
+    BATCH_STATUS_MAP = {
         "DENIED": PayoutStatus.FAILED,
+        "CANCELED": PayoutStatus.CANCELLED,
+    }
+
+    # What an item's transaction_status means for its payout.
+    ITEM_STATUS_MAP = {
+        "SUCCESS": PayoutStatus.COMPLETED,
+        # Still with PayPal. Unclaimed money goes back to the store after 30
+        # days, which then arrives as RETURNED.
+        "PENDING": PayoutStatus.PROCESSING,
+        "UNCLAIMED": PayoutStatus.PROCESSING,
+        "ONHOLD": PayoutStatus.PROCESSING,
+        # The affiliate received nothing: refused, blocked, or never claimed and
+        # returned to the store.
+        "FAILED": PayoutStatus.FAILED,
+        "BLOCKED": PayoutStatus.FAILED,
+        "RETURNED": PayoutStatus.FAILED,
+        # The money reached the affiliate and was then refunded or reversed, or
+        # it cannot be told which: staff decide.
+        "REFUNDED": PayoutStatus.REVERSED,
+        "REVERSED": PayoutStatus.REVERSED,
     }
 
     def __init__(self, config: dict[str, Any]):
@@ -249,126 +276,175 @@ class PayPalPayoutProvider(BasePayoutProvider):
 
     def create_payout(self, request: PayoutRequest) -> PayoutResult:
         """
-        Create a single payout to a PayPal account.
+        Send one payout to a PayPal account, as a PayPal batch of its own.
 
-        For single payouts, we still use the batch API with one item.
+        The batch is sent under a sender_batch_id made from the payout's
+        reference (or under the reference itself, for a payout an earlier
+        version first sent that way).
+        PayPal refuses a second batch under the same id for 30 days, so sending
+        the payout again (a retry) can never pay it twice: the refusal points to
+        the batch PayPal already has, and that batch is reported instead.
+
+        Returns a failed result only when PayPal certainly did not take the
+        payout. When the outcome is unknown (no answer, a server error) it
+        raises, so the caller sends it again under the same reference.
         """
-        batch_result = self.create_batch_payout([request])
+        if not request.recipient.email:
+            logger.warning(f"Payout {request.payout_id} has no email, skipping")
+            return PayoutResult(
+                success=False,
+                status=PayoutStatus.FAILED,
+                message="Recipient has no PayPal email; payout skipped",
+            )
+        if not request.reference:
+            return PayoutResult(
+                success=False,
+                status=PayoutStatus.FAILED,
+                message="Payout has no reference to send it under; not sent",
+            )
 
-        if batch_result.results:
-            return batch_result.results[0]
+        try:
+            self._get_access_token()
+        except Exception as e:
+            # Nothing was sent
+            logger.error(f"PayPal sign-in failed: {e}")
+            return PayoutResult(success=False, status=PayoutStatus.FAILED, message=str(e))
+
+        item = {
+            "recipient_type": "EMAIL",
+            "amount": {"value": str(request.amount), "currency": request.currency},
+            "receiver": request.recipient.email,
+            "sender_item_id": request.reference[:63],
+        }
+        if request.note:
+            item["note"] = request.note[:4000]  # PayPal limit
+
+        payload = {
+            "sender_batch_header": {
+                "sender_batch_id": self._batch_id(request),
+                "email_subject": "You have received a payment",
+                "email_message": "Thank you for your partnership. You have received a commission payout.",
+            },
+            "items": [item],
+        }
+
+        # A lost connection or a server error leaves it unknown whether PayPal
+        # took the payout: those raise.
+        result = self._make_request("POST", "/v1/payments/payouts", data=payload)
+        status_code = result["status_code"]
+
+        if status_code == 201:
+            data = result["data"]
+            batch_header = data.get("batch_header", {})
+            batch_status = batch_header.get("batch_status", "PENDING")
+            # Never completed here: only its item's SUCCESS says the money arrived
+            return PayoutResult(
+                success=True,
+                provider_reference=batch_header.get("payout_batch_id"),
+                status=self.BATCH_STATUS_MAP.get(batch_status, PayoutStatus.PROCESSING),
+                message=f"Batch created with status: {batch_status}",
+                raw_response=data,
+            )
+
+        if status_code >= 500:
+            raise RuntimeError(
+                f"PayPal answered HTTP {status_code}; it may have taken payout {request.reference}"
+            )
+
+        error_data = result["data"] or {}
+        if self._is_duplicate_batch(error_data):
+            return self._existing_batch(request, error_data)
 
         return PayoutResult(
             success=False,
             status=PayoutStatus.FAILED,
-            message=batch_result.message or "Failed to create payout",
+            message=error_data.get("message", f"HTTP {status_code}"),
+            raw_response=error_data,
         )
+
+    @staticmethod
+    def _batch_id(request: PayoutRequest) -> str:
+        """The sender_batch_id a payout goes under: derived from its reference.
+
+        A payout first sent with the reference itself as its batch id (before the
+        derivation; metadata["reference_is_batch_id"]) keeps that id, so a retry
+        is still recognised by PayPal.
+        """
+        if (request.metadata or {}).get("reference_is_batch_id"):
+            return request.reference
+        return sender_batch_id_for(request.reference)
+
+    @staticmethod
+    def _batch_link(error_data: dict[str, Any]) -> str | None:
+        """The payout_batch_id of the batch a duplicate-id refusal links to, if any."""
+        for link in error_data.get("links") or []:
+            match = re.search(r"/v1/payments/payouts/([A-Za-z0-9]+)/?$", link.get("href", ""))
+            if match:
+                return match.group(1)
+        return None
+
+    def _is_duplicate_batch(self, error_data: dict[str, Any]) -> bool:
+        """Whether PayPal refused the batch because its sender_batch_id was used before."""
+        if error_data.get("name") == "BATCH_NOT_UNIQUE" or self._batch_link(error_data):
+            return True
+        text = json.dumps(
+            [error_data.get("message"), error_data.get("details")], default=str
+        ).lower()
+        return "sender_batch_id" in text and ("already" in text or "duplicate" in text)
+
+    def _existing_batch(self, request: PayoutRequest, error_data: dict[str, Any]) -> PayoutResult:
+        """Report the batch PayPal already has for this payout, rather than failing it."""
+        batch_reference = self._batch_link(error_data)
+        if not batch_reference:
+            # PayPal has the payout but did not say where. It stays with the
+            # provider; staff look it up under its reference.
+            logger.error(
+                f"PayPal already has a batch for {request.reference} but gave no link to it"
+            )
+            return PayoutResult(
+                success=True,
+                status=PayoutStatus.PROCESSING,
+                message=(
+                    f"PayPal already has a payout under {request.reference}; look it up in "
+                    "PayPal to see what happened to it"
+                ),
+                raw_response=error_data,
+            )
+
+        existing = self.get_payout_status(batch_reference)
+        if not existing.success:
+            raise RuntimeError(
+                f"PayPal already has batch {batch_reference} for {request.reference}, "
+                f"but could not be asked about it: {existing.message}"
+            )
+        logger.info(f"PayPal already had payout {request.reference}: batch {batch_reference}")
+        existing.message = f"PayPal already had this payout (batch {batch_reference})"
+        return existing
 
     def create_batch_payout(self, requests: list[PayoutRequest]) -> BatchPayoutResult:
         """
-        Create batch payout to multiple PayPal accounts.
+        Send several payouts to PayPal, each as a batch of its own.
+
+        One batch per payout, under the payout's own reference, is what makes a
+        retry safe whichever payouts it is sent with; see create_payout.
 
         Args:
             requests: List of PayoutRequest objects
 
         Returns:
-            BatchPayoutResult with batch reference and individual item statuses
+            BatchPayoutResult with one result per request, each carrying its
+            own PayPal batch id as provider_reference
         """
         if not requests:
             return BatchPayoutResult(success=False, message="No payout requests provided")
 
-        # Generate unique batch ID
-        batch_id = f"spwig_payout_{uuid.uuid4().hex[:16]}"
-
-        # Build payout items, tracking which requests were skipped so we only
-        # generate submitted results for requests that actually made the batch.
-        items = []
-        skipped_flags = []
-        for req in requests:
-            if not req.recipient.email:
-                logger.warning(f"Payout {req.payout_id} has no email, skipping")
-                skipped_flags.append(True)
-                continue
-
-            item = {
-                "recipient_type": "EMAIL",
-                "amount": {"value": str(req.amount), "currency": req.currency},
-                "receiver": req.recipient.email,
-                "sender_item_id": req.reference,  # Our internal reference
-            }
-
-            if req.note:
-                item["note"] = req.note[:4000]  # PayPal limit
-
-            items.append(item)
-            skipped_flags.append(False)
-
-        if not items:
-            return BatchPayoutResult(success=False, message="No valid payout items after filtering")
-
-        # Build batch request
-        payload = {
-            "sender_batch_header": {
-                "sender_batch_id": batch_id,
-                "email_subject": "You have received a payment",
-                "email_message": "Thank you for your partnership. You have received a commission payout.",
-            },
-            "items": items,
-        }
-
-        try:
-            result = self._make_request("POST", "/v1/payments/payouts", data=payload)
-
-            if result["status_code"] == 201:
-                data = result["data"]
-                batch_header = data.get("batch_header", {})
-                batch_reference = batch_header.get("payout_batch_id")
-
-                # Emit a submitted result only for requests that made the batch;
-                # skipped requests get an explicit failed result so they are not
-                # recorded as pending payouts.
-                results = []
-                for skipped in skipped_flags:
-                    if skipped:
-                        results.append(
-                            PayoutResult(
-                                success=False,
-                                status=PayoutStatus.FAILED,
-                                message="Recipient has no PayPal email; payout skipped",
-                            )
-                        )
-                    else:
-                        results.append(
-                            PayoutResult(
-                                success=True,
-                                provider_reference=batch_reference,
-                                status=PayoutStatus.PENDING,
-                                raw_response=data,
-                            )
-                        )
-
-                return BatchPayoutResult(
-                    success=True,
-                    batch_reference=batch_reference,
-                    message=f"Batch created with status: {batch_header.get('batch_status')}",
-                    raw_response=data,
-                    results=results,
-                )
-            else:
-                error_data = result["data"]
-                error_msg = error_data.get("message", f"HTTP {result['status_code']}")
-
-                # Check for duplicate batch ID
-                if error_data.get("name") == "BATCH_NOT_UNIQUE":
-                    error_msg = (
-                        "Duplicate batch ID detected. Payout may have already been processed."
-                    )
-
-                return BatchPayoutResult(success=False, message=error_msg, raw_response=error_data)
-
-        except Exception as e:
-            logger.error(f"PayPal batch payout failed: {e}")
-            return BatchPayoutResult(success=False, message=str(e))
+        results = [self.create_payout(request) for request in requests]
+        sent = sum(1 for result in results if result.success)
+        return BatchPayoutResult(
+            success=True,
+            message=f"Sent {sent} of {len(results)} payouts to PayPal",
+            results=results,
+        )
 
     def get_payout_status(self, provider_reference: str) -> PayoutResult:
         """
@@ -385,14 +461,12 @@ class PayPalPayoutProvider(BasePayoutProvider):
 
             if result["status_code"] == 200:
                 data = result["data"]
-                batch_header = data.get("batch_header", {})
-                batch_status = batch_header.get("batch_status", "PENDING")
-
+                status, message = self._batch_payout_status(data)
                 return PayoutResult(
                     success=True,
                     provider_reference=provider_reference,
-                    status=self.STATUS_MAP.get(batch_status, PayoutStatus.PENDING),
-                    message=batch_status,
+                    status=status,
+                    message=message,
                     raw_response=data,
                 )
             else:
@@ -406,6 +480,28 @@ class PayPalPayoutProvider(BasePayoutProvider):
         except Exception as e:
             logger.error(f"Failed to get PayPal payout status: {e}")
             return PayoutResult(success=False, status=PayoutStatus.FAILED, message=str(e))
+
+    def _batch_payout_status(self, data: dict[str, Any]) -> tuple[PayoutStatus, str]:
+        """How a payout stands, from the batch PayPal returns for it, and why.
+
+        Each payout is a batch of its own, so its one item decides. A denied or
+        cancelled batch paid nobody. A batch from before that held several
+        payouts decides only when all its items agree; otherwise it stays
+        processing for staff to check in PayPal.
+        """
+        batch_status = (data.get("batch_header") or {}).get("batch_status", "PENDING")
+        if batch_status in self.BATCH_STATUS_MAP:
+            return self.BATCH_STATUS_MAP[batch_status], f"Batch {batch_status}"
+        items = data.get("items") or []
+        statuses = {item.get("transaction_status") for item in items}
+        if len(statuses) == 1 and None not in statuses:
+            item_status = statuses.pop()
+            return self.ITEM_STATUS_MAP.get(item_status, PayoutStatus.PROCESSING), item_status
+        if not items:
+            return PayoutStatus.PROCESSING, f"Batch {batch_status}, no item reported yet"
+        return PayoutStatus.PROCESSING, (
+            f"Batch {batch_status}, its payouts differ: {', '.join(sorted(map(str, statuses)))}"
+        )
 
     def cancel_payout(self, provider_reference: str) -> PayoutResult:
         """
@@ -509,21 +605,30 @@ class PayPalPayoutProvider(BasePayoutProvider):
         event_type = event_data.get("event_type", "")
         resource = event_data.get("resource", {})
 
-        # Extract reference based on event type
         if "BATCH" in event_type:
-            payout_ref = resource.get("batch_header", {}).get("payout_batch_id")
-            status_str = resource.get("batch_header", {}).get("batch_status", "PENDING")
-        else:
-            payout_ref = resource.get("payout_batch_id")
-            status_str = resource.get("transaction_status", "PENDING")
+            # A batch event says how the batch went, not whether the money
+            # arrived: unless no money moved, status None asks the caller to look
+            # the payout up, which reads its item.
+            header = resource.get("batch_header", {})
+            batch_status = header.get("batch_status", "")
+            return {
+                "event_type": event_type,
+                "payout_reference": header.get("payout_batch_id"),
+                "status": self.BATCH_STATUS_MAP.get(batch_status),
+                "message": f"Batch {batch_status}",
+                "raw_data": event_data,
+            }
 
-        status = self.STATUS_MAP.get(status_str, PayoutStatus.PENDING)
-
+        # An item event (PAYMENT.PAYOUTS-ITEM.*): the item's own status decides.
+        # It names the payout by the reference it was sent under (sender_item_id).
+        item_status = resource.get("transaction_status", "")
         return {
             "event_type": event_type,
-            "payout_reference": payout_ref,
-            "status": status,
-            "message": status_str,
+            "payout_reference": (resource.get("payout_item") or {}).get("sender_item_id")
+            or resource.get("payout_batch_id"),
+            "batch_reference": resource.get("payout_batch_id"),
+            "status": self.ITEM_STATUS_MAP.get(item_status, PayoutStatus.PROCESSING),
+            "message": item_status,
             "raw_data": event_data,
         }
 

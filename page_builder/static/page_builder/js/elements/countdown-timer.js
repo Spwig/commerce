@@ -82,6 +82,20 @@ class CountdownTimer {
     if (this.units.seconds) this.units.seconds.textContent = String(seconds).padStart(2, '0');
   }
 
+  /**
+   * True for http(s) and relative URLs; false for javascript:, data: and the like.
+   * The URL is set by staff, and this runs on the storefront.
+   */
+  isSafeUrl(url) {
+    if (!url) return false;
+    try {
+      const parsed = new URL(String(url), window.location.href);
+      return parsed.protocol === 'http:' || parsed.protocol === 'https:';
+    } catch {
+      return false;
+    }
+  }
+
   handleExpiry() {
     switch (this.config.onExpire) {
       case 'hide':
@@ -92,7 +106,7 @@ class CountdownTimer {
         if (this.expiredEl) this.expiredEl.style.display = 'block';
         break;
       case 'redirect':
-        if (this.config.redirectUrl) {
+        if (this.isSafeUrl(this.config.redirectUrl)) {
           setTimeout(() => {
             window.location.href = this.config.redirectUrl;
           }, this.config.redirectDelay * 1000);

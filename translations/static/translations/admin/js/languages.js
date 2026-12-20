@@ -279,7 +279,7 @@ class LanguageManager {
     messageEl.innerHTML = `
             <div class="message-content">
                 <i class="fas fa-${type === 'success' ? 'check-circle' : 'exclamation-triangle'}"></i>
-                ${message}
+                ${AdminUtils.escapeHtml(message)}
             </div>
         `;
 

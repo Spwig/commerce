@@ -123,11 +123,16 @@
             <!-- First order -->
             <div class="filter-field">
                 <label for="filter-first-order">
-                    <i class="fas fa-receipt"></i> {% trans "First order" %}
+                    <i class="fas fa-receipt"></i> {% trans "Needs review" %}
                 </label>
                 <select id="filter-first-order" name="filter_first_order">
                     <option value="">{% trans "All" %}</option>
                     <option value="unpaid">{% trans "Never paid" %}</option>
+                    <option value="no_payment">{% trans "No payment recorded" %}</option>
+                    <option value="plan_not_offered">{% trans "Plan not offered with its product" %}</option>
+                    <option value="held">{% trans "Held for review" %}</option>
+                    <option value="unconfirmed">{% trans "Payment not confirmed" %}</option>
+                    <option value="refund_due">{% trans "Paid after it ended (refund due)" %}</option>
                 </select>
             </div>
         </div>

@@ -21,10 +21,11 @@ Exempt paths (always pass through):
 """
 
 import logging
-import re
 
 from django.shortcuts import redirect
 from django.utils.deprecation import MiddlewareMixin
+
+from core.middleware.admin_paths import is_admin_path
 
 logger = logging.getLogger(__name__)
 
@@ -48,13 +49,13 @@ class LicenseAcceptanceMiddleware(MiddlewareMixin):
 
     REDIRECT_URL = "/license/accept/"
 
-    # Matches /admin/ with optional locale prefix: /en/admin/, /zh-hans/admin/
-    ADMIN_PATH_RE = re.compile(r"^(/[a-z]{2}(-[a-z]+)?)?/admin/")
-
     def process_request(self, request):
         """Check license acceptance before processing any request."""
 
-        path = request.path
+        # Decide on path_info, the path the URL resolver routes: request.path
+        # still carries a market segment (/nz/en/admin/) or a deployment
+        # subpath (/shop/en/admin/), and would skip the re-acceptance gate.
+        path = request.path_info
 
         # Exempt paths always pass through
         if any(path.startswith(prefix) for prefix in self.EXEMPT_PREFIXES):
@@ -73,7 +74,7 @@ class LicenseAcceptanceMiddleware(MiddlewareMixin):
 
                 # Re-acceptance needed (major version bump) — only gate admin
                 # paths. Storefront must remain accessible to customers.
-                if not self.ADMIN_PATH_RE.match(path):
+                if not is_admin_path(path):
                     return None
 
             # Either never accepted (fresh install) or admin path needing

@@ -1335,6 +1335,24 @@ figure.media {
   border: 0;
 }
 
+/* Video players kept in formatted text (design/content_sanitizer.py
+   VIDEO_EMBED_HOSTS; keep the two lists in step). The iframe rule in section 1
+   sets height: auto, which would otherwise flatten them to 150px; with a 16:9
+   shape they keep their proportions as they shrink to the column. :where()
+   keeps this weaker than any wrapper that sizes its iframe itself
+   (.ck-media__wrapper, .video-embed). */
+:where(
+  iframe[src^='https://youtube.com/'],
+  iframe[src^='https://www.youtube.com/'],
+  iframe[src^='https://youtube-nocookie.com/'],
+  iframe[src^='https://www.youtube-nocookie.com/'],
+  iframe[src^='https://player.vimeo.com/'],
+  iframe[src^='https://videopress.com/'],
+  iframe[src^='https://video.wordpress.com/']
+) {
+  aspect-ratio: 16 / 9;
+}
+
 /* Self-hosted video from media library */
 .media-video {
   margin: var(--theme-space-6) 0;

@@ -482,18 +482,37 @@ class GiftCardService:
             code: Gift card code
 
         Returns:
-            dict with gift card info or None if not found
+            dict with gift card info or None if not found. ``available_balance`` is what
+            can be spent now: ``current_balance`` less ``held_amount``, the part held for
+            an order being paid, which is taken off the card when it is.
         """
+        from djmoney.money import Money
+
         from catalog.models import GiftCard
 
         try:
             gift_card = GiftCard.objects.get(code=code)
+
+            currency = gift_card.current_balance.currency
+            try:
+                held = gift_card.held_amount
+            except ValueError:  # a hold in another currency: show the balance alone
+                held = Money(0, currency)
+            available = max(gift_card.current_balance - held, Money(0, currency))
 
             return {
                 "code": gift_card.code,
                 "current_balance": {
                     "amount": str(gift_card.current_balance.amount),
                     "currency": gift_card.current_balance.currency.code,
+                },
+                "available_balance": {
+                    "amount": str(available.amount),
+                    "currency": currency.code,
+                },
+                "held_amount": {
+                    "amount": str(held.amount),
+                    "currency": currency.code,
                 },
                 "initial_value": {
                     "amount": str(gift_card.initial_value.amount),
@@ -509,20 +528,26 @@ class GiftCardService:
             return None
 
     @staticmethod
-    def validate_card(code: str) -> tuple[bool, any]:
+    def validate_card(code: str, currency=None) -> tuple[bool, any]:
         """
-        Validate a gift card code and return its balance.
+        Validate a gift card code and return what the till may take from it.
 
-        Used by POS checkout to verify gift card before payment.
+        Used by POS checkout to verify gift card before payment. That is the balance
+        less what web checkouts hold on the card: a hold lasts until its order is paid
+        or abandoned, and the card is debited then.
 
         Args:
             code: Gift card code to validate
+            currency: The till's currency. A card in another currency is refused: it
+                can only pay in the currency it was issued in.
 
         Returns:
             Tuple of (is_valid: bool, balance_or_error: Decimal | str)
-            - On success: (True, current_balance as Decimal)
+            - On success: (True, available balance as Decimal, never below zero)
             - On failure: (False, error_message as str)
         """
+        from decimal import Decimal
+
         from catalog.models import GiftCard
 
         try:
@@ -540,8 +565,16 @@ class GiftCardService:
             if not gift_card.is_valid:
                 return False, "Gift card is not valid"
 
-            # Return the balance as a Decimal (not Money object)
-            return True, gift_card.current_balance.amount
+            card_currency = str(gift_card.current_balance.currency)
+            if currency and str(currency) != card_currency:
+                return False, (
+                    f"This gift card is in {card_currency} and can only pay in "
+                    f"{card_currency}; this till sells in {currency}."
+                )
+
+            # As a Decimal (not Money object). Value held for web checkouts is not
+            # the till's to spend.
+            return True, max(gift_card.available_balance.amount, Decimal("0"))
 
         except GiftCard.DoesNotExist:
             return False, "Gift card not found"
@@ -550,12 +583,11 @@ class GiftCardService:
             return False, "Error validating gift card"
 
     @staticmethod
-    @transaction.atomic
     def deduct_balance(code: str, amount, order=None, notes: str = "") -> tuple[bool, str]:
         """
         Deduct an amount from a gift card balance.
 
-        Used by POS checkout to process gift card payments.
+        Used by POS checkout to process gift card payments. See charge.
 
         Args:
             code: Gift card code
@@ -565,9 +597,34 @@ class GiftCardService:
 
         Returns:
             Tuple of (success: bool, message: str)
+
+        Raises:
+            DatabaseError: A lock timeout or a deadlock, for the caller to roll back.
+        """
+        ledger, problem = GiftCardService.charge(code, amount, order=order, notes=notes)
+        if ledger is None:
+            return False, problem
+        return True, f"Deducted {ledger.amount * -1} from gift card"
+
+    @staticmethod
+    @transaction.atomic
+    def charge(code: str, amount, order=None, notes: str = ""):
+        """
+        Take exactly ``amount`` off a gift card, or nothing.
+
+        Value held for web checkouts is not the till's to take: it is checked under the
+        card's lock, which placing a hold takes too, so the two cannot both spend it.
+
+        Returns:
+            Tuple of (ledger entry, "") when taken, or (None, why not).
+
+        Raises:
+            DatabaseError: A lock timeout or a deadlock. Caught here it would leave the
+                caller's transaction unusable; raised, the caller rolls back or retries.
         """
         from decimal import Decimal
 
+        from django.db import DatabaseError
         from djmoney.money import Money
 
         from catalog.models import GiftCard
@@ -583,19 +640,96 @@ class GiftCardService:
             # Check if redemption is allowed
             can_redeem, error_msg = gift_card.can_redeem(amount)
             if not can_redeem:
-                return False, error_msg
+                return None, str(error_msg)
+
+            available = gift_card.available_balance
+            if amount > available:
+                return None, _("Insufficient balance. Available: {balance}").format(
+                    balance=available
+                )
 
             # Perform redemption
-            gift_card.redeem(amount=amount, order=order, notes=notes or "POS payment redemption")
-
-            logger.info(
-                f"Gift card {code} deducted {amount} - new balance: {gift_card.current_balance}"
+            ledger = gift_card.redeem(
+                amount=amount, order=order, notes=notes or "POS payment redemption"
             )
 
-            return True, f"Deducted {amount} from gift card"
+            logger.info(
+                f"Gift card ***{code[-4:]} deducted {amount} - new balance: "
+                f"{gift_card.current_balance}"
+            )
+            return ledger, ""
 
         except GiftCard.DoesNotExist:
-            return False, "Gift card not found"
-        except Exception as e:
-            logger.error(f"Error deducting from gift card {code}: {e}")
-            return False, f"Error processing gift card: {str(e)}"
+            return None, "Gift card not found"
+        except DatabaseError:
+            raise
+        except Exception:
+            # Its details stay in the log
+            logger.exception(f"Error deducting from gift card ***{code[-4:]}")
+            return None, "Error processing gift card"
+
+    @staticmethod
+    @transaction.atomic
+    def deduct_up_to(code: str, amount, order=None, notes: str = ""):
+        """
+        Take as much of ``amount`` off a gift card as it still covers.
+
+        For a sale that has already happened, such as one rung up while the till was
+        offline: what the card cannot cover is left owing instead of refused. A card that
+        is missing, deactivated, expired or in another currency gives nothing. Value held
+        for web checkouts is left alone, and the card never goes below zero.
+
+        Args:
+            code: Gift card code as the till recorded it
+            amount: Money to take, in the currency of the sale
+            order: Order the value pays for, if it exists yet
+            notes: Note on the gift card's ledger entry
+
+        Returns:
+            Tuple of (taken: Money, ledger entry or None, problem: str). ``problem`` says
+            why less than ``amount`` was taken, and is empty when all of it was.
+        """
+        from djmoney.money import Money
+
+        from catalog.models import GiftCard
+
+        nothing = Money(0, amount.currency)
+        code = (code or "").strip()
+        card = None
+        if code:
+            cards = GiftCard.objects.select_for_update()
+            card = cards.filter(code=code).first() or cards.filter(code=code.upper()).first()
+        if card is None:
+            return nothing, None, _("There is no gift card with this code.")
+        if not card.is_active:
+            return nothing, None, _("The gift card is deactivated.")
+        if card.is_expired:
+            # Also when it was still valid at the time of the sale: the till could not
+            # check it then, and an expired card pays for nothing.
+            return nothing, None, _("The gift card has expired.")
+        if card.current_balance.currency != amount.currency:
+            return (
+                nothing,
+                None,
+                _("The gift card is in %(card)s, the sale in %(sale)s.")
+                % {"card": card.current_balance.currency, "sale": amount.currency},
+            )
+        try:
+            available = card.available_balance
+        except ValueError:  # holds in another currency: nothing can be worked out
+            logger.exception(f"Cannot tell what gift card ***{card.code[-4:]} has available")
+            return nothing, None, _("What the gift card has available cannot be worked out.")
+
+        take = amount if available >= amount else available
+        if take.amount <= 0:
+            return nothing, None, _("Nothing is left on the gift card that is not held for orders.")
+
+        ledger = card.redeem(amount=take, order=order, notes=notes or "POS payment redemption")
+        logger.info(f"Gift card ***{card.code[-4:]} paid {take} of {amount}")
+        if take < amount:
+            return (
+                take,
+                ledger,
+                _("The gift card had only %(available)s left.") % {"available": take},
+            )
+        return take, ledger, ""

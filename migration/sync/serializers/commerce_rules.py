@@ -570,7 +570,28 @@ class CommerceRulesSerializer(CollectionSyncSerializer):
         return result
 
     def _import_voucher(self, item):
-        from vouchers.models import VoucherCode, VoucherRestriction
+        from django.core.exceptions import ValidationError
+
+        from vouchers.models import VoucherCode, VoucherRestriction, validate_restriction_value
+
+        # Every restriction must be readable before anything changes. Leaving one
+        # out would import the voucher with fewer limits than it has (a voucher for
+        # Mondays only, usable every day), so the whole voucher is refused instead,
+        # its old copy and restrictions kept, and import_data reports it.
+        restrictions = []
+        for r_data in item.get("_restrictions", []):
+            r = VoucherRestriction()
+            for f in VOUCHER_RESTRICTION_FIELDS:
+                if f in r_data:
+                    setattr(r, f, r_data[f])
+            try:
+                validate_restriction_value(r.restriction_type, r.restriction_value)
+            except ValidationError as exc:
+                raise ValueError(
+                    f"its {r.restriction_type} restriction can't be read "
+                    f"({'; '.join(exc.messages)}), so it was not imported"
+                ) from exc
+            restrictions.append(r)
 
         existing = VoucherCode.objects.filter(code=item["code"]).first()
         v = existing or VoucherCode()
@@ -606,14 +627,11 @@ class CommerceRulesSerializer(CollectionSyncSerializer):
         else:
             v.eligible_categories.clear()
 
-        # Nested restrictions (replace all)
+        # Nested restrictions (replace all), all checked above
         if existing:
             VoucherRestriction.objects.filter(voucher=v).delete()
-        for r_data in item.get("_restrictions", []):
-            r = VoucherRestriction(voucher=v)
-            for f in VOUCHER_RESTRICTION_FIELDS:
-                if f in r_data:
-                    setattr(r, f, r_data[f])
+        for r in restrictions:
+            r.voucher = v
             r.save()
 
     def _import_promotion(self, item):

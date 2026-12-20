@@ -154,6 +154,12 @@ You can configure multiple email accounts:
 - **Fallback** — If the default account fails, emails queue for retry
 - Use different accounts for different purposes (e.g., one for transactional emails, another for marketing)
 
+### Who can change email accounts
+
+Password resets, email verifications and invitations go out through the accounts that send transactional email (those set to **Transactional only** or **Transactional & marketing**). Only the store owner can set up such an account, or change how one sends: its provider, server, user name, password, API key, sender address or sending purpose. Other staff with full access to email can add and change accounts that send **Marketing only**.
+
+Whenever the way your store sends transactional email changes, Spwig records it in the audit log and emails the store owner. If you receive such an email and did not expect it, check your email accounts and change your password.
+
 ## Email Delivery Mode
 
 Navigate to **Settings > Store Settings** to control how your store handles outgoing emails. These settings are useful during development and testing.
@@ -166,7 +172,9 @@ Navigate to **Settings > Store Settings** to control how your store handles outg
 
 ### Test Redirect Email
 
-Set a **Test Redirect Email** address to intercept all outgoing emails and redirect them to a single address. When set, every email — regardless of the real recipient — goes to that address instead. This is useful for testing email templates without accidentally sending to real customers. Leave blank to send emails to actual recipients.
+Set a **Test Redirect Email** address to intercept outgoing emails and redirect them to a single address. When set, emails go to that address instead of their real recipients. This is useful for testing email templates without accidentally sending to real customers. Leave blank to send emails to actual recipients.
+
+Emails that carry a sign-in link, an invitation or a key — password resets, email verifications, staff and account invitations, licence keys and digital downloads, for example — still go to their real recipients, except in a sandbox store. Only the store owner can change this setting; other staff see the address but cannot change it.
 
 ### Sandbox Email Whitelist
 
