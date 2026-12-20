@@ -64,6 +64,9 @@ def component(tmp_path, monkeypatch):
         classmethod(lambda cls, slug: FakeProvider),
     )
     monkeypatch.setattr(FakeProvider, "tested_with", [])
+    # These are live keys on a production store. A sandbox licence cached by an earlier test
+    # in the same process would refuse them, and the wizard only warns when its sync fails.
+    monkeypatch.setattr("core.license.LicenseManager.is_sandbox", lambda self: False)
     return component
 
 
