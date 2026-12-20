@@ -88,7 +88,11 @@ def test_submitting_an_unsubscribed_address_again_sends_its_link_once(client, se
 
 
 def test_the_signup_form_is_rate_limited_per_address(client):
-    codes = [submit(client, f"flood-{n}@example.com").status_code for n in range(6)]
+    # The per-minute window of an address ends at the same second of every minute, so six
+    # submits that straddle it would be counted in two windows. Keep them in one.
+    window = int(time.time()) + 60
+    with mock.patch("django_ratelimit.core._get_window", return_value=window):
+        codes = [submit(client, f"flood-{n}@example.com").status_code for n in range(6)]
 
     assert codes[:5] == [200] * 5
     assert codes[5] == 429

@@ -99,9 +99,15 @@ def test_a_malformed_filter_is_refused_without_an_error_page(staff, name):
 )
 def test_more_cards_do_not_need_more_queries(staff, create, view):
     def queries():
-        with CaptureQueriesContext(connection) as captured:
-            assert staff.get(reverse(view), headers=AJAX).status_code == 200
-        return len(captured)
+        # The lower of two requests in a row: a short-lived cache (GeoIP rules, site settings)
+        # that expires mid-test costs the first one a query or two. A query per card would
+        # show in both.
+        counts = []
+        for _ in range(2):
+            with CaptureQueriesContext(connection) as captured:
+                assert staff.get(reverse(view), headers=AJAX).status_code == 200
+            counts.append(len(captured))
+        return min(counts)
 
     create()
     queries()  # fills the caches
