@@ -100,9 +100,14 @@ def test_every_page_that_calls_admin_modal_gets_it():
 
 
 def test_the_storefront_and_portal_bases_load_the_dialog_fallback():
-    index = _templates(Path(settings.BASE_DIR))
+    base = Path(settings.BASE_DIR)
+    index = _templates(base)
+    names = ["page_builder/base.html", "themes/base.html"]
+    # The developer portal is part of Spwig's own install only, not the public source.
+    if (base / "developer_portal").is_dir():
+        names.append("developer_portal/base.html")
 
-    for name in ("page_builder/base.html", "themes/base.html", "developer_portal/base.html"):
+    for name in names:
         assert SITE_DIALOGS in index[name][1], name
 
 

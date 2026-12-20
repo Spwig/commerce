@@ -126,10 +126,18 @@ LIMIT = 300
 
 @pytest.fixture
 def one_window():
-    """Keep every request of a test in the same one-minute window of the rate limit."""
+    """Keep every request of a test in the same one-minute window of the rate limit.
+
+    django-ratelimit also lets a window's count expire 65 seconds after its first
+    request, so it is kept for the whole test: 300 requests take longer than that
+    on a slow machine.
+    """
     cache.clear()
     window = int(time.time()) + 60
-    with mock.patch("django_ratelimit.core._get_window", return_value=window):
+    with (
+        mock.patch("django_ratelimit.core._get_window", return_value=window),
+        mock.patch("django_ratelimit.core.EXPIRATION_FUDGE", 3600),
+    ):
         yield
 
 
